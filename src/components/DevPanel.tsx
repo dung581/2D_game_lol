@@ -1,0 +1,500 @@
+import { ChevronDown, ChevronUp, Crosshair, Flame, LogOut, RotateCcw, Shield, Sparkles, Swords, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { YasuoAnimName } from '../game/sprites';
+import { EnemyKind, HudSnapshot, RegionId } from '../game/types';
+import { ARMOR_TIERS, ENEMY_TEMPLATES, WEAPON_TIERS } from '../game/worldData';
+
+interface DevPanelProps {
+  hud: HudSnapshot;
+  onSelectUnit: (unit: 'yasuo' | EnemyKind) => void;
+  onSpawnUnit: () => void;
+  onClearUnits: () => void;
+  onTriggerAttack: () => void;
+  onTriggerAirborne: () => void;
+  onSelectYasuoAnim: (anim: YasuoAnimName | 'auto') => void;
+  onUpdateConfig: (opts: {
+    level?: number;
+    weaponTier?: number;
+    armorTier?: number;
+    timeScale?: number;
+    godMode?: boolean;
+    noCooldown?: boolean;
+    enemyAiActive?: boolean;
+    regionId?: RegionId;
+  }) => void;
+  onResetPlayer: () => void;
+  onClearLogs: () => void;
+  onExitDevMode: () => void;
+}
+
+const ENEMY_UNIT_ORDER: EnemyKind[] = [
+  'dummy',
+  'wasteland_stalker',
+  'wasteland_scout',
+  'spirit_wisp',
+  'shadow_archer',
+  'boss_azakana',
+  'noxus_trooper',
+  'noxus_cannoneer',
+  'boss_darius',
+  'sand_sentinel',
+  'sun_mage',
+  'boss_azir',
+];
+
+const YASUO_ANIMS: Array<{ id: YasuoAnimName | 'auto'; label: string }> = [
+  { id: 'auto', label: 'Tự động' },
+  { id: 'idle', label: 'Đứng' },
+  { id: 'run', label: 'Chạy' },
+  { id: 'slash', label: 'Chém' },
+  { id: 'q_skill', label: 'Q' },
+  { id: 'w_skill', label: 'W' },
+  { id: 'e_skill', label: 'E' },
+  { id: 'eq_combo', label: 'EQ Combo' },
+  { id: 'r_1', label: 'R1' },
+  { id: 'r_2', label: 'R2' },
+  { id: 'r_3', label: 'R3' },
+  { id: 'r_4', label: 'R4' },
+  { id: 'wind_wall', label: 'Tường Gió' },
+  { id: 'q3_aura', label: 'Aura Q3' },
+  { id: 'q3_tornado', label: 'Lốc Q3' },
+  { id: 'hurt', label: 'Trúng đòn' },
+  { id: 'defeat', label: 'Ngã gục' },
+];
+
+const REGION_OPTIONS: Array<{ id: RegionId; label: string }> = [
+  { id: 'ionia_village', label: 'Làng Ionia' },
+  { id: 'wasteland_prologue', label: 'Đèo Hoang' },
+  { id: 'ionia_forest', label: 'Rừng Ionia' },
+  { id: 'noxus_bastion', label: 'Noxus' },
+  { id: 'shurima_ruins', label: 'Shurima' },
+];
+
+export const DevPanel: React.FC<DevPanelProps> = ({
+  hud,
+  onSelectUnit,
+  onSpawnUnit,
+  onClearUnits,
+  onTriggerAttack,
+  onTriggerAirborne,
+  onSelectYasuoAnim,
+  onUpdateConfig,
+  onResetPlayer,
+  onClearLogs,
+  onExitDevMode,
+}) => {
+  const [collapsed, setCollapsed] = useState(false);
+
+  const selectedEnemyTemplate =
+    hud.devSelectedUnit !== 'yasuo' ? ENEMY_TEMPLATES[hud.devSelectedUnit] : null;
+
+  const getEnemyHitKindLabel = (kind: EnemyKind): string => {
+    const tmpl = ENEMY_TEMPLATES[kind];
+    if (tmpl.isDummy) return 'Không tấn công';
+    if (tmpl.isBoss || tmpl.attackType === 'leap' || kind === 'noxus_cannoneer' || kind === 'sun_mage') {
+      return 'Kỹ năng (Nội tại giảm -22%)';
+    }
+    return 'Đánh thường (Nội tại chặn 100%)';
+  };
+
+  if (collapsed) {
+    return (
+      <div className="pointer-events-auto fixed top-20 right-4 z-30 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          className="flex items-center gap-2 h-10 px-3.5 border border-teal-400/70 bg-[#090f1c]/95 text-xs font-semibold text-teal-300 hover:bg-slate-900 cursor-pointer"
+        >
+          <span>Mở Bảng Dev</span>
+          <ChevronDown className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onExitDevMode}
+          className="flex items-center gap-1.5 h-10 px-3 border border-slate-700 bg-[#090f1c]/95 text-xs font-medium text-slate-200 hover:border-rose-400/70 hover:text-rose-300 cursor-pointer"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span>Thoát Dev</span>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <aside
+      aria-label="Bảng điều khiển Chế độ Dev"
+      className="pointer-events-auto fixed top-16 right-4 z-30 flex w-[356px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-8.5rem)] flex-col border border-slate-700/85 bg-[#090f1c]/94 text-slate-100 shadow-2xl"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-slate-800 px-3.5 py-2.5 shrink-0">
+        <div>
+          <div className="font-display text-sm font-bold text-teal-300">Chế Độ Dev · Test Unit</div>
+          <div className="text-[11px] text-slate-400">
+            Kiểm tra animation & sát thương trực tiếp
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onExitDevMode}
+            title="Thoát về Menu Chính"
+            className="flex h-8 items-center gap-1 border border-slate-700 bg-slate-900 px-2.5 text-[11px] font-medium text-slate-300 hover:border-rose-400/70 hover:text-rose-300 cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Thoát</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            aria-label="Thu gọn bảng Dev"
+            className="flex h-8 w-8 items-center justify-center border border-slate-700 bg-slate-900 text-slate-300 hover:border-teal-400/70 hover:text-teal-300 cursor-pointer"
+          >
+            <ChevronUp className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Scrollable Body */}
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+        {/* 1. Unit Selector */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-200">
+            <span>Chọn Unit</span>
+            <span className="text-[11px] font-normal text-slate-400 font-mono-num">
+              Trên sân: {hud.devActiveEnemiesCount}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
+            <button
+              type="button"
+              onClick={() => onSelectUnit('yasuo')}
+              className={`px-2.5 py-1.5 text-left text-[11px] font-medium border transition-colors cursor-pointer truncate ${
+                hud.devSelectedUnit === 'yasuo'
+                  ? 'border-teal-400 bg-teal-950/60 text-teal-200'
+                  : 'border-slate-800 bg-slate-900/80 text-slate-300 hover:border-slate-600'
+              }`}
+            >
+              Yasuo (Tướng)
+            </button>
+            {ENEMY_UNIT_ORDER.map((kind) => {
+              const tmpl = ENEMY_TEMPLATES[kind];
+              const active = hud.devSelectedUnit === kind;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => onSelectUnit(kind)}
+                  title={tmpl.name}
+                  className={`px-2.5 py-1.5 text-left text-[11px] font-medium border transition-colors cursor-pointer truncate ${
+                    active
+                      ? tmpl.isBoss
+                        ? 'border-amber-400 bg-amber-950/50 text-amber-200'
+                        : 'border-teal-400 bg-teal-950/60 text-teal-200'
+                      : 'border-slate-800 bg-slate-900/80 text-slate-300 hover:border-slate-600'
+                  }`}
+                >
+                  {tmpl.isBoss ? `Boss · ${tmpl.name}` : tmpl.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2. Selected Unit Details & Actions */}
+        {selectedEnemyTemplate ? (
+          <div className="border-t border-slate-800 pt-3 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-slate-100">{selectedEnemyTemplate.name}</div>
+                <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
+                  HP {selectedEnemyTemplate.hp} · ATK {selectedEnemyTemplate.atk} · Tầm {selectedEnemyTemplate.attackRange}
+                </div>
+                <div className="mt-0.5 text-[11px] text-cyan-300/90">
+                  {getEnemyHitKindLabel(hud.devSelectedUnit as EnemyKind)}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={selectedEnemyTemplate.isDummy}
+                onClick={onTriggerAttack}
+                className="col-span-2 flex items-center justify-center gap-1.5 h-9 bg-teal-500 px-3 text-xs font-semibold text-slate-950 transition-colors hover:bg-teal-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <Swords className="h-3.5 w-3.5" />
+                <span>Test Đòn Đánh (Animation + Damage)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onSpawnUnit}
+                className="flex items-center justify-center gap-1.5 h-8 border border-slate-700 bg-slate-900 px-2.5 text-[11px] font-medium text-slate-200 hover:border-teal-400/70 cursor-pointer"
+              >
+                <Crosshair className="h-3.5 w-3.5 text-teal-300" />
+                <span>Triệu hồi thêm</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onTriggerAirborne}
+                className="flex items-center justify-center gap-1.5 h-8 border border-slate-700 bg-slate-900 px-2.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/70 cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-sky-300" />
+                <span>Hất tung (Test R)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ enemyAiActive: !hud.devEnemyAiActive })}
+                className={`flex items-center justify-center gap-1.5 h-8 border px-2.5 text-[11px] font-medium cursor-pointer ${
+                  hud.devEnemyAiActive
+                    ? 'border-amber-400/80 bg-amber-950/50 text-amber-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                <span>AI Tự đánh: {hud.devEnemyAiActive ? 'Bật' : 'Tắt'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onClearUnits}
+                className="flex items-center justify-center gap-1.5 h-8 border border-slate-700 bg-slate-900 px-2.5 text-[11px] font-medium text-rose-300 hover:border-rose-400/70 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Xóa quái</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="border-t border-slate-800 pt-3 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-teal-300">Yasuo · Cấp {hud.level}</span>
+              <span className="text-[11px] text-slate-400 font-mono-num">
+                {WEAPON_TIERS[hud.weaponTier]?.name}
+              </span>
+            </div>
+
+            {/* Level & Gear */}
+            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+              <div className="flex items-center justify-between border border-slate-800 bg-slate-900/80 px-2 py-1">
+                <span className="text-slate-400">Cấp</span>
+                <div className="flex items-center gap-1 font-mono-num">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ level: Math.max(1, hud.level - 1) })}
+                    className="px-1 text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <span className="text-slate-100">{hud.level}</span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ level: Math.min(20, hud.level + 1) })}
+                    className="px-1 text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ weaponTier: (hud.weaponTier + 1) % WEAPON_TIERS.length })}
+                className="border border-slate-800 bg-slate-900/80 px-2 py-1 text-slate-200 hover:border-teal-400/70 cursor-pointer"
+              >
+                Kiếm: T{hud.weaponTier + 1}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ armorTier: (hud.armorTier + 1) % ARMOR_TIERS.length })}
+                className="border border-slate-800 bg-slate-900/80 px-2 py-1 text-slate-200 hover:border-teal-400/70 cursor-pointer"
+              >
+                Giáp: T{hud.armorTier + 1}
+              </button>
+            </div>
+
+            {/* Yasuo Animation Inspector */}
+            <div>
+              <div className="mb-1 text-[11px] font-semibold text-slate-300">Xem Animation Yasuo</div>
+              <div className="grid grid-cols-4 gap-1">
+                {YASUO_ANIMS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectYasuoAnim(item.id)}
+                    className={`px-1.5 py-1 text-[10px] font-medium border transition-colors cursor-pointer truncate ${
+                      hud.devYasuoAnimOverride === item.id
+                        ? 'border-teal-400 bg-teal-950/70 text-teal-200'
+                        : 'border-slate-800 bg-slate-900/75 text-slate-300 hover:border-slate-600'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={onTriggerAttack}
+                className="flex items-center justify-center gap-1.5 h-8 bg-teal-500 px-2.5 text-[11px] font-semibold text-slate-950 hover:bg-teal-400 cursor-pointer"
+              >
+                <Swords className="h-3.5 w-3.5" />
+                <span>Test Chiêu Q</span>
+              </button>
+              <button
+                type="button"
+                onClick={onSpawnUnit}
+                className="flex items-center justify-center gap-1.5 h-8 border border-slate-700 bg-slate-900 px-2.5 text-[11px] font-medium text-slate-200 hover:border-teal-400/70 cursor-pointer"
+              >
+                <Crosshair className="h-3.5 w-3.5 text-amber-300" />
+                <span>Gọi Bù Nhìn</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 3. Playback Speed, Toggles & Arena */}
+        <div className="border-t border-slate-800 pt-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-slate-300">Tốc độ</span>
+            <div className="flex items-center gap-1">
+              {[0.25, 0.5, 1].map((spd) => (
+                <button
+                  key={spd}
+                  type="button"
+                  onClick={() => onUpdateConfig({ timeScale: spd })}
+                  className={`px-2 py-0.5 text-[11px] font-mono-num border cursor-pointer ${
+                    hud.devTimeScale === spd
+                      ? 'border-teal-400 bg-teal-950/70 text-teal-200'
+                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {spd}x
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ godMode: !hud.devGodMode })}
+              className={`flex items-center justify-center gap-1 h-7 border px-1.5 text-[10px] font-medium cursor-pointer ${
+                hud.devGodMode
+                  ? 'border-emerald-400/70 bg-emerald-950/50 text-emerald-200'
+                  : 'border-slate-800 bg-slate-900 text-slate-400'
+              }`}
+            >
+              <Shield className="h-3 w-3" />
+              <span>Bất tử: {hud.devGodMode ? 'Bật' : 'Tắt'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ noCooldown: !hud.devNoCooldown })}
+              className={`flex items-center justify-center gap-1 h-7 border px-1.5 text-[10px] font-medium cursor-pointer ${
+                hud.devNoCooldown
+                  ? 'border-sky-400/70 bg-sky-950/50 text-sky-200'
+                  : 'border-slate-800 bg-slate-900 text-slate-400'
+              }`}
+            >
+              <span>0s CD: {hud.devNoCooldown ? 'Bật' : 'Tắt'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onResetPlayer}
+              className="flex items-center justify-center gap-1 h-7 border border-slate-700 bg-slate-900 px-1.5 text-[10px] font-medium text-slate-200 hover:border-teal-400/70 cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Hồi đầy</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {REGION_OPTIONS.map((reg) => (
+              <button
+                key={reg.id}
+                type="button"
+                onClick={() => onUpdateConfig({ regionId: reg.id })}
+                className={`px-2 py-0.5 text-[10px] border cursor-pointer ${
+                  hud.regionId === reg.id
+                    ? 'border-amber-400/70 bg-amber-950/40 text-amber-200'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {reg.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 4. Damage Telemetry */}
+        <div className="border-t border-slate-800 pt-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-200">Thống Kê Sát Thương</span>
+            <button
+              type="button"
+              onClick={onClearLogs}
+              className="text-[10px] text-slate-400 hover:text-slate-200 cursor-pointer"
+            >
+              Xóa log
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono-num">
+            <div className="border border-slate-800 bg-slate-950/70 px-2.5 py-1.5">
+              <div className="text-[10px] text-slate-400">Unit gây lên Yasuo</div>
+              <div className="mt-0.5 font-bold text-rose-300">
+                Vừa đánh: {hud.devLastDamageTaken}
+              </div>
+              <div className="text-[10px] text-slate-400">Tổng: {hud.devTotalDamageTaken}</div>
+            </div>
+            <div className="border border-slate-800 bg-slate-950/70 px-2.5 py-1.5">
+              <div className="text-[10px] text-slate-400">Yasuo gây lên Unit</div>
+              <div className="mt-0.5 font-bold text-teal-300">
+                Vừa đánh: {hud.devLastDamageDealt}
+              </div>
+              <div className="text-[10px] text-slate-400">Tổng: {hud.devTotalDamageDealt}</div>
+            </div>
+          </div>
+
+          <div className="space-y-1 max-h-36 overflow-y-auto">
+            {hud.devDamageLogs.length === 0 ? (
+              <div className="py-2 text-center text-[11px] text-slate-500">
+                Chưa có đòn đánh nào được ghi nhận.
+              </div>
+            ) : (
+              hud.devDamageLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="border border-slate-800/90 bg-slate-950/75 px-2.5 py-1.5 text-[10px] font-mono-num"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-semibold text-slate-200">
+                      {log.sourceName} → {log.targetName}
+                    </span>
+                    <span className={log.finalDamage === 0 ? 'text-cyan-300 font-bold' : 'text-amber-300 font-bold'}>
+                      {log.finalDamage === 0 ? '0 DMG' : `${log.finalDamage} DMG`}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between text-slate-400">
+                    <span>
+                      {log.hitType === 'basic' ? 'Đánh thường' : 'Kỹ năng'} · Gốc {log.rawDamage}
+                    </span>
+                    <span className="truncate text-slate-300">{log.note}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+};

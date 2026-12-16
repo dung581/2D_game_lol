@@ -1,0 +1,298 @@
+import { YasuoAnimName } from './sprites';
+
+export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY';
+
+export type RegionId = 'wasteland_prologue' | 'ionia_village' | 'ionia_forest' | 'noxus_bastion' | 'shurima_ruins';
+
+export type EnemyKind =
+  | 'wasteland_stalker'
+  | 'wasteland_scout'
+  | 'dummy'
+  | 'spirit_wisp'
+  | 'shadow_archer'
+  | 'boss_azakana'
+  | 'noxus_trooper'
+  | 'noxus_cannoneer'
+  | 'boss_darius'
+  | 'sand_sentinel'
+  | 'sun_mage'
+  | 'boss_azir';
+
+export interface Platform {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  oneWay?: boolean;
+  style?: 'wood' | 'stone' | 'iron' | 'sandstone' | 'moss';
+}
+
+export interface Portal {
+  id: string;
+  x: number;
+  y: number;
+  targetRegion: RegionId;
+  targetX: number;
+  targetY: number;
+  label: string;
+  requiredQuestIndex?: number;
+}
+
+export interface NpcDef {
+  id: 'elder_souma' | 'merchant_kenji';
+  name: string;
+  title: string;
+  x: number;
+  y: number;
+  dialog: string;
+}
+
+export interface EnemySpawn {
+  kind: EnemyKind;
+  x: number;
+  y: number;
+  patrolMinX: number;
+  patrolMaxX: number;
+  respawnSec: number;
+}
+
+export interface RegionDef {
+  id: RegionId;
+  name: string;
+  subtitle: string;
+  bgImage: string;
+  width: number;
+  height: number;
+  groundY: number;
+  ambientColor: string;
+  skyTop: string;
+  skyBottom: string;
+  particleType: 'sakura' | 'spirit' | 'ember' | 'sand';
+  isSafeZone?: boolean;
+  spawnX: number;
+  spawnY: number;
+  platforms: Platform[];
+  portals: Portal[];
+  npcs: NpcDef[];
+  spawns: EnemySpawn[];
+}
+
+export interface QuestDef {
+  id: string;
+  title: string;
+  description: string;
+  regionHint: string;
+  targetEnemyKind: EnemyKind;
+  targetCount: number;
+  rewardGold: number;
+  rewardExp: number;
+  unlocksRegion?: RegionId;
+}
+
+export interface PlayerSaveData {
+  level: number;
+  exp: number;
+  expToNext: number;
+  gold: number;
+  hpPotions: number;
+  mpPotions: number;
+  windElixirs: number;
+  weaponTier: number;
+  armorTier: number;
+  currentRegion: RegionId;
+  unlockedRegions: RegionId[];
+  questIndex: number;
+  questKills: number;
+  totalKills: number;
+  bossesDefeated: EnemyKind[];
+}
+
+export interface EnemyEntity {
+  uid: number;
+  spawnIndex: number;
+  kind: EnemyKind;
+  name: string;
+  isBoss: boolean;
+  isDummy: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  expReward: number;
+  goldReward: number;
+  patrolMinX: number;
+  patrolMaxX: number;
+  onGround: boolean;
+  airborneTimer: number;
+  suspendedTimer: number;
+  hitFlashTimer: number;
+  aiState: 'patrol' | 'chase' | 'windup' | 'attack' | 'recover';
+  aiTimer: number;
+  attackCooldown: number;
+  telegraphDuration: number;
+  attackType: 'melee' | 'ranged' | 'leap' | 'summon';
+  markedByETimer: number;
+  dead: boolean;
+}
+
+export interface Projectile {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
+  color: string;
+  glowColor: string;
+  fromPlayer: boolean;
+  life: number;
+  style: 'arrow' | 'orb' | 'cannon' | 'sunbolt';
+  isSkill?: boolean;
+  sourceName?: string;
+}
+
+export interface TornadoProjectile {
+  x: number;
+  y: number;
+  vx: number;
+  radius: number;
+  life: number;
+  damage: number;
+  hitIds: Set<number>;
+  rotation: number;
+}
+
+export interface WindWallEntity {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  facing: 1 | -1;
+  life: number;
+  maxLife: number;
+}
+
+export interface SlashArcEffect {
+  x: number;
+  y: number;
+  facing: 1 | -1;
+  angle: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  kind: 'q_thrust' | 'q_spin' | 'e_dash' | 'r_slash';
+}
+
+export interface DropItem {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  kind: 'gold' | 'hp_orb' | 'mp_orb';
+  amount: number;
+  life: number;
+}
+
+export interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  alpha: number;
+  life: number;
+  maxLife: number;
+  gravity: number;
+}
+
+export interface FloatingText {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  scale: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface DevDamageLogEntry {
+  id: number;
+  sourceName: string;
+  targetName: string;
+  hitType: 'basic' | 'skill';
+  rawDamage: number;
+  finalDamage: number;
+  note: string;
+  timeSec: number;
+}
+
+export interface HudSnapshot {
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  passiveCd: number;
+  passiveMaxCd: number;
+  level: number;
+  exp: number;
+  expToNext: number;
+  gold: number;
+  hpPotions: number;
+  mpPotions: number;
+  windElixirs: number;
+  windBuffTimer: number;
+  weaponTier: number;
+  armorTier: number;
+  qStacks: number;
+  qStackTimer: number;
+  cdQ: number;
+  maxCdQ: number;
+  cdW: number;
+  maxCdW: number;
+  cdE: number;
+  maxCdE: number;
+  cdR: number;
+  maxCdR: number;
+  rReadyAirborne: boolean;
+  regionId: RegionId;
+  regionName: string;
+  regionSubtitle: string;
+  questIndex: number;
+  questKills: number;
+  unlockedRegions: RegionId[];
+  totalKills: number;
+  bossesDefeated: EnemyKind[];
+  nearbyPrompt: string | null;
+  nearbyNpcId: 'elder_souma' | 'merchant_kenji' | null;
+  activeBoss: { name: string; hp: number; maxHp: number } | null;
+  bannerMessage: string | null;
+  tutorialFlags: {
+    moved: boolean;
+    qTornado: boolean;
+    windWall: boolean;
+    dash: boolean;
+    ult: boolean;
+  };
+  isDevMode: boolean;
+  devSelectedUnit: 'yasuo' | EnemyKind;
+  devTimeScale: number;
+  devGodMode: boolean;
+  devNoCooldown: boolean;
+  devEnemyAiActive: boolean;
+  devYasuoAnimOverride: YasuoAnimName | 'auto';
+  devActiveEnemiesCount: number;
+  devLastDamageDealt: number;
+  devTotalDamageDealt: number;
+  devLastDamageTaken: number;
+  devTotalDamageTaken: number;
+  devDamageLogs: DevDamageLogEntry[];
+}
