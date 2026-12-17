@@ -5,6 +5,7 @@ export const YONE_SPIRIT_DURATION = 4;
 export const YONE_COOLDOWNS = { Q: 0.8, W: 7, E: 10, R: 13 };
 export const YONE_Q3_DASH = { distance: 182, start: 0.06, end: 0.32 };
 export const YONE_R_DASH = { distance: 318, endAt: 0.79 };
+export const YONE_R_PULL_DURATION = 0.34;
 export const YONE_SPIRIT_TRAVEL_HINT = 'Nhập Xác trước khi chuyển vùng';
 export const YONE_RECALL_WINDUP = 0.18;
 export const YONE_RECALL_MAX_DURATION = 0.90;

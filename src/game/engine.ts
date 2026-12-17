@@ -48,6 +48,7 @@ import {
   YONE_EXECUTE_HP_RATIO,
   YONE_MOVES,
   YONE_Q3_DASH,
+  YONE_R_PULL_DURATION,
   getYoneRecallDuration,
   YONE_R_DASH,
   YONE_RECALL_WINDUP,
@@ -1394,7 +1395,7 @@ export class YasuoGameEngine {
 
     const p = this.player;
     const pullStart = YONE_MOVES.r.strike.at;
-    const progress = Math.max(0, Math.min(1, (action.elapsed - pullStart) / Math.max(0.01, action.duration - pullStart)));
+    const progress = Math.max(0, Math.min(1, (action.elapsed - pullStart) / YONE_R_PULL_DURATION));
     const eased = progress * progress * (3 - 2 * progress);
     const groupCenterX = action.endX + p.w / 2 + action.facing * 44;
     const groupCenterY = action.y + p.h * 0.48;
