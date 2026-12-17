@@ -1296,6 +1296,7 @@ export class YasuoGameEngine {
         p.cdR = noCd ? 0 : p.maxCdR;
         this.beginYoneAction('r');
         p.vx = p.vy = 0;
+        this.spawnFloatingText(p.x + p.w / 2, p.y - 34, 'KHÔNG THỂ NGĂN CẢN', '#fda4af', 0.82, false, 'status');
         soundFX.playLastBreath();
         break;
     }
