@@ -2037,6 +2037,13 @@ export class YasuoGameEngine {
       return;
     }
 
+    if (this.isDevMode && this.devGodMode && e.bot) {
+      // God mode still lets the hit, damage number and combat log register,
+      // but champion bots cannot be removed from the practice duel.
+      e.hp = Math.max(1, e.hp - dmg);
+      return;
+    }
+
     e.hp -= dmg;
     if (heavyImpact) {
       this.hitstopTimer = Math.max(this.hitstopTimer, 0.042);

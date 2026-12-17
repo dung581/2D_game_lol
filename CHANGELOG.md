@@ -29,4 +29,5 @@
 - Bot dùng bộ kỹ năng của tướng, tích Q3 và tìm cơ hội dùng R. Bot Yasuo có thể dùng W chặn lốc và E lướt theo giới hạn từng mục tiêu. Bot Yone dùng W tạo khiên, E xuất hồn và thu hồn để kết liễu mục tiêu đủ điều kiện.
 - Bot tướng trong Dev chỉ tấn công khi bảng Dev đã thu gọn; lúc bảng đang mở, bot dừng hành động để không phá nhịp test. Khi được phép hoạt động, bot spawn cách player xa hơn và tự áp sát tìm mục tiêu.
 - Bot tướng có logic truy đuổi theo độ cao: tự chạy tới dưới bậc của player, nhảy lên bậc kế tiếp và dùng thêm một lần nhảy có kiểm soát cho các bậc cao hơn khi cần.
+- Bật Bất tử trong Dev áp dụng cho cả player và bot tướng: sát thương vẫn hiện trên HUD/log nhưng HP được giữ tối thiểu 1 để luyện kỹ năng không kết thúc kèo.
 - Phím A đánh thường. Chuột tương tác với HUD, gồm bấm icon Q, W, E và R để thi triển.
