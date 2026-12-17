@@ -2,6 +2,9 @@
 
 ## 17/12/2026 · Bản cập nhật buổi chiều
 
+- Q3 của Yasuo và Yone có thời gian hồi tối thiểu **1,25 giây**. Khóa này vẫn áp dụng trong Dev khi bật 0s CD để tránh spam Q3.
+- R của Yone giữ vạch báo ở độ cao lúc nhấn khi đang nhảy hoặc rơi. Khi đứng trên mặt đất, vạch vẫn bám theo bề mặt như trước.
+
 ### Yone
 
 - E thu hồn theo đường thẳng trong 0,28–0,90 giây tùy khoảng cách tới bóng. Thời gian tính cả 0,18 giây chuẩn bị. Luật kết liễu ở ngưỡng 8% HP vẫn áp dụng cho mục tiêu đã nhận sát thương trong lúc xuất hồn.

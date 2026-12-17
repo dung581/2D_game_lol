@@ -8,6 +8,7 @@ export const CHAMPION_PASSIVES = {
 export const YASUO_PASSIVE_COOLDOWN = 18;
 export const YASUO_W_MANA_COST = 22;
 export const YASUO_R_MANA_COST = 35;
+export const Q3_MIN_COOLDOWN = 1.25;
 
 export const LAST_BREATH_ICON_SRC = '/assets/aistudio/image_0fc5ddfc.png';
 export const CHAMPION_PORTRAITS = {

@@ -46,6 +46,8 @@ export interface YoneAction {
   kind: keyof typeof YONE_MOVES;
   elapsed: number;
   duration: number;
+  /** Whether the R preview should follow a platform or stay at the cast height. */
+  rGroundedAtCast?: boolean;
   x: number;
   y: number;
   endX: number;

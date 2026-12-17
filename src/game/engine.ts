@@ -34,6 +34,7 @@ import {
   YASUO_PASSIVE_COOLDOWN,
   YASUO_R_MANA_COST,
   YASUO_W_MANA_COST,
+  Q3_MIN_COOLDOWN,
   LAST_BREATH,
   YASUO_TORNADO,
   SWEEPING_BLADE,
@@ -470,7 +471,8 @@ export class YasuoGameEngine {
 
     const p = this.player;
     const cooldowns = champion === 'yone' ? YONE_COOLDOWNS : { Q: 0.65, W: 8.5, E: SWEEPING_BLADE.missCooldown, R: 13 };
-    p.maxCdQ = cooldowns.Q;
+    // Q3 keeps its own longer lockout, so the HUD can represent its full cooldown.
+    p.maxCdQ = Math.max(cooldowns.Q, Q3_MIN_COOLDOWN);
     p.maxCdW = cooldowns.W;
     p.maxCdE = cooldowns.E;
     p.maxCdR = cooldowns.R;
@@ -1175,7 +1177,17 @@ export class YasuoGameEngine {
   private beginYoneAction(kind: YoneAction['kind'], duration: number = YONE_MOVES[kind].duration): void {
     const { x, y, facing } = this.player;
     const endX = kind === 'r' ? this.clampYoneX(x + facing * YONE_R_DASH.distance) : x;
-    this.yoneAction = { kind, elapsed: 0, duration, x, y, endX, facing, impacts: [] };
+    this.yoneAction = {
+      kind,
+      elapsed: 0,
+      duration,
+      rGroundedAtCast: kind === 'r' ? this.player.onGround : undefined,
+      x,
+      y,
+      endX,
+      facing,
+      impacts: [],
+    };
   }
 
   private tryBasicAttack(): void {
@@ -1217,11 +1229,13 @@ export class YasuoGameEngine {
     }
     const noCd = this.devNoCooldown;
     const cooldown = { Q: p.cdQ, W: p.cdW, E: p.cdE, R: p.cdR }[skill];
-    if (this.yoneAction || (!noCd && cooldown > 0)) return;
+    const isQ3 = skill === 'Q' && p.qStacks >= 2;
+    const q3Locked = isQ3 && p.cdQ > 0.001;
+    if (this.yoneAction || (!noCd && cooldown > 0) || q3Locked) return;
 
     switch (skill) {
       case 'Q':
-        p.cdQ = noCd ? 0 : p.maxCdQ;
+        p.cdQ = isQ3 ? Q3_MIN_COOLDOWN : noCd ? 0 : p.maxCdQ;
         this.beginYoneAction(p.qStacks >= 2 ? 'q3' : p.qStacks === 1 ? 'qRight' : 'qLeft');
         if (p.qStacks >= 2) p.qStacks = p.qStackTimer = 0;
         break;
@@ -1369,9 +1383,11 @@ export class YasuoGameEngine {
   private tryCastQ(): void {
     const p = this.player;
     const noCd = this.isDevMode && this.devNoCooldown;
-    if ((!noCd && p.cdQ > 0) || p.ultTimer > 0) return;
+    const isQ3 = p.qStacks >= 2;
+    const q3Locked = isQ3 && p.cdQ > 0.001;
+    if ((!noCd && p.cdQ > 0) || q3Locked || p.ultTimer > 0) return;
 
-    p.cdQ = noCd ? 0 : p.maxCdQ;
+    p.cdQ = isQ3 ? Q3_MIN_COOLDOWN : noCd ? 0 : p.maxCdQ;
     p.attackAnimTimer = 0.30;
 
     const baseDmg = this.getBaseAttackDamage();
@@ -2320,7 +2336,12 @@ export class YasuoGameEngine {
     const region = REGIONS[this.save.currentRegion];
     const destination = yasuoR ? p.x + p.w / 2 - e.w / 2 - facing * 44 : e.x + facing * (spec.dash?.distance ?? 0);
     bot.action = {
-      move, spec, elapsed: 0, x: e.x, y: e.y,
+      move,
+      spec,
+      elapsed: 0,
+      rGroundedAtCast: move === 'r' && bot.champion === 'yone' ? e.onGround : undefined,
+      x: e.x,
+      y: e.y,
       endX: Math.max(20, Math.min(region.width - e.w - 20, destination)),
       endY: yasuoR ? p.y + p.h - e.h - 18 : e.y,
       facing, impacts: [],
@@ -2329,7 +2350,7 @@ export class YasuoGameEngine {
     if (spec.slot) bot.cooldowns[spec.slot] = spec.cooldown ?? 0;
     if (move === 'q3' || move === 'eq3') bot.qStacks = bot.qTimer = 0;
     if (move === 'basic' && bot.champion === 'yone') bot.nextRight = !bot.nextRight;
-    if (move === 'eq3') bot.cooldowns.q = 0.90;
+    if (move === 'eq3') bot.cooldowns.q = Q3_MIN_COOLDOWN;
     if (move === 'e' && bot.champion === 'yone') {
       bot.spirit = { x: e.x, y: e.y, facing, remaining: YONE_SPIRIT_DURATION, damage: 0 };
     }

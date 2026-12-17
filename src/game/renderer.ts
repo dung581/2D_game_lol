@@ -405,17 +405,22 @@ function drawYoneRGround(
   const left = Math.min(startX, endX);
   const right = Math.max(startX, endX);
   const foot = action.y + p.h;
-  const surfaces = region.platforms.filter((plat) => plat.y >= foot - 3 && plat.x <= right && plat.x + plat.w >= left);
+  const castInAir = action.rGroundedAtCast === false;
+  const surfaces = castInAir
+    ? []
+    : region.platforms.filter((plat) => plat.y >= foot - 3 && plat.x <= right && plat.x + plat.w >= left);
   const edges = [left, right];
   for (const plat of surfaces) {
     edges.push(Math.max(left, plat.x), Math.min(right, plat.x + plat.w));
   }
   edges.sort((a, b) => a - b);
 
-  const surfaceAt = (x: number) => surfaces.reduce(
-    (y, plat) => x >= plat.x && x <= plat.x + plat.w ? Math.min(y, plat.y) : y,
-    Math.max(foot, region.groundY)
-  );
+  const surfaceAt = (x: number) => castInAir
+    ? foot
+    : surfaces.reduce(
+      (y, plat) => x >= plat.x && x <= plat.x + plat.w ? Math.min(y, plat.y) : y,
+      Math.max(foot, region.groundY)
+    );
   const strikeAt = YONE_MOVES.r.strike.at;
   const charge = Math.min(1, action.elapsed / strikeAt);
   const cutFade = Math.max(0, action.elapsed - strikeAt) / (YONE_R_DASH.endAt - strikeAt);

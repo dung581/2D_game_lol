@@ -8,7 +8,7 @@ import { YasuoGameEngine } from './game/engine';
 import { loadSaveData } from './game/save';
 import { YasuoAnimName } from './game/sprites';
 import { DevUnitKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
-import { SWEEPING_BLADE } from './game/worldData';
+import { Q3_MIN_COOLDOWN, SWEEPING_BLADE } from './game/worldData';
 
 const DEFAULT_HUD: HudSnapshot = {
   hp: 180,
@@ -30,7 +30,7 @@ const DEFAULT_HUD: HudSnapshot = {
   qStacks: 0,
   qStackTimer: 0,
   cdQ: 0,
-  maxCdQ: 0.65,
+  maxCdQ: Q3_MIN_COOLDOWN,
   cdW: 0,
   maxCdW: 8.5,
   cdE: 0,
