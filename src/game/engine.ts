@@ -27,6 +27,7 @@ import {
 } from './types';
 import {
   ARMOR_TIERS,
+  CHAMPION_BASIC_ATTACK_TIMES,
   ENEMY_TEMPLATES,
   QUESTS,
   REGIONS,
@@ -167,6 +168,7 @@ export class YasuoGameEngine {
     ultGroundY: 0,
     armorPenTimer: 0,
     windBuffTimer: 0,
+    basicAttackCooldown: 0,
     attackAnimTimer: 0,
     attackAnimKind: 'q1' as AttackAnimKind,
     basicAttackVariant: 1 as 1 | 2,
@@ -487,6 +489,7 @@ export class YasuoGameEngine {
     p.qStacks = p.qStackTimer = 0;
     p.q3ReadyFadeTimer = 0;
     p.attackAnimTimer = p.wAnimTimer = p.dashingTimer = p.ultTimer = p.armorPenTimer = 0;
+    p.basicAttackCooldown = 0;
     p.ultTargets = [];
     p.afterimages = [];
   }
@@ -717,6 +720,7 @@ export class YasuoGameEngine {
     this.player.passiveCd = 0;
     this.player.q3ReadyFadeTimer = 0;
     this.player.invulnTimer = 0;
+    this.player.basicAttackCooldown = 0;
     this.devDamageLogs = [];
     this.devLastDamageDealt = 0;
     this.devTotalDamageDealt = 0;
@@ -788,6 +792,7 @@ export class YasuoGameEngine {
       this.player.defeatTimer = 0;
       this.player.windBuffTimer = 0;
       this.player.wAnimTimer = 0;
+      this.player.basicAttackCooldown = 0;
       this.player.attackAnimTimer = 0;
     } else {
       this.player.hp = Math.min(this.player.hp, this.player.maxHp);
@@ -824,6 +829,7 @@ export class YasuoGameEngine {
     this.player.dashingTimer = 0;
     this.player.wAnimTimer = 0;
     this.player.attackAnimTimer = 0;
+    this.player.basicAttackCooldown = 0;
     this.player.ultTimer = 0;
     this.player.scarfPoints = Array.from({ length: 6 }, () => ({
       x: this.player.x + this.player.w / 2,
@@ -1085,6 +1091,7 @@ export class YasuoGameEngine {
     p.dropThroughTimer = Math.max(0, p.dropThroughTimer - dt);
     p.armorPenTimer = Math.max(0, p.armorPenTimer - dt);
     p.windBuffTimer = Math.max(0, p.windBuffTimer - dt);
+    p.basicAttackCooldown = Math.max(0, p.basicAttackCooldown - dt);
     p.passiveCd = Math.max(0, p.passiveCd - dt);
     p.q3ReadyFadeTimer = Math.max(0, p.q3ReadyFadeTimer - dt);
 
@@ -1222,15 +1229,17 @@ export class YasuoGameEngine {
     const p = this.player;
     if (p.hp <= 0) return;
     if (this.champion === 'yone') {
-      if (this.yoneAction) return;
+      if (this.yoneAction || p.basicAttackCooldown > 0) return;
+      p.basicAttackCooldown = CHAMPION_BASIC_ATTACK_TIMES.yone;
       this.beginYoneAction(this.yoneNextSlashRight ? 'slashRight' : 'slashLeft');
       this.yoneNextSlashRight = !this.yoneNextSlashRight;
       return;
     }
-    if (p.attackAnimTimer > 0 || p.dashingTimer > 0 || p.wAnimTimer > 0 || p.ultTimer > 0) return;
+    if (p.basicAttackCooldown > 0 || p.attackAnimTimer > 0 || p.dashingTimer > 0 || p.wAnimTimer > 0 || p.ultTimer > 0) return;
 
     p.attackAnimKind = 'basic';
     p.basicAttackVariant = Math.random() < 0.5 ? 1 : 2;
+    p.basicAttackCooldown = CHAMPION_BASIC_ATTACK_TIMES.yasuo;
     p.attackAnimTimer = 0.30;
     soundFX.playSlash(false);
     const cx = p.x + p.w / 2;

@@ -33,3 +33,4 @@
 - Đòn đánh thường Yasuo dùng ngẫu nhiên một trong hai sprite sheet Attack type 1/2; áp dụng cho player và bot Yasuo.
 - Thay lại asset Attack type 1/2 theo đúng hai sheet ngang người dùng cung cấp (mỗi sheet 5 frame). Loader cắt 5 ô ngang riêng biệt; mỗi lần đánh chỉ lấy một sheet type 1 hoặc type 2, không ghép pose giữa các sheet.
 - Phím A đánh thường. Chuột tương tác với HUD, gồm bấm icon Q, W, E và R để thi triển.
+- Nef thời gian đánh thường cơ bản của Yasuo và Yone còn 0,72 giây giữa hai lần A. Player và bot dùng chung cấu hình này, nên giữ nguyên sát thương/animation nhưng không còn spam A liên tục.

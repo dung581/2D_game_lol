@@ -10,6 +10,12 @@ export const YASUO_W_MANA_COST = 22;
 export const YASUO_R_MANA_COST = 35;
 export const Q3_MIN_COOLDOWN = 1.25;
 
+/** Minimum time between champion basic attacks, shared by player and AI. */
+export const CHAMPION_BASIC_ATTACK_TIMES: Record<ChampionKind, number> = {
+  yasuo: 0.72,
+  yone: 0.72,
+};
+
 export const LAST_BREATH_ICON_SRC = '/assets/aistudio/image_0fc5ddfc.png';
 export const CHAMPION_PORTRAITS = {
   yasuo: '/assets/aistudio/yasuo-hud-portrait.png',
