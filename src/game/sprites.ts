@@ -55,17 +55,17 @@ const SHEET_PATHS: Record<YasuoAnimName, SheetConfig> = {
   },
   basic_attack_1: {
     src: '/assets/aistudio/yasuo-attack-type-1.png',
-    expectedFrames: 6,
+    expectedFrames: 5,
     isGridPanel: true,
-    gridColumns: 3,
-    gridRows: 2,
+    gridColumns: 5,
+    gridRows: 1,
   },
   basic_attack_2: {
     src: '/assets/aistudio/yasuo-attack-type-2.png',
-    expectedFrames: 6,
+    expectedFrames: 5,
     isGridPanel: true,
-    gridColumns: 3,
-    gridRows: 2,
+    gridColumns: 5,
+    gridRows: 1,
   },
   hurt: {
     src: '/assets/aistudio/B__sprite_chibi_ph_n__ng_tr_ng___n_448e87b2.png',

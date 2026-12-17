@@ -967,8 +967,8 @@ export function selectYasuoAnimFrame(
       idle: 4,
       run: 5,
       slash: 5,
-      basic_attack_1: 6,
-      basic_attack_2: 6,
+      basic_attack_1: 5,
+      basic_attack_2: 5,
       hurt: 3,
       defeat: 5,
       q_skill: 5,
@@ -1018,7 +1018,7 @@ export function selectYasuoAnimFrame(
     if (p.attackAnimKind === 'basic') {
       return {
         anim: p.basicAttackVariant === 2 ? 'basic_attack_2' : 'basic_attack_1',
-        frameIndex: Math.min(5, Math.floor(progress * 6)),
+        frameIndex: Math.min(4, Math.floor(progress * 5)),
       };
     }
     return { anim: 'q_skill', frameIndex: Math.min(4, Math.floor(progress * 5)) };

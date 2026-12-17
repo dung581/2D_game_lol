@@ -30,6 +30,6 @@
 - Bot tướng trong Dev chỉ tấn công khi bảng Dev đã thu gọn; lúc bảng đang mở, bot dừng hành động để không phá nhịp test. Khi được phép hoạt động, bot spawn cách player xa hơn và tự áp sát tìm mục tiêu.
 - Bot tướng có logic truy đuổi theo độ cao: tự chạy tới dưới bậc của player, nhảy lên bậc kế tiếp và dùng thêm một lần nhảy có kiểm soát cho các bậc cao hơn khi cần.
 - Bật Bất tử trong Dev áp dụng cho cả player và bot tướng: sát thương vẫn hiện trên HUD/log nhưng HP được giữ tối thiểu 1 để luyện kỹ năng không kết thúc kèo.
-- Đòn đánh thường Yasuo dùng ngẫu nhiên một trong hai sprite sheet Attack type 1/2, mỗi sheet chạy đủ sáu frame; áp dụng cho player và bot Yasuo.
-- Sửa bộ tách frame Attack type 1/2 theo đúng bố cục 3 cột × 2 hàng. Mỗi lần đánh giờ chỉ lấy một sheet (type 1 hoặc type 2) và một ô frame tương ứng, không còn ghép pose của hai hàng vào cùng hình.
+- Đòn đánh thường Yasuo dùng ngẫu nhiên một trong hai sprite sheet Attack type 1/2; áp dụng cho player và bot Yasuo.
+- Thay lại asset Attack type 1/2 theo đúng hai sheet ngang người dùng cung cấp (mỗi sheet 5 frame). Loader cắt 5 ô ngang riêng biệt; mỗi lần đánh chỉ lấy một sheet type 1 hoặc type 2, không ghép pose giữa các sheet.
 - Phím A đánh thường. Chuột tương tác với HUD, gồm bấm icon Q, W, E và R để thi triển.
