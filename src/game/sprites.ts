@@ -35,6 +35,9 @@ interface SheetConfig {
   expectedFrames: number;
   stripSecondaryDummy?: boolean;
   isGridPanel?: boolean;
+  /** Grid layout for panels which place frames on more than one row. */
+  gridColumns?: number;
+  gridRows?: number;
 }
 
 const SHEET_PATHS: Record<YasuoAnimName, SheetConfig> = {
@@ -54,11 +57,15 @@ const SHEET_PATHS: Record<YasuoAnimName, SheetConfig> = {
     src: '/assets/aistudio/yasuo-attack-type-1.png',
     expectedFrames: 6,
     isGridPanel: true,
+    gridColumns: 3,
+    gridRows: 2,
   },
   basic_attack_2: {
     src: '/assets/aistudio/yasuo-attack-type-2.png',
     expectedFrames: 6,
     isGridPanel: true,
+    gridColumns: 3,
+    gridRows: 2,
   },
   hurt: {
     src: '/assets/aistudio/B__sprite_chibi_ph_n__ng_tr_ng___n_448e87b2.png',
@@ -206,13 +213,21 @@ class YasuoSpriteManager {
     const b0 = data[2];
     const a0 = data[3];
 
-    let segments: Array<{ x0: number; x1: number }>;
+    let segments: Array<{ x0: number; x1: number; y0?: number; y1?: number }>;
     if (cfg.isGridPanel) {
-      this.cleanGridPanelLines(data, w, h, cfg.expectedFrames);
-      segments = Array.from({ length: cfg.expectedFrames }, (_, i) => ({
-        x0: Math.floor((i * w) / cfg.expectedFrames) + 6,
-        x1: Math.floor(((i + 1) * w) / cfg.expectedFrames) - 6,
-      }));
+      const columns = Math.max(1, cfg.gridColumns ?? cfg.expectedFrames);
+      const rows = Math.max(1, cfg.gridRows ?? 1);
+      this.cleanGridPanelLines(data, w, h, columns, rows);
+      segments = Array.from({ length: cfg.expectedFrames }, (_, i) => {
+        const row = Math.floor(i / columns);
+        const column = i % columns;
+        return {
+          x0: Math.floor((column * w) / columns) + 6,
+          x1: Math.floor(((column + 1) * w) / columns) - 6,
+          y0: Math.floor((row * h) / rows) + 6,
+          y1: Math.floor(((row + 1) * h) / rows) - 6,
+        };
+      });
     } else {
       if (a0 > 20 && r0 > 225 && g0 > 225 && b0 > 225) {
         this.removeEdgeConnectedWhite(data, w, h);
@@ -236,14 +251,16 @@ class YasuoSpriteManager {
     }> = [];
 
     for (const seg of segments) {
-      let minY = h;
+      const y0 = seg.y0 ?? 0;
+      const y1 = seg.y1 ?? h - 1;
+      let minY = y1;
       let maxY = 0;
       let minX = seg.x1;
       let maxX = seg.x0;
       let bodySumX = 0;
       let bodyCount = 0;
 
-      for (let y = 0; y < h; y++) {
+      for (let y = y0; y <= y1; y++) {
         for (let x = seg.x0; x <= seg.x1; x++) {
           const p = (y * w + x) * 4;
           const alpha = data[p + 3];
@@ -417,7 +434,7 @@ class YasuoSpriteManager {
     data: Uint8ClampedArray,
     w: number,
     h: number,
-    segments: Array<{ x0: number; x1: number }>
+    segments: Array<{ x0: number; x1: number; y0?: number; y1?: number }>
   ): void {
     const isCharPixel = (idx: number): boolean => {
       const p = idx * 4;
@@ -592,15 +609,20 @@ class YasuoSpriteManager {
     data: Uint8ClampedArray,
     w: number,
     h: number,
-    expectedFrames: number
+    columns: number,
+    rows: number
   ): void {
     const dividers: number[] = [];
-    for (let i = 1; i < expectedFrames; i++) {
-      dividers.push(Math.round((i * w) / expectedFrames));
+    for (let i = 1; i < columns; i++) {
+      dividers.push(Math.round((i * w) / columns));
+    }
+    const rowDividers: number[] = [];
+    for (let i = 1; i < rows; i++) {
+      rowDividers.push(Math.round((i * h) / rows));
     }
 
     for (let y = 0; y < h; y++) {
-      const borderY = y < 6 || y >= h - 6;
+      const borderY = y < 6 || y >= h - 6 || rowDividers.some((dy) => Math.abs(y - dy) <= 5);
       for (let x = 0; x < w; x++) {
         const p = (y * w + x) * 4;
         if (borderY || x < 6 || x >= w - 6 || dividers.some((dx) => Math.abs(x - dx) <= 5)) {
