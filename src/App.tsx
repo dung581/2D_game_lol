@@ -64,7 +64,6 @@ const DEFAULT_HUD: HudSnapshot = {
   yoneShield: 0,
   yoneSpiritTimer: null,
   yoneRecallTimer: null,
-  yoneUnstoppable: false,
   devSelectedUnit: 'wasteland_stalker',
   devTimeScale: 1,
   devGodMode: true,

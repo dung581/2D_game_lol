@@ -3108,7 +3108,6 @@ export class YasuoGameEngine {
       yoneShield: this.yoneShield,
       yoneSpiritTimer: this.yoneSpirit?.remaining ?? null,
       yoneRecallTimer: this.yoneAction?.kind === 'eBack' ? this.yoneAction.duration - this.yoneAction.elapsed : null,
-      yoneUnstoppable: this.isYoneUnstoppable(),
       isDevMode: this.isDevMode,
       devDuel: this.isDevMode && this.enemies.some((enemy) => enemy.bot),
       duelPlayerExecuteReady: p.hp <= p.maxHp * YONE_EXECUTE_HP_RATIO &&

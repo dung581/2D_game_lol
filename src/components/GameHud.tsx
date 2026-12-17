@@ -34,7 +34,6 @@ export const GameHud: React.FC<GameHudProps> = ({
   const expPct = Math.max(0, Math.min(100, (hud.exp / Math.max(1, hud.expToNext)) * 100));
   const showManaCost = !isYone && !hud.devNoCooldown;
   const statusTimer = hud.yoneRecallTimer ?? hud.yoneSpiritTimer;
-  const unstoppableActive = hud.yoneUnstoppable;
   const activeBoss = hud.activeBoss;
 
   const currentQuest = QUESTS[hud.questIndex];
@@ -65,23 +64,13 @@ export const GameHud: React.FC<GameHudProps> = ({
               <span>{hud.hp}/{hud.maxHp}</span>
             </div>
             <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
-            <div className="flex min-h-6 flex-wrap items-center gap-1.5" aria-label="Trạng thái">
+            <div className="flex min-h-6 items-center gap-1.5" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} />
               {statusTimer !== null && (
                 <span className="pointer-events-auto relative flex h-6 items-center gap-1 overflow-hidden border border-rose-800 bg-rose-950/70 pr-1 text-[10px] text-rose-100 font-mono-num"
                   title={recallActive ? 'Đang nhập xác' : 'Xuất hồn'}>
                   <img src={`${YONE_ASSETS}/${recallActive ? 'e-back' : 'e-start'}.png`} alt="" className="h-full w-5 object-cover" />
                   {statusTimer.toFixed(1)}s
-                </span>
-              )}
-              {unstoppableActive && (
-                <span
-                  className="pointer-events-auto inline-flex h-6 items-center gap-1 border border-amber-300/80 bg-amber-950/80 px-1.5 text-[10px] font-semibold text-amber-100 font-mono-num"
-                  title="Yone đang Không thể ngăn cản: nhận sát thương nhưng không bị khống chế"
-                  aria-label="Không thể ngăn cản"
-                >
-                  <span aria-hidden="true" className="text-amber-300">✦</span>
-                  Không thể ngăn cản
                 </span>
               )}
             </div>
