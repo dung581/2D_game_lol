@@ -53,6 +53,8 @@ export interface YoneAction {
   endX: number;
   facing: 1 | -1;
   impacts: Array<{ x: number; y: number }>;
+  /** Enemies hit by R and their positions when the pull begins. */
+  rTargets?: Array<{ enemy: EnemyEntity; startX: number; startY: number }>;
 }
 
 export interface YoneSpiritAnchor {

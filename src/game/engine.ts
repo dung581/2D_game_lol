@@ -1384,7 +1384,35 @@ export class YasuoGameEngine {
     }
     const strike = move.strike;
     if (strike && previous < strike.at && action.elapsed >= strike.at) this.applyYoneStrike(action, strike);
+    if (action.kind === 'r') this.updateYoneRTargets(action);
     if (action.elapsed >= action.duration) this.yoneAction = null;
+  }
+
+  private updateYoneRTargets(action: YoneAction): void {
+    const targets = action.rTargets;
+    if (!targets || targets.length === 0) return;
+
+    const p = this.player;
+    const pullStart = YONE_MOVES.r.strike.at;
+    const progress = Math.max(0, Math.min(1, (action.elapsed - pullStart) / Math.max(0.01, action.duration - pullStart)));
+    const eased = progress * progress * (3 - 2 * progress);
+    const groupCenterX = action.endX + p.w / 2 + action.facing * 44;
+    const groupCenterY = action.y + p.h * 0.48;
+    const holdTime = Math.max(0, action.duration - action.elapsed) + 0.04;
+
+    targets.forEach(({ enemy, startX, startY }, index) => {
+      if (enemy.dead) return;
+      const spread = (index - (targets.length - 1) / 2) * 30;
+      const targetCenterX = groupCenterX + spread;
+      const targetX = targetCenterX - enemy.w / 2;
+      const targetY = groupCenterY - enemy.h / 2;
+      enemy.x = startX + (targetX - startX) * eased;
+      enemy.y = startY + (targetY - startY) * eased;
+      enemy.vx = 0;
+      enemy.vy = 0;
+      // Freeze the normal enemy integrator while the R pull owns the position.
+      enemy.suspendedTimer = Math.max(enemy.suspendedTimer, holdTime);
+    });
   }
 
   private applyYoneStrike(action: YoneAction, strike: NonNullable<YoneMove['strike']>): void {
@@ -1395,6 +1423,7 @@ export class YasuoGameEngine {
     const damage = this.getBaseAttackDamage() * strike.multiplier;
     const hitType = action.kind === 'slashLeft' || action.kind === 'slashRight' ? 'basic' : 'skill';
     let hits = 0;
+    const rTargets: EnemyEntity[] = [];
     soundFX.playSlash(lineAttack || action.kind === 'w');
 
     for (const enemy of this.enemies) {
@@ -1408,10 +1437,14 @@ export class YasuoGameEngine {
       const kind = action.kind === 'w' || action.kind === 'r' || action.kind === 'slashRight' ? 'magic' : 'physical';
       this.damageEnemy(enemy, damage, lineAttack, action.kind === 'r', strike.label, hitType, kind);
       if (lineAttack) this.knockupEnemy(enemy);
-      if (action.kind === 'r') action.impacts.push({ x: ex, y: ey });
+      if (action.kind === 'r') {
+        action.impacts.push({ x: ex, y: ey });
+        if (!enemy.dead) rTargets.push(enemy);
+      }
     }
 
     if (action.kind === 'r') {
+      action.rTargets = rTargets.map((enemy) => ({ enemy, startX: enemy.x, startY: enemy.y }));
       if (hits === 0) action.impacts.push({ x: x + action.facing * 145, y });
       this.addShake(6, 0.19);
     }
