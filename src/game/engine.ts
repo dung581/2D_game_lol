@@ -170,6 +170,7 @@ export class YasuoGameEngine {
     attackAnimKind: 'q1' as AttackAnimKind,
     qStacks: 0,
     qStackTimer: 0,
+    q3ReadyFadeTimer: 0,
     cdQ: 0,
     maxCdQ: 0.65,
     cdW: 0,
@@ -478,6 +479,7 @@ export class YasuoGameEngine {
     p.maxCdR = cooldowns.R;
     p.cdQ = p.cdW = p.cdE = p.cdR = 0;
     p.qStacks = p.qStackTimer = 0;
+    p.q3ReadyFadeTimer = 0;
     p.attackAnimTimer = p.wAnimTimer = p.dashingTimer = p.ultTimer = p.armorPenTimer = 0;
     p.ultTargets = [];
     p.afterimages = [];
@@ -690,6 +692,7 @@ export class YasuoGameEngine {
     this.player.cdE = 0;
     this.player.cdR = 0;
     this.player.passiveCd = 0;
+    this.player.q3ReadyFadeTimer = 0;
     this.player.invulnTimer = 0;
     this.devDamageLogs = [];
     this.devLastDamageDealt = 0;
@@ -1060,6 +1063,7 @@ export class YasuoGameEngine {
     p.armorPenTimer = Math.max(0, p.armorPenTimer - dt);
     p.windBuffTimer = Math.max(0, p.windBuffTimer - dt);
     p.passiveCd = Math.max(0, p.passiveCd - dt);
+    p.q3ReadyFadeTimer = Math.max(0, p.q3ReadyFadeTimer - dt);
 
     for (const enemy of this.enemies) {
       enemy.markedByETimer = Math.max(0, enemy.markedByETimer - dt);
@@ -1068,6 +1072,7 @@ export class YasuoGameEngine {
     if (p.qStacks > 0) {
       p.qStackTimer -= dt;
       if (p.qStackTimer <= 0) {
+        if (p.qStacks >= 2) p.q3ReadyFadeTimer = 0.24;
         p.qStacks = 0;
       }
     }
@@ -1237,7 +1242,10 @@ export class YasuoGameEngine {
       case 'Q':
         p.cdQ = isQ3 ? Q3_MIN_COOLDOWN : noCd ? 0 : p.maxCdQ;
         this.beginYoneAction(p.qStacks >= 2 ? 'q3' : p.qStacks === 1 ? 'qRight' : 'qLeft');
-        if (p.qStacks >= 2) p.qStacks = p.qStackTimer = 0;
+        if (p.qStacks >= 2) {
+          p.qStacks = p.qStackTimer = 0;
+          p.q3ReadyFadeTimer = 0.24;
+        }
         break;
       case 'W':
         p.cdW = noCd ? 0 : p.maxCdW;
@@ -1436,6 +1444,7 @@ export class YasuoGameEngine {
       if (isTornadoSpin) {
         p.qStacks = 0;
         p.qStackTimer = 0;
+        p.q3ReadyFadeTimer = 0.24;
         soundFX.playTornado();
       } else if (hitAny) {
         p.qStacks = Math.min(2, p.qStacks + 1);
@@ -1449,6 +1458,7 @@ export class YasuoGameEngine {
       this.tutorialFlags.qTornado = true;
       p.qStacks = 0;
       p.qStackTimer = 0;
+      p.q3ReadyFadeTimer = 0.24;
       p.attackAnimKind = 'q3';
       soundFX.playTornado();
       this.addShake(4.5, 0.16);
@@ -2245,7 +2255,11 @@ export class YasuoGameEngine {
       bot.cooldowns[slot] = Math.max(0, bot.cooldowns[slot] - dt);
     }
     bot.qTimer = Math.max(0, bot.qTimer - dt);
-    if (bot.qTimer === 0) bot.qStacks = 0;
+    bot.q3ReadyFadeTimer = Math.max(0, bot.q3ReadyFadeTimer - dt);
+    if (bot.qTimer === 0) {
+      if (bot.qStacks >= 2) bot.q3ReadyFadeTimer = 0.24;
+      bot.qStacks = 0;
+    }
     bot.thinkDelay = Math.max(0, bot.thinkDelay - dt);
     bot.jumpCooldown = Math.max(0, bot.jumpCooldown - dt);
     bot.passiveCd = Math.max(0, bot.passiveCd - dt);
@@ -2348,7 +2362,10 @@ export class YasuoGameEngine {
     };
     e.vx = 0;
     if (spec.slot) bot.cooldowns[spec.slot] = spec.cooldown ?? 0;
-    if (move === 'q3' || move === 'eq3') bot.qStacks = bot.qTimer = 0;
+    if (move === 'q3' || move === 'eq3') {
+      bot.qStacks = bot.qTimer = 0;
+      bot.q3ReadyFadeTimer = 0.24;
+    }
     if (move === 'basic' && bot.champion === 'yone') bot.nextRight = !bot.nextRight;
     if (move === 'eq3') bot.cooldowns.q = Q3_MIN_COOLDOWN;
     if (move === 'e' && bot.champion === 'yone') {
@@ -3067,6 +3084,8 @@ export class YasuoGameEngine {
         attackAnimTimer: this.player.attackAnimTimer,
         attackAnimKind: this.player.attackAnimKind,
         qStacks: this.player.qStacks,
+        qStackTimer: this.player.qStackTimer,
+        q3ReadyFadeTimer: this.player.q3ReadyFadeTimer,
         weaponTier: this.save.weaponTier,
         scarfPoints: this.player.scarfPoints,
         afterimages: this.player.afterimages,

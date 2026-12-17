@@ -53,6 +53,8 @@ export interface RenderPlayerState {
   attackAnimTimer: number;
   attackAnimKind: AttackAnimKind;
   qStacks: number;
+  qStackTimer: number;
+  q3ReadyFadeTimer: number;
   weaponTier: number;
   scarfPoints: Array<{ x: number; y: number }>;
   afterimages: Array<{ x: number; y: number; facing: 1 | -1; alpha: number; anim: YasuoAnimName; frameIndex: number }>;
@@ -539,6 +541,42 @@ function drawYoneQ3Wind(
   ctx.restore();
 }
 
+function drawYoneQ3Ready(
+  ctx: CanvasRenderingContext2D,
+  p: RenderPlayerState,
+  sheet: HTMLImageElement | null,
+  frame: number,
+  alpha: number,
+  frontHalf: boolean
+): void {
+  if (!sheet) return;
+  const frameWidth = sheet.naturalWidth / 6;
+  const ringWidth = 78;
+  const ringHeight = 28;
+  const cx = p.x + p.w / 2;
+  const foot = p.y + p.h;
+
+  ctx.save();
+  if (frontHalf) {
+    ctx.beginPath();
+    ctx.rect(cx - ringWidth / 2 - 2, foot - 7, ringWidth + 4, ringHeight);
+    ctx.clip();
+  }
+  ctx.globalAlpha = alpha * (frontHalf ? 0.72 : 1);
+  ctx.drawImage(
+    sheet,
+    Math.max(0, Math.min(5, frame)) * frameWidth,
+    0,
+    frameWidth,
+    sheet.naturalHeight,
+    cx - ringWidth / 2,
+    foot - ringHeight * 0.64,
+    ringWidth,
+    ringHeight
+  );
+  ctx.restore();
+}
+
 function drawYone(
   ctx: CanvasRenderingContext2D,
   p: RenderPlayerState,
@@ -551,6 +589,15 @@ function drawYone(
   const atlas = getCachedImage(`${YONE_ASSETS}/sprites.webp`);
   const q3Wind = getCachedImage(YONE_Q3_WIND_SRC);
   const q3GroundWind = getCachedImage(YONE_Q3_GROUND_WIND_SRC);
+  const q3ReadyGround = getCachedImage(YONE_ASSETS + '/q3-ready-ground.webp');
+  const q3Ready = p.qStacks >= 2 && action?.kind !== 'q3';
+  const q3ReadyFade = !q3Ready && p.q3ReadyFadeTimer > 0;
+  const readyFrame = q3Ready
+    ? p.qStackTimer >= 7.72
+      ? Math.min(1, Math.floor((8 - p.qStackTimer) / 0.14))
+      : 1 + Math.floor((8 - p.qStackTimer - 0.28) * 7) % 4
+    : 5;
+  const readyAlpha = q3Ready ? 0.76 : Math.min(0.76, p.q3ReadyFadeTimer / 0.24);
 
   ctx.save();
   if (p.onGround) {
@@ -558,6 +605,9 @@ function drawYone(
     ctx.beginPath();
     ctx.ellipse(cx, foot, 24, 6, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+  if (q3Ready || q3ReadyFade) {
+    drawYoneQ3Ready(ctx, p, q3ReadyGround, readyFrame, readyAlpha, false);
   }
   if (!atlas) {
     ctx.fillStyle = '#9f1239';
@@ -650,6 +700,9 @@ function drawYone(
   }
   drawYoneFrame(ctx, atlas, pose, frame, cx, foot, action?.facing ?? p.facing);
   ctx.shadowBlur = 0;
+  if (q3Ready || q3ReadyFade) {
+    drawYoneQ3Ready(ctx, p, q3ReadyGround, readyFrame, readyAlpha, true);
+  }
   if (action?.kind === 'q3') drawYoneQ3Wind(ctx, p, action, q3Wind, false);
 
   if (action?.kind === 'r' && action.impacts.length) {
@@ -1273,7 +1326,12 @@ function drawChampionBot(ctx: CanvasRenderingContext2D, e: EnemyEntity, bot: Cha
     ultTimer: move === 'r' ? remaining * 0.96 : 0,
     attackAnimKind,
     attackAnimTimer: striking ? remaining * (move === 'eq3' ? 0.36 : 0.30) : 0,
-    qStacks: bot.qStacks, weaponTier: 0, scarfPoints: [], afterimages: [],
+    qStacks: bot.qStacks,
+    qStackTimer: bot.qTimer,
+    q3ReadyFadeTimer: bot.q3ReadyFadeTimer,
+    weaponTier: 0,
+    scarfPoints: [],
+    afterimages: [],
   };
   if (bot.champion === 'yone') {
     drawYone(ctx, pose, { action: yoneBotPose(bot), spirit: bot.spirit, shield: bot.shield }, time);
