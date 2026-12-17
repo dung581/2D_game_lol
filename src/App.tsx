@@ -253,6 +253,7 @@ export default function App() {
           onUpdateConfig={(opts) => engineRef.current?.setDevConfig(opts)}
           onResetPlayer={() => engineRef.current?.resetDevPlayerState()}
           onClearLogs={() => engineRef.current?.clearDevLogs()}
+          onPanelVisibilityChange={(visible) => engineRef.current?.setDevPanelOpen(visible)}
           onExitDevMode={handleReturnTitle}
         />
       )}

@@ -95,6 +95,7 @@ export class YasuoGameEngine {
   private devGodMode = true;
   private devNoCooldown = true;
   private devEnemyAiActive = false;
+  private devPanelOpen = true;
   private devYasuoAnimOverride: YasuoAnimName | 'auto' = 'auto';
   private devDamageLogs: DevDamageLogEntry[] = [];
   private devLastDamageDealt = 0;
@@ -346,6 +347,7 @@ export class YasuoGameEngine {
   public setGameState(state: GameScreenState): void {
     if (state === 'TITLE_MENU' && this.isDevMode) {
       this.isDevMode = false;
+      this.devPanelOpen = false;
       this.devTimeScale = 1;
       this.devYasuoAnimOverride = 'auto';
       this.save = loadSaveData() || createInitialSave();
@@ -370,6 +372,7 @@ export class YasuoGameEngine {
     if (this.isDevMode) {
       this.switchDevChampion('yasuo');
       this.isDevMode = false;
+      this.devPanelOpen = false;
       this.devTimeScale = 1;
       this.devYasuoAnimOverride = 'auto';
       this.save = loadSaveData() || createInitialSave();
@@ -388,6 +391,7 @@ export class YasuoGameEngine {
     soundFX.playUiClick();
     this.switchDevChampion('yasuo');
     this.isDevMode = false;
+    this.devPanelOpen = false;
     this.devTimeScale = 1;
     this.devYasuoAnimOverride = 'auto';
     this.save = createInitialSave();
@@ -403,6 +407,7 @@ export class YasuoGameEngine {
   public startDevMode(): void {
     soundFX.playUiClick();
     this.isDevMode = true;
+    this.devPanelOpen = true;
     this.switchDevChampion('yasuo');
     this.devSelectedUnit = 'wasteland_stalker';
     this.devTimeScale = 1;
@@ -519,7 +524,8 @@ export class YasuoGameEngine {
     const region = REGIONS[this.save.currentRegion];
     const tmpl = ENEMY_TEMPLATES[kind];
     const px = this.player.x + this.player.w / 2;
-    const distance = tmpl.isDummy && this.champion === 'yone' ? 84 :
+    const distance = tmpl.botChampion ? 360 :
+      tmpl.isDummy && this.champion === 'yone' ? 84 :
       tmpl.attackType === 'ranged' || tmpl.attackType === 'summon' ? 240 : 180;
     const spawnX = Math.max(80, Math.min(region.width - 80, px + this.player.facing * distance));
     const groundY = region.groundY;
@@ -682,6 +688,22 @@ export class YasuoGameEngine {
       }
     }
     this.emitHud();
+  }
+
+  public setDevPanelOpen(open: boolean): void {
+    if (!this.isDevMode) return;
+    this.devPanelOpen = open;
+    if (open) {
+      // Opening the panel is a safe inspection state: stop any attack that was
+      // already being prepared before the user can interact with the controls.
+      this.duelStunnedUntilLanding = false;
+      this.tornadoes = this.tornadoes.filter((tornado) => !tornado.owner);
+      for (const enemy of this.enemies) {
+        if (!enemy.bot) continue;
+        enemy.bot.action = null;
+        enemy.vx = 0;
+      }
+    }
   }
 
   public resetDevPlayerState(): void {
@@ -2274,6 +2296,11 @@ export class YasuoGameEngine {
     if (e.airborneTimer > 0 || e.stunnedUntilLanding) {
       bot.action = null;
       e.vx *= 0.94;
+      return false;
+    }
+    if (this.isDevMode && this.devPanelOpen) {
+      bot.action = null;
+      e.vx = 0;
       return false;
     }
     if (bot.action) return this.advanceBotMove(e, bot, dt);

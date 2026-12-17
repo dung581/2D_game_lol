@@ -26,6 +26,7 @@ interface DevPanelProps {
   }) => void;
   onResetPlayer: () => void;
   onClearLogs: () => void;
+  onPanelVisibilityChange: (visible: boolean) => void;
   onExitDevMode: () => void;
 }
 
@@ -86,6 +87,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
   onUpdateConfig,
   onResetPlayer,
   onClearLogs,
+  onPanelVisibilityChange,
   onExitDevMode,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
@@ -111,7 +113,10 @@ export const DevPanel: React.FC<DevPanelProps> = ({
       <div className="pointer-events-auto fixed top-20 right-4 z-30 flex items-center gap-2">
         <button
           type="button"
-          onClick={() => setCollapsed(false)}
+          onClick={() => {
+            setCollapsed(false);
+            onPanelVisibilityChange(true);
+          }}
           className="flex items-center gap-2 h-10 px-3.5 border border-teal-400/70 bg-[#090f1c]/95 text-xs font-semibold text-teal-300 hover:bg-slate-900 cursor-pointer"
         >
           <span>Mở Bảng Dev</span>
@@ -154,7 +159,10 @@ export const DevPanel: React.FC<DevPanelProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setCollapsed(true)}
+            onClick={() => {
+              setCollapsed(true);
+              onPanelVisibilityChange(false);
+            }}
             aria-label="Thu gọn bảng Dev"
             className="flex h-8 w-8 items-center justify-center border border-slate-700 bg-slate-900 text-slate-300 hover:border-teal-400/70 hover:text-teal-300 cursor-pointer"
           >

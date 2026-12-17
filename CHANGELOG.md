@@ -27,4 +27,5 @@
 - Giáp ảo trên HUD nay nối liền bên phải phần HP đỏ trong cùng một thanh; khi tổng HP + giáp vượt sức chứa, hai đoạn được co tỷ lệ để luôn vừa khít thanh hiện tại.
 - Chọn Yasuo hoặc Yone trong Dev sẽ đưa tướng về cấp 30. Chỉ số tăng nhẹ so với mức Dev cũ, tăng HP để đánh thử lâu hơn. Có thể chọn Bot Yasuo hoặc Bot Yone độc lập với tướng đang điều khiển, xem log sát thương và đấu lại ngay.
 - Bot dùng bộ kỹ năng của tướng, tích Q3 và tìm cơ hội dùng R. Bot Yasuo có thể dùng W chặn lốc và E lướt theo giới hạn từng mục tiêu. Bot Yone dùng W tạo khiên, E xuất hồn và thu hồn để kết liễu mục tiêu đủ điều kiện.
+- Bot tướng trong Dev chỉ tấn công khi bảng Dev đã thu gọn; lúc bảng đang mở, bot dừng hành động để không phá nhịp test. Khi được phép hoạt động, bot spawn cách player xa hơn và tự áp sát tìm mục tiêu.
 - Phím A đánh thường. Chuột tương tác với HUD, gồm bấm icon Q, W, E và R để thi triển.
