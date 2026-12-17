@@ -910,8 +910,12 @@ export class YasuoGameEngine {
     this.bannerTimer = 3.0;
   }
 
-  public triggerSkillFromUi(skill: CombatSkill | 'HP' | 'MP' | 'WIND' | 'INTERACT'): void {
+  public triggerSkillFromUi(skill: CombatSkill | 'A' | 'HP' | 'MP' | 'WIND' | 'INTERACT'): void {
     if (this.gameState !== 'PLAYING') return;
+    if (skill === 'A') {
+      this.tryBasicAttack();
+      return;
+    }
     if ((this.duelKnockup > 0 || this.duelStunnedUntilLanding) && (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) return;
     if (this.champion === 'yone' && (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
       this.tryCastYoneSkill(skill);

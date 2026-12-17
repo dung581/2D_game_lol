@@ -110,14 +110,14 @@ export const DevPanel: React.FC<DevPanelProps> = ({
 
   if (collapsed) {
     return (
-      <div className="pointer-events-auto fixed top-20 right-4 z-30 flex items-center gap-2">
+      <div className="pointer-events-auto fixed top-14 sm:top-16 right-2 sm:right-4 z-30 flex items-center gap-2">
         <button
           type="button"
           onClick={() => {
             setCollapsed(false);
             onPanelVisibilityChange(true);
           }}
-          className="flex items-center gap-2 h-10 px-3.5 border border-teal-400/70 bg-[#090f1c]/95 text-xs font-semibold text-teal-300 hover:bg-slate-900 cursor-pointer"
+          className="flex items-center gap-2 h-9 sm:h-10 px-3 border border-teal-400/70 bg-[#090f1c]/95 text-xs font-semibold text-teal-300 hover:bg-slate-900 cursor-pointer"
         >
           <span>Mở Bảng Dev</span>
           <ChevronDown className="h-4 w-4" />
@@ -125,7 +125,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
         <button
           type="button"
           onClick={onExitDevMode}
-          className="flex items-center gap-1.5 h-10 px-3 border border-slate-700 bg-[#090f1c]/95 text-xs font-medium text-slate-200 hover:border-rose-400/70 hover:text-rose-300 cursor-pointer"
+          className="flex items-center gap-1.5 h-9 sm:h-10 px-3 border border-slate-700 bg-[#090f1c]/95 text-xs font-medium text-slate-200 hover:border-rose-400/70 hover:text-rose-300 cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span>Thoát Dev</span>
@@ -137,7 +137,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
   return (
     <aside
       aria-label="Bảng điều khiển Chế độ Dev"
-      className="pointer-events-auto fixed top-16 right-4 z-30 flex w-[356px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-8.5rem)] flex-col border border-slate-700/85 bg-[#090f1c]/94 text-slate-100 shadow-2xl"
+      className="pointer-events-auto fixed top-13 sm:top-16 right-2 sm:right-4 z-30 flex w-[300px] sm:w-[356px] max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-8.5rem)] flex-col border border-slate-700/85 bg-[#090f1c]/94 text-slate-100 shadow-2xl"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-800 px-3.5 py-2.5 shrink-0">
@@ -172,7 +172,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-4" style={{ touchAction: 'pan-y' }}>
         {/* 1. Unit Selector */}
         <div>
           <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-200">

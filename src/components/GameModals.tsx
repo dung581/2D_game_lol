@@ -405,8 +405,11 @@ interface ModalShellProps {
 }
 
 const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, children }) => (
-  <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
-    <div className="w-full max-w-lg border border-slate-700 bg-[#0b1220] p-6 shadow-2xl">
+  <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-3 sm:p-4">
+    <div
+      className="w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain border border-slate-700 bg-[#0b1220] p-4 sm:p-6 shadow-2xl"
+      style={{ touchAction: 'pan-y' }}
+    >
       <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
         <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">{title}</h2>
         {onClose && (
