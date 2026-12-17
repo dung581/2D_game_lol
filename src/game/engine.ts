@@ -1397,7 +1397,7 @@ export class YasuoGameEngine {
     const pullStart = YONE_MOVES.r.strike.at;
     const progress = Math.max(0, Math.min(1, (action.elapsed - pullStart) / YONE_R_PULL_DURATION));
     const eased = progress * progress * (3 - 2 * progress);
-    const groupCenterX = action.endX + p.w / 2 + action.facing * 44;
+    const groupCenterX = action.endX + p.w / 2 - action.facing * 44;
     const groupCenterY = action.y + p.h * 0.48;
     const holdTime = Math.max(0, action.duration - action.elapsed) + 0.04;
 

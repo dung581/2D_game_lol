@@ -7,7 +7,7 @@
 
 ### Yone
 
-- R giờ gom các mục tiêu trúng chiêu: địch bị hất tung sẽ được kéo nhanh trong 0,34 giây về cụm ngay tại điểm kết thúc đường R cùng Yone, giữ ở đó đến hết pha R rồi tiếp tục rơi theo thời gian hất tung còn lại.
+- R giờ gom các mục tiêu trúng chiêu: địch bị hất tung sẽ được kéo nhanh trong 0,34 giây về cụm phía sau Yone tại điểm kết thúc đường R, giữ ở đó đến hết pha R rồi tiếp tục rơi theo thời gian hất tung còn lại.
 - Khi Yone dùng E thu hồn hoặc R, toàn bộ pha kỹ năng có trạng thái **Không thể ngăn cản**: vẫn nhận sát thương nhưng không bị hất tung/choáng. Text trạng thái hiện nổi ngay tại vị trí Yone lúc cast, không thêm chip vào HUD.
 - E thu hồn theo đường thẳng trong 0,28–0,90 giây tùy khoảng cách tới bóng. Thời gian tính cả 0,18 giây chuẩn bị. Luật kết liễu ở ngưỡng 8% HP vẫn áp dụng cho mục tiêu đã nhận sát thương trong lúc xuất hồn.
 - Q3 có hai sprite sheet trong suốt, mỗi sheet sáu frame. Luồng chính là mũi lao gió trắng xanh với vệt thẳng mảnh, bám ngay trước hai mũi kiếm. Lớp phụ gồm hai đến ba vệt thấp, mờ và lệch nhịp ở sát chân. Hai lớp cùng đổi hướng với Yone và tắt khi hết lướt. Hiệu ứng được tạo bằng ImageGen theo ba giai đoạn tụ, lao và tan.
