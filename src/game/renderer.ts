@@ -285,23 +285,25 @@ export function renderGameWorld(
   for (const ft of world.floatingTexts) {
     const progress = 1 - ft.life / ft.maxLife;
     const alpha = progress < 0.7 ? 1 : 1 - (progress - 0.7) / 0.3;
+    const category = ft.category ?? 'info';
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
-    const fontSize = Math.round(15 * ft.scale);
+    const fontSize = Math.round(13 * ft.scale);
     ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = category === 'status' ? 2.5 : 3;
     ctx.strokeStyle = 'rgba(7, 11, 20, 0.92)';
     const icon = ft.critical ? critIcon : null;
     const iconSize = Math.round(fontSize * 0.88);
+    const textY = ft.y + (category === 'status' ? -2 : 0);
     const textX = icon ? ft.x + (iconSize + 3) / 2 : ft.x;
     if (icon) {
       const iconX = textX - ctx.measureText(ft.text).width / 2 - iconSize - 3;
-      ctx.drawImage(icon, iconX, ft.y - fontSize * 0.80, iconSize, iconSize);
+      ctx.drawImage(icon, iconX, textY - fontSize * 0.80, iconSize, iconSize);
     }
-    ctx.strokeText(ft.text, textX, ft.y);
+    ctx.strokeText(ft.text, textX, textY);
     ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, textX, ft.y);
+    ctx.fillText(ft.text, textX, textY);
     ctx.restore();
   }
 
@@ -1558,10 +1560,10 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
   // Crowd-control status stays visible independently of R readiness.
   if ((e.airborneTimer > 0 || e.stunnedUntilLanding) && !e.isDummy) {
     ctx.save();
-    ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#5eead4';
-    ctx.fillText(e.onGround || e.stunnedUntilLanding ? 'CHOÁNG' : 'HẤT TUNG', cx, e.y + bob - 26);
+    ctx.fillText(e.onGround || e.stunnedUntilLanding ? 'CHOÁNG' : 'HẤT TUNG', cx, e.y + bob - 43);
     ctx.restore();
   } else if (e.aiState === 'windup') {
     ctx.save();
@@ -1576,7 +1578,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
     ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fbbf24';
-    ctx.fillText('BOT', cx, e.y - (e.airborneTimer > 0 || e.stunnedUntilLanding ? 40 : 23));
+    ctx.fillText('BOT', cx, e.y - (e.airborneTimer > 0 || e.stunnedUntilLanding ? 58 : 23));
     ctx.restore();
   }
 }

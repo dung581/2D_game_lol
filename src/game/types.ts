@@ -235,6 +235,7 @@ export interface FloatingText {
   color: string;
   scale: number;
   critical: boolean;
+  category?: 'damage' | 'status' | 'info';
   life: number;
   maxLife: number;
 }

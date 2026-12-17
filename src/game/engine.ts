@@ -1956,7 +1956,7 @@ export class YasuoGameEngine {
 
     if (e.isDummy) {
       e.hitFlashTimer = 0.16;
-      this.spawnFloatingText(e.x + e.w / 2, e.y - 12, 'HẤT TUNG!', '#5eead4', 1.0);
+      this.spawnFloatingText(e.x + e.w / 2, e.y - 44, 'HẤT TUNG!', '#5eead4', 0.92, false, 'status');
     }
   }
 
@@ -2503,7 +2503,7 @@ export class YasuoGameEngine {
     p.vx = 0;
     p.vy = -Q3_KNOCKUP_SPEED;
     this.duelKnockup = Math.max(this.duelKnockup, Q3_STUN_DURATION);
-    this.spawnFloatingText(p.x + p.w / 2, p.y - 17, 'HẤT TUNG!', '#a5f3fc', 0.95);
+    this.spawnFloatingText(p.x + p.w / 2, p.y - 44, 'HẤT TUNG!', '#a5f3fc', 0.92, false, 'status');
   }
 
   private executeEnemyAttack(e: EnemyEntity): void {
@@ -2910,11 +2910,19 @@ export class YasuoGameEngine {
   }
 
   private spawnDamageText(x: number, y: number, amount: number, kind: DamageKind, taken = false): void {
-    const scale = Math.min(2.2, 0.82 + Math.sqrt(amount) * 0.075);
-    this.spawnFloatingText(x, y, `${taken ? '-' : ''}${amount}`, DAMAGE_COLORS[kind], scale, kind === 'crit');
+    const scale = Math.min(1.95, 0.78 + Math.sqrt(amount) * 0.065);
+    this.spawnFloatingText(x, y, `${taken ? '-' : ''}${amount}`, DAMAGE_COLORS[kind], scale, kind === 'crit', 'damage');
   }
 
-  private spawnFloatingText(x: number, y: number, text: string, color: string, scale = 1, critical = false): void {
+  private spawnFloatingText(
+    x: number,
+    y: number,
+    text: string,
+    color: string,
+    scale = 1,
+    critical = false,
+    category: 'damage' | 'status' | 'info' = 'info'
+  ): void {
     this.floatingTexts.push({
       x,
       y,
@@ -2923,6 +2931,7 @@ export class YasuoGameEngine {
       color,
       scale,
       critical,
+      category,
       life: 0.85,
       maxLife: 0.85,
     });

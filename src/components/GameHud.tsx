@@ -353,8 +353,13 @@ function HealthBar({ hp, maxHp, shield, executeReady = false }: {
   shield: number;
   executeReady?: boolean;
 }) {
-  const width = (amount: number) => `${Math.max(0, Math.min(100, (amount / Math.max(1, maxHp)) * 100))}%`;
-  const tween = 'transition-[width] duration-200 ease-out motion-reduce:transition-none';
+  // Keep the shield as a segment to the right of HP. If HP + shield exceeds
+  // max HP, scale both segments together so the bar remains inside its frame.
+  const visualMax = Math.max(1, maxHp, hp + shield);
+  const width = (amount: number) => `${Math.max(0, Math.min(100, (amount / visualMax) * 100))}%`;
+  const hpWidth = width(hp);
+  const shieldWidth = width(shield);
+  const tween = 'transition-[width,left,opacity] duration-200 ease-out motion-reduce:transition-none';
   return (
     <div
       role="meter"
@@ -366,12 +371,12 @@ function HealthBar({ hp, maxHp, shield, executeReady = false }: {
         executeReady ? 'border-rose-300 motion-safe:animate-pulse' : 'border-slate-700/80'
       }`}
     >
-      <div aria-hidden="true" className={`absolute inset-y-0 left-0 bg-slate-100 ${tween} ${
-        shield > 0 ? '' : 'transition-[width,opacity] opacity-0'
-      }`} style={{ width: width(hp + shield) }} />
       <div aria-hidden="true" className={`absolute left-0 top-0 bottom-px ${executeReady ? 'bg-rose-300' : 'bg-red-500'} ${tween}`}
-        style={{ width: width(hp) }} />
-      <div aria-hidden="true" className={`absolute bottom-0 left-0 h-px bg-white ${tween}`} style={{ width: width(shield) }} />
+        style={{ width: hpWidth }} />
+      {shield > 0 && (
+        <div aria-hidden="true" className={`absolute top-0 bottom-px bg-slate-100 ${tween}`}
+          style={{ left: hpWidth, width: shieldWidth }} />
+      )}
     </div>
   );
 }

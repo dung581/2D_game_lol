@@ -22,7 +22,9 @@
 
 - HUD gọn hơn, bỏ thanh nội lực và đặt icon nội tại dưới HP. Kỹ năng và nội tại có hồi chiêu dùng mặt đồng hồ quay theo chiều kim đồng hồ. Nội lực của Yasuo vẫn xem được qua chú thích bình nội lực và kỹ năng tiêu hao.
 - Số sát thương vật lý màu trắng, sát thương phép màu xanh dương và sát thương chí mạng màu đỏ cam. Cỡ số tăng theo sát thương, kèm [icon chí mạng của LMHT](https://raw.communitydragon.org/15.15/game/assets/ux/floatingtext/criticon.png).
-- HP thật và số HP cập nhật ngay. Thanh đỏ và lớp giáp ảo trắng phía sau chuyển độ rộng trong khoảng 200 ms. Nếu nhận thêm hit trong lúc thanh đang chạy, thanh tiếp tục từ độ rộng đang thấy. Hit được giáp hấp thụ hoàn toàn chỉ tác động lên lớp giáp.
+- HP thật và số HP cập nhật ngay. Thanh đỏ và đoạn giáp ảo trắng bên phải chuyển độ rộng trong khoảng 200 ms. Nếu nhận thêm hit trong lúc thanh đang chạy, thanh tiếp tục từ độ rộng đang thấy. Hit được giáp hấp thụ hoàn toàn chỉ tác động lên lớp giáp.
+- Sát thương và nhãn khống chế tách thành hai lane hiển thị, nhãn khống chế lùi lên trên và cỡ chữ combat giảm nhẹ để tránh chồng lên nhau.
+- Giáp ảo trên HUD nay nối liền bên phải phần HP đỏ trong cùng một thanh; khi tổng HP + giáp vượt sức chứa, hai đoạn được co tỷ lệ để luôn vừa khít thanh hiện tại.
 - Chọn Yasuo hoặc Yone trong Dev sẽ đưa tướng về cấp 30. Chỉ số tăng nhẹ so với mức Dev cũ, tăng HP để đánh thử lâu hơn. Có thể chọn Bot Yasuo hoặc Bot Yone độc lập với tướng đang điều khiển, xem log sát thương và đấu lại ngay.
 - Bot dùng bộ kỹ năng của tướng, tích Q3 và tìm cơ hội dùng R. Bot Yasuo có thể dùng W chặn lốc và E lướt theo giới hạn từng mục tiêu. Bot Yone dùng W tạo khiên, E xuất hồn và thu hồn để kết liễu mục tiêu đủ điều kiện.
 - Phím A đánh thường. Chuột tương tác với HUD, gồm bấm icon Q, W, E và R để thi triển.
