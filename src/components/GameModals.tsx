@@ -8,6 +8,7 @@ import {
   REGIONS,
   WEAPON_TIERS,
 } from '../game/worldData';
+import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
 
 export type ActiveModalType =
   | null
@@ -86,9 +87,9 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   if (gameState === 'GAME_OVER') {
     return (
-      <ModalShell title="Yasuo Đã Gục Ngã">
+      <ModalShell title={hud.champion === 'yone' ? 'Yone Đã Gục Ngã' : 'Yasuo Đã Gục Ngã'}>
         <p className="mb-4 text-sm text-slate-300">
-          Cái chết như cơn gió, luôn bên cạnh ta. Hồi sinh tại Làng Cổ Ionia với đầy đủ trang bị và cấp độ hiện tại.
+          {hud.devDuel ? 'Bắt đầu lại kèo đấu với bot hiện tại.' : 'Hồi sinh tại Làng Cổ Ionia với đầy đủ trang bị và cấp độ hiện tại.'}
         </p>
         <div className="mb-6 flex items-center gap-4 text-xs text-slate-400 font-mono-num">
           <span>Cấp {hud.level}</span>
@@ -103,7 +104,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             onClick={onRespawn}
             className="h-11 flex-1 bg-teal-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-teal-400 whitespace-nowrap cursor-pointer"
           >
-            Hồi Sinh Tại Làng
+            {hud.devDuel ? 'Đấu lại' : 'Hồi Sinh Tại Làng'}
           </button>
           <button
             type="button"
@@ -334,10 +335,11 @@ export const GameModals: React.FC<GameModalsProps> = ({
   }
 
   if (activeModal === 'WORLD_MAP') {
+    const travelBlocked = hud.yoneSpiritTimer !== null;
     return (
       <ModalShell title="Bản Đồ Runeterra · Dịch Chuyển Nhanh" onClose={onCloseModal}>
-        <p className="mb-4 text-xs text-slate-400">
-          Chọn vùng đất đã mở khóa để dịch chuyển tức thời như Cổng Làng Ninja School.
+        <p className={`mb-4 text-xs ${travelBlocked ? 'text-rose-300' : 'text-slate-400'}`}>
+          {travelBlocked ? YONE_SPIRIT_TRAVEL_HINT : 'Chọn vùng đất đã mở khóa để dịch chuyển tức thời như Cổng Làng Ninja School.'}
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -350,7 +352,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
               <button
                 key={id}
                 type="button"
-                disabled={!unlocked || current}
+                disabled={!unlocked || current || travelBlocked}
                 onClick={() => {
                   if (onTravelRegion(id)) {
                     onCloseModal();
@@ -359,7 +361,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 className={`group relative overflow-hidden border text-left transition-colors cursor-pointer ${
                   current
                     ? 'border-teal-400 bg-teal-950/40'
-                    : unlocked
+                    : unlocked && !travelBlocked
                     ? 'border-slate-700 bg-slate-900/80 hover:border-teal-400/70'
                     : 'border-slate-800 bg-slate-950/70 opacity-60 cursor-not-allowed'
                 }`}
@@ -381,7 +383,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   </div>
                   {current ? (
                     <Check className="h-4 w-4 text-teal-400 shrink-0" />
-                  ) : !unlocked ? (
+                  ) : !unlocked || travelBlocked ? (
                     <Lock className="h-4 w-4 text-slate-500 shrink-0" />
                   ) : null}
                 </div>

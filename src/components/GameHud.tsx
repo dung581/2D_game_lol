@@ -1,7 +1,11 @@
 import { Backpack, Map as MapIcon, Pause, Volume2, VolumeX } from 'lucide-react';
 import React from 'react';
 import { HudSnapshot } from '../game/types';
-import { LAST_BREATH_ICON_SRC, QUESTS } from '../game/worldData';
+import {
+  CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, QUESTS,
+  YASUO_PASSIVE_COOLDOWN, YASUO_R_MANA_COST, YASUO_W_MANA_COST,
+} from '../game/worldData';
+import { YONE_ASSETS } from '../game/yone';
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -24,29 +28,29 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTriggerSkill,
   onTouchKey,
 }) => {
-  const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
-  const mpPct = Math.max(0, Math.min(100, (hud.mp / Math.max(1, hud.maxMp)) * 100));
+  const isYone = hud.champion === 'yone';
+  const spiritActive = hud.yoneSpiritTimer !== null;
+  const recallActive = hud.yoneRecallTimer !== null;
   const expPct = Math.max(0, Math.min(100, (hud.exp / Math.max(1, hud.expToNext)) * 100));
-  const passiveReady = hud.passiveCd <= 0;
-  const passivePct = passiveReady
-    ? 100
-    : Math.max(0, Math.min(100, ((hud.passiveMaxCd - hud.passiveCd) / Math.max(1, hud.passiveMaxCd)) * 100));
+  const showManaCost = !isYone && !hud.devNoCooldown;
+  const statusTimer = hud.yoneRecallTimer ?? hud.yoneSpiritTimer;
+  const activeBoss = hud.activeBoss;
 
   const currentQuest = QUESTS[hud.questIndex];
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 md:p-5">
+    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 md:p-5">
       {/* Top Row: Player Stats | Region & Quest / Boss | Action Icons */}
-      <div className="flex items-start justify-between gap-4">
-        {/* Top-Left: Yasuo Portrait & Meters */}
-        <div className="flex items-center gap-3 bg-[#090f1c]/88 border border-slate-700/80 p-2.5 pr-4">
-          <div className="relative h-14 w-14 shrink-0">
-            <div className="h-full w-full rounded-full border-2 border-teal-400/70 bg-slate-950 overflow-hidden">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        {/* Top-Left: Champion Portrait & Meters */}
+        <div className="flex shrink-0 items-center gap-2 bg-[#090f1c]/88 border border-slate-700/80 p-2">
+          <div className="relative h-10 w-10 sm:h-12 sm:w-12 shrink-0">
+            <div className={`h-full w-full rounded-full border-2 bg-slate-950 overflow-hidden ${isYone ? 'border-rose-400/80' : 'border-teal-400/70'}`}>
               <img
-                src="/assets/aistudio/image_d8366e98.png"
-                alt="Yasuo"
+                src={CHAMPION_PORTRAITS[hud.champion]}
+                alt={isYone ? 'Yone' : 'Yasuo'}
                 referrerPolicy="no-referrer"
-                className="h-full w-full object-cover scale-105"
+                className="h-full w-full object-cover"
               />
             </div>
             <span className="absolute -bottom-0.5 -right-1 border border-amber-400/50 bg-[#070b14]/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-300 font-mono-num">
@@ -54,51 +58,23 @@ export const GameHud: React.FC<GameHudProps> = ({
             </span>
           </div>
 
-          <div className="w-44 md:w-52 space-y-1.5">
-            {/* HP Bar */}
-            <div>
-              <div className="mb-0.5 flex items-center justify-between text-[11px] font-medium text-slate-200 font-mono-num">
-                <span>HP</span>
-                <span>{hud.hp}/{hud.maxHp}</span>
-              </div>
-              <div className="h-2.5 w-full bg-slate-900 border border-slate-700/70 overflow-hidden">
-                <div
-                  className="h-full bg-emerald-500 transition-[width] duration-100"
-                  style={{ width: `${hpPct}%` }}
-                />
-              </div>
+          <div className="w-28 sm:w-36 md:w-40 space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-slate-200 font-mono-num">
+              <span>HP{hud.yoneShield > 0 && <span className="ml-1 text-white">+{hud.yoneShield}</span>}</span>
+              <span>{hud.hp}/{hud.maxHp}</span>
             </div>
-
-            {/* MP & Passive Cooldown */}
-            <div>
-              <div className="mb-0.5 flex items-center justify-between text-[11px] font-medium text-sky-200 font-mono-num">
-                <span>Nội Lực</span>
-                <span>{hud.mp}/{hud.maxMp}</span>
-              </div>
-              <div className="h-2 w-full bg-slate-900 border border-slate-700/70 overflow-hidden flex">
-                <div
-                  className="h-full bg-sky-500 transition-[width] duration-100"
-                  style={{ width: `${mpPct}%` }}
-                />
-              </div>
-              <div className="mt-1 flex items-center justify-between text-[10px] font-medium font-mono-num">
-                <span className="text-slate-300">Nội Tại (Chặn 1 đòn)</span>
-                <span className={passiveReady ? 'text-cyan-300 font-bold' : 'text-slate-400'}>
-                  {passiveReady ? 'Sẵn sàng' : `${Math.ceil(hud.passiveCd)}s`}
+            <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
+            <div className="flex min-h-6 items-center gap-1.5" aria-label="Trạng thái">
+              <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} />
+              {statusTimer !== null && (
+                <span className="pointer-events-auto relative flex h-6 items-center gap-1 overflow-hidden border border-rose-800 bg-rose-950/70 pr-1 text-[10px] text-rose-100 font-mono-num"
+                  title={recallActive ? 'Đang nhập xác' : 'Xuất hồn'}>
+                  <img src={`${YONE_ASSETS}/${recallActive ? 'e-back' : 'e-start'}.png`} alt="" className="h-full w-5 object-cover" />
+                  {statusTimer.toFixed(1)}s
                 </span>
-              </div>
-              <div className="mt-0.5 h-1 w-full bg-slate-900 overflow-hidden">
-                <div
-                  className={`h-full transition-[width] duration-100 ${
-                    passiveReady ? 'bg-cyan-300' : 'bg-cyan-700/80'
-                  }`}
-                  style={{ width: `${passivePct}%` }}
-                />
-              </div>
+              )}
             </div>
-
-            {/* EXP & Gold */}
-            <div className="flex items-center justify-between text-[11px] text-slate-300 font-mono-num pt-0.5">
+            <div className="flex items-center justify-between gap-1 text-[10px] text-slate-300 font-mono-num whitespace-nowrap">
               <span>EXP {Math.floor(expPct)}%</span>
               <span className="text-amber-300 font-semibold">{hud.gold} Vàng</span>
             </div>
@@ -135,6 +111,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               <span className={hud.tutorialFlags.moved ? 'text-teal-300' : 'text-slate-300'}>
                 {hud.tutorialFlags.moved ? '✓' : '·'} Mũi tên/Space: Chạy & Nhảy
               </span>
+              <span>· A: Đánh thường</span>
               <span className={hud.tutorialFlags.qTornado ? 'text-teal-300' : 'text-slate-300'}>
                 {hud.tutorialFlags.qTornado ? '✓' : '·'} Q x3: Lốc Xoáy
               </span>
@@ -150,18 +127,20 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           )}
 
-          {hud.activeBoss && (
-            <div className="w-72 md:w-88 bg-[#090f1c]/92 border border-rose-500/60 px-3 py-2">
-              <div className="mb-1 flex items-center justify-between text-xs font-semibold text-rose-200 font-mono-num">
-                <span>{hud.activeBoss.name}</span>
-                <span>{hud.activeBoss.hp}/{hud.activeBoss.maxHp}</span>
+          {activeBoss && (
+            <div key={activeBoss.uid} className="w-48 lg:w-64 bg-[#090f1c]/92 border border-rose-500/60 px-2.5 py-1.5">
+              <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-rose-200 font-mono-num">
+                <span>{activeBoss.name}{activeBoss.level !== undefined && <span className="ml-1 text-amber-300">Lv.{activeBoss.level}</span>}</span>
+                <span className="whitespace-nowrap">
+                  {activeBoss.hp}/{activeBoss.maxHp}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{activeBoss.shield}</span>}
+                </span>
               </div>
-              <div className="h-2.5 w-full bg-slate-950 border border-rose-900/70 overflow-hidden">
-                <div
-                  className="h-full bg-rose-500 transition-[width] duration-100"
-                  style={{ width: `${(hud.activeBoss.hp / Math.max(1, hud.activeBoss.maxHp)) * 100}%` }}
-                />
-              </div>
+              <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} />
+              {activeBoss.champion && (
+                <div className="mt-1">
+                  <PassiveStatus champion={activeBoss.champion} cd={activeBoss.passiveCd} maxCd={YASUO_PASSIVE_COOLDOWN} />
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -224,7 +203,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           </button>
         )}
 
-        <div className="flex w-full items-end justify-between md:justify-center">
+        <div className="flex w-full flex-col-reverse items-center gap-1 sm:flex-row sm:items-end sm:justify-between md:justify-center">
           {/* Mobile / Tablet Movement Pad (hidden on md+) */}
           <div className="pointer-events-auto flex items-center gap-2 md:hidden">
             <button
@@ -257,18 +236,20 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
 
           {/* Skill Hotbar */}
-          <div className="pointer-events-auto flex items-center gap-2 bg-[#090f1c]/90 border border-slate-700/85 p-2">
+          <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 bg-[#090f1c]/90 border border-slate-700/85 p-1.5">
             {/* Q: Steel Tempest (Q1 -> Q2 -> Q3) */}
             <SkillSlot
               hotkey="Q"
-              label={hud.qStacks >= 2 ? 'Lốc Xoáy' : 'Bão Kiếm'}
+              label={isYone ? (hud.qStacks >= 2 ? 'Tử Kiếm Q3' : 'Tử Kiếm') : (hud.qStacks >= 2 ? 'Lốc Xoáy' : 'Bão Kiếm')}
               cd={hud.cdQ}
               maxCd={hud.maxCdQ}
               highlight={hud.qStacks >= 2}
               stacks={hud.qStacks}
               onClick={() => onTriggerSkill('Q')}
               iconSrc={
-                hud.qStacks >= 2
+                isYone
+                  ? `${YONE_ASSETS}/${hud.qStacks >= 2 ? 'q3' : 'q'}.png`
+                  : hud.qStacks >= 2
                   ? '/assets/aistudio/image_748dc827.png'
                   : hud.qStacks === 1
                   ? '/assets/aistudio/image_a8f04bfd.png'
@@ -279,66 +260,75 @@ export const GameHud: React.FC<GameHudProps> = ({
             {/* W: Wind Wall */}
             <SkillSlot
               hotkey="W"
-              label="Tường Gió"
+              label={isYone ? 'Trảm Hồn' : 'Tường Gió'}
               cd={hud.cdW}
               maxCd={hud.maxCdW}
+              manaCost={showManaCost ? YASUO_W_MANA_COST : undefined}
+              mana={hud.mp}
               onClick={() => onTriggerSkill('W')}
-              iconSrc="/assets/aistudio/image_f4f11d62.png"
+              iconSrc={isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png'}
             />
 
             {/* E: Sweeping Blade */}
             <SkillSlot
               hotkey="E"
-              label="Quét Kiếm"
+              label={isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm'}
               cd={hud.cdE}
               maxCd={hud.maxCdE}
+              highlight={isYone && spiritActive}
+              disabled={isYone && recallActive}
               onClick={() => onTriggerSkill('E')}
-              iconSrc="/assets/aistudio/image_a2c359c0.png"
+              iconSrc={isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png'}
             />
 
             {/* R: Last Breath */}
             <SkillSlot
               hotkey="R"
-              label="Trăn Trối"
+              label={isYone ? 'Đoạt Mệnh' : 'Trăn Trối'}
               cd={hud.cdR}
               maxCd={hud.maxCdR}
+              manaCost={showManaCost ? YASUO_R_MANA_COST : undefined}
+              mana={hud.mp}
               highlight={hud.rReadyAirborne}
               onClick={() => onTriggerSkill('R')}
-              iconSrc={LAST_BREATH_ICON_SRC}
+              iconSrc={isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC}
             />
 
-            <div className="mx-1 h-10 w-px bg-slate-700" />
+            <div className="h-8 w-px bg-slate-700 sm:mx-1 sm:h-10" />
 
             {/* Item 1: HP */}
             <button
               type="button"
               onClick={() => onTriggerSkill('HP')}
               title="Bình Máu (Phím 1)"
-              className="relative flex h-13 w-12 flex-col items-center justify-center border border-slate-700 bg-slate-900/90 text-rose-400 transition-colors hover:border-rose-400/70 cursor-pointer"
+              className="relative flex h-10 w-8 shrink-0 flex-col items-center justify-center border border-slate-700 bg-slate-900/90 text-rose-400 sm:h-12 sm:w-11 transition-colors hover:border-rose-400/70 cursor-pointer"
             >
               <span className="absolute top-0.5 left-1 text-[10px] text-slate-400 font-mono-num">1</span>
               <span className="text-xs font-bold">+HP</span>
               <span className="text-[11px] text-slate-200 font-mono-num">x{hud.hpPotions}</span>
             </button>
 
-            {/* Item 2: MP */}
-            <button
-              type="button"
-              onClick={() => onTriggerSkill('MP')}
-              title="Bình Nội Lực (Phím 2)"
-              className="relative flex h-13 w-12 flex-col items-center justify-center border border-slate-700 bg-slate-900/90 text-sky-400 transition-colors hover:border-sky-400/70 cursor-pointer"
-            >
-              <span className="absolute top-0.5 left-1 text-[10px] text-slate-400 font-mono-num">2</span>
-              <span className="text-xs font-bold">+MP</span>
-              <span className="text-[11px] text-slate-200 font-mono-num">x{hud.mpPotions}</span>
-            </button>
+            {!isYone && (
+              <button
+                type="button"
+                onClick={() => onTriggerSkill('MP')}
+                title={`Bình Nội Lực (Phím 2) · ${hud.mp}/${hud.maxMp} nội lực`}
+                className="relative flex h-10 w-8 shrink-0 flex-col items-center justify-center border border-slate-700 bg-slate-900/90 text-sky-400 sm:h-12 sm:w-11 transition-colors hover:border-sky-400/70 cursor-pointer"
+              >
+                <span className="absolute top-0.5 left-1 text-[10px] text-slate-400 font-mono-num">2</span>
+                <span className="text-xs font-bold">+MP</span>
+                <span className="text-[11px] text-slate-200 font-mono-num">x{hud.mpPotions}</span>
+              </button>
+            )}
 
             {/* Item 3: Wind Elixir */}
             <button
               type="button"
               onClick={() => onTriggerSkill('WIND')}
-              title="Cuồng Phong Đan (Phím 3): Sẵn sàng Nội Tại, hồi Q/E, +25% Công & +35% Tốc 8s"
-              className={`relative flex h-13 w-12 flex-col items-center justify-center border transition-colors cursor-pointer ${
+              title={isYone
+                ? 'Cuồng Phong Đan (Phím 3): Hồi Q/E, +25% Công & +35% Tốc 8s'
+                : 'Cuồng Phong Đan (Phím 3): Sẵn sàng Nội Tại, hồi Q/E, +25% Công & +35% Tốc 8s'}
+              className={`relative flex h-10 w-8 shrink-0 flex-col items-center justify-center border transition-colors cursor-pointer sm:h-12 sm:w-11 ${
                 hud.windBuffTimer > 0
                   ? 'border-teal-300 bg-teal-950/90 text-teal-200'
                   : 'border-slate-700 bg-slate-900/90 text-teal-300 hover:border-teal-400/70'
@@ -357,12 +347,72 @@ export const GameHud: React.FC<GameHudProps> = ({
   );
 };
 
+function HealthBar({ hp, maxHp, shield, executeReady = false }: {
+  hp: number;
+  maxHp: number;
+  shield: number;
+  executeReady?: boolean;
+}) {
+  const width = (amount: number) => `${Math.max(0, Math.min(100, (amount / Math.max(1, maxHp)) * 100))}%`;
+  const tween = 'transition-[width] duration-200 ease-out motion-reduce:transition-none';
+  return (
+    <div
+      role="meter"
+      aria-label="Máu"
+      aria-valuenow={Math.max(0, hp)}
+      aria-valuemax={maxHp}
+      aria-valuetext={`${Math.max(0, hp)}/${maxHp} HP${shield > 0 ? `, ${shield} giáp ảo` : ''}`}
+      className={`relative h-2.5 w-full overflow-hidden border bg-slate-950 ${
+        executeReady ? 'border-rose-300 motion-safe:animate-pulse' : 'border-slate-700/80'
+      }`}
+    >
+      <div aria-hidden="true" className={`absolute inset-y-0 left-0 bg-slate-100 ${tween} ${
+        shield > 0 ? '' : 'transition-[width,opacity] opacity-0'
+      }`} style={{ width: width(hp + shield) }} />
+      <div aria-hidden="true" className={`absolute left-0 top-0 bottom-px ${executeReady ? 'bg-rose-300' : 'bg-red-500'} ${tween}`}
+        style={{ width: width(hp) }} />
+      <div aria-hidden="true" className={`absolute bottom-0 left-0 h-px bg-white ${tween}`} style={{ width: width(shield) }} />
+    </div>
+  );
+}
+
+function CooldownClock({ cd, maxCd }: { cd: number; maxCd: number }) {
+  if (cd <= 0 || maxCd <= 0) return null;
+  const angle = Math.min(1, cd / maxCd) * 360;
+  return <span aria-hidden="true" className="absolute inset-0"
+    style={{ background: `conic-gradient(from 0deg, transparent 0deg ${360 - angle}deg, rgba(2,6,23,0.86) ${360 - angle}deg 360deg)` }} />;
+}
+
+function PassiveStatus({ champion, cd, maxCd }: { champion: HudSnapshot['champion']; cd: number; maxCd: number }) {
+  const passive = CHAMPION_PASSIVES[champion];
+  const remaining = champion === 'yasuo' ? cd : 0;
+  const detail = champion === 'yasuo'
+    ? (remaining > 0 ? ` • hồi sau ${Math.ceil(remaining)} giây` : ' • chặn hoặc giảm sát thương đòn kế tiếp')
+    : ' • chí mạng';
+  const title = passive.label + detail;
+  return (
+    <span className="pointer-events-auto relative block h-6 w-6 shrink-0 overflow-hidden border border-slate-600"
+      tabIndex={0} role="img" aria-label={title} title={title}>
+      <img src={passive.icon} alt="" className="h-full w-full object-cover" />
+      <CooldownClock cd={remaining} maxCd={maxCd} />
+      {remaining > 0 && (
+        <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
+          {Math.ceil(remaining)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 interface SkillSlotProps {
   hotkey: string;
   label: string;
   cd: number;
   maxCd: number;
   highlight?: boolean;
+  manaCost?: number;
+  mana?: number;
+  disabled?: boolean;
   stacks?: number;
   onClick: () => void;
   iconSrc: string;
@@ -374,18 +424,23 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   cd,
   maxCd,
   highlight,
+  manaCost,
+  mana = 0,
+  disabled,
   stacks,
   onClick,
   iconSrc,
 }) => {
-  const onCd = cd > 0.05;
-  const cdPct = onCd ? Math.min(100, (cd / Math.max(0.1, maxCd)) * 100) : 0;
+  const onCd = cd > 0;
+  const lowMana = manaCost !== undefined && mana < manaCost;
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`relative flex h-14 w-14 flex-col items-center justify-end overflow-hidden border transition-colors cursor-pointer ${
+      disabled={disabled}
+      title={manaCost === undefined ? label : `${label} · ${manaCost} nội lực (${mana} hiện có)`}
+      className={`relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 flex-col items-center justify-end overflow-hidden border transition-colors cursor-pointer disabled:cursor-default ${
         highlight
           ? 'border-teal-300 shadow-[0_0_12px_rgba(94,234,212,0.45)]'
           : 'border-slate-700 hover:border-teal-500/70'
@@ -396,7 +451,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
         alt={label}
         referrerPolicy="no-referrer"
         className={`absolute inset-0 h-full w-full object-cover transition-transform duration-150 ${
-          onCd ? 'brightness-50 saturate-50' : 'brightness-95'
+          lowMana ? 'brightness-50 saturate-50' : 'brightness-95'
         }`}
       />
       <span className="absolute top-0 left-0 z-10 bg-[#070b14]/88 px-1 py-0.5 text-[10px] font-bold leading-none text-slate-100 font-mono-num">
@@ -407,17 +462,15 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
           {stacks}/2
         </span>
       )}
-      <span className="relative z-10 w-full bg-[#070b14]/82 py-0.5 text-center text-[10px] font-medium leading-none text-slate-100 whitespace-nowrap">
+      <span className="relative z-10 w-full truncate bg-[#070b14]/82 py-0.5 text-center text-[9px] font-medium leading-none text-slate-100 sm:text-[10px]">
         {label}
       </span>
 
+      <CooldownClock cd={cd} maxCd={maxCd} />
       {onCd && (
-        <div
-          className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/75 text-xs font-bold text-slate-100 font-mono-num"
-          style={{ clipPath: `inset(${100 - cdPct}% 0 0 0)` }}
-        >
-          {cd.toFixed(1)}
-        </div>
+        <span className="absolute inset-0 z-20 grid place-items-center pb-0.5 text-xs font-bold text-white drop-shadow font-mono-num">
+          {cd >= 10 ? Math.ceil(cd) : Math.max(0.1, cd).toFixed(1)}
+        </span>
       )}
     </button>
   );

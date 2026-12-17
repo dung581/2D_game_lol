@@ -1,6 +1,23 @@
-import { EnemyKind, QuestDef, RegionDef, RegionId } from './types';
+import { ChampionKind, EnemyKind, QuestDef, RegionDef, RegionId } from './types';
+
+export const CRITICAL_HIT_ICON_SRC = '/assets/aistudio/criticon.png';
+export const CHAMPION_PASSIVES = {
+  yasuo: { icon: '/assets/aistudio/yasuo-passive.png', label: 'Đạo Của Lãng Khách' },
+  yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },
+};
+export const YASUO_PASSIVE_COOLDOWN = 18;
+export const YASUO_W_MANA_COST = 22;
+export const YASUO_R_MANA_COST = 35;
 
 export const LAST_BREATH_ICON_SRC = '/assets/aistudio/image_0fc5ddfc.png';
+export const CHAMPION_PORTRAITS = {
+  yasuo: '/assets/aistudio/yasuo-hud-portrait.png',
+  yone: '/assets/yone/portrait.png',
+};
+export const DEV_CHAMPION_LEVEL = 30;
+export const YASUO_TORNADO = { speed: 640, life: 0.65 };
+export const LAST_BREATH = { range: 285, groupRadius: 115, duration: 0.96 };
+
 export const SWEEPING_BLADE = {
   hitCooldown: 0.75,
   missCooldown: 3,
@@ -91,6 +108,7 @@ export interface EnemyTemplate {
   name: string;
   isBoss: boolean;
   isDummy?: boolean;
+  botChampion?: ChampionKind;
   hovers?: boolean;
   w: number;
   h: number;
@@ -106,7 +124,14 @@ export interface EnemyTemplate {
   accentColor: string;
 }
 
+const DUEL_BOT = {
+  isBoss: false, w: 38, h: 68, hp: 438, atk: 58, expReward: 0, goldReward: 0,
+  speed: 232, attackRange: 172, attackType: 'melee', telegraphDuration: 0.24, primaryColor: '#111827',
+} as const;
+
 export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
+  yasuo_bot: { ...DUEL_BOT, name: 'Bot Yasuo', botChampion: 'yasuo', accentColor: '#67e8f9' },
+  yone_bot: { ...DUEL_BOT, name: 'Bot Yone', botChampion: 'yone', accentColor: '#fb7185' },
   wasteland_stalker: {
     name: 'Kẻ Truy Sát Hoang Mạc',
     isBoss: false,

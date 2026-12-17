@@ -158,7 +158,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
         {/* Single flat control-hint line */}
         <div className="text-xs tracking-wide text-slate-400 font-mono-num">
-          Mũi tên Di chuyển · Space/↑ Nhảy · Q/W/E/R Kỹ năng · 1/2/3 Vật phẩm · F Tương tác · Esc Tạm dừng
+          Mũi tên Di chuyển · Space/↑ Nhảy · A Đánh thường · Q/W/E/R Kỹ năng · 1/2/3 Vật phẩm · F Tương tác · Esc Tạm dừng
         </div>
       </div>
     </div>

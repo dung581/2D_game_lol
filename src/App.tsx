@@ -7,7 +7,7 @@ import { soundFX } from './game/audio';
 import { YasuoGameEngine } from './game/engine';
 import { loadSaveData } from './game/save';
 import { YasuoAnimName } from './game/sprites';
-import { EnemyKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
+import { DevUnitKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
 import { SWEEPING_BLADE } from './game/worldData';
 
 const DEFAULT_HUD: HudSnapshot = {
@@ -58,6 +58,12 @@ const DEFAULT_HUD: HudSnapshot = {
     ult: false,
   },
   isDevMode: false,
+  devDuel: false,
+  duelPlayerExecuteReady: false,
+  champion: 'yasuo',
+  yoneShield: 0,
+  yoneSpiritTimer: null,
+  yoneRecallTimer: null,
   devSelectedUnit: 'wasteland_stalker',
   devTimeScale: 1,
   devGodMode: true,
@@ -205,11 +211,6 @@ export default function App() {
       {/* Isolated 60fps Game Viewport */}
       <canvas
         ref={canvasRef}
-        onClick={() => {
-          if (gameState === 'PLAYING' && !activeModal) {
-            engineRef.current?.triggerSkillFromUi('Q');
-          }
-        }}
         className="block h-full w-full"
       />
 
@@ -242,10 +243,11 @@ export default function App() {
       {gameState === 'PLAYING' && hud.isDevMode && (
         <DevPanel
           hud={hud}
-          onSelectUnit={(unit: 'yasuo' | EnemyKind) => engineRef.current?.selectDevUnit(unit)}
+          onSelectUnit={(unit: DevUnitKind) => engineRef.current?.selectDevUnit(unit)}
           onSpawnUnit={() => engineRef.current?.spawnDevSelectedEnemy()}
           onClearUnits={() => engineRef.current?.clearDevEnemies()}
           onTriggerAttack={() => engineRef.current?.triggerDevUnitAttack()}
+          onTriggerSkill={handleTriggerSkill}
           onTriggerAirborne={() => engineRef.current?.triggerDevUnitAirborne()}
           onSelectYasuoAnim={(anim: YasuoAnimName | 'auto') => engineRef.current?.setDevYasuoAnim(anim)}
           onUpdateConfig={(opts) => engineRef.current?.setDevConfig(opts)}

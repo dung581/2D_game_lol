@@ -1,5 +1,7 @@
 import { yasuoSprites, YasuoAnimName } from './sprites';
+import type { BotMoveId, ChampionBotState } from './championBot';
 import {
+  AttackAnimKind,
   DropItem,
   EnemyEntity,
   FloatingText,
@@ -13,7 +15,22 @@ import {
   TornadoProjectile,
   WindWallEntity,
 } from './types';
-import { ENEMY_TEMPLATES, LAST_BREATH_ICON_SRC, SWEEPING_BLADE, WEAPON_TIERS } from './worldData';
+import { CRITICAL_HIT_ICON_SRC, ENEMY_TEMPLATES, LAST_BREATH_ICON_SRC, SWEEPING_BLADE, WEAPON_TIERS } from './worldData';
+import {
+  hasYoneSpiritMark,
+  isYoneExecuteReady,
+  sampleYoneRecall,
+  YONE_ASSETS,
+  YONE_MOVES,
+  YONE_Q3_DASH,
+  YONE_R_DASH,
+  YONE_R_PHASES,
+  YONE_RECALL_WINDUP,
+  YoneAction,
+  YoneSpirit,
+  YoneSpiritAnchor,
+} from './yone';
+import { YONE_FRAMES } from './yoneFrames';
 
 export interface RenderPlayerState {
   x: number;
@@ -34,7 +51,7 @@ export interface RenderPlayerState {
   wAnimTimer: number;
   ultTimer: number;
   attackAnimTimer: number;
-  attackAnimKind: 'q1' | 'q2' | 'q3' | 'eq' | 'w' | 'e' | 'r';
+  attackAnimKind: AttackAnimKind;
   qStacks: number;
   weaponTier: number;
   scarfPoints: Array<{ x: number; y: number }>;
@@ -50,6 +67,7 @@ export interface RenderWorldState {
   shakeX: number;
   shakeY: number;
   player: RenderPlayerState;
+  yone?: { action: YoneAction | null; spirit: YoneSpirit | null; shield: number };
   enemies: EnemyEntity[];
   rTargets: EnemyEntity[];
   projectiles: Projectile[];
@@ -63,7 +81,15 @@ export interface RenderWorldState {
   ambientMotes: Array<{ x: number; y: number; size: number; speedX: number; speedY: number; phase: number }>;
 }
 
+interface YoneRenderState {
+  action: YoneAction | null;
+  spirit: YoneSpiritAnchor | null;
+  shield: number;
+}
+
 const imageCache = new Map<string, HTMLImageElement>();
+const YONE_Q3_WIND_SRC = `${YONE_ASSETS}/q3-wind.webp`;
+const YONE_Q3_GROUND_WIND_SRC = `${YONE_ASSETS}/q3-ground-wind.webp`;
 
 function getCachedImage(src: string): HTMLImageElement | null {
   let img = imageCache.get(src);
@@ -158,6 +184,16 @@ export function renderGameWorld(
     drawPlatform(ctx, plat);
   }
 
+  const yoneAction = world.yone?.action;
+  if (yoneAction?.kind === 'r' && yoneAction.elapsed < YONE_R_DASH.endAt) {
+    drawYoneRGround(ctx, world.player, yoneAction, region);
+  }
+  for (const enemy of world.enemies) {
+    if (enemy.dead || enemy.bot?.champion !== 'yone' || enemy.bot.action?.move !== 'r') continue;
+    const action = yoneBotPose(enemy.bot);
+    if (action && action.elapsed < YONE_R_DASH.endAt) drawYoneRGround(ctx, enemy, action, region);
+  }
+
   // 4. Portals
   for (const portal of region.portals) {
     drawPortal(ctx, portal, time, world.questIndex);
@@ -181,7 +217,7 @@ export function renderGameWorld(
   for (const enemy of world.enemies) {
     if (enemy.dead) continue;
     if (enemy.x + enemy.w < world.cameraX - 120 || enemy.x - enemy.w > world.cameraX + viewW + 120) continue;
-    drawEnemy(ctx, enemy, time);
+    drawEnemy(ctx, enemy, time, isYoneExecuteReady(enemy, world.yone?.spirit));
   }
 
   // 8. Wind Walls
@@ -210,7 +246,11 @@ export function renderGameWorld(
     );
     ctx.restore();
   }
-  drawYasuo(ctx, world.player, time);
+  if (world.yone) {
+    drawYone(ctx, world.player, world.yone, time);
+  } else {
+    drawYasuo(ctx, world.player, time);
+  }
 
   // 10. Tornadoes
   for (const tor of world.tornadoes) {
@@ -239,25 +279,55 @@ export function renderGameWorld(
   }
 
   // 14. Floating Combat Numbers
+  const critIcon = getCachedImage(CRITICAL_HIT_ICON_SRC);
   for (const ft of world.floatingTexts) {
     const progress = 1 - ft.life / ft.maxLife;
     const alpha = progress < 0.7 ? 1 : 1 - (progress - 0.7) / 0.3;
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
-    ctx.font = `700 ${Math.round(15 * ft.scale)}px "JetBrains Mono", monospace`;
+    const fontSize = Math.round(15 * ft.scale);
+    ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(7, 11, 20, 0.92)';
-    ctx.strokeText(ft.text, ft.x, ft.y);
+    const icon = ft.critical ? critIcon : null;
+    const iconSize = Math.round(fontSize * 0.88);
+    const textX = icon ? ft.x + (iconSize + 3) / 2 : ft.x;
+    if (icon) {
+      const iconX = textX - ctx.measureText(ft.text).width / 2 - iconSize - 3;
+      ctx.drawImage(icon, iconX, ft.y - fontSize * 0.80, iconSize, iconSize);
+    }
+    ctx.strokeText(ft.text, textX, ft.y);
     ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.fillText(ft.text, textX, ft.y);
     ctx.restore();
   }
 
   for (const target of world.rTargets) {
     drawLastBreathMarker(ctx, target, time);
   }
+  if (world.yone?.spirit) drawYoneSpiritMarks(ctx, world.enemies, world.yone.spirit);
+  if (world.enemies.some((enemy) => !enemy.dead && (enemy.bot?.spirit?.damage ?? 0) > 0)) {
+    const icon = getCachedImage(`${YONE_ASSETS}/spirit-mark.png`);
+    if (icon) ctx.drawImage(icon, world.player.x + world.player.w / 2 - 13, world.player.y - 58, 26, 26);
+  }
 
+  ctx.restore();
+}
+
+function drawYoneSpiritMarks(ctx: CanvasRenderingContext2D, enemies: EnemyEntity[], spirit: YoneSpirit): void {
+  const icon = getCachedImage(`${YONE_ASSETS}/spirit-mark.png`);
+  if (!icon) return;
+
+  const size = 26;
+  ctx.save();
+  ctx.shadowColor = '#ff2959';
+  for (const enemy of enemies) {
+    if (!hasYoneSpiritMark(enemy, spirit)) continue;
+    ctx.shadowBlur = isYoneExecuteReady(enemy, spirit) ? 12 : 5;
+    const x = enemy.x + (enemy.w - size) / 2;
+    ctx.drawImage(icon, x, enemy.y - 61, size, size);
+  }
   ctx.restore();
 }
 
@@ -321,6 +391,314 @@ function drawLastBreathMarker(ctx: CanvasRenderingContext2D, target: EnemyEntity
   ctx.shadowColor = '#2dd4bf';
   ctx.shadowBlur = 6;
   ctx.strokeRect(x, y, size, size);
+  ctx.restore();
+}
+
+function drawYoneRGround(
+  ctx: CanvasRenderingContext2D,
+  p: Pick<RenderPlayerState, 'w' | 'h'>,
+  action: YoneAction,
+  region: RegionDef
+): void {
+  const startX = action.x + p.w / 2;
+  const endX = action.endX + p.w / 2;
+  const left = Math.min(startX, endX);
+  const right = Math.max(startX, endX);
+  const foot = action.y + p.h;
+  const surfaces = region.platforms.filter((plat) => plat.y >= foot - 3 && plat.x <= right && plat.x + plat.w >= left);
+  const edges = [left, right];
+  for (const plat of surfaces) {
+    edges.push(Math.max(left, plat.x), Math.min(right, plat.x + plat.w));
+  }
+  edges.sort((a, b) => a - b);
+
+  const surfaceAt = (x: number) => surfaces.reduce(
+    (y, plat) => x >= plat.x && x <= plat.x + plat.w ? Math.min(y, plat.y) : y,
+    Math.max(foot, region.groundY)
+  );
+  const strikeAt = YONE_MOVES.r.strike.at;
+  const charge = Math.min(1, action.elapsed / strikeAt);
+  const cutFade = Math.max(0, action.elapsed - strikeAt) / (YONE_R_DASH.endAt - strikeAt);
+
+  ctx.save();
+  ctx.globalAlpha = (0.50 + charge * 0.48) * (1 - cutFade);
+  for (let i = 1; i < edges.length; i++) {
+    const from = edges[i - 1];
+    const to = edges[i];
+    if (to <= from) continue;
+    const y = surfaceAt((from + to) / 2);
+    const glow = ctx.createLinearGradient(0, y - 18, 0, y + 10);
+    glow.addColorStop(0, 'rgba(255, 32, 70, 0)');
+    glow.addColorStop(0.57, 'rgba(190, 18, 60, 0.88)');
+    glow.addColorStop(0.73, 'rgba(251, 41, 67, 0.94)');
+    glow.addColorStop(1, 'rgba(171, 14, 44, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(from, y - 18, to - from, 28);
+    ctx.fillStyle = '#fb4664';
+    ctx.fillRect(from, y - 2, to - from, 2);
+  }
+
+  ctx.beginPath();
+  for (let distance = 26; distance + 14 < right - left; distance += 31) {
+    const x = startX + action.facing * distance;
+    const y = surfaceAt(x) - 7;
+    ctx.moveTo(x - action.facing * 4, y - 4);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x - action.facing * 4, y + 4);
+  }
+  ctx.strokeStyle = 'rgba(255, 170, 184, 0.85)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  const y = surfaceAt(endX);
+  ctx.strokeStyle = '#ffb4c4';
+  ctx.shadowColor = '#ff345a';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(endX, y - 19);
+  ctx.lineTo(endX, y + 3);
+  ctx.moveTo(endX - action.facing * 10, y - 16);
+  ctx.lineTo(endX, y - 8);
+  ctx.lineTo(endX - action.facing * 10, y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawYoneRSlashTrail(
+  ctx: CanvasRenderingContext2D,
+  atlas: HTMLImageElement,
+  p: RenderPlayerState,
+  action: YoneAction
+): void {
+  const from = action.x + p.w / 2;
+  const to = p.x + p.w / 2;
+  const distance = to - from;
+  const fade = 1 - Math.max(0, action.elapsed - YONE_R_DASH.endAt) / 0.28;
+  if (action.elapsed <= YONE_MOVES.r.strike.at || Math.abs(distance) < 4 || fade <= 0) return;
+
+  const y = action.y + p.h * 0.53;
+  const gradient = ctx.createLinearGradient(from, y, to, y);
+  gradient.addColorStop(0, 'rgba(191, 9, 49, 0)');
+  gradient.addColorStop(0.55, 'rgba(244, 24, 68, 0.48)');
+  gradient.addColorStop(1, 'rgba(255, 204, 218, 0.93)');
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.moveTo(from, y + 5);
+  ctx.lineTo(from + distance * 0.81, y - 12);
+  ctx.lineTo(to, y - 5);
+  ctx.lineTo(from + distance * 0.72, y + 13);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = gradient;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(from + distance * 0.16, y + 18);
+  ctx.lineTo(to, y + 9);
+  ctx.moveTo(from + distance * 0.27, y - 13);
+  ctx.lineTo(from + distance * 0.95, y - 18);
+  ctx.stroke();
+
+  const ghosts = Math.min(5, Math.floor(Math.abs(distance) / 30));
+  ctx.shadowColor = '#fb3153';
+  ctx.shadowBlur = 9;
+  for (let i = 1; i <= ghosts; i++) {
+    const progress = i / (ghosts + 1);
+    ctx.globalAlpha = fade * (0.12 + progress * 0.26);
+    drawYoneFrame(ctx, atlas, 'r3', 3 + Math.floor(progress * 3),
+      from + distance * progress, action.y + p.h, action.facing);
+  }
+  ctx.restore();
+}
+
+function drawYoneQ3Wind(
+  ctx: CanvasRenderingContext2D, p: RenderPlayerState, action: YoneAction, sheet: HTMLImageElement | null, ground: boolean
+): void {
+  const { start, end } = YONE_Q3_DASH;
+  if (!sheet || action.elapsed < start || action.elapsed >= end || (ground && !p.onGround)) return;
+
+  const progress = (action.elapsed - start) / (end - start);
+  const frameWidth = sheet.naturalWidth / 6;
+  const height = ground ? 15 : Math.min(36, p.h * 0.5);
+  const width = ground ? 137 : 158;
+  ctx.save();
+  ctx.translate(p.x + p.w / 2, p.y + p.h);
+  ctx.scale(action.facing, 1);
+  ctx.globalAlpha *= (ground ? 0.54 : 0.95) * Math.min(1, (1 - progress) * 7);
+  ctx.drawImage(sheet, Math.floor(progress * 6) * frameWidth, 0, frameWidth, sheet.naturalHeight,
+    ground ? -21 : 58, ground ? -height : -p.h * 0.40 - height / 2, width, height);
+  ctx.restore();
+}
+
+function drawYone(
+  ctx: CanvasRenderingContext2D,
+  p: RenderPlayerState,
+  yone: YoneRenderState,
+  time: number
+): void {
+  const cx = p.x + p.w / 2;
+  const foot = p.y + p.h;
+  const action = yone.action;
+  const atlas = getCachedImage(`${YONE_ASSETS}/sprites.webp`);
+  const q3Wind = getCachedImage(YONE_Q3_WIND_SRC);
+  const q3GroundWind = getCachedImage(YONE_Q3_GROUND_WIND_SRC);
+
+  ctx.save();
+  if (p.onGround) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(cx, foot, 24, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (!atlas) {
+    ctx.fillStyle = '#9f1239';
+    ctx.fillRect(cx - 13, foot - 53, 26, 53);
+    ctx.restore();
+    return;
+  }
+
+  if (action?.kind === 'q3') drawYoneQ3Wind(ctx, p, action, q3GroundWind, true);
+  if (action?.kind === 'r') drawYoneRSlashTrail(ctx, atlas, p, action);
+
+  if (yone.spirit) {
+    const anchor = yone.spirit;
+    const anchorX = anchor.x + p.w / 2;
+    const anchorY = anchor.y + p.h / 2;
+    const spiritY = p.y + p.h / 2;
+    const recalling = action?.kind === 'eBack';
+    ctx.globalAlpha = recalling ? 0.96 : 0.72 + Math.sin(time * 12) * 0.12;
+    drawYoneTether(ctx, atlas, anchorX, anchorY, cx, spiritY, recalling ? 20 : 14);
+    drawYoneFrame(ctx, atlas, 'spirit', 0, anchor.x + p.w / 2, anchor.y + p.h, anchor.facing);
+    if (recalling) {
+      if (action.elapsed < YONE_RECALL_WINDUP) {
+        const charge = action.elapsed / YONE_RECALL_WINDUP;
+        ctx.fillStyle = '#ffd0dc';
+        ctx.shadowColor = '#fb174c';
+        ctx.shadowBlur = 13;
+        ctx.beginPath();
+        ctx.arc(anchorX + (cx - anchorX) * charge, anchorY + (spiritY - anchorY) * charge, 2 + charge * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else {
+        drawYoneRecallTrail(ctx, atlas, p, action, anchor);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (yone.shield > 0) {
+    ctx.strokeStyle = '#fb7185';
+    ctx.fillStyle = 'rgba(251,113,133,0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, foot - p.h * 0.5, 28, 39, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  let pose: keyof typeof YONE_FRAMES = 'idle';
+  let frame = Math.floor(time * 6) % YONE_FRAMES.idle.length;
+  if (p.hp <= 0) {
+    pose = 'defeat';
+    frame = Math.floor((p.defeatTimer / 0.72) * YONE_FRAMES.defeat.length);
+  } else if (action) {
+    let progress = action.elapsed / action.duration;
+    if (action.kind === 'r') {
+      let phaseStart = 0;
+      for (const phase of YONE_R_PHASES) {
+        pose = phase.pose;
+        progress = (action.elapsed - phaseStart) / (phase.end - phaseStart);
+        if (action.elapsed < phase.end) break;
+        phaseStart = phase.end;
+      }
+    } else if (action.kind === 'eBack') {
+      pose = action.elapsed <= YONE_RECALL_WINDUP ? 'spirit' : 'jump';
+      progress = 0.35 + progress * 0.36;
+    } else if (action.kind === 'eStart') {
+      pose = progress < 0.78 ? 'spirit' : 'idle';
+    } else if (action.kind === 'q3') {
+      const recovering = action.elapsed >= YONE_Q3_DASH.end;
+      pose = recovering ? 'r4' : 'r3';
+      const poseIndex = recovering ? 4 + (action.elapsed >= 0.39 ? 1 : 0) : action.elapsed < YONE_Q3_DASH.start ? 0 : 5;
+      progress = poseIndex / YONE_FRAMES[pose].length;
+    } else {
+      pose = action.kind;
+    }
+    frame = Math.floor(progress * YONE_FRAMES[pose].length);
+  } else if (p.hitFlashTimer > 0) {
+    pose = 'hurt';
+    frame = Math.floor((1 - Math.min(1, p.hitFlashTimer / 0.16)) * YONE_FRAMES.hurt.length);
+  } else if (!p.onGround) {
+    pose = 'jump';
+    frame = p.vy < -220 ? 1 : p.vy < 60 ? 2 : p.vy < 300 ? 3 : 4;
+  } else if (Math.abs(p.vx) > 22) {
+    pose = 'run';
+    frame = Math.floor(time * 12) % YONE_FRAMES.run.length;
+  }
+  if (yone.spirit || p.qStacks >= 2 || action?.kind === 'q3') {
+    ctx.shadowColor = '#fb174c';
+    ctx.shadowBlur = yone.spirit ? 13 : 9;
+  }
+  drawYoneFrame(ctx, atlas, pose, frame, cx, foot, action?.facing ?? p.facing);
+  ctx.shadowBlur = 0;
+  if (action?.kind === 'q3') drawYoneQ3Wind(ctx, p, action, q3Wind, false);
+
+  if (action?.kind === 'r' && action.impacts.length) {
+    const progress = (action.elapsed - YONE_MOVES.r.strike.at) / 0.47;
+    if (progress < 1) {
+      const [sx, sy, w, h] = YONE_FRAMES.rHit[Math.min(5, Math.floor(progress * 6))];
+      ctx.globalAlpha = progress > 0.66 ? (1 - progress) / 0.34 : 1;
+      for (const impact of action.impacts) {
+        ctx.drawImage(atlas, sx, sy, w, h, impact.x - w * 0.27, impact.y - h * 0.27, w * 0.54, h * 0.54);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawYoneFrame(
+  ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, pose: keyof typeof YONE_FRAMES,
+  index: number, x: number, foot: number, facing: 1 | -1
+): void {
+  const frames = YONE_FRAMES[pose];
+  const [sx, sy, w, h, center] = frames[Math.max(0, Math.min(index, frames.length - 1))];
+  const scale = 0.57;
+  ctx.save();
+  ctx.translate(x, foot + 3);
+  ctx.scale(facing * scale, scale);
+  ctx.drawImage(atlas, sx, sy, w, h, -center, -h, w, h);
+  ctx.restore();
+}
+
+function drawYoneRecallTrail(
+  ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, p: RenderPlayerState, action: YoneAction, anchor: YoneSpiritAnchor
+): void {
+  ctx.save();
+  ctx.shadowColor = '#fb174c';
+  ctx.shadowBlur = 10;
+  for (const delay of [0.15, 0.10, 0.05]) {
+    const time = action.elapsed - delay;
+    if (time <= YONE_RECALL_WINDUP) continue;
+    const echo = sampleYoneRecall(action, anchor, time, action.duration);
+    if (Math.hypot(echo.x - p.x, echo.y - p.y) < 5) continue;
+    ctx.globalAlpha = 0.34 - delay * 1.4;
+    drawYoneFrame(ctx, atlas, 'jump', 2, echo.x + p.w / 2, echo.y + p.h, action.facing);
+  }
+  ctx.restore();
+}
+
+function drawYoneTether(
+  ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, x: number, y: number, endX: number, endY: number, thickness: number
+): void {
+  const [sx, sy, w, h] = YONE_FRAMES.tether[0];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(endY - y, endX - x));
+  ctx.drawImage(atlas, sx, sy, w, h, 0, -thickness / 2, Math.hypot(endX - x, endY - y), thickness);
   ctx.restore();
 }
 
@@ -573,7 +951,7 @@ export function selectYasuoAnimFrame(
   }
   if (p.attackAnimTimer > 0) {
     const progress = 1 - Math.max(0, Math.min(1, p.attackAnimTimer / 0.30));
-    return { anim: 'q_skill', frameIndex: Math.min(4, Math.floor(progress * 5)) };
+    return { anim: p.attackAnimKind === 'basic' ? 'slash' : 'q_skill', frameIndex: Math.min(4, Math.floor(progress * 5)) };
   }
   if (p.hitFlashTimer > 0) {
     const progress = 1 - Math.min(1, p.hitFlashTimer / 0.18);
@@ -864,12 +1242,46 @@ function drawYasuoBody(
   ctx.restore();
 }
 
-function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number): void {
+const YONE_BOT_POSES: Partial<Record<BotMoveId, YoneAction['kind']>> = {
+  q1: 'qLeft', q2: 'qRight', q3: 'q3', w: 'w', e: 'eStart', r: 'r', recall: 'eBack',
+};
+
+function yoneBotPose(bot: ChampionBotState): YoneAction | null {
+  const action = bot.action;
+  if (!action) return null;
+  const kind = action.move === 'basic' ? (bot.nextRight ? 'slashLeft' : 'slashRight') : YONE_BOT_POSES[action.move];
+  if (!kind) return null;
+  const duration = kind === 'eBack' ? action.spec.duration : YONE_MOVES[kind].duration;
+  return { ...action, kind, duration, elapsed: action.elapsed / action.spec.duration * duration };
+}
+
+function drawChampionBot(ctx: CanvasRenderingContext2D, e: EnemyEntity, bot: ChampionBotState, time: number): void {
+  const move = bot.action?.move;
+  const remaining = bot.action ? 1 - bot.action.elapsed / bot.action.spec.duration : 0;
+  const attackAnimKind = move === 'eq3' ? 'eq' : move === 'q1' || move === 'q2' || move === 'q3' ? move : 'basic';
+  const striking = move === 'basic' || move === 'eq3' || move === 'q1' || move === 'q2' || move === 'q3';
+  const pose: RenderPlayerState = {
+    ...e,
+    defeatTimer: 0, scaleX: 1, scaleY: 1, invulnTimer: 0,
+    dashingTimer: move === 'e' ? remaining * 0.24 : 0,
+    wAnimTimer: move === 'w' ? remaining * 0.28 : 0,
+    ultTimer: move === 'r' ? remaining * 0.96 : 0,
+    attackAnimKind,
+    attackAnimTimer: striking ? remaining * (move === 'eq3' ? 0.36 : 0.30) : 0,
+    qStacks: bot.qStacks, weaponTier: 0, scarfPoints: [], afterimages: [],
+  };
+  if (bot.champion === 'yone') {
+    drawYone(ctx, pose, { action: yoneBotPose(bot), spirit: bot.spirit, shield: bot.shield }, time);
+  } else {
+    drawYasuo(ctx, pose, time);
+  }
+}
+
+function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: number): void {
   const tmpl = ENEMY_TEMPLATES[e.kind];
   const cx = e.x + e.w / 2;
   const footY = e.y + e.h;
   const flash = e.hitFlashTimer > 0;
-  const bob = tmpl.hovers ? Math.sin(time * 4 + e.uid) * 4 : 0;
 
   ctx.save();
   // Shadow
@@ -994,9 +1406,38 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number):
     }
   }
   ctx.restore();
+}
+
+const HEALTH_TWEEN_DURATION = 0.2;
+interface HealthTween {
+  from: number;
+  to: number;
+  startAt: number;
+}
+const enemyHealthTweens = new WeakMap<EnemyEntity, { hp: HealthTween; shield: HealthTween }>();
+
+function sampleHealthTween(tween: HealthTween, target: number, time: number): number {
+  const progress = Math.min(1, Math.max(0, (time - tween.startAt) / HEALTH_TWEEN_DURATION));
+  const visible = tween.to + (tween.from - tween.to) * (1 - progress) ** 2;
+  if (target !== tween.to) {
+    tween.from = visible;
+    tween.to = target;
+    tween.startAt = time;
+  }
+  return visible;
+}
+
+function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, yoneExecuteReady: boolean): void {
+  const cx = e.x + e.w / 2;
+  const bob = ENEMY_TEMPLATES[e.kind].hovers ? Math.sin(time * 4 + e.uid) * 4 : 0;
+  if (e.bot) {
+    drawChampionBot(ctx, e, e.bot, time);
+  } else {
+    drawEnemyBody(ctx, e, bob);
+  }
 
   // Enemy Overhead UI (HP Bar, Airborne state, Windup Telegraph)
-  if (!e.isDummy && !e.isBoss) {
+  if ((!e.isDummy && !e.isBoss) || yoneExecuteReady) {
     const barW = 48;
     const barH = 5;
     const bx = cx - barW / 2;
@@ -1004,9 +1445,37 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number):
 
     ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
     ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-    const ratio = Math.max(0, e.hp / e.maxHp);
-    ctx.fillStyle = ratio > 0.35 ? '#ef4444' : '#f97316';
-    ctx.fillRect(bx, by, barW * ratio, barH);
+    const hp = Math.max(0, Math.min(1, e.hp / e.maxHp));
+    const shield = Math.max(0, Math.min(1, (e.bot?.shield ?? 0) / e.maxHp));
+    let health = enemyHealthTweens.get(e);
+    if (!health) {
+      health = { hp: { from: hp, to: hp, startAt: time }, shield: { from: shield, to: shield, startAt: time } };
+      enemyHealthTweens.set(e, health);
+    }
+    const hpWidth = sampleHealthTween(health.hp, hp, time) * barW;
+    const shieldWidth = sampleHealthTween(health.shield, shield, time) * barW;
+    if (shieldWidth > 0) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(bx, by, Math.min(barW, hpWidth + shieldWidth), barH);
+    }
+    ctx.fillStyle = yoneExecuteReady ? '#ffadc3' : '#ef4444';
+    ctx.fillRect(bx, by, hpWidth, shieldWidth > 0 ? barH - 1 : barH);
+    if (shieldWidth > 0) {
+      ctx.fillStyle = 'rgba(7,11,20,0.85)';
+      ctx.fillRect(bx, by + barH - 1, barW, 1);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(bx, by + barH - 1, shieldWidth, 1);
+    }
+    if (yoneExecuteReady) {
+      const pulse = 0.64 + Math.sin(time * Math.PI * 3.2) * 0.35;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 111, 151, ${pulse})`;
+      ctx.shadowColor = '#fb315b';
+      ctx.shadowBlur = 8 * pulse;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx - 1, by - 1, barW + 2, barH + 2);
+      ctx.restore();
+    }
   }
 
   if (e.markedByETimer > 0) {
@@ -1024,12 +1493,12 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number):
   }
 
   // Crowd-control status stays visible independently of R readiness.
-  if (e.airborneTimer > 0 && !e.isDummy) {
+  if ((e.airborneTimer > 0 || e.stunnedUntilLanding) && !e.isDummy) {
     ctx.save();
     ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#5eead4';
-    ctx.fillText(e.onGround ? 'CHOÁNG' : 'HẤT TUNG', cx, e.y + bob - 26);
+    ctx.fillText(e.onGround || e.stunnedUntilLanding ? 'CHOÁNG' : 'HẤT TUNG', cx, e.y + bob - 26);
     ctx.restore();
   } else if (e.aiState === 'windup') {
     ctx.save();
@@ -1037,6 +1506,14 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number):
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fbbf24';
     ctx.fillText('!', cx, e.y + bob - 26);
+    ctx.restore();
+  }
+  if (e.bot) {
+    ctx.save();
+    ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText('BOT', cx, e.y - (e.airborneTimer > 0 || e.stunnedUntilLanding ? 40 : 23));
     ctx.restore();
   }
 }

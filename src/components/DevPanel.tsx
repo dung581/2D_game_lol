@@ -1,15 +1,17 @@
 import { ChevronDown, ChevronUp, Crosshair, Flame, LogOut, RotateCcw, Shield, Sparkles, Swords, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { YasuoAnimName } from '../game/sprites';
-import { EnemyKind, HudSnapshot, RegionId } from '../game/types';
-import { ARMOR_TIERS, ENEMY_TEMPLATES, WEAPON_TIERS } from '../game/worldData';
+import { CombatSkill, DevUnitKind, EnemyKind, HudSnapshot, RegionId } from '../game/types';
+import { ARMOR_TIERS, CHAMPION_PORTRAITS, DEV_CHAMPION_LEVEL, ENEMY_TEMPLATES, WEAPON_TIERS } from '../game/worldData';
+import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
 
 interface DevPanelProps {
   hud: HudSnapshot;
-  onSelectUnit: (unit: 'yasuo' | EnemyKind) => void;
+  onSelectUnit: (unit: DevUnitKind) => void;
   onSpawnUnit: () => void;
   onClearUnits: () => void;
   onTriggerAttack: () => void;
+  onTriggerSkill: (skill: CombatSkill) => void;
   onTriggerAirborne: () => void;
   onSelectYasuoAnim: (anim: YasuoAnimName | 'auto') => void;
   onUpdateConfig: (opts: {
@@ -28,6 +30,8 @@ interface DevPanelProps {
 }
 
 const ENEMY_UNIT_ORDER: EnemyKind[] = [
+  'yasuo_bot',
+  'yone_bot',
   'dummy',
   'wasteland_stalker',
   'wasteland_scout',
@@ -76,6 +80,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
   onSpawnUnit,
   onClearUnits,
   onTriggerAttack,
+  onTriggerSkill,
   onTriggerAirborne,
   onSelectYasuoAnim,
   onUpdateConfig,
@@ -85,16 +90,20 @@ export const DevPanel: React.FC<DevPanelProps> = ({
 }) => {
   const [collapsed, setCollapsed] = useState(false);
 
-  const selectedEnemyTemplate =
-    hud.devSelectedUnit !== 'yasuo' ? ENEMY_TEMPLATES[hud.devSelectedUnit] : null;
+  const selected = hud.devSelectedUnit;
+  const selectedEnemyTemplate = selected === 'yasuo' || selected === 'yone' ? null : ENEMY_TEMPLATES[selected];
+  const isYone = hud.champion === 'yone';
+  const championName = isYone ? 'Yone' : 'Yasuo';
 
   const getEnemyHitKindLabel = (kind: EnemyKind): string => {
     const tmpl = ENEMY_TEMPLATES[kind];
+    if (tmpl.botChampion === 'yasuo') return 'Tích Q3, nối E + Q3 và dùng R khi đối thủ trên không';
+    if (tmpl.botChampion === 'yone') return 'Dùng khiên W, xuất hồn áp sát và thu hồn kết liễu';
     if (tmpl.isDummy) return 'Không tấn công';
     if (tmpl.isBoss || tmpl.attackType === 'leap' || kind === 'noxus_cannoneer' || kind === 'sun_mage') {
-      return 'Kỹ năng (Nội tại giảm -22%)';
+      return isYone ? 'Kỹ năng' : 'Kỹ năng (Nội tại giảm -22%)';
     }
-    return 'Đánh thường (Nội tại chặn 100%)';
+    return isYone ? 'Đánh thường' : 'Đánh thường (Nội tại chặn 100%)';
   };
 
   if (collapsed) {
@@ -165,17 +174,22 @@ export const DevPanel: React.FC<DevPanelProps> = ({
             </span>
           </div>
           <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
-            <button
-              type="button"
-              onClick={() => onSelectUnit('yasuo')}
-              className={`px-2.5 py-1.5 text-left text-[11px] font-medium border transition-colors cursor-pointer truncate ${
-                hud.devSelectedUnit === 'yasuo'
-                  ? 'border-teal-400 bg-teal-950/60 text-teal-200'
-                  : 'border-slate-800 bg-slate-900/80 text-slate-300 hover:border-slate-600'
-              }`}
-            >
-              Yasuo (Tướng)
-            </button>
+            {(['yasuo', 'yone'] as const).map((champion) => (
+              <button
+                key={champion}
+                type="button"
+                aria-pressed={hud.champion === champion}
+                onClick={() => onSelectUnit(champion)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-medium border transition-colors cursor-pointer ${
+                  hud.champion === champion
+                    ? 'border-teal-400 bg-teal-950/60 text-teal-200'
+                    : 'border-slate-800 bg-slate-900/80 text-slate-300 hover:border-slate-600'
+                }`}
+              >
+                <img src={CHAMPION_PORTRAITS[champion]} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />
+                <span className="truncate">{champion === 'yasuo' ? 'Yasuo' : 'Yone'} (Tướng)</span>
+              </button>
+            ))}
             {ENEMY_UNIT_ORDER.map((kind) => {
               const tmpl = ENEMY_TEMPLATES[kind];
               const active = hud.devSelectedUnit === kind;
@@ -207,7 +221,9 @@ export const DevPanel: React.FC<DevPanelProps> = ({
               <div>
                 <div className="text-xs font-bold text-slate-100">{selectedEnemyTemplate.name}</div>
                 <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
-                  HP {selectedEnemyTemplate.hp} · ATK {selectedEnemyTemplate.atk} · Tầm {selectedEnemyTemplate.attackRange}
+                  {selectedEnemyTemplate.botChampion
+                    ? `${championName} vs ${selectedEnemyTemplate.name}`
+                    : `HP ${selectedEnemyTemplate.hp} · ATK ${selectedEnemyTemplate.atk} · Tầm ${selectedEnemyTemplate.attackRange}`}
                 </div>
                 <div className="mt-0.5 text-[11px] text-cyan-300/90">
                   {getEnemyHitKindLabel(hud.devSelectedUnit as EnemyKind)}
@@ -223,7 +239,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                 className="col-span-2 flex items-center justify-center gap-1.5 h-9 bg-teal-500 px-3 text-xs font-semibold text-slate-950 transition-colors hover:bg-teal-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Swords className="h-3.5 w-3.5" />
-                <span>Test Đòn Đánh (Animation + Damage)</span>
+                <span>{selectedEnemyTemplate.botChampion ? 'Đấu lại' : 'Test Đòn Đánh (Animation + Damage)'}</span>
               </button>
 
               <button
@@ -270,7 +286,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
         ) : (
           <div className="border-t border-slate-800 pt-3 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-teal-300">Yasuo · Cấp {hud.level}</span>
+              <span className="font-bold text-teal-300">{championName} · Cấp {hud.level}</span>
               <span className="text-[11px] text-slate-400 font-mono-num">
                 {WEAPON_TIERS[hud.weaponTier]?.name}
               </span>
@@ -291,7 +307,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                   <span className="text-slate-100">{hud.level}</span>
                   <button
                     type="button"
-                    onClick={() => onUpdateConfig({ level: Math.min(20, hud.level + 1) })}
+                    onClick={() => onUpdateConfig({ level: Math.min(DEV_CHAMPION_LEVEL, hud.level + 1) })}
                     className="px-1 text-slate-300 hover:text-white cursor-pointer"
                   >
                     +
@@ -316,36 +332,60 @@ export const DevPanel: React.FC<DevPanelProps> = ({
               </button>
             </div>
 
-            {/* Yasuo Animation Inspector */}
-            <div>
-              <div className="mb-1 text-[11px] font-semibold text-slate-300">Xem Animation Yasuo</div>
-              <div className="grid grid-cols-4 gap-1">
-                {YASUO_ANIMS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onSelectYasuoAnim(item.id)}
-                    className={`px-1.5 py-1 text-[10px] font-medium border transition-colors cursor-pointer truncate ${
-                      hud.devYasuoAnimOverride === item.id
-                        ? 'border-teal-400 bg-teal-950/70 text-teal-200'
-                        : 'border-slate-800 bg-slate-900/75 text-slate-300 hover:border-slate-600'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+            {isYone ? (
+              <div>
+                <div className="mb-1 text-[11px] font-semibold text-slate-300">Thử kỹ năng Yone</div>
+                <div className="grid grid-cols-4 gap-1">
+                  {(['Q', 'W', 'E', 'R'] as const).map((skill) => (
+                    <button
+                      key={skill}
+                      type="button"
+                      disabled={hud.yoneRecallTimer !== null}
+                      onClick={() => onTriggerSkill(skill)}
+                      className="border border-rose-900/80 bg-rose-950/50 px-1 py-1 text-[11px] font-semibold text-rose-200 hover:border-rose-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {skill === 'E' && hud.yoneRecallTimer !== null ? 'Đang về' : skill === 'E' && hud.yoneSpiritTimer !== null ? 'E · Về' : `Thử ${skill}`}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div>
+                <div className="mb-1 text-[11px] font-semibold text-slate-300">Xem Animation Yasuo</div>
+                <div className="grid grid-cols-4 gap-1">
+                  {YASUO_ANIMS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectYasuoAnim(item.id)}
+                      className={`px-1.5 py-1 text-[10px] font-medium border transition-colors cursor-pointer truncate ${
+                        hud.devYasuoAnimOverride === item.id
+                          ? 'border-teal-400 bg-teal-950/70 text-teal-200'
+                          : 'border-slate-800 bg-slate-900/75 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={onTriggerAttack}
-                className="flex items-center justify-center gap-1.5 h-8 bg-teal-500 px-2.5 text-[11px] font-semibold text-slate-950 hover:bg-teal-400 cursor-pointer"
-              >
-                <Swords className="h-3.5 w-3.5" />
-                <span>Test Chiêu Q</span>
-              </button>
+              {isYone ? (
+                <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-200">
+                  <kbd className="border border-slate-700 bg-slate-900 px-1.5 font-bold">A</kbd> Đánh thường
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onTriggerAttack}
+                  className="flex items-center justify-center gap-1.5 h-8 bg-teal-500 px-2.5 text-[11px] font-semibold text-slate-950 hover:bg-teal-400 cursor-pointer"
+                >
+                  <Swords className="h-3.5 w-3.5" />
+                  <span>Test Chiêu Q</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onSpawnUnit}
@@ -421,8 +461,10 @@ export const DevPanel: React.FC<DevPanelProps> = ({
               <button
                 key={reg.id}
                 type="button"
+                disabled={hud.yoneSpiritTimer !== null}
+                title={hud.yoneSpiritTimer !== null ? YONE_SPIRIT_TRAVEL_HINT : undefined}
                 onClick={() => onUpdateConfig({ regionId: reg.id })}
-                className={`px-2 py-0.5 text-[10px] border cursor-pointer ${
+                className={`px-2 py-0.5 text-[10px] border cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
                   hud.regionId === reg.id
                     ? 'border-amber-400/70 bg-amber-950/40 text-amber-200'
                     : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
@@ -449,14 +491,14 @@ export const DevPanel: React.FC<DevPanelProps> = ({
 
           <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono-num">
             <div className="border border-slate-800 bg-slate-950/70 px-2.5 py-1.5">
-              <div className="text-[10px] text-slate-400">Unit gây lên Yasuo</div>
+              <div className="text-[10px] text-slate-400">Unit gây lên {championName}</div>
               <div className="mt-0.5 font-bold text-rose-300">
                 Vừa đánh: {hud.devLastDamageTaken}
               </div>
               <div className="text-[10px] text-slate-400">Tổng: {hud.devTotalDamageTaken}</div>
             </div>
             <div className="border border-slate-800 bg-slate-950/70 px-2.5 py-1.5">
-              <div className="text-[10px] text-slate-400">Yasuo gây lên Unit</div>
+              <div className="text-[10px] text-slate-400">{championName} gây lên Unit</div>
               <div className="mt-0.5 font-bold text-teal-300">
                 Vừa đánh: {hud.devLastDamageDealt}
               </div>

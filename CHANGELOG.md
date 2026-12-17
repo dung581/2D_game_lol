@@ -1,0 +1,24 @@
+# Nhật ký cập nhật
+
+## 17/12/2026 · Bản cập nhật buổi chiều
+
+### Yone
+
+- E thu hồn theo đường thẳng trong 0,28–0,90 giây tùy khoảng cách tới bóng. Thời gian tính cả 0,18 giây chuẩn bị. Luật kết liễu ở ngưỡng 8% HP vẫn áp dụng cho mục tiêu đã nhận sát thương trong lúc xuất hồn.
+- Q3 có hai sprite sheet trong suốt, mỗi sheet sáu frame. Luồng chính là mũi lao gió trắng xanh với vệt thẳng mảnh, bám ngay trước hai mũi kiếm. Lớp phụ gồm hai đến ba vệt thấp, mờ và lệch nhịp ở sát chân. Hai lớp cùng đổi hướng với Yone và tắt khi hết lướt. Hiệu ứng được tạo bằng ImageGen theo ba giai đoạn tụ, lao và tan.
+- Bản này đưa Yone vào phòng Dev cùng bộ kỹ năng, chân dung và icon riêng. E khóa chuyển vùng trong lúc xuất hồn. R báo trước điểm đến trên mặt đất và để lại bóng mờ dọc đường chém.
+
+### Yasuo
+
+- R chỉ chọn kẻ địch đang ở trên không do bị hất tung. Ưu tiên mục tiêu vừa bị hất tung gần nhất theo thời điểm trong khung nhìn và trong bán kính 285 px. Các mục tiêu đủ điều kiện trong bán kính 115 px quanh mục tiêu đó cùng vào một cụm.
+- R giữ mục tiêu tại độ cao lúc trúng chiêu trong 0,96 giây. Mục tiêu vẫn bị choáng trong lúc rơi và thoát choáng khi chạm đất. Icon và vệt chỉ đường R hiển thị cho cụm sẽ bị chọn.
+- Q3 giảm quãng đường tâm lốc bay xuống 416 px. Áp dụng cho người chơi, bot và nút thử trong Dev.
+
+### HUD và phòng Dev
+
+- HUD gọn hơn, bỏ thanh nội lực và đặt icon nội tại dưới HP. Kỹ năng và nội tại có hồi chiêu dùng mặt đồng hồ quay theo chiều kim đồng hồ. Nội lực của Yasuo vẫn xem được qua chú thích bình nội lực và kỹ năng tiêu hao.
+- Số sát thương vật lý màu trắng, sát thương phép màu xanh dương và sát thương chí mạng màu đỏ cam. Cỡ số tăng theo sát thương, kèm [icon chí mạng của LMHT](https://raw.communitydragon.org/15.15/game/assets/ux/floatingtext/criticon.png).
+- HP thật và số HP cập nhật ngay. Thanh đỏ và lớp giáp ảo trắng phía sau chuyển độ rộng trong khoảng 200 ms. Nếu nhận thêm hit trong lúc thanh đang chạy, thanh tiếp tục từ độ rộng đang thấy. Hit được giáp hấp thụ hoàn toàn chỉ tác động lên lớp giáp.
+- Chọn Yasuo hoặc Yone trong Dev sẽ đưa tướng về cấp 30. Chỉ số tăng nhẹ so với mức Dev cũ, tăng HP để đánh thử lâu hơn. Có thể chọn Bot Yasuo hoặc Bot Yone độc lập với tướng đang điều khiển, xem log sát thương và đấu lại ngay.
+- Bot dùng bộ kỹ năng của tướng, tích Q3 và tìm cơ hội dùng R. Bot Yasuo có thể dùng W chặn lốc và E lướt theo giới hạn từng mục tiêu. Bot Yone dùng W tạo khiên, E xuất hồn và thu hồn để kết liễu mục tiêu đủ điều kiện.
+- Phím A đánh thường. Chuột tương tác với HUD, gồm bấm icon Q, W, E và R để thi triển.

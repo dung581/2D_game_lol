@@ -1,10 +1,17 @@
 import { YasuoAnimName } from './sprites';
+import type { ChampionBotState } from './championBot';
 
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY';
+export type ChampionKind = 'yasuo' | 'yone';
+export type CombatSkill = 'Q' | 'W' | 'E' | 'R';
+export type AttackAnimKind = 'basic' | 'q1' | 'q2' | 'q3' | 'eq' | 'w' | 'e' | 'r';
+export type DevUnitKind = ChampionKind | EnemyKind;
 
 export type RegionId = 'wasteland_prologue' | 'ionia_village' | 'ionia_forest' | 'noxus_bastion' | 'shurima_ruins';
 
 export type EnemyKind =
+  | 'yasuo_bot'
+  | 'yone_bot'
   | 'wasteland_stalker'
   | 'wasteland_scout'
   | 'dummy'
@@ -114,6 +121,7 @@ export interface EnemyEntity {
   name: string;
   isBoss: boolean;
   isDummy: boolean;
+  bot?: ChampionBotState;
   x: number;
   y: number;
   vx: number;
@@ -130,7 +138,9 @@ export interface EnemyEntity {
   patrolMaxX: number;
   onGround: boolean;
   airborneTimer: number;
+  knockedUpAt: number;
   suspendedTimer: number;
+  stunnedUntilLanding: boolean;
   hitFlashTimer: number;
   aiState: 'patrol' | 'chase' | 'windup' | 'attack' | 'recover';
   aiTimer: number;
@@ -166,6 +176,7 @@ export interface TornadoProjectile {
   damage: number;
   hitIds: Set<number>;
   rotation: number;
+  owner?: EnemyEntity;
 }
 
 export interface WindWallEntity {
@@ -176,6 +187,7 @@ export interface WindWallEntity {
   facing: 1 | -1;
   life: number;
   maxLife: number;
+  owner?: EnemyEntity;
 }
 
 export interface SlashArcEffect {
@@ -213,6 +225,8 @@ export interface Particle {
   gravity: number;
 }
 
+export type DamageKind = 'physical' | 'magic' | 'crit';
+
 export interface FloatingText {
   x: number;
   y: number;
@@ -220,6 +234,7 @@ export interface FloatingText {
   text: string;
   color: string;
   scale: number;
+  critical: boolean;
   life: number;
   maxLife: number;
 }
@@ -273,7 +288,17 @@ export interface HudSnapshot {
   bossesDefeated: EnemyKind[];
   nearbyPrompt: string | null;
   nearbyNpcId: 'elder_souma' | 'merchant_kenji' | null;
-  activeBoss: { name: string; hp: number; maxHp: number } | null;
+  activeBoss: {
+    uid: number;
+    name: string;
+    hp: number;
+    maxHp: number;
+    shield: number;
+    yoneExecuteReady: boolean;
+    champion?: ChampionKind;
+    level?: number;
+    passiveCd: number;
+  } | null;
   bannerMessage: string | null;
   tutorialFlags: {
     moved: boolean;
@@ -283,7 +308,13 @@ export interface HudSnapshot {
     ult: boolean;
   };
   isDevMode: boolean;
-  devSelectedUnit: 'yasuo' | EnemyKind;
+  devDuel: boolean;
+  duelPlayerExecuteReady: boolean;
+  champion: ChampionKind;
+  yoneShield: number;
+  yoneSpiritTimer: number | null;
+  yoneRecallTimer: number | null;
+  devSelectedUnit: DevUnitKind;
   devTimeScale: number;
   devGodMode: boolean;
   devNoCooldown: boolean;
