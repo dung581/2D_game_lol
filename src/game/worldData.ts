@@ -1,5 +1,12 @@
 import { EnemyKind, QuestDef, RegionDef, RegionId } from './types';
 
+export const LAST_BREATH_ICON_SRC = '/assets/aistudio/image_0fc5ddfc.png';
+export const SWEEPING_BLADE = {
+  hitCooldown: 0.75,
+  missCooldown: 3,
+  markDuration: 3,
+};
+
 export const WEAPON_TIERS = [
   { name: 'Kiếm Thép Lãng Khách', atkBonus: 0, cost: 0, color: '#cbd5e1' },
   { name: 'Phong Kiếm Ionia', atkBonus: 18, cost: 160, color: '#2dd4bf' },
@@ -84,6 +91,7 @@ export interface EnemyTemplate {
   name: string;
   isBoss: boolean;
   isDummy?: boolean;
+  hovers?: boolean;
   w: number;
   h: number;
   hp: number;
@@ -151,6 +159,7 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   spirit_wisp: {
     name: 'Bóng Ma Rừng',
     isBoss: false,
+    hovers: true,
     w: 42,
     h: 54,
     hp: 220,
@@ -263,6 +272,7 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   sun_mage: {
     name: 'Pháp Sư Thái Dương',
     isBoss: false,
+    hovers: true,
     w: 44,
     h: 68,
     hp: 320,
@@ -279,6 +289,7 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   boss_azir: {
     name: 'Hoàng Đế Cát Azir Huyễn Ảnh',
     isBoss: true,
+    hovers: true,
     w: 88,
     h: 116,
     hp: 2900,

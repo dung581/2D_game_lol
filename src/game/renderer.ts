@@ -13,7 +13,7 @@ import {
   TornadoProjectile,
   WindWallEntity,
 } from './types';
-import { ENEMY_TEMPLATES, WEAPON_TIERS } from './worldData';
+import { ENEMY_TEMPLATES, LAST_BREATH_ICON_SRC, SWEEPING_BLADE, WEAPON_TIERS } from './worldData';
 
 export interface RenderPlayerState {
   x: number;
@@ -51,6 +51,7 @@ export interface RenderWorldState {
   shakeY: number;
   player: RenderPlayerState;
   enemies: EnemyEntity[];
+  rTargets: EnemyEntity[];
   projectiles: Projectile[];
   tornadoes: TornadoProjectile[];
   windWalls: WindWallEntity[];
@@ -62,14 +63,14 @@ export interface RenderWorldState {
   ambientMotes: Array<{ x: number; y: number; size: number; speedX: number; speedY: number; phase: number }>;
 }
 
-const bgImageCache = new Map<string, HTMLImageElement>();
+const imageCache = new Map<string, HTMLImageElement>();
 
-function getBgImage(src: string): HTMLImageElement | null {
-  let img = bgImageCache.get(src);
+function getCachedImage(src: string): HTMLImageElement | null {
+  let img = imageCache.get(src);
   if (!img) {
     img = new Image();
     img.src = src;
-    bgImageCache.set(src, img);
+    imageCache.set(src, img);
   }
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
@@ -90,7 +91,7 @@ export function renderGameWorld(
   ctx.fillRect(0, 0, viewW, viewH);
 
   // 2. Parallax Region Key Art
-  const bgImg = getBgImage(region.bgImage);
+  const bgImg = getCachedImage(region.bgImage);
   if (bgImg) {
     const imgAspect = bgImg.width / bgImg.height;
     const drawH = Math.max(viewH * 1.05, 760);
@@ -172,6 +173,10 @@ export function renderGameWorld(
     drawDrop(ctx, drop, time);
   }
 
+  for (const target of world.rTargets) {
+    drawLastBreathTrail(ctx, world.player, target, time);
+  }
+
   // 7. Enemies
   for (const enemy of world.enemies) {
     if (enemy.dead) continue;
@@ -249,6 +254,73 @@ export function renderGameWorld(
     ctx.restore();
   }
 
+  for (const target of world.rTargets) {
+    drawLastBreathMarker(ctx, target, time);
+  }
+
+  ctx.restore();
+}
+
+function drawLastBreathTrail(
+  ctx: CanvasRenderingContext2D,
+  player: RenderPlayerState,
+  target: EnemyEntity,
+  time: number
+): void {
+  const playerX = player.x + player.w / 2;
+  const playerY = player.y + player.h * 0.55;
+  const targetX = target.x + target.w / 2;
+  const targetY = target.y + target.h * 0.45;
+  const dx = targetX - playerX;
+  const dy = targetY - playerY;
+  const distance = Math.hypot(dx, dy);
+  if (distance <= 32) return;
+
+  const startX = playerX + (dx / distance) * 18;
+  const startY = playerY + (dy / distance) * 18;
+  const endX = targetX - (dx / distance) * 12;
+  const endY = targetY - (dy / distance) * 12;
+  const wind = ctx.createLinearGradient(startX, startY, endX, endY);
+  wind.addColorStop(0, 'rgba(94, 234, 212, 0.45)');
+  wind.addColorStop(1, 'rgba(153, 246, 228, 0.95)');
+
+  ctx.save();
+  ctx.strokeStyle = wind;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = '#2dd4bf';
+  ctx.shadowBlur = 7;
+  ctx.setLineDash([2, 9]);
+  ctx.lineDashOffset = -(time * 44) % 11;
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLastBreathMarker(ctx: CanvasRenderingContext2D, target: EnemyEntity, time: number): void {
+  const size = 22;
+  const x = target.x + (target.w - size) / 2;
+  const y = target.y - 62 + Math.sin(time * 7 + target.uid) * 2;
+  const icon = getCachedImage(LAST_BREATH_ICON_SRC);
+
+  ctx.save();
+  ctx.fillStyle = '#0b1726';
+  ctx.fillRect(x, y, size, size);
+  if (icon) {
+    ctx.drawImage(icon, x + 1, y + 1, size - 2, size - 2);
+  } else {
+    ctx.fillStyle = '#ccfbf1';
+    ctx.font = '700 12px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('R', x + size / 2, y + size / 2);
+  }
+  ctx.strokeStyle = '#99f6e4';
+  ctx.shadowColor = '#2dd4bf';
+  ctx.shadowBlur = 6;
+  ctx.strokeRect(x, y, size, size);
   ctx.restore();
 }
 
@@ -531,7 +603,7 @@ function drawYasuo(ctx: CanvasRenderingContext2D, p: RenderPlayerState, time: nu
   const q3Ready = p.hp > 0 && p.qStacks >= 2 && p.ultTimer <= 0;
   const q3AuraReady = q3Ready && yasuoSprites.isReady('q3_aura');
 
-  // Subtle ambient glow behind Yasuo when Q3 is ready or 1 stack active
+  // Ambient effects behind Yasuo when Q3 is ready
   if (q3Ready) {
     if (q3AuraReady) {
       ctx.save();
@@ -556,15 +628,6 @@ function drawYasuo(ctx: CanvasRenderingContext2D, p: RenderPlayerState, time: nu
       }
       ctx.restore();
     }
-  } else if (p.hp > 0 && p.qStacks === 1) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-    ctx.lineWidth = 1.8;
-    const ang = time * 4;
-    ctx.beginPath();
-    ctx.arc(cx, p.y + p.h * 0.45, 32, ang, ang + Math.PI * 0.9);
-    ctx.stroke();
-    ctx.restore();
   }
 
   const { anim, frameIndex } = selectYasuoAnimFrame(p, time);
@@ -806,9 +869,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number):
   const cx = e.x + e.w / 2;
   const footY = e.y + e.h;
   const flash = e.hitFlashTimer > 0;
-  const bob = e.kind === 'spirit_wisp' || e.kind === 'sun_mage' || e.kind === 'boss_azir'
-    ? Math.sin(time * 4 + e.uid) * 4
-    : 0;
+  const bob = tmpl.hovers ? Math.sin(time * 4 + e.uid) * 4 : 0;
 
   ctx.save();
   // Shadow
@@ -948,13 +1009,27 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number):
     ctx.fillRect(bx, by, barW * ratio, barH);
   }
 
-  // Airborne tag (crucial feedback for Yasuo R Last Breath!)
+  if (e.markedByETimer > 0) {
+    const markX = cx + Math.max(e.w / 2, 24) + 5;
+    const markY = e.y + bob - 17;
+    ctx.save();
+    ctx.fillStyle = '#172033';
+    ctx.fillRect(markX, markY, 16, 16);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '700 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('E', markX + 8, markY + 11);
+    ctx.fillRect(markX, markY + 14, 16 * (e.markedByETimer / SWEEPING_BLADE.markDuration), 2);
+    ctx.restore();
+  }
+
+  // Crowd-control status stays visible independently of R readiness.
   if (e.airborneTimer > 0 && !e.isDummy) {
     ctx.save();
     ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#5eead4';
-    ctx.fillText('HẤT TUNG · [R]', cx, e.y + bob - 26);
+    ctx.fillText(e.onGround ? 'CHOÁNG' : 'HẤT TUNG', cx, e.y + bob - 26);
     ctx.restore();
   } else if (e.aiState === 'windup') {
     ctx.save();

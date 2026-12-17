@@ -24,6 +24,7 @@ import {
   ENEMY_TEMPLATES,
   QUESTS,
   REGIONS,
+  SWEEPING_BLADE,
   WEAPON_TIERS,
 } from './worldData';
 
@@ -31,6 +32,10 @@ const GRAVITY = 1580;
 const MOVE_SPEED = 320;
 const JUMP_SPEED = 620;
 const DOUBLE_JUMP_SPEED = 560;
+const Q3_KNOCKUP_SPEED = 320;
+const Q3_STUN_DURATION = 0.75;
+const LAST_BREATH_MANA_COST = 35;
+const LAST_BREATH_AIRBORNE_RANGE = 440;
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -109,7 +114,6 @@ export class YasuoGameEngine {
     dashingTimer: 0,
     wAnimTimer: 0,
     dashVx: 0,
-    dashHitIds: new Set<number>(),
     ultTimer: 0,
     ultSlashStep: 0,
     ultTargets: [] as EnemyEntity[],
@@ -129,7 +133,7 @@ export class YasuoGameEngine {
     cdW: 0,
     maxCdW: 8.5,
     cdE: 0,
-    maxCdE: 1.35,
+    maxCdE: SWEEPING_BLADE.missCooldown,
     cdR: 0,
     maxCdR: 13.0,
     defeatTimer: 0,
@@ -696,6 +700,10 @@ export class YasuoGameEngine {
     patrolMaxX: number
   ): void {
     const tmpl = ENEMY_TEMPLATES[kind];
+    const left = x - tmpl.w / 2;
+    const onGround = REGIONS[this.save.currentRegion].platforms.some(
+      (plat) => y === plat.y && left + tmpl.w > plat.x + 4 && left < plat.x + plat.w - 4
+    );
     this.enemies.push({
       uid: this.nextEnemyUid++,
       spawnIndex,
@@ -703,7 +711,7 @@ export class YasuoGameEngine {
       name: tmpl.name,
       isBoss: tmpl.isBoss,
       isDummy: Boolean(tmpl.isDummy),
-      x: x - tmpl.w / 2,
+      x: left,
       y: y - tmpl.h,
       vx: 0,
       vy: 0,
@@ -717,7 +725,7 @@ export class YasuoGameEngine {
       goldReward: tmpl.goldReward,
       patrolMinX,
       patrolMaxX,
-      onGround: false,
+      onGround,
       airborneTimer: 0,
       suspendedTimer: 0,
       hitFlashTimer: 0,
@@ -906,6 +914,10 @@ export class YasuoGameEngine {
     p.armorPenTimer = Math.max(0, p.armorPenTimer - dt);
     p.windBuffTimer = Math.max(0, p.windBuffTimer - dt);
     p.passiveCd = Math.max(0, p.passiveCd - dt);
+
+    for (const enemy of this.enemies) {
+      enemy.markedByETimer = Math.max(0, enemy.markedByETimer - dt);
+    }
 
     if (p.qStacks > 0) {
       p.qStackTimer -= dt;
@@ -1175,15 +1187,15 @@ export class YasuoGameEngine {
   private tryCastE(): void {
     const p = this.player;
     const noCd = this.isDevMode && this.devNoCooldown;
-    if ((!noCd && p.cdE > 0) || p.ultTimer > 0) return;
+    if ((!noCd && p.cdE > 0) || p.dashingTimer > 0 || p.ultTimer > 0) return;
 
+    p.maxCdE = SWEEPING_BLADE.missCooldown;
     p.cdE = noCd ? 0 : p.maxCdE;
     this.tutorialFlags.dash = true;
     p.dashingTimer = 0.24;
     p.invulnTimer = Math.max(p.invulnTimer, 0.26);
     p.dashVx = p.facing * 680;
     p.vy = Math.min(p.vy, 0);
-    p.dashHitIds.clear();
     p.attackAnimTimer = 0;
     p.attackAnimKind = 'e';
     p.scaleX = 1.12;
@@ -1193,11 +1205,27 @@ export class YasuoGameEngine {
     this.spawnBurst(p.x + p.w / 2, p.y + p.h * 0.5, '#38bdf8', 10, 150);
   }
 
+  private canCastR(): boolean {
+    const p = this.player;
+    const noCooldown = this.isDevMode && this.devNoCooldown;
+    return this.gameState === 'PLAYING' && p.hp > 0 && p.ultTimer <= 0 &&
+      (noCooldown || (p.cdR <= 0 && p.mp >= LAST_BREATH_MANA_COST));
+  }
+
+  private isAirborneRTarget(enemy: EnemyEntity): boolean {
+    const p = this.player;
+    const airborne = enemy.airborneTimer > 0 || !enemy.onGround || ENEMY_TEMPLATES[enemy.kind].hovers === true;
+    return !enemy.dead && airborne && Math.hypot(
+      enemy.x + enemy.w / 2 - (p.x + p.w / 2),
+      enemy.y + enemy.h / 2 - (p.y + p.h / 2)
+    ) <= LAST_BREATH_AIRBORNE_RANGE;
+  }
+
   private tryCastR(): void {
     const p = this.player;
     const noCd = this.isDevMode && this.devNoCooldown;
-    const manaCost = noCd ? 0 : 35;
-    if ((!noCd && p.cdR > 0) || p.mp < manaCost || p.ultTimer > 0) {
+    const manaCost = noCd ? 0 : LAST_BREATH_MANA_COST;
+    if (!this.canCastR()) {
       if (p.mp < manaCost && p.cdR <= 0) {
         this.spawnFloatingText(p.x + p.w / 2, p.y - 10, 'Thiếu Nội Lực!', '#38bdf8', 0.9);
       }
@@ -1207,19 +1235,9 @@ export class YasuoGameEngine {
     const px = p.x + p.w / 2;
     const py = p.y + p.h / 2;
 
-    // Prioritize airborne enemies within 420px (authentic Last Breath!)
-    const airborneTargets = this.enemies.filter(
-      (e) => !e.dead && e.airborneTimer > 0 && Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 440
-    );
-
-    const nearbyTargets = airborneTargets.length > 0
-      ? airborneTargets
-      : this.enemies.filter(
-          (e) => !e.dead && Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 230
-        );
-
-    if (nearbyTargets.length === 0) {
-      this.spawnFloatingText(px, p.y - 12, 'Chưa có mục tiêu gần / Hất tung!', '#94a3b8', 0.88);
+    const targets = this.enemies.filter((enemy) => this.isAirborneRTarget(enemy));
+    if (targets.length === 0) {
+      this.spawnFloatingText(px, p.y - 12, 'Chưa có mục tiêu dùng R!', '#94a3b8', 0.88);
       return;
     }
 
@@ -1228,11 +1246,11 @@ export class YasuoGameEngine {
     this.tutorialFlags.ult = true;
     p.ultTimer = 0.96;
     p.ultSlashStep = 0;
-    p.ultTargets = nearbyTargets;
+    p.ultTargets = targets;
     p.invulnTimer = 1.15;
     p.armorPenTimer = 6.0;
 
-    const anchor = nearbyTargets[0];
+    const anchor = targets[0];
     const anchorCx = anchor.x + anchor.w / 2;
     if (Math.abs(anchorCx - px) > 6) {
       p.facing = anchorCx >= px ? 1 : -1;
@@ -1259,7 +1277,7 @@ export class YasuoGameEngine {
     p.vx = 0;
     p.vy = 0;
 
-    for (const target of nearbyTargets) {
+    for (const target of targets) {
       target.suspendedTimer = 0.85;
       target.airborneTimer = Math.max(target.airborneTimer, 0.85);
       target.vy = 0;
@@ -1425,9 +1443,9 @@ export class YasuoGameEngine {
 
     if (p.ultTimer > 0) return;
 
-    // Dash movement & slice
-    if (p.dashingTimer > 0) {
-      p.dashingTimer -= dt;
+    const dashDt = Math.min(dt, p.dashingTimer);
+    if (dashDt > 0) {
+      p.dashingTimer = Math.max(0, p.dashingTimer - dt);
       p.vx = p.dashVx;
       p.vy = 0;
 
@@ -1442,20 +1460,29 @@ export class YasuoGameEngine {
           frameIndex: frame.frameIndex,
         });
       }
+    } else {
+      p.vy = Math.min(980, p.vy + GRAVITY * dt);
+    }
 
-      // Check dash collisions with enemies
+    const prevX = p.x;
+    p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt)));
+
+    if (dashDt > 0) {
+      const sweptLeft = Math.min(prevX, p.x);
+      const sweptRight = Math.max(prevX, p.x) + p.w;
       const baseDmg = this.getBaseAttackDamage();
       for (const e of this.enemies) {
-        if (e.dead || p.dashHitIds.has(e.uid)) continue;
+        if (e.dead || e.markedByETimer > 0) continue;
         if (
-          p.x < e.x + e.w &&
-          p.x + p.w > e.x &&
+          sweptLeft < e.x + e.w &&
+          sweptRight > e.x &&
           p.y < e.y + e.h &&
           p.y + p.h > e.y
         ) {
-          p.dashHitIds.add(e.uid);
-          // Sweeping Blade reduces its own cooldown on enemy dash-through!
-          p.cdE = Math.min(p.cdE, this.isDevMode && this.devNoCooldown ? 0 : 0.42);
+          e.markedByETimer = SWEEPING_BLADE.markDuration;
+          // Reduce the cooldown from the original cast without restarting it on each hit.
+          p.cdE = Math.max(0, p.cdE - (p.maxCdE - SWEEPING_BLADE.hitCooldown));
+          p.maxCdE = SWEEPING_BLADE.hitCooldown;
           this.damageEnemy(e, baseDmg * 0.9, false, false, 'E Lướt');
           this.slashArcs.push({
             x: e.x + e.w / 2,
@@ -1470,13 +1497,7 @@ export class YasuoGameEngine {
           });
         }
       }
-    } else {
-      p.vy = Math.min(980, p.vy + GRAVITY * dt);
     }
-
-    // Horizontal move
-    p.x += p.vx * dt;
-    p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x));
 
     // Vertical move & platform collisions
     const prevFootY = p.y + p.h;
@@ -1541,17 +1562,19 @@ export class YasuoGameEngine {
   }
 
   private knockupEnemy(e: EnemyEntity): void {
-    if (e.isDummy) {
-      e.hitFlashTimer = 0.16;
-      this.spawnFloatingText(e.x + e.w / 2, e.y - 12, 'HẤT TUNG!', '#5eead4', 1.0);
-      e.airborneTimer = 1.1;
-      return;
-    }
-    e.airborneTimer = 1.15;
-    e.vy = -510;
+    if (e.dead) return;
+
+    e.airborneTimer = Math.max(e.airborneTimer, Q3_STUN_DURATION);
+    e.vx = 0;
+    e.vy = -Q3_KNOCKUP_SPEED;
     e.onGround = false;
     e.aiState = 'patrol';
     e.aiTimer = 0;
+
+    if (e.isDummy) {
+      e.hitFlashTimer = 0.16;
+      this.spawnFloatingText(e.x + e.w / 2, e.y - 12, 'HẤT TUNG!', '#5eead4', 1.0);
+    }
   }
 
   private damageEnemy(
@@ -1751,9 +1774,7 @@ export class YasuoGameEngine {
       }
 
       // Gravity & Platform landing
-      if (!e.isDummy) {
-        e.vy = Math.min(920, e.vy + GRAVITY * dt);
-      }
+      e.vy = Math.min(920, e.vy + GRAVITY * dt);
 
       const ex = e.x + e.w / 2;
       const ey = e.y + e.h / 2;
@@ -2230,9 +2251,7 @@ export class YasuoGameEngine {
     const px = p.x + p.w / 2;
     const py = p.y + p.h / 2;
 
-    const rReadyAirborne = this.enemies.some(
-      (e) => !e.dead && e.airborneTimer > 0 && Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 440
-    );
+    const rReadyAirborne = this.canCastR() && this.enemies.some((enemy) => this.isAirborneRTarget(enemy));
 
     const activeBossEntity = this.enemies.find(
       (e) => !e.dead && e.isBoss && Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 720
@@ -2342,6 +2361,7 @@ export class YasuoGameEngine {
         devYasuoAnimOverride: this.isDevMode ? this.devYasuoAnimOverride : 'auto',
       },
       enemies: this.enemies,
+      rTargets: this.canCastR() ? this.enemies.filter((enemy) => this.isAirborneRTarget(enemy)) : [],
       projectiles: this.projectiles,
       tornadoes: this.tornadoes,
       windWalls: this.windWalls,

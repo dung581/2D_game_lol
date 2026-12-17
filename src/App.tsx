@@ -8,6 +8,7 @@ import { YasuoGameEngine } from './game/engine';
 import { loadSaveData } from './game/save';
 import { YasuoAnimName } from './game/sprites';
 import { EnemyKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
+import { SWEEPING_BLADE } from './game/worldData';
 
 const DEFAULT_HUD: HudSnapshot = {
   hp: 180,
@@ -33,7 +34,7 @@ const DEFAULT_HUD: HudSnapshot = {
   cdW: 0,
   maxCdW: 8.5,
   cdE: 0,
-  maxCdE: 1.35,
+  maxCdE: SWEEPING_BLADE.missCooldown,
   cdR: 0,
   maxCdR: 13.0,
   rReadyAirborne: false,

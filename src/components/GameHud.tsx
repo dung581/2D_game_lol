@@ -1,7 +1,7 @@
 import { Backpack, Map as MapIcon, Pause, Volume2, VolumeX } from 'lucide-react';
 import React from 'react';
 import { HudSnapshot } from '../game/types';
-import { QUESTS } from '../game/worldData';
+import { LAST_BREATH_ICON_SRC, QUESTS } from '../game/worldData';
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -302,9 +302,9 @@ export const GameHud: React.FC<GameHudProps> = ({
               label="Trăn Trối"
               cd={hud.cdR}
               maxCd={hud.maxCdR}
-              highlight={hud.rReadyAirborne && hud.cdR <= 0}
+              highlight={hud.rReadyAirborne}
               onClick={() => onTriggerSkill('R')}
-              iconSrc="/assets/aistudio/image_0fc5ddfc.png"
+              iconSrc={LAST_BREATH_ICON_SRC}
             />
 
             <div className="mx-1 h-10 w-px bg-slate-700" />
