@@ -2,6 +2,8 @@ export type YasuoAnimName =
   | 'idle'
   | 'run'
   | 'slash'
+  | 'basic_attack_1'
+  | 'basic_attack_2'
   | 'hurt'
   | 'defeat'
   | 'q_skill'
@@ -47,6 +49,16 @@ const SHEET_PATHS: Record<YasuoAnimName, SheetConfig> = {
   slash: {
     src: '/assets/aistudio/Chu_i_ch_m_katana_5_khung_3f6c756a.png',
     expectedFrames: 5,
+  },
+  basic_attack_1: {
+    src: '/assets/aistudio/yasuo-attack-type-1.png',
+    expectedFrames: 6,
+    isGridPanel: true,
+  },
+  basic_attack_2: {
+    src: '/assets/aistudio/yasuo-attack-type-2.png',
+    expectedFrames: 6,
+    isGridPanel: true,
   },
   hurt: {
     src: '/assets/aistudio/B__sprite_chibi_ph_n__ng_tr_ng___n_448e87b2.png',

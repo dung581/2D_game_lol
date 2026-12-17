@@ -52,6 +52,7 @@ export interface RenderPlayerState {
   ultTimer: number;
   attackAnimTimer: number;
   attackAnimKind: AttackAnimKind;
+  basicAttackVariant: 1 | 2;
   qStacks: number;
   qStackTimer: number;
   q3ReadyFadeTimer: number;
@@ -944,6 +945,7 @@ export function selectYasuoAnimFrame(
     | 'hitFlashTimer'
     | 'attackAnimTimer'
     | 'attackAnimKind'
+    | 'basicAttackVariant'
     | 'wAnimTimer'
     | 'onGround'
     | 'vx'
@@ -965,6 +967,8 @@ export function selectYasuoAnimFrame(
       idle: 4,
       run: 5,
       slash: 5,
+      basic_attack_1: 6,
+      basic_attack_2: 6,
       hurt: 3,
       defeat: 5,
       q_skill: 5,
@@ -1011,7 +1015,13 @@ export function selectYasuoAnimFrame(
   }
   if (p.attackAnimTimer > 0) {
     const progress = 1 - Math.max(0, Math.min(1, p.attackAnimTimer / 0.30));
-    return { anim: p.attackAnimKind === 'basic' ? 'slash' : 'q_skill', frameIndex: Math.min(4, Math.floor(progress * 5)) };
+    if (p.attackAnimKind === 'basic') {
+      return {
+        anim: p.basicAttackVariant === 2 ? 'basic_attack_2' : 'basic_attack_1',
+        frameIndex: Math.min(5, Math.floor(progress * 6)),
+      };
+    }
+    return { anim: 'q_skill', frameIndex: Math.min(4, Math.floor(progress * 5)) };
   }
   if (p.hitFlashTimer > 0) {
     const progress = 1 - Math.min(1, p.hitFlashTimer / 0.18);
@@ -1327,6 +1337,7 @@ function drawChampionBot(ctx: CanvasRenderingContext2D, e: EnemyEntity, bot: Cha
     wAnimTimer: move === 'w' ? remaining * 0.28 : 0,
     ultTimer: move === 'r' ? remaining * 0.96 : 0,
     attackAnimKind,
+    basicAttackVariant: bot.basicAttackVariant,
     attackAnimTimer: striking ? remaining * (move === 'eq3' ? 0.36 : 0.30) : 0,
     qStacks: bot.qStacks,
     qStackTimer: bot.qTimer,

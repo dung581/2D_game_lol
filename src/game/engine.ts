@@ -169,6 +169,7 @@ export class YasuoGameEngine {
     windBuffTimer: 0,
     attackAnimTimer: 0,
     attackAnimKind: 'q1' as AttackAnimKind,
+    basicAttackVariant: 1 as 1 | 2,
     qStacks: 0,
     qStackTimer: 0,
     q3ReadyFadeTimer: 0,
@@ -1229,6 +1230,7 @@ export class YasuoGameEngine {
     if (p.attackAnimTimer > 0 || p.dashingTimer > 0 || p.wAnimTimer > 0 || p.ultTimer > 0) return;
 
     p.attackAnimKind = 'basic';
+    p.basicAttackVariant = Math.random() < 0.5 ? 1 : 2;
     p.attackAnimTimer = 0.30;
     soundFX.playSlash(false);
     const cx = p.x + p.w / 2;
@@ -2420,6 +2422,7 @@ export class YasuoGameEngine {
       bot.q3ReadyFadeTimer = 0.24;
     }
     if (move === 'basic' && bot.champion === 'yone') bot.nextRight = !bot.nextRight;
+    if (move === 'basic' && bot.champion === 'yasuo') bot.basicAttackVariant = Math.random() < 0.5 ? 1 : 2;
     if (move === 'eq3') bot.cooldowns.q = Q3_MIN_COOLDOWN;
     if (move === 'e' && bot.champion === 'yone') {
       bot.spirit = { x: e.x, y: e.y, facing, remaining: YONE_SPIRIT_DURATION, damage: 0 };
@@ -3145,6 +3148,7 @@ export class YasuoGameEngine {
         ultTimer: this.player.ultTimer,
         attackAnimTimer: this.player.attackAnimTimer,
         attackAnimKind: this.player.attackAnimKind,
+        basicAttackVariant: this.player.basicAttackVariant,
         qStacks: this.player.qStacks,
         qStackTimer: this.player.qStackTimer,
         q3ReadyFadeTimer: this.player.q3ReadyFadeTimer,

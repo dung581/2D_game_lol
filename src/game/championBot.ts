@@ -69,6 +69,7 @@ export interface ChampionBotState {
   thinkDelay: number;
   jumpCooldown: number;
   jumpCount: number;
+  basicAttackVariant: 1 | 2;
   passiveCd: number;
   qStacks: number;
   qTimer: number;
@@ -83,7 +84,7 @@ export interface ChampionBotState {
 export function createChampionBot(champion: ChampionKind, level: number): ChampionBotState {
   return {
     champion, level, cooldowns: { basic: 0, q: 0, w: 0, e: 0, r: 0 }, action: null,
-    thinkDelay: 0.35, jumpCooldown: 0, jumpCount: 0, passiveCd: 0, qStacks: 0, qTimer: 0, q3ReadyFadeTimer: 0, targetLock: 0,
+    thinkDelay: 0.35, jumpCooldown: 0, jumpCount: 0, basicAttackVariant: 1, passiveCd: 0, qStacks: 0, qTimer: 0, q3ReadyFadeTimer: 0, targetLock: 0,
     shield: 0, shieldTimer: 0, spirit: null, nextRight: false,
   };
 }
