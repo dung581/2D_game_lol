@@ -2181,6 +2181,8 @@ export class YasuoGameEngine {
       if (e.dead) continue;
       const tmpl = ENEMY_TEMPLATES[e.kind];
 
+      if (e.onGround && e.bot) e.bot.jumpCount = 0;
+
       e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
       e.attackCooldown = Math.max(0, e.attackCooldown - dt);
       e.airborneTimer = Math.max(0, e.airborneTimer - dt);
@@ -2266,6 +2268,7 @@ export class YasuoGameEngine {
           e.onGround = true;
           e.knockedUpAt = -Infinity;
           e.stunnedUntilLanding = false;
+          if (e.bot) e.bot.jumpCount = 0;
           break;
         }
       }
@@ -2303,17 +2306,31 @@ export class YasuoGameEngine {
       e.vx = 0;
       return false;
     }
-    if (bot.action) return this.advanceBotMove(e, bot, dt);
-    if (bot.spirit?.remaining === 0) {
-      this.startBotMove(e, bot, 'recall');
-      return this.advanceBotMove(e, bot, dt);
-    }
 
     const p = this.player;
     const dx = p.x + p.w / 2 - (e.x + e.w / 2);
     const dy = p.y + p.h / 2 - (e.y + e.h / 2);
     const distance = Math.abs(dx);
     const facing: 1 | -1 = dx >= 0 ? 1 : -1;
+
+    // Follow the player onto higher one-way platforms. A single jump is not
+    // enough for the tallest steps, so use a controlled mid-air jump when the
+    // player is still well above the bot and the first arc is descending.
+    if (this.devEnemyAiActive && bot.jumpCooldown <= 0 && !e.onGround && bot.jumpCount === 1 &&
+      p.y + p.h < e.y + e.h - 175 && e.vy > -220) {
+      bot.jumpCount = 2;
+      bot.jumpCooldown = 0.7;
+      e.vy = -650;
+      e.vx = facing * ENEMY_TEMPLATES[e.kind].speed;
+      return false;
+    }
+
+    if (bot.action) return this.advanceBotMove(e, bot, dt);
+    if (bot.spirit?.remaining === 0) {
+      this.startBotMove(e, bot, 'recall');
+      return this.advanceBotMove(e, bot, dt);
+    }
+
     e.facing = facing;
     if (!this.devEnemyAiActive) {
       e.vx = 0;
@@ -2336,10 +2353,12 @@ export class YasuoGameEngine {
     }
     if (bot.thinkDelay === 0) {
       bot.thinkDelay = 0.17 + (e.uid % 3) * 0.03;
-      if (bot.jumpCooldown <= 0 && e.onGround && (playerRCharging || (dy < -90 && distance < 140))) {
-        bot.jumpCooldown = 2;
-        e.vy = playerRCharging ? -620 : -730;
-        e.vx = facing * (playerRCharging ? -170 : 115);
+      const playerOnHigherLevel = dy < -72 && distance < 310;
+      if (bot.jumpCooldown <= 0 && e.onGround && (playerRCharging || playerOnHigherLevel)) {
+        bot.jumpCooldown = 0.30;
+        bot.jumpCount = 1;
+        e.vy = playerRCharging ? -620 : -760;
+        e.vx = facing * (playerRCharging ? -170 : ENEMY_TEMPLATES[e.kind].speed);
         return false;
       }
       const move = chooseBotMove(bot, {
