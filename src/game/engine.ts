@@ -1313,6 +1313,11 @@ export class YasuoGameEngine {
     if (p.x !== anchor.x) p.facing = p.x > anchor.x ? 1 : -1;
     p.vx = p.vy = 0;
     this.beginYoneAction('eBack', getYoneRecallDuration(p, anchor));
+    this.spawnFloatingText(p.x + p.w / 2, p.y - 34, 'KHÔNG THỂ NGĂN CẢN', '#fda4af', 0.82, false, 'status');
+  }
+
+  private isYoneUnstoppable(): boolean {
+    return this.champion === 'yone' && (this.yoneAction?.kind === 'r' || this.yoneAction?.kind === 'eBack');
   }
 
   private finishYoneRecall(anchor: YoneSpirit): void {
@@ -2561,7 +2566,7 @@ export class YasuoGameEngine {
 
   private knockupDuelPlayer(): void {
     const p = this.player;
-    if (p.hp <= 0 || this.yoneAction?.kind === 'eBack') return;
+    if (p.hp <= 0 || this.isYoneUnstoppable()) return;
     this.yoneAction = null;
     p.dashingTimer = p.attackAnimTimer = p.wAnimTimer = 0;
     p.onGround = false;
@@ -2650,7 +2655,8 @@ export class YasuoGameEngine {
     kind: DamageKind = 'physical'
   ): number | null {
     const p = this.player;
-    if (p.hp <= 0 || p.invulnTimer > 0 || this.gameState !== 'PLAYING') return null;
+    const unstoppable = this.isYoneUnstoppable();
+    if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable) || this.gameState !== 'PLAYING') return null;
 
     const mitigated = mode === 'normal' ? Math.max(4, Math.round(rawAtk - this.getDefense() * 0.55)) : Math.round(rawAtk);
     let remaining = mitigated;
@@ -2702,7 +2708,7 @@ export class YasuoGameEngine {
       p.hp -= remaining;
       this.hudVitalDirty = true;
       p.hitFlashTimer = 0.16;
-      p.invulnTimer = 0.55;
+      if (!unstoppable) p.invulnTimer = 0.55;
       soundFX.playHurt();
       this.addShake(6, 0.18);
       this.spawnDamageText(p.x + p.w / 2, p.y - 10, remaining, kind, true);
@@ -3102,6 +3108,7 @@ export class YasuoGameEngine {
       yoneShield: this.yoneShield,
       yoneSpiritTimer: this.yoneSpirit?.remaining ?? null,
       yoneRecallTimer: this.yoneAction?.kind === 'eBack' ? this.yoneAction.duration - this.yoneAction.elapsed : null,
+      yoneUnstoppable: this.isYoneUnstoppable(),
       isDevMode: this.isDevMode,
       devDuel: this.isDevMode && this.enemies.some((enemy) => enemy.bot),
       duelPlayerExecuteReady: p.hp <= p.maxHp * YONE_EXECUTE_HP_RATIO &&

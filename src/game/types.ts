@@ -315,6 +315,7 @@ export interface HudSnapshot {
   yoneShield: number;
   yoneSpiritTimer: number | null;
   yoneRecallTimer: number | null;
+  yoneUnstoppable: boolean;
   devSelectedUnit: DevUnitKind;
   devTimeScale: number;
   devGodMode: boolean;
