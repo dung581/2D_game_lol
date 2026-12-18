@@ -875,7 +875,7 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number, playe
   if (merchantImage) {
     ctx.save();
     ctx.translate(cx, 0);
-    ctx.scale(playerX < cx ? -1 : 1, 1);
+    ctx.scale(playerX < cx ? 1 : -1, 1);
     ctx.drawImage(merchantImage, -34, footY - 88 + bob, 68, 88);
     ctx.restore();
   } else {

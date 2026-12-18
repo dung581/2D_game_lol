@@ -6,6 +6,7 @@
 
 - Thay thương nhân đầu tiên ở Làng Cổ Ionia bằng model Arelia do người chơi cung cấp, hiển thị trong màn chơi và hội thoại cửa hàng.
 - Arelia quay model sang trái hoặc phải theo vị trí player khi player chạy qua; tên và biểu tượng cửa hàng giữ nguyên chiều đọc.
+- Đảo hướng lật sprite Arelia để mặt model nhìn cùng hướng player chạy.
 - Người chơi mới bắt đầu với 0 Bình máu Poro. Sau khi qua Đèo Gió, nói chuyện với Arelia ở Ionia sẽ nhận miễn phí 2 bình đúng một lần; sau đó mới mở mua thêm bình và đi tiếp vào Rừng Linh Hồn. Nhiệm vụ gặp Arelia được hiển thị trong danh sách nhiệm vụ và trạng thái nhận quà lưu theo save.
 - Trước khi hoàn thành lần nói chuyện đầu với Arelia, ô vật phẩm số 1 để trống, không hiện icon hay số bình; icon Bình máu Poro xuất hiện sau khi nhận quà. Dev mode vẫn giữ bình máu để luyện kỹ năng.
 - Giảm hồi máu cơ bản của Bình máu Poro từ 16% xuống 8% HP tối đa trong 6 giây, sức chứa ban đầu 2 bình. Arelia nâng mỗi bậc thêm 1% đến 20%: 8→9 tốn 1.000 Vàng, 9→10 tốn 2.000 Vàng; mốc 15% tốn 9.000 Vàng và mốc 20% tốn 16.000 Vàng. Giá tăng dần qua các bậc. Đạt 10%, 15%, 20% tăng sức chứa và tặng thêm 1 bình mỗi mốc, tối đa 5 bình. Save cũ được chuẩn hóa theo mức sức chứa mới.
