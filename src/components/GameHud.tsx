@@ -46,26 +46,25 @@ export const GameHud: React.FC<GameHudProps> = ({
         {/* Top-Left: Champion Portrait & Meters */}
         <div className="flex shrink-0 items-center gap-2 bg-[#090f1c]/88 border border-slate-700/80 p-2">
           <div className="flex shrink-0 flex-col items-center gap-0.5">
-            <div
-              className="h-10 w-10 rounded-full p-[2px] sm:h-12 sm:w-12"
+            <button
+              type="button"
+              onClick={onOpenBag}
+              title={`Mở trang bị · EXP ${Math.floor(expPct)}%`}
+              aria-label={`Mở trang bị, EXP ${Math.floor(expPct)}%`}
+              className="pointer-events-auto h-10 w-10 rounded-full p-[2px] transition-transform hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:h-12 sm:w-12"
               style={{
                 background: `conic-gradient(from 180deg, ${isYone ? '#fb7185' : '#2dd4bf'} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
               }}
-              role="meter"
-              aria-label="Tiến trình kinh nghiệm"
-              aria-valuenow={Math.floor(expPct)}
-              aria-valuemin={0}
-              aria-valuemax={100}
             >
               <div className="h-full w-full overflow-hidden rounded-full bg-slate-950">
-              <img
-                src={CHAMPION_PORTRAITS[hud.champion]}
-                alt={isYone ? 'Yone' : 'Yasuo'}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
+                <img
+                  src={CHAMPION_PORTRAITS[hud.champion]}
+                  alt={isYone ? 'Yone' : 'Yasuo'}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
               </div>
-            </div>
+            </button>
             <span className="border border-amber-400/50 bg-[#070b14]/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-300 font-mono-num">
               Lv.{hud.level}
             </span>

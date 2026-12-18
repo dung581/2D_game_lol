@@ -14,6 +14,7 @@
 - Thu nhỏ hoạt ảnh hồi máu theo kích thước tướng và căn giữa quanh thân để không lấn quá xa khỏi player hoặc bot.
 - HUD hiển thị HP và giáp ảo của player, bot và boss dưới dạng số nguyên, không để lộ phần thập phân của HP nội bộ.
 - Bỏ thẻ tên khu vực ở giữa HUD; danh sách nhiệm vụ chuyển sang góc phải dưới các nút tiện ích, có tiến độ nhiệm vụ hiện tại và nút thu gọn.
+- Avatar player có hiệu ứng hover, con trỏ bàn tay và mở trang bị khi bấm; các nút và liên kết có thể bấm dùng con trỏ bàn tay thống nhất.
 
 ### Cân bằng chỉ số tướng
 
