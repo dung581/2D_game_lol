@@ -3,7 +3,7 @@ import React from 'react';
 import { HudSnapshot } from '../game/types';
 import {
   CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, QUESTS,
-  YASUO_PASSIVE_COOLDOWN, YASUO_R_MANA_COST, YASUO_W_MANA_COST,
+  SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN, YASUO_R_MANA_COST, YASUO_W_MANA_COST,
 } from '../game/worldData';
 import { YONE_ASSETS } from '../game/yone';
 
@@ -81,19 +81,13 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="flex min-h-6 items-center gap-1.5" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} />
               {hud.hpPotionRegenTimer > 0 && (
-                <span
-                  className="pointer-events-auto relative block h-6 w-6 shrink-0 overflow-hidden border border-emerald-700"
-                  title={`Bình máu Poro · còn ${hud.hpPotionRegenTimer.toFixed(1)} giây hồi máu`}
-                  tabIndex={0}
-                  role="img"
-                  aria-label={`Bình máu Poro, còn ${hud.hpPotionRegenTimer.toFixed(1)} giây`}
-                >
-                  <img src={PORO_POTION_ICON_SRC} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
-                  <CooldownClock cd={hud.hpPotionRegenTimer} maxCd={hud.hpPotionRegenMaxDuration} />
-                  <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
-                    {Math.ceil(hud.hpPotionRegenTimer)}
-                  </span>
-                </span>
+                <TimedStatusIcon
+                  src={PORO_POTION_ICON_SRC}
+                  remaining={hud.hpPotionRegenTimer}
+                  maxDuration={hud.hpPotionRegenMaxDuration}
+                  title="Bình máu Poro"
+                  borderClass="border-emerald-700"
+                />
               )}
               {statusTimer !== null && (
                 <span className="pointer-events-auto relative flex h-6 items-center gap-1 overflow-hidden border border-rose-800 bg-rose-950/70 pr-1 text-[10px] text-rose-100 font-mono-num"
@@ -167,9 +161,53 @@ export const GameHud: React.FC<GameHudProps> = ({
                 </span>
               </div>
               <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} />
-              {activeBoss.champion && (
-                <div className="mt-1">
+              {(activeBoss.champion || activeBoss.hpPotionRegenTimer > 0 || activeBoss.shield > 0 ||
+                activeBoss.yoneSpiritTimer !== null || activeBoss.markedByETimer > 0 || activeBoss.crowdControl) && (
+                <div className="mt-1 flex flex-wrap items-center gap-1" aria-label="Trạng thái kẻ địch">
+                  {activeBoss.champion && (
                   <PassiveStatus champion={activeBoss.champion} cd={activeBoss.passiveCd} maxCd={YASUO_PASSIVE_COOLDOWN} />
+                  )}
+                  {activeBoss.hpPotionRegenTimer > 0 && (
+                    <TimedStatusIcon
+                      src={PORO_POTION_ICON_SRC}
+                      remaining={activeBoss.hpPotionRegenTimer}
+                      maxDuration={activeBoss.hpPotionRegenMaxDuration}
+                      title="Bình máu Poro của địch"
+                      borderClass="border-emerald-700"
+                    />
+                  )}
+                  {activeBoss.shield > 0 && (
+                    <TimedStatusIcon
+                      src={`${YONE_ASSETS}/w.png`}
+                      remaining={activeBoss.yoneShieldTimer}
+                      maxDuration={2}
+                      title="Khiên Yone"
+                      borderClass="border-rose-700"
+                    />
+                  )}
+                  {activeBoss.yoneSpiritTimer !== null && (
+                    <TimedStatusIcon
+                      src={`${YONE_ASSETS}/e-start.png`}
+                      remaining={activeBoss.yoneSpiritTimer}
+                      maxDuration={activeBoss.yoneSpiritMaxDuration}
+                      title="Yone xuất hồn"
+                      borderClass="border-rose-700"
+                    />
+                  )}
+                  {activeBoss.markedByETimer > 0 && (
+                    <TimedStatusIcon
+                      src="/assets/aistudio/image_a2c359c0.png"
+                      remaining={activeBoss.markedByETimer}
+                      maxDuration={SWEEPING_BLADE.markDuration}
+                      title="Đang bị Yasuo đánh dấu E"
+                      borderClass="border-amber-600"
+                    />
+                  )}
+                  {activeBoss.crowdControl && (
+                    <span className="border border-cyan-600/70 bg-cyan-950/80 px-1.5 py-1 text-[9px] font-bold text-cyan-200">
+                      {activeBoss.crowdControl === 'airborne' ? 'HẤT TUNG' : activeBoss.crowdControl === 'stunned' ? 'CHOÁNG' : 'TREO'}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -408,6 +446,32 @@ function CooldownClock({ cd, maxCd }: { cd: number; maxCd: number }) {
   const angle = Math.min(1, cd / maxCd) * 360;
   return <span aria-hidden="true" className="absolute inset-0"
     style={{ background: `conic-gradient(from 0deg, transparent 0deg ${360 - angle}deg, rgba(2,6,23,0.86) ${360 - angle}deg 360deg)` }} />;
+}
+
+function TimedStatusIcon({ src, remaining, maxDuration, title, borderClass }: {
+  src: string;
+  remaining: number;
+  maxDuration: number;
+  title: string;
+  borderClass: string;
+}) {
+  return (
+    <span
+      className={`pointer-events-auto relative block h-6 w-6 shrink-0 overflow-hidden border ${borderClass}`}
+      title={`${title} · còn ${remaining.toFixed(1)} giây`}
+      tabIndex={0}
+      role="img"
+      aria-label={`${title}, còn ${remaining.toFixed(1)} giây`}
+    >
+      <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+      <CooldownClock cd={remaining} maxCd={maxDuration} />
+      {remaining > 0 && (
+        <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
+          {Math.ceil(remaining)}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function PassiveStatus({ champion, cd, maxCd }: { champion: HudSnapshot['champion']; cd: number; maxCd: number }) {

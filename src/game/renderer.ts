@@ -42,6 +42,7 @@ export interface RenderPlayerState {
   facing: 1 | -1;
   onGround: boolean;
   hp: number;
+  hpPotionRegenTimer: number;
   defeatTimer: number;
   scaleX: number;
   scaleY: number;
@@ -94,6 +95,7 @@ const imageCache = new Map<string, HTMLImageElement>();
 const YONE_Q3_WIND_SRC = `${YONE_ASSETS}/q3-wind.webp`;
 const YONE_Q3_GROUND_WIND_SRC = `${YONE_ASSETS}/q3-ground-wind.webp`;
 const DROP_COIN_SRC = '/assets/icons/drop_coin.svg';
+const HEALING_SPRITE_SHEET_SRC = '/assets/effects/poro-heal-sheet.png';
 
 function getCachedImage(src: string): HTMLImageElement | null {
   let img = imageCache.get(src);
@@ -249,6 +251,9 @@ export function renderGameWorld(
       true
     );
     ctx.restore();
+  }
+  if (world.player.hpPotionRegenTimer > 0) {
+    drawHealingEffect(ctx, world.player.x + world.player.w / 2, world.player.y + world.player.h / 2, world.player.w, world.player.h, time);
   }
   if (world.yone) {
     drawYone(ctx, world.player, world.yone, time);
@@ -1507,6 +1512,9 @@ function sampleHealthTween(tween: HealthTween, target: number, time: number): nu
 function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, yoneExecuteReady: boolean): void {
   const cx = e.x + e.w / 2;
   const bob = ENEMY_TEMPLATES[e.kind].hovers ? Math.sin(time * 4 + e.uid) * 4 : 0;
+  if (e.bot?.hpPotionRegenTimer && e.bot.hpPotionRegenTimer > 0) {
+    drawHealingEffect(ctx, cx, e.y + e.h / 2 + bob, e.w, e.h, time);
+  }
   if (e.bot) {
     drawChampionBot(ctx, e, e.bot, time);
   } else {
@@ -1641,6 +1649,33 @@ function drawTornado(ctx: CanvasRenderingContext2D, tor: TornadoProjectile, time
     ctx.stroke();
   }
 
+  ctx.restore();
+}
+
+function drawHealingEffect(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, unitW: number, unitH: number, time: number): void {
+  const sheet = getCachedImage(HEALING_SPRITE_SHEET_SRC);
+  if (!sheet) return;
+
+  const frameCount = 8;
+  const frameWidth = sheet.naturalWidth / frameCount;
+  const frameIndex = Math.floor(time * 10) % frameCount;
+  const drawW = Math.max(104, unitW * 2.9);
+  const drawH = Math.max(126, unitH * 1.85);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.74;
+  ctx.drawImage(
+    sheet,
+    frameIndex * frameWidth + 1,
+    1,
+    frameWidth - 2,
+    sheet.naturalHeight - 2,
+    centerX - drawW / 2,
+    centerY - drawH / 2,
+    drawW,
+    drawH,
+  );
   ctx.restore();
 }
 

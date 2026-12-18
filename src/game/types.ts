@@ -304,6 +304,13 @@ export interface HudSnapshot {
     champion?: ChampionKind;
     level?: number;
     passiveCd: number;
+    hpPotionRegenTimer: number;
+    hpPotionRegenMaxDuration: number;
+    yoneShieldTimer: number;
+    yoneSpiritTimer: number | null;
+    yoneSpiritMaxDuration: number;
+    markedByETimer: number;
+    crowdControl: 'airborne' | 'stunned' | 'suspended' | null;
   } | null;
   bannerMessage: string | null;
   tutorialFlags: {

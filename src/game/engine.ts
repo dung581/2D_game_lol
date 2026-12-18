@@ -3242,6 +3242,19 @@ export class YasuoGameEngine {
             champion: activeBossEntity.bot?.champion,
             level: activeBossEntity.bot?.level,
             passiveCd: activeBossEntity.bot?.passiveCd ?? 0,
+            hpPotionRegenTimer: activeBossEntity.bot?.hpPotionRegenTimer ?? 0,
+            hpPotionRegenMaxDuration: activeBossEntity.bot?.hpPotionRegenMaxDuration ?? 0,
+            yoneShieldTimer: activeBossEntity.bot?.shieldTimer ?? 0,
+            yoneSpiritTimer: activeBossEntity.bot?.spirit?.remaining ?? null,
+            yoneSpiritMaxDuration: YONE_SPIRIT_DURATION,
+            markedByETimer: activeBossEntity.markedByETimer,
+            crowdControl: activeBossEntity.stunnedUntilLanding
+              ? 'stunned'
+              : activeBossEntity.airborneTimer > 0
+              ? 'airborne'
+              : activeBossEntity.suspendedTimer > 0
+              ? 'suspended'
+              : null,
             yoneExecuteReady: isYoneExecuteReady(activeBossEntity, this.yoneSpirit),
           }
         : null,
@@ -3297,6 +3310,7 @@ export class YasuoGameEngine {
         facing: this.player.facing,
         onGround: this.player.onGround,
         hp: this.player.hp,
+        hpPotionRegenTimer: this.player.hpPotionRegenTimer,
         defeatTimer: this.player.defeatTimer,
         scaleX: this.player.scaleX,
         scaleY: this.player.scaleY,
