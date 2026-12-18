@@ -5,7 +5,7 @@
 ### Loot và nhặt vật phẩm
 
 - Tiền rơi hiển thị bằng icon đồng xu vàng theo ảnh tham khảo.
-- Vật phẩm rơi không còn tự hút về phía người chơi hoặc tự nhặt khi chạm. Đứng trong tầm gần và nhấn Enter để nhặt; HUD hiện gợi ý vật phẩm có thể nhặt.
+- Vật phẩm rơi không tự hút về phía người chơi; khi người chơi đứng trong bán kính 42 px, vật phẩm tự nhặt và cập nhật HP/nội lực/vàng.
 
 ### Cân bằng chỉ số tướng
 

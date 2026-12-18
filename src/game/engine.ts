@@ -1925,48 +1925,6 @@ export class YasuoGameEngine {
       }
     }
 
-    this.tryPickupDrop();
-  }
-
-  private getNearbyDrop(): DropItem | null {
-    const px = this.player.x + this.player.w / 2;
-    const py = this.player.y + this.player.h;
-    let nearest: DropItem | null = null;
-    let nearestDistance = 82;
-
-    for (const drop of this.drops) {
-      const distance = Math.hypot(px - drop.x, py - drop.y);
-      if (distance < nearestDistance) {
-        nearest = drop;
-        nearestDistance = distance;
-      }
-    }
-
-    return nearest;
-  }
-
-  private tryPickupDrop(): boolean {
-    const drop = this.getNearbyDrop();
-    if (!drop) return false;
-
-    if (drop.kind === 'gold') {
-      this.save.gold += drop.amount;
-      soundFX.playCoin();
-      this.spawnFloatingText(drop.x, drop.y - 10, `+${drop.amount} Vàng`, '#fbbf24', 0.85);
-    } else if (drop.kind === 'hp_orb') {
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + drop.amount);
-      soundFX.playPotion();
-      this.spawnFloatingText(drop.x, drop.y - 10, `+${drop.amount} HP`, '#4ade80', 0.85);
-    } else {
-      this.player.mp = Math.min(this.player.maxMp, this.player.mp + drop.amount);
-      soundFX.playPotion();
-      this.spawnFloatingText(drop.x, drop.y - 10, `+${drop.amount} MP`, '#38bdf8', 0.85);
-    }
-
-    this.drops.splice(this.drops.indexOf(drop), 1);
-    this.persistSave();
-    this.emitHud();
-    return true;
   }
 
   private updatePlayerPhysics(dt: number): void {
@@ -3003,6 +2961,9 @@ export class YasuoGameEngine {
 
   private updateDrops(dt: number): void {
     const region = REGIONS[this.save.currentRegion];
+    const px = this.player.x + this.player.w / 2;
+    const py = this.player.y + this.player.h;
+    let collectedAny = false;
 
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
@@ -3018,9 +2979,33 @@ export class YasuoGameEngine {
         d.vx = 0;
       }
 
+      if (Math.hypot(px - d.x, py - d.y) <= 42) {
+        if (d.kind === 'gold') {
+          this.save.gold += d.amount;
+          soundFX.playCoin();
+          this.spawnFloatingText(d.x, d.y - 10, `+${d.amount} Vàng`, '#fbbf24', 0.85);
+        } else if (d.kind === 'hp_orb') {
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + d.amount);
+          soundFX.playPotion();
+          this.spawnFloatingText(d.x, d.y - 10, `+${d.amount} HP`, '#4ade80', 0.85);
+        } else {
+          this.player.mp = Math.min(this.player.maxMp, this.player.mp + d.amount);
+          soundFX.playPotion();
+          this.spawnFloatingText(d.x, d.y - 10, `+${d.amount} MP`, '#38bdf8', 0.85);
+        }
+        this.drops.splice(i, 1);
+        collectedAny = true;
+        continue;
+      }
+
       if (d.life <= 0) {
         this.drops.splice(i, 1);
       }
+    }
+
+    if (collectedAny) {
+      this.persistSave();
+      this.emitHud();
     }
   }
 
@@ -3138,12 +3123,6 @@ export class YasuoGameEngine {
           npcId: null,
         };
       }
-    }
-
-    const nearbyDrop = this.getNearbyDrop();
-    if (nearbyDrop) {
-      const itemName = nearbyDrop.kind === 'gold' ? `đồng vàng (+${nearbyDrop.amount})` : nearbyDrop.kind === 'hp_orb' ? `ngọc HP (+${nearbyDrop.amount})` : `ngọc nội lực (+${nearbyDrop.amount})`;
-      return { prompt: `[Enter] Nhặt ${itemName}`, npcId: null };
     }
 
     return { prompt: null, npcId: null };
