@@ -292,6 +292,16 @@ export class YasuoGameEngine {
       e.preventDefault();
     }
 
+    // Modal overlays pause gameplay, but M/B must still toggle their overlays.
+    if (this.gameState === 'PLAYING' && code === 'KeyM') {
+      this.callbacks.onToggleMap();
+      return;
+    }
+    if (this.gameState === 'PLAYING' && code === 'KeyB') {
+      this.callbacks.onToggleBag();
+      return;
+    }
+
     if (this.inputPaused) {
       return;
     }
@@ -321,11 +331,6 @@ export class YasuoGameEngine {
     }
     this.heldKeys.add(code);
 
-    if (code === 'KeyM') {
-      this.callbacks.onToggleMap();
-    } else if (code === 'KeyB') {
-      this.callbacks.onToggleBag();
-    }
   };
 
   private handleKeyUp = (e: KeyboardEvent): void => {
@@ -511,6 +516,7 @@ export class YasuoGameEngine {
   private startDevDuel(kind: EnemyKind): void {
     const region = REGIONS[this.save.currentRegion];
     this.devSelectedUnit = kind;
+    this.devPanelOpen = true;
     this.devEnemyAiActive = true;
     this.devGodMode = false;
     this.devNoCooldown = false;
@@ -1012,6 +1018,11 @@ export class YasuoGameEngine {
   }
 
   private update(rawDt: number): void {
+    if (this.inputPaused) {
+      this.justPressedKeys.clear();
+      return;
+    }
+
     const dt = this.isDevMode && this.gameState === 'PLAYING' ? rawDt * this.devTimeScale : rawDt;
     this.time += dt;
 

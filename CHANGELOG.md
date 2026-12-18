@@ -1,5 +1,13 @@
 # Nhật ký cập nhật
 
+## 18/12/2026
+
+### Phòng Dev và modal
+
+- Khi bắt đầu lại duel Dev, cờ panel được mở lại đồng bộ với bảng Dev để bot không tự đánh khi bảng đang hiển thị.
+- Modal túi đồ, bản đồ và NPC tạm dừng toàn bộ gameplay update, nên quái không tiếp tục gây sát thương trong lúc xem modal.
+- Phím `M` và `B` vẫn được xử lý khi modal đang mở để đóng hoặc chuyển modal nhanh.
+
 ## 17/12/2026 · Bản cập nhật buổi chiều
 
 - Q3 của Yasuo và Yone có thời gian hồi tối thiểu **1,25 giây**. Khóa này vẫn áp dụng trong Dev khi bật 0s CD để tránh spam Q3.
