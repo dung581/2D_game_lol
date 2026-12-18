@@ -312,7 +312,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
             <SkillSlot
               hotkey="1"
-              label="Poro"
+              label=""
               cd={hud.hpPotionCooldown}
               maxCd={hud.maxPotionCooldown}
               quantity={hud.hpPotions}
@@ -324,7 +324,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             {!isYone && (
               <SkillSlot
                 hotkey="2"
-                label="Nội lực"
+                label=""
                 cd={hud.mpPotionCooldown}
                 maxCd={hud.maxPotionCooldown}
                 quantity={hud.mpPotions}
@@ -336,7 +336,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
             <SkillSlot
               hotkey="3"
-              label={hud.windBuffTimer > 0 ? 'Cuồng Phong' : 'Phong Đan'}
+              label=""
               cd={hud.windBuffTimer}
               maxCd={8}
               highlight={hud.windBuffTimer > 0}
@@ -416,7 +416,7 @@ function PassiveStatus({ champion, cd, maxCd }: { champion: HudSnapshot['champio
 
 interface SkillSlotProps {
   hotkey: string;
-  label: string;
+  label?: string;
   cd: number;
   maxCd: number;
   highlight?: boolean;
@@ -487,9 +487,11 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
           {quantity}
         </span>
       )}
-      <span className="relative z-10 w-full truncate bg-[#070b14]/82 py-0.5 text-center text-[9px] font-medium leading-none text-slate-100 sm:text-[10px]">
-        {label}
-      </span>
+      {label && (
+        <span className="relative z-10 w-full truncate bg-[#070b14]/82 py-0.5 text-center text-[9px] font-medium leading-none text-slate-100 sm:text-[10px]">
+          {label}
+        </span>
+      )}
 
       <CooldownClock cd={cd} maxCd={maxCd} />
       {onCd && (
