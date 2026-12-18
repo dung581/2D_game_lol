@@ -253,7 +253,7 @@ export function renderGameWorld(
     ctx.restore();
   }
   if (world.player.hpPotionRegenTimer > 0) {
-    drawHealingEffect(ctx, world.player.x + world.player.w / 2, world.player.y + world.player.h / 2, world.player.w, world.player.h, time);
+    drawHealingEffect(ctx, world.player.x + world.player.w / 2, world.player.y + world.player.h * 0.4, world.player.w, world.player.h, time);
   }
   if (world.yone) {
     drawYone(ctx, world.player, world.yone, time);
@@ -1513,7 +1513,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
   const cx = e.x + e.w / 2;
   const bob = ENEMY_TEMPLATES[e.kind].hovers ? Math.sin(time * 4 + e.uid) * 4 : 0;
   if (e.bot?.hpPotionRegenTimer && e.bot.hpPotionRegenTimer > 0) {
-    drawHealingEffect(ctx, cx, e.y + e.h / 2 + bob, e.w, e.h, time);
+    drawHealingEffect(ctx, cx, e.y + e.h * 0.4 + bob, e.w, e.h, time);
   }
   if (e.bot) {
     drawChampionBot(ctx, e, e.bot, time);
@@ -1659,8 +1659,8 @@ function drawHealingEffect(ctx: CanvasRenderingContext2D, centerX: number, cente
   const frameCount = 8;
   const frameWidth = sheet.naturalWidth / frameCount;
   const frameIndex = Math.floor(time * 10) % frameCount;
-  const drawW = Math.max(104, unitW * 2.9);
-  const drawH = Math.max(126, unitH * 1.85);
+  const drawW = unitW * 1.7;
+  const drawH = unitH * 1.23;
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';

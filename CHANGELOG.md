@@ -10,6 +10,7 @@
 - Bot Yasuo/Yone trong duel Dev có 3 Bình Poro và tự dùng khi HP còn 50% trở xuống; hồi theo cùng 6 nhịp, 16% HP tối đa mỗi bình.
 - HUD tướng/boss địch hiển thị các trạng thái đang có như nội tại, hồi máu Poro, khiên Yone, xuất hồn, dấu E và khống chế, kèm đồng hồ và thời gian còn lại khi phù hợp.
 - Khi player hoặc bot tướng đang hồi máu Poro, phát hoạt ảnh hồi máu lặp từ sprite sheet 8 khung, hòa sáng xanh quanh nhân vật đến khi hiệu ứng kết thúc.
+- Thu nhỏ hoạt ảnh hồi máu theo kích thước tướng và căn giữa quanh thân để không lấn quá xa khỏi player hoặc bot.
 - HUD hiển thị HP và giáp ảo của player, bot và boss dưới dạng số nguyên, không để lộ phần thập phân của HP nội bộ.
 
 ### Cân bằng chỉ số tướng
