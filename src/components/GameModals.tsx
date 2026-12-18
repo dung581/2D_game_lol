@@ -1,14 +1,12 @@
-import { Shield, Sword, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import React, { useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
-  ARMOR_TIERS,
   IONIA_POTION_MERCHANT_SRC,
   PORO_POTION_ICON_SRC,
   QUESTS,
   REGION_ORDER,
   REGIONS,
-  WEAPON_TIERS,
   getNextPoroPotionUpgrade,
 } from '../game/worldData';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
@@ -26,7 +24,8 @@ export type ActiveModalType =
   | 'NPC_ELDER'
   | 'NPC_MERCHANT'
   | 'WORLD_MAP'
-  | 'BAG_UPGRADE';
+  | 'BAG_UPGRADE'
+  | 'QUEST_LOG';
 
 interface GameModalsProps {
   gameState: GameScreenState;
@@ -38,9 +37,7 @@ interface GameModalsProps {
   onRestart: () => void;
   onRespawn: () => void;
   onReturnTitle: () => void;
-  onBuyPotion: (type: 'hp' | 'mp' | 'wind') => { ok: boolean; message: string };
-  onUpgradeWeapon: () => { ok: boolean; message: string };
-  onUpgradeArmor: () => { ok: boolean; message: string };
+  onBuyPotion: (type: 'hp') => { ok: boolean; message: string };
   onUpgradeHpPotion: () => { ok: boolean; message: string };
   onTravelRegion: (regionId: RegionId) => boolean;
 }
@@ -56,8 +53,6 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onRespawn,
   onReturnTitle,
   onBuyPotion,
-  onUpgradeWeapon,
-  onUpgradeArmor,
   onUpgradeHpPotion,
   onTravelRegion,
 }) => {
@@ -176,15 +171,19 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   if (!activeModal) return null;
 
-  if (activeModal === 'NPC_ELDER') {
+  if (activeModal === 'NPC_ELDER' || activeModal === 'QUEST_LOG') {
     const activeQuest = QUESTS[hud.questIndex];
+    const isElder = activeModal === 'NPC_ELDER';
+    const areliaUnlocked = hud.unlockedRegions.includes('ionia_village');
     return (
-      <ModalShell title="Sư Phụ Souma · Nhiệm Vụ" onClose={onCloseModal}>
-        <p className="mb-5 text-sm leading-relaxed text-slate-300">
-          “Gió không bao giờ đứng yên một chỗ. Hãy rèn giũa thanh kiếm của con qua các vùng đất Runeterra.”
+      <ModalShell title={isElder ? 'Sư Phụ Souma · Nhiệm Vụ' : 'Danh Sách Nhiệm Vụ'} onClose={onCloseModal}>
+        <p className="mb-4 text-sm leading-relaxed text-slate-300">
+          {isElder
+            ? '“Gió không bao giờ đứng yên một chỗ. Hãy rèn giũa thanh kiếm của con qua các vùng đất Runeterra.”'
+            : 'Theo dõi toàn bộ nhiệm vụ đã hoàn thành, nhiệm vụ hiện tại và các chặng tiếp theo tại Runeterra.'}
         </p>
 
-        <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+        <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
           {QUESTS.map((q, idx) => {
             const done = idx < hud.questIndex;
             const active = idx === hud.questIndex;
@@ -195,16 +194,20 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   active
                     ? 'border-teal-500/70 bg-teal-950/30'
                     : done
-                    ? 'border-slate-800 bg-slate-900/40 opacity-70'
-                    : 'border-slate-800 bg-slate-950/60 opacity-55'
+                    ? 'border-emerald-800/60 bg-emerald-950/20'
+                    : 'border-slate-800 bg-slate-950/60 opacity-60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-slate-100">
                     {idx + 1}. {q.title}
                   </span>
-                  <span className="text-xs font-mono-num text-amber-300 whitespace-nowrap">
-                    {done ? 'Hoàn thành' : active ? `${Math.min(hud.questKills, q.targetCount)}/${q.targetCount}` : 'Chưa mở'}
+                  <span
+                    className={`text-xs font-mono-num whitespace-nowrap ${
+                      done ? 'text-emerald-300' : active ? 'text-amber-300' : 'text-slate-400'
+                    }`}
+                  >
+                    {done ? '✓ Hoàn thành' : active ? `${Math.min(hud.questKills, q.targetCount)}/${q.targetCount}` : 'Chưa mở'}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-400">{q.description}</p>
@@ -218,11 +221,46 @@ export const GameModals: React.FC<GameModalsProps> = ({
               </div>
             );
           })}
+
+          <div
+            className={`border p-3 ${
+              hud.firstPotionGranted
+                ? 'border-emerald-800/60 bg-emerald-950/20'
+                : areliaUnlocked
+                ? 'border-teal-500/70 bg-teal-950/30'
+                : 'border-slate-800 bg-slate-950/60 opacity-60'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-100">
+                Nhiệm vụ phụ · Gặp Arelia nhận 2 Bình máu Poro
+              </span>
+              <span
+                className={`text-xs font-mono-num whitespace-nowrap ${
+                  hud.firstPotionGranted ? 'text-emerald-300' : areliaUnlocked ? 'text-teal-300' : 'text-slate-400'
+                }`}
+              >
+                {hud.firstPotionGranted ? '✓ Hoàn thành' : areliaUnlocked ? 'Đang thực hiện' : 'Chưa mở'}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-400">
+              Nói chuyện với thương nhân Arelia tại Làng Cổ Ionia để nhận 2 Bình máu Poro miễn phí.
+            </p>
+            <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400 font-mono-num">
+              <span>Vùng: Làng Cổ Ionia</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-emerald-300">+2 Bình máu Poro</span>
+            </div>
+          </div>
         </div>
 
-        {activeQuest && (
+        {activeQuest ? (
           <div className="mt-4 text-xs text-teal-300">
             Nhiệm vụ hiện tại: Đi tới {activeQuest.regionHint} để hoàn thành mục tiêu.
+          </div>
+        ) : (
+          <div className="mt-4 text-xs text-emerald-300">
+            Bạn đã hoàn thành toàn bộ nhiệm vụ cốt truyện Runeterra!
           </div>
         )}
       </ModalShell>
@@ -230,15 +268,12 @@ export const GameModals: React.FC<GameModalsProps> = ({
   }
 
   if (activeModal === 'NPC_MERCHANT' || activeModal === 'BAG_UPGRADE') {
-    const curWeapon = WEAPON_TIERS[hud.weaponTier];
-    const nextWeapon = WEAPON_TIERS[hud.weaponTier + 1];
-    const curArmor = ARMOR_TIERS[hud.armorTier];
-    const nextArmor = ARMOR_TIERS[hud.armorTier + 1];
     const nextPotionUpgrade = getNextPoroPotionUpgrade(hud.hpPotionHealPercent);
+    const canUpgradePotion = Boolean(nextPotionUpgrade && hud.gold >= nextPotionUpgrade.cost);
 
     return (
       <ModalShell
-        title={activeModal === 'NPC_MERCHANT' ? 'Arelia · Bình máu Poro' : 'Trang Bị & Rèn Kiếm'}
+        title={activeModal === 'NPC_MERCHANT' ? 'Arelia · Bình máu Poro' : 'Túi Đồ & Vật Phẩm'}
         onClose={onCloseModal}
         merchant={activeModal === 'NPC_MERCHANT'}
       >
@@ -281,8 +316,16 @@ export const GameModals: React.FC<GameModalsProps> = ({
             {nextPotionUpgrade ? (
               <button
                 type="button"
-                onClick={() => setUpgradeResult(onUpgradeHpPotion())}
-                className="mt-2 w-full bg-amber-500 px-3 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 cursor-pointer"
+                disabled={!canUpgradePotion}
+                onClick={() => {
+                  if (!canUpgradePotion) return;
+                  setUpgradeResult(onUpgradeHpPotion());
+                }}
+                className={`mt-2 w-full px-3 py-2 text-xs font-semibold transition-colors ${
+                  canUpgradePotion
+                    ? 'bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer'
+                    : 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                }`}
               >
                 Nâng lên {nextPotionUpgrade.healPercent}% ({nextPotionUpgrade.cost.toLocaleString('vi-VN')} Vàng)
                 {nextPotionUpgrade.addsPotion ? ' · +1 bình' : ''}
@@ -294,105 +337,25 @@ export const GameModals: React.FC<GameModalsProps> = ({
           </div>
         )}
 
-        {activeModal === 'BAG_UPGRADE' && <div className="space-y-3">
-          {/* Potions / Items 1, 2, 3 */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="border border-slate-800 bg-slate-950/70 p-3">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
-                <img src={PORO_POTION_ICON_SRC} alt="" className="h-5 w-5 rounded-sm object-contain" />
-                Bình máu Poro (1)
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
-                Có: {hud.hpPotions}/{hud.hpPotionCapacity} · Hồi {hud.hpPotionHealPercent}% HP / 6 giây
-              </div>
-              <button
-                type="button"
-                disabled={!hud.firstPotionGranted || hud.hpPotions >= hud.hpPotionCapacity}
-                onClick={() => showFeedback(onBuyPotion('hp').message)}
-                className="mt-2.5 h-8 w-full bg-slate-800 text-[11px] font-semibold text-amber-300 transition-colors hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {!hud.firstPotionGranted ? 'Gặp Arelia trước' : hud.hpPotions >= hud.hpPotionCapacity ? 'Đã đủ bình' : 'Mua (35 Vàng)'}
-              </button>
+        {activeModal === 'BAG_UPGRADE' && (
+          <div className="border border-slate-800 bg-slate-950/70 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-rose-300">
+              <img src={PORO_POTION_ICON_SRC} alt="" className="h-6 w-6 rounded-sm object-contain" />
+              Bình máu Poro (1)
             </div>
-
-            <div className="border border-slate-800 bg-slate-950/70 p-3">
-              <div className="text-xs font-semibold text-sky-300">Nội Lực (2)</div>
-              <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
-                Có: {hud.mpPotions} · +55% MP
-              </div>
-              <button
-                type="button"
-                onClick={() => showFeedback(onBuyPotion('mp').message)}
-                className="mt-2.5 h-8 w-full bg-slate-800 text-[11px] font-semibold text-amber-300 transition-colors hover:bg-slate-700 cursor-pointer"
-              >
-                Mua (30 Vàng)
-              </button>
+            <div className="mt-1 text-xs text-slate-400 font-mono-num">
+              Có: {hud.hpPotions}/{hud.hpPotionCapacity} · Hồi {hud.hpPotionHealPercent}% HP / 6 giây
             </div>
-
-            <div className="border border-slate-800 bg-slate-950/70 p-3">
-              <div className="text-xs font-semibold text-teal-300">Phong Đan (3)</div>
-              <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
-                Có: {hud.windElixirs} · +Công/Tốc
-              </div>
-              <button
-                type="button"
-                onClick={() => showFeedback(onBuyPotion('wind').message)}
-                className="mt-2.5 h-8 w-full bg-slate-800 text-[11px] font-semibold text-amber-300 transition-colors hover:bg-slate-700 cursor-pointer"
-              >
-                Mua (45 Vàng)
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={!hud.firstPotionGranted || hud.hpPotions >= hud.hpPotionCapacity}
+              onClick={() => showFeedback(onBuyPotion('hp').message)}
+              className="mt-3 h-9 w-full bg-slate-800 text-xs font-semibold text-amber-300 transition-colors hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {!hud.firstPotionGranted ? 'Gặp Arelia trước' : hud.hpPotions >= hud.hpPotionCapacity ? 'Đã đủ bình' : 'Mua (35 Vàng)'}
+            </button>
           </div>
-
-          {/* Weapon Upgrade */}
-          <div className="border border-slate-800 bg-slate-950/70 p-3.5 flex items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Sword className="h-5 w-5 text-teal-400 shrink-0 mt-0.5" />
-              <div>
-                <div className="text-sm font-semibold text-slate-100">{curWeapon.name}</div>
-                <div className="text-xs text-slate-400 font-mono-num">
-                  Công +{curWeapon.atkBonus} {nextWeapon ? `-> Tiếp theo: ${nextWeapon.name} (+${nextWeapon.atkBonus})` : '· Tối đa'}
-                </div>
-              </div>
-            </div>
-            {nextWeapon ? (
-              <button
-                type="button"
-                onClick={() => showFeedback(onUpgradeWeapon().message)}
-                className="h-10 px-4 bg-teal-500 text-xs font-semibold text-slate-950 transition-colors hover:bg-teal-400 whitespace-nowrap shrink-0 cursor-pointer font-mono-num"
-              >
-                Rèn ({nextWeapon.cost} Vàng)
-              </button>
-            ) : (
-              <span className="text-xs font-semibold text-amber-300 whitespace-nowrap">Tối Đa</span>
-            )}
-          </div>
-
-          {/* Armor Upgrade */}
-          <div className="border border-slate-800 bg-slate-950/70 p-3.5 flex items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Shield className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <div className="text-sm font-semibold text-slate-100">{curArmor.name}</div>
-                <div className="text-xs text-slate-400 font-mono-num">
-                  HP +{curArmor.hpBonus} · Giáp +{curArmor.defBonus}
-                  {nextArmor ? ` -> ${nextArmor.name}` : ' · Tối đa'}
-                </div>
-              </div>
-            </div>
-            {nextArmor ? (
-              <button
-                type="button"
-                onClick={() => showFeedback(onUpgradeArmor().message)}
-                className="h-10 px-4 bg-amber-500 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap shrink-0 cursor-pointer font-mono-num"
-              >
-                Nâng ({nextArmor.cost} Vàng)
-              </button>
-            ) : (
-              <span className="text-xs font-semibold text-amber-300 whitespace-nowrap">Tối Đa</span>
-            )}
-          </div>
-        </div>}
+        )}
         </div>
         {activeModal === 'NPC_MERCHANT' && upgradeResult && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="presentation">
@@ -430,7 +393,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       <ModalShell title="Bản Đồ Runeterra" onClose={onCloseModal} wide>
         {travelBlocked && <p className="mb-3 text-xs text-rose-300">{YONE_SPIRIT_TRAVEL_HINT}</p>}
         <div className="relative overflow-hidden border-4 border-[#6b442a] bg-[#132027]">
-          <img src="/assets/maps/runeterra-overview.png" alt="Địa hình Runeterra với Ionia, Noxus và Shurima" className="block w-full" />
+          <img src="/assets/maps/runeterra-overview.webp" alt="Địa hình Runeterra với Ionia, Noxus và Shurima" className="block w-full" />
           {REGION_ORDER.map((id) => {
             const current = hud.regionId === id;
             const unlocked = hud.unlockedRegions.includes(id);

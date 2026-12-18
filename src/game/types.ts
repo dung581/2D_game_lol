@@ -104,10 +104,6 @@ export interface PlayerSaveData {
   hpPotions: number;
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
-  mpPotions: number;
-  windElixirs: number;
-  weaponTier: number;
-  armorTier: number;
   currentRegion: RegionId;
   unlockedRegions: RegionId[];
   questIndex: number;
@@ -210,7 +206,7 @@ export interface DropItem {
   y: number;
   vx: number;
   vy: number;
-  kind: 'gold' | 'mp_orb';
+  kind: 'gold';
   amount: number;
   life: number;
 }
@@ -257,8 +253,6 @@ export interface DevDamageLogEntry {
 export interface HudSnapshot {
   hp: number;
   maxHp: number;
-  mp: number;
-  maxMp: number;
   passiveCd: number;
   passiveMaxCd: number;
   level: number;
@@ -269,16 +263,10 @@ export interface HudSnapshot {
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   hpPotionCapacity: number;
-  mpPotions: number;
-  windElixirs: number;
-  windBuffTimer: number;
   hpPotionCooldown: number;
   hpPotionRegenTimer: number;
   hpPotionRegenMaxDuration: number;
-  mpPotionCooldown: number;
   maxPotionCooldown: number;
-  weaponTier: number;
-  armorTier: number;
   qStacks: number;
   qStackTimer: number;
   cdQ: number;

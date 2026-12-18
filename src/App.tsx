@@ -13,8 +13,6 @@ import { Q3_MIN_COOLDOWN, SWEEPING_BLADE } from './game/worldData';
 const DEFAULT_HUD: HudSnapshot = {
   hp: 180,
   maxHp: 180,
-  mp: 110,
-  maxMp: 110,
   passiveCd: 0,
   passiveMaxCd: 18,
   level: 1,
@@ -25,16 +23,10 @@ const DEFAULT_HUD: HudSnapshot = {
   firstPotionGranted: false,
   hpPotionHealPercent: 8,
   hpPotionCapacity: 2,
-  mpPotions: 3,
-  windElixirs: 2,
-  windBuffTimer: 0,
   hpPotionCooldown: 0,
   hpPotionRegenTimer: 0,
   hpPotionRegenMaxDuration: 0,
-  mpPotionCooldown: 0,
   maxPotionCooldown: 1,
-  weaponTier: 0,
-  armorTier: 0,
   qStacks: 0,
   qStackTimer: 0,
   cdQ: 0,
@@ -190,7 +182,7 @@ export default function App() {
   }, []);
 
   const handleTriggerSkill = useCallback(
-    (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'MP' | 'WIND' | 'INTERACT') => {
+    (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'INTERACT') => {
       engineRef.current?.triggerSkillFromUi(skill);
     },
     []
@@ -200,16 +192,8 @@ export default function App() {
     engineRef.current?.setTouchKey(code, down);
   }, []);
 
-  const handleBuyPotion = useCallback((type: 'hp' | 'mp' | 'wind') => {
+  const handleBuyPotion = useCallback((type: 'hp') => {
     return engineRef.current?.buyPotion(type) || { ok: false, message: 'Lỗi cửa hàng' };
-  }, []);
-
-  const handleUpgradeWeapon = useCallback(() => {
-    return engineRef.current?.upgradeWeapon() || { ok: false, message: 'Lỗi rèn kiếm' };
-  }, []);
-
-  const handleUpgradeArmor = useCallback(() => {
-    return engineRef.current?.upgradeArmor() || { ok: false, message: 'Lỗi nâng giáp' };
   }, []);
 
   const handleUpgradeHpPotion = useCallback(() => {
@@ -249,6 +233,7 @@ export default function App() {
           onPause={handlePause}
           onOpenMap={() => setActiveModal((prev) => (prev === 'WORLD_MAP' ? null : 'WORLD_MAP'))}
           onOpenBag={() => setActiveModal((prev) => (prev === 'BAG_UPGRADE' ? null : 'BAG_UPGRADE'))}
+          onOpenQuestLog={() => setActiveModal((prev) => (prev === 'QUEST_LOG' ? null : 'QUEST_LOG'))}
           onTriggerSkill={handleTriggerSkill}
           onTouchKey={handleTouchKey}
         />
@@ -283,8 +268,6 @@ export default function App() {
         onRespawn={handleRespawn}
         onReturnTitle={handleReturnTitle}
         onBuyPotion={handleBuyPotion}
-        onUpgradeWeapon={handleUpgradeWeapon}
-        onUpgradeArmor={handleUpgradeArmor}
         onUpgradeHpPotion={handleUpgradeHpPotion}
         onTravelRegion={handleTravelRegion}
       />

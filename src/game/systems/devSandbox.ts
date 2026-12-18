@@ -1,0 +1,334 @@
+import { soundFX } from '../audio';
+import { tryCastQ } from '../champions/yasuo';
+import { clearYoneCombat } from '../champions/yoneCombat';
+import { createInitialSave } from '../save';
+import type { YasuoAnimName } from '../sprites';
+import type { ChampionKind, DevUnitKind, EnemyKind, RegionId } from '../types';
+import {
+  DEV_CHAMPION_LEVEL,
+  ENEMY_TEMPLATES,
+  Q3_MIN_COOLDOWN,
+  REGIONS,
+  SWEEPING_BLADE,
+  YASUO_TORNADO,
+  getChampionQCooldown,
+} from '../worldData';
+import { YONE_COOLDOWNS } from '../yone';
+import { computeChampionStats, knockupEnemy } from './combat';
+import type { GameEngineContext } from './context';
+import { spawnEnemyFromTemplate } from './enemies';
+import { blockYoneSpiritTravel } from './quests';
+
+export function startDevMode(ctx: GameEngineContext): void {
+  soundFX.playUiClick();
+  ctx.dev.isDevMode = true;
+  ctx.dev.panelOpen = true;
+  switchDevChampion(ctx, 'yasuo');
+  ctx.dev.selectedUnit = 'wasteland_stalker';
+  ctx.dev.timeScale = 1;
+  ctx.dev.godMode = true;
+  ctx.dev.noCooldown = true;
+  ctx.dev.enemyAiActive = false;
+  ctx.dev.yasuoAnimOverride = 'auto';
+  ctx.dev.damageLogs = [];
+  ctx.dev.lastDamageDealt = 0;
+  ctx.dev.totalDamageDealt = 0;
+  ctx.dev.lastDamageTaken = 0;
+  ctx.dev.totalDamageTaken = 0;
+
+  ctx.save = {
+    ...createInitialSave(),
+    level: DEV_CHAMPION_LEVEL,
+    gold: 9999,
+    hpPotions: 99,
+    currentRegion: 'ionia_village',
+    unlockedRegions: ['wasteland_prologue', 'ionia_village', 'ionia_forest', 'noxus_bastion', 'shurima_ruins'],
+  };
+  ctx.recalcPlayerStats(true);
+  ctx.loadRegion('ionia_village', { x: 640, y: 700 });
+  ctx.enemies = [];
+  ctx.respawnTimers = [];
+  spawnDevEnemyAtFront(ctx, ctx.dev.selectedUnit);
+  ctx.setGameState('PLAYING');
+  ctx.showBanner('Chế Độ Dev · Chọn Unit để test Animation & Damage');
+}
+
+export function selectDevUnit(ctx: GameEngineContext, unit: DevUnitKind): void {
+  if (!ctx.dev.isDevMode) return;
+  ctx.dev.selectedUnit = unit;
+  ctx.projectiles = [];
+  if (unit === 'yasuo' || unit === 'yone') {
+    setDevChampionLevel(ctx);
+    switchDevChampion(ctx, unit);
+    if (ctx.enemies.filter((e) => !e.dead).length === 0) {
+      spawnDevEnemyAtFront(ctx, 'dummy');
+    }
+  } else if (ENEMY_TEMPLATES[unit].botChampion) {
+    setDevChampionLevel(ctx);
+    startDevDuel(ctx, unit);
+  } else {
+    ctx.dev.yasuoAnimOverride = 'auto';
+    ctx.enemies = [];
+    ctx.respawnTimers = [];
+    ctx.tornadoes = ctx.tornadoes.filter((tor) => !tor.owner);
+    ctx.windWalls = ctx.windWalls.filter((wall) => !wall.owner);
+    spawnDevEnemyAtFront(ctx, unit);
+  }
+  ctx.emitHud();
+}
+
+export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind): void {
+  if (ctx.dev.champion === champion) return;
+  ctx.dev.champion = champion;
+  ctx.dev.yasuoAnimOverride = 'auto';
+  clearYoneCombat(ctx);
+  ctx.windWalls = [];
+  ctx.tornadoes = [];
+  ctx.slashArcs = [];
+
+  const p = ctx.player;
+  const cooldowns = champion === 'yone'
+    ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, ctx.save.level) }
+    : { Q: getChampionQCooldown(champion, ctx.save.level), W: 8.5, E: SWEEPING_BLADE.missCooldown, R: 13 };
+  p.maxCdQ = Math.max(cooldowns.Q, Q3_MIN_COOLDOWN);
+  p.maxCdW = cooldowns.W;
+  p.maxCdE = cooldowns.E;
+  p.maxCdR = cooldowns.R;
+  p.cdQ = p.cdW = p.cdE = p.cdR = 0;
+  p.qStacks = p.qStackTimer = 0;
+  p.q3ReadyFadeTimer = 0;
+  p.attackAnimTimer = p.wAnimTimer = p.dashingTimer = p.ultTimer = p.armorPenTimer = 0;
+  p.basicAttackCooldown = 0;
+  p.ultTargets = [];
+  p.afterimages = [];
+}
+
+function setDevChampionLevel(ctx: GameEngineContext): void {
+  if (ctx.save.level === DEV_CHAMPION_LEVEL) return;
+  ctx.save.level = DEV_CHAMPION_LEVEL;
+  ctx.recalcPlayerStats(true);
+}
+
+export function startDevDuel(ctx: GameEngineContext, kind: EnemyKind): void {
+  const region = REGIONS[ctx.save.currentRegion];
+  ctx.dev.selectedUnit = kind;
+  ctx.dev.panelOpen = true;
+  ctx.dev.enemyAiActive = true;
+  ctx.dev.godMode = false;
+  ctx.dev.noCooldown = false;
+  ctx.dev.yasuoAnimOverride = 'auto';
+  ctx.player.facing = 1;
+  ctx.player.qStacks = ctx.player.qStackTimer = ctx.player.armorPenTimer = ctx.player.hitFlashTimer = 0;
+  ctx.loadRegion(region.id, { x: 520, y: region.groundY });
+  ctx.enemies = [];
+  ctx.respawnTimers = [];
+  resetDevPlayerState(ctx);
+  spawnDevEnemyAtFront(ctx, kind);
+  ctx.setGameState('PLAYING');
+}
+
+export function spawnDevEnemyAtFront(ctx: GameEngineContext, kind: EnemyKind): void {
+  const region = REGIONS[ctx.save.currentRegion];
+  const tmpl = ENEMY_TEMPLATES[kind];
+  const px = ctx.player.x + ctx.player.w / 2;
+  const champ = ctx.getChampion();
+  const distance = tmpl.botChampion ? 360 :
+    tmpl.isDummy && champ === 'yone' ? 84 :
+    tmpl.attackType === 'ranged' || tmpl.attackType === 'summon' ? 240 : 180;
+  const spawnX = Math.max(80, Math.min(region.width - 80, px + ctx.player.facing * distance));
+  const groundY = region.groundY;
+  spawnEnemyFromTemplate(ctx, -1, kind, spawnX, groundY, Math.max(40, spawnX - 180), Math.min(region.width - 40, spawnX + 180));
+  const spawned = ctx.enemies[ctx.enemies.length - 1];
+  if (spawned) {
+    spawned.facing = px >= spawnX ? 1 : -1;
+    spawned.attackCooldown = 0;
+    if (spawned.bot) {
+      spawned.hp = spawned.maxHp = ctx.player.maxHp;
+      spawned.atk = Math.round(computeChampionStats(ctx.save.level, champ).attack * 0.84);
+    }
+  }
+}
+
+export function spawnDevSelectedEnemy(ctx: GameEngineContext): void {
+  if (!ctx.dev.isDevMode) return;
+  const selected = ctx.dev.selectedUnit;
+  const kind: EnemyKind = selected === 'yasuo' || selected === 'yone' ? 'dummy' : selected;
+  spawnDevEnemyAtFront(ctx, kind);
+  ctx.emitHud();
+}
+
+export function clearDevEnemies(ctx: GameEngineContext): void {
+  if (!ctx.dev.isDevMode) return;
+  ctx.enemies = [];
+  ctx.respawnTimers = [];
+  ctx.projectiles = [];
+  ctx.tornadoes = ctx.tornadoes.filter((tor) => !tor.owner);
+  ctx.windWalls = ctx.windWalls.filter((wall) => !wall.owner);
+  ctx.emitHud();
+}
+
+export function triggerDevUnitAttack(ctx: GameEngineContext): void {
+  if (!ctx.dev.isDevMode || ctx.dev.selectedUnit === 'yone') return;
+  if (ctx.dev.selectedUnit === 'yasuo') {
+    ctx.dev.yasuoAnimOverride = 'auto';
+    tryCastQ(ctx);
+    ctx.emitHud();
+    return;
+  }
+
+  if (ENEMY_TEMPLATES[ctx.dev.selectedUnit].botChampion) {
+    startDevDuel(ctx, ctx.dev.selectedUnit);
+    ctx.emitHud();
+    return;
+  }
+
+  let targets = ctx.enemies.filter((e) => !e.dead && !e.isDummy && e.kind === ctx.dev.selectedUnit);
+  if (targets.length === 0) {
+    spawnDevEnemyAtFront(ctx, ctx.dev.selectedUnit);
+    targets = ctx.enemies.filter((e) => !e.dead && !e.isDummy && e.kind === ctx.dev.selectedUnit);
+  }
+
+  const px = ctx.player.x + ctx.player.w / 2;
+  for (const e of targets) {
+    const ex = e.x + e.w / 2;
+    e.facing = px >= ex ? 1 : -1;
+    if (e.suspendedTimer > 0 || e.stunnedUntilLanding) continue;
+    e.airborneTimer = 0;
+    e.attackCooldown = 0;
+    const strikeReach = e.isBoss ? 105 : 74;
+    if ((e.attackType === 'melee' || e.attackType === 'leap') && Math.abs(px - ex) > strikeReach) {
+      const dirToEnemy = ex >= px ? 1 : -1;
+      e.x = px + dirToEnemy * (strikeReach - 14) - e.w / 2;
+      e.facing = px >= e.x + e.w / 2 ? 1 : -1;
+    }
+    e.aiState = 'windup';
+    e.aiTimer = Math.max(0.22, e.telegraphDuration);
+  }
+  ctx.emitHud();
+}
+
+export function triggerDevUnitAirborne(ctx: GameEngineContext): void {
+  if (!ctx.dev.isDevMode) return;
+  for (const e of ctx.enemies) {
+    knockupEnemy(ctx, e);
+  }
+  ctx.emitHud();
+}
+
+export function setDevYasuoAnim(ctx: GameEngineContext, anim: YasuoAnimName | 'auto'): void {
+  if (!ctx.dev.isDevMode) return;
+  switchDevChampion(ctx, 'yasuo');
+  ctx.dev.selectedUnit = 'yasuo';
+  ctx.dev.yasuoAnimOverride = anim;
+
+  const p = ctx.player;
+  if (anim === 'wind_wall') {
+    const wallW = 24;
+    const wallH = 126;
+    const wallX = p.facing === 1 ? p.x + p.w + 34 : p.x - 34 - wallW;
+    const wallY = p.y + p.h - wallH + 6;
+    ctx.windWalls = [{ x: wallX, y: wallY, w: wallW, h: wallH, facing: p.facing, life: 3.8, maxLife: 3.8 }];
+  } else if (anim === 'q3_aura') {
+    p.qStacks = 2;
+    p.qStackTimer = 12;
+  } else if (anim === 'q3_tornado') {
+    ctx.tornadoes.push({
+      x: p.x + p.w / 2 + p.facing * 26,
+      y: p.y + p.h * 0.48,
+      vx: p.facing * YASUO_TORNADO.speed,
+      radius: 52,
+      life: YASUO_TORNADO.life,
+      damage: computeChampionStats(ctx.save.level, ctx.getChampion()).attack * 1.45,
+      hitIds: new Set<number>(),
+      rotation: 0,
+    });
+  }
+  ctx.emitHud();
+}
+
+export function setDevConfig(
+  ctx: GameEngineContext,
+  opts: {
+    level?: number;
+    timeScale?: number;
+    godMode?: boolean;
+    noCooldown?: boolean;
+    enemyAiActive?: boolean;
+    regionId?: RegionId;
+  }
+): void {
+  if (!ctx.dev.isDevMode) return;
+  if (typeof opts.level === 'number') {
+    ctx.save.level = Math.max(1, Math.min(DEV_CHAMPION_LEVEL, opts.level));
+    ctx.recalcPlayerStats(true);
+  }
+  if (typeof opts.timeScale === 'number') {
+    ctx.dev.timeScale = opts.timeScale;
+  }
+  if (typeof opts.godMode === 'boolean') {
+    ctx.dev.godMode = opts.godMode;
+  }
+  if (typeof opts.noCooldown === 'boolean') {
+    ctx.dev.noCooldown = opts.noCooldown;
+    if (ctx.dev.noCooldown) {
+      ctx.player.cdQ = 0;
+      ctx.player.cdW = 0;
+      ctx.player.cdE = 0;
+      ctx.player.cdR = 0;
+    }
+  }
+  if (typeof opts.enemyAiActive === 'boolean') {
+    ctx.dev.enemyAiActive = opts.enemyAiActive;
+  }
+  if (opts.regionId && opts.regionId !== ctx.save.currentRegion && !blockYoneSpiritTravel(ctx)) {
+    ctx.loadRegion(opts.regionId, { x: 640, y: REGIONS[opts.regionId].groundY });
+    ctx.enemies = [];
+    ctx.respawnTimers = [];
+    if (ctx.dev.selectedUnit !== 'yasuo' && ctx.dev.selectedUnit !== 'yone') {
+      spawnDevEnemyAtFront(ctx, ctx.dev.selectedUnit);
+    }
+  }
+  ctx.emitHud();
+}
+
+export function setDevPanelOpen(ctx: GameEngineContext, open: boolean): void {
+  if (!ctx.dev.isDevMode) return;
+  ctx.dev.panelOpen = open;
+  if (open) {
+    ctx.duelStunnedUntilLanding = false;
+    ctx.tornadoes = ctx.tornadoes.filter((tornado) => !tornado.owner);
+    for (const enemy of ctx.enemies) {
+      if (!enemy.bot) continue;
+      enemy.bot.action = null;
+      enemy.vx = 0;
+    }
+  }
+}
+
+export function resetDevPlayerState(ctx: GameEngineContext): void {
+  if (!ctx.dev.isDevMode) return;
+  ctx.recalcPlayerStats(true);
+  ctx.player.cdQ = 0;
+  ctx.player.cdW = 0;
+  ctx.player.cdE = 0;
+  ctx.player.cdR = 0;
+  ctx.player.passiveCd = 0;
+  ctx.player.q3ReadyFadeTimer = 0;
+  ctx.player.invulnTimer = 0;
+  ctx.player.basicAttackCooldown = 0;
+  ctx.dev.damageLogs = [];
+  ctx.dev.lastDamageDealt = 0;
+  ctx.dev.totalDamageDealt = 0;
+  ctx.dev.lastDamageTaken = 0;
+  ctx.dev.totalDamageTaken = 0;
+  ctx.emitHud();
+}
+
+export function clearDevLogs(ctx: GameEngineContext): void {
+  ctx.dev.damageLogs = [];
+  ctx.dev.lastDamageDealt = 0;
+  ctx.dev.totalDamageDealt = 0;
+  ctx.dev.lastDamageTaken = 0;
+  ctx.dev.totalDamageTaken = 0;
+  ctx.emitHud();
+}

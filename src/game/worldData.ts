@@ -2,7 +2,7 @@ import { ChampionKind, EnemyKind, QuestDef, RegionDef, RegionId } from './types'
 
 export const CRITICAL_HIT_ICON_SRC = '/assets/aistudio/criticon.png';
 export const PORO_POTION_ICON_SRC = '/assets/icon/poro_health_potion.png';
-export const IONIA_POTION_MERCHANT_SRC = '/assets/npc/ionia-potion-merchant.png';
+export const IONIA_POTION_MERCHANT_SRC = '/assets/npc/ionia-potion-merchant.webp';
 export const PORO_POTION_BASE_HEAL_PERCENT = 8;
 export const PORO_POTION_MAX_HEAL_PERCENT = 20;
 
@@ -23,8 +23,6 @@ export const CHAMPION_PASSIVES = {
   yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },
 };
 export const YASUO_PASSIVE_COOLDOWN = 18;
-export const YASUO_W_MANA_COST = 22;
-export const YASUO_R_MANA_COST = 35;
 export const Q3_MIN_COOLDOWN = 1.25;
 
 export const CHAMPION_BASE_STATS = {
@@ -75,20 +73,6 @@ export const SWEEPING_BLADE = {
   missCooldown: 3,
   markDuration: 3,
 };
-
-export const WEAPON_TIERS = [
-  { name: 'Kiếm Thép Lãng Khách', atkBonus: 0, cost: 0, color: '#cbd5e1' },
-  { name: 'Phong Kiếm Ionia', atkBonus: 18, cost: 160, color: '#2dd4bf' },
-  { name: 'Bão Tố Đoạn Hồn', atkBonus: 42, cost: 420, color: '#38bdf8' },
-  { name: 'Vô Cực Phong Kiếm', atkBonus: 78, cost: 880, color: '#fbbf24' },
-];
-
-export const ARMOR_TIERS = [
-  { name: 'Áo Vải Lãng Du', hpBonus: 0, defBonus: 0, cost: 0 },
-  { name: 'Giáp Vai Cổ Tự', hpBonus: 90, defBonus: 6, cost: 140 },
-  { name: 'Giáp Gió Bất Khuất', hpBonus: 210, defBonus: 14, cost: 380 },
-  { name: 'Chiến Giáp Runeterra', hpBonus: 390, defBonus: 25, cost: 780 },
-];
 
 export const QUESTS: QuestDef[] = [
   {
@@ -181,6 +165,12 @@ const DUEL_BOT = {
   speed: 232, attackRange: 172, attackType: 'melee', telegraphDuration: 0.24, primaryColor: '#111827',
 } as const;
 
+/**
+ * Danh sách template kẻ địch & đối tượng sân đấu:
+ * - Unit thường (!isBoss && !isDummy && !botChampion): 8 loại quái xuất hiện theo vùng đất.
+ * - Lưu ý: `dummy` (Bù Nhìn Tập Kiếm, isDummy: true) KHÔNG phải unit thường mà là mục tiêu luyện tập bất tử.
+ * - Boss khu vực (isBoss: true) và Bot tướng (botChampion) được tách nhóm riêng.
+ */
 export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   yasuo_bot: { ...DUEL_BOT, name: 'Bot Yasuo', botChampion: 'yasuo', accentColor: '#67e8f9' },
   yone_bot: { ...DUEL_BOT, name: 'Bot Yone', botChampion: 'yone', accentColor: '#fb7185' },
@@ -189,14 +179,14 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     isBoss: false,
     w: 42,
     h: 64,
-    hp: 155,
-    atk: 13,
-    expReward: 28,
-    goldReward: 26,
-    speed: 86,
+    hp: 340,
+    atk: 36,
+    expReward: 38,
+    goldReward: 34,
+    speed: 108,
     attackRange: 64,
     attackType: 'melee',
-    telegraphDuration: 0.6,
+    telegraphDuration: 0.52,
     primaryColor: '#3f3f46',
     accentColor: '#a1a1aa',
   },
@@ -205,17 +195,18 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     isBoss: false,
     w: 40,
     h: 62,
-    hp: 130,
-    atk: 14,
-    expReward: 30,
-    goldReward: 28,
-    speed: 68,
+    hp: 280,
+    atk: 39,
+    expReward: 42,
+    goldReward: 38,
+    speed: 84,
     attackRange: 340,
     attackType: 'ranged',
-    telegraphDuration: 0.72,
+    telegraphDuration: 0.6,
     primaryColor: '#52525b',
     accentColor: '#f59e0b',
   },
+  // Lưu ý: Bù nhìn tập kiếm KHÔNG phải unit thường (mục tiêu tập luyện, HP vô hạn, ATK = 0).
   dummy: {
     name: 'Bù Nhìn Tập Kiếm',
     isBoss: false,
@@ -239,14 +230,14 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     hovers: true,
     w: 42,
     h: 54,
-    hp: 220,
-    atk: 20,
-    expReward: 40,
-    goldReward: 32,
-    speed: 102,
+    hp: 500,
+    atk: 54,
+    expReward: 56,
+    goldReward: 45,
+    speed: 124,
     attackRange: 64,
     attackType: 'melee',
-    telegraphDuration: 0.45,
+    telegraphDuration: 0.42,
     primaryColor: '#0f766e',
     accentColor: '#5eead4',
   },
@@ -255,14 +246,14 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     isBoss: false,
     w: 40,
     h: 62,
-    hp: 185,
-    atk: 23,
-    expReward: 48,
-    goldReward: 38,
-    speed: 80,
+    hp: 420,
+    atk: 60,
+    expReward: 64,
+    goldReward: 52,
+    speed: 96,
     attackRange: 380,
     attackType: 'ranged',
-    telegraphDuration: 0.6,
+    telegraphDuration: 0.52,
     primaryColor: '#4c1d95',
     accentColor: '#c084fc',
   },
@@ -287,14 +278,14 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     isBoss: false,
     w: 48,
     h: 68,
-    hp: 240,
-    atk: 28,
-    expReward: 74,
-    goldReward: 55,
-    speed: 115,
+    hp: 760,
+    atk: 84,
+    expReward: 98,
+    goldReward: 74,
+    speed: 135,
     attackRange: 72,
     attackType: 'melee',
-    telegraphDuration: 0.5,
+    telegraphDuration: 0.44,
     primaryColor: '#7f1d1d',
     accentColor: '#f87171',
   },
@@ -303,14 +294,14 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     isBoss: false,
     w: 52,
     h: 68,
-    hp: 210,
-    atk: 34,
-    expReward: 84,
-    goldReward: 64,
-    speed: 68,
+    hp: 620,
+    atk: 96,
+    expReward: 110,
+    goldReward: 85,
+    speed: 84,
     attackRange: 440,
     attackType: 'ranged',
-    telegraphDuration: 0.72,
+    telegraphDuration: 0.6,
     primaryColor: '#450a0a',
     accentColor: '#fb923c',
   },
@@ -335,14 +326,14 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     isBoss: false,
     w: 46,
     h: 72,
-    hp: 380,
-    atk: 42,
-    expReward: 125,
-    goldReward: 95,
-    speed: 132,
+    hp: 1180,
+    atk: 118,
+    expReward: 165,
+    goldReward: 125,
+    speed: 154,
     attackRange: 88,
     attackType: 'melee',
-    telegraphDuration: 0.45,
+    telegraphDuration: 0.4,
     primaryColor: '#92400e',
     accentColor: '#fbbf24',
   },
@@ -352,14 +343,14 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     hovers: true,
     w: 44,
     h: 68,
-    hp: 320,
-    atk: 48,
-    expReward: 140,
-    goldReward: 108,
-    speed: 82,
+    hp: 960,
+    atk: 130,
+    expReward: 185,
+    goldReward: 140,
+    speed: 98,
     attackRange: 460,
     attackType: 'ranged',
-    telegraphDuration: 0.65,
+    telegraphDuration: 0.54,
     primaryColor: '#78350f',
     accentColor: '#fde047',
   },
@@ -387,7 +378,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: 'wasteland_prologue',
     name: 'Đèo Gió Hoang Vắng',
     subtitle: 'Khúc Mở Đầu · Luyện Kiếm',
-    bgImage: '/src/assets/images/region_shurima_bg_1797381567048.jpg',
+    bgImage: '/src/assets/images/region_shurima_bg_1797381567048.webp',
     width: 2300,
     height: 900,
     groundY: 700,
@@ -430,7 +421,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: 'ionia_village',
     name: 'Làng Cổ Ionia',
     subtitle: 'Khu An Toàn · Đạo Quán Gió',
-    bgImage: '/src/assets/images/region_ionia_bg_1797381566781.jpg',
+    bgImage: '/src/assets/images/region_ionia_bg_1797381566781.webp',
     width: 1900,
     height: 900,
     groundY: 700,
@@ -486,7 +477,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: 'ionia_forest',
     name: 'Rừng Linh Hồn Ionia',
     subtitle: 'Vùng Chiến Đấu · Cấp 1–4',
-    bgImage: '/src/assets/images/region_ionia_bg_1797381566781.jpg',
+    bgImage: '/src/assets/images/region_ionia_bg_1797381566781.webp',
     width: 3000,
     height: 900,
     groundY: 700,
@@ -543,7 +534,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: 'noxus_bastion',
     name: 'Pháo Đài Noxus',
     subtitle: 'Vùng Chiến Đấu · Cấp 4–8',
-    bgImage: '/src/assets/images/region_noxus_bg_1797381566853.jpg',
+    bgImage: '/src/assets/images/region_noxus_bg_1797381566853.webp',
     width: 3100,
     height: 900,
     groundY: 700,
@@ -600,7 +591,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: 'shurima_ruins',
     name: 'Phế Tích Shurima',
     subtitle: 'Vùng Chiến Đấu · Cấp 8+',
-    bgImage: '/src/assets/images/region_shurima_bg_1797381567048.jpg',
+    bgImage: '/src/assets/images/region_shurima_bg_1797381567048.webp',
     width: 3200,
     height: 900,
     groundY: 700,

@@ -1,0 +1,297 @@
+import { soundFX } from '../audio';
+import type { EnemyEntity, RegionId } from '../types';
+import {
+  PORO_POTION_BASE_HEAL_PERCENT,
+  QUESTS,
+  REGIONS,
+  getNextPoroPotionUpgrade,
+  getPoroPotionCapacity,
+} from '../worldData';
+import { grantFirstPoroPotions } from '../save';
+import { YONE_SPIRIT_TRAVEL_HINT } from '../yone';
+import { addShake, spawnBurst, spawnFloatingText } from './combat';
+import type { GameEngineContext } from './context';
+
+export function blockYoneSpiritTravel(ctx: GameEngineContext): boolean {
+  if (!ctx.yone.spirit) return false;
+  ctx.showBanner(YONE_SPIRIT_TRAVEL_HINT);
+  return true;
+}
+
+export function useHpPotion(ctx: GameEngineContext): void {
+  const p = ctx.player;
+  if (ctx.save.hpPotions <= 0 || p.hp >= p.maxHp || p.hpPotionCooldown > 0) return;
+  ctx.save.hpPotions -= 1;
+  p.hpPotionCooldown = p.maxPotionCooldown;
+  p.hpPotionRegenTimer += 6;
+  p.hpPotionRegenMaxDuration += 6;
+  soundFX.playPotion();
+  spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#4ade80', 12, 120);
+  spawnFloatingText(ctx, p.x + p.w / 2, p.y - 12, 'HỒI MÁU · 6s', '#4ade80', 0.85);
+  ctx.persistSave();
+  ctx.emitHud();
+}
+
+export function buyPotion(ctx: GameEngineContext, type: 'hp'): { ok: boolean; message: string } {
+  if (type !== 'hp' || !ctx.save.firstPotionGranted) {
+    return { ok: false, message: 'Hãy gặp Arelia ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
+  }
+  if (ctx.save.hpPotions >= getPoroPotionCapacity(ctx.save.hpPotionHealPercent)) {
+    return { ok: false, message: 'Đã mang đủ Bình máu Poro.' };
+  }
+  const cost = 35;
+  if (ctx.save.gold < cost) {
+    return { ok: false, message: 'Không đủ Vàng!' };
+  }
+  ctx.save.gold -= cost;
+  ctx.save.hpPotions += 1;
+  soundFX.playCoin();
+  ctx.persistSave();
+  ctx.emitHud();
+  return {
+    ok: true,
+    message: 'Đã mua Bình máu Poro!',
+  };
+}
+
+export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message: string } {
+  if (ctx.save.currentRegion !== 'ionia_village' || !ctx.save.firstPotionGranted) {
+    return { ok: false, message: 'Hãy gặp Arelia ở Làng Cổ Ionia trước.' };
+  }
+  const next = getNextPoroPotionUpgrade(ctx.save.hpPotionHealPercent);
+  if (!next) return { ok: false, message: 'Bình máu Poro đã đạt mức tối đa.' };
+  if (ctx.save.gold < next.cost) {
+    return { ok: false, message: `Cần ${next.cost} Vàng để nâng cấp bình máu.` };
+  }
+  ctx.save.gold -= next.cost;
+  ctx.save.hpPotionHealPercent = next.healPercent;
+  if (next.addsPotion) {
+    ctx.save.hpPotions = Math.min(getPoroPotionCapacity(next.healPercent), ctx.save.hpPotions + 1);
+  }
+  soundFX.playLevelUp();
+  ctx.persistSave();
+  ctx.emitHud();
+  const bonus = next.addsPotion ? ' và thêm 1 Bình máu Poro' : '';
+  return { ok: true, message: `Bình máu hồi ${next.healPercent}% HP trong 6 giây${bonus}!` };
+}
+
+export function travelToRegion(ctx: GameEngineContext, regionId: RegionId): boolean {
+  if (blockYoneSpiritTravel(ctx) || !ctx.save.unlockedRegions.includes(regionId)) return false;
+  if (!ctx.dev.isDevMode && regionId === 'ionia_forest' && !ctx.save.firstPotionGranted) {
+    ctx.showBanner('Hãy gặp Arelia ở Làng Cổ Ionia trước khi vào Rừng Linh Hồn.');
+    return false;
+  }
+  soundFX.playPortal();
+  ctx.loadRegion(regionId);
+  ctx.showBanner(
+    regionId === 'ionia_village' && !ctx.save.firstPotionGranted
+      ? 'Làng Cổ Ionia · Gặp Arelia để nhận Bình máu Poro đầu tiên'
+      : REGIONS[regionId].name
+  );
+  return true;
+}
+
+export function tryInteract(ctx: GameEngineContext): void {
+  const region = REGIONS[ctx.save.currentRegion];
+  const px = ctx.player.x + ctx.player.w / 2;
+  const py = ctx.player.y + ctx.player.h;
+
+  for (const npc of region.npcs) {
+    if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
+      soundFX.playUiClick();
+      const firstPotionGift = npc.id === 'merchant_arelia' && grantFirstPoroPotions(ctx.save);
+      if (firstPotionGift) {
+        soundFX.playPotion();
+        ctx.showBanner('Arelia đã tặng bạn 2 Bình máu Poro!');
+        ctx.persistSave();
+        ctx.emitHud();
+      }
+      ctx.callbacks.onOpenNpc(npc.id, firstPotionGift);
+      return;
+    }
+  }
+
+  for (const portal of region.portals) {
+    if (Math.hypot(portal.x - px, portal.y - py) <= 95) {
+      if (blockYoneSpiritTravel(ctx)) return;
+      if (!ctx.dev.isDevMode && portal.targetRegion === 'ionia_forest' && !ctx.save.firstPotionGranted) {
+        ctx.showBanner('Hãy gặp Arelia nhận Bình máu Poro trước khi vào Rừng Linh Hồn.');
+        return;
+      }
+      if (portal.requiredQuestIndex !== undefined && ctx.save.questIndex < portal.requiredQuestIndex) {
+        ctx.showBanner(`Cần hoàn thành nhiệm vụ trước để vào ${portal.label}`);
+        return;
+      }
+      soundFX.playPortal();
+      ctx.loadRegion(portal.targetRegion, { x: portal.targetX, y: portal.targetY });
+      ctx.showBanner(
+        portal.targetRegion === 'ionia_village' && !ctx.save.firstPotionGranted
+          ? 'Làng Cổ Ionia · Gặp Arelia để nhận Bình máu Poro đầu tiên'
+          : REGIONS[portal.targetRegion].name
+      );
+      return;
+    }
+  }
+}
+
+export function getNearbyInteraction(
+  ctx: GameEngineContext
+): { prompt: string | null; npcId: 'elder_souma' | 'merchant_arelia' | null } {
+  const region = REGIONS[ctx.save.currentRegion];
+  const px = ctx.player.x + ctx.player.w / 2;
+  const py = ctx.player.y + ctx.player.h;
+
+  for (const npc of region.npcs) {
+    if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
+      return { prompt: `[F] Nói chuyện với ${npc.name}`, npcId: npc.id };
+    }
+  }
+
+  for (const portal of region.portals) {
+    if (Math.hypot(portal.x - px, portal.y - py) <= 95) {
+      if (ctx.yone.spirit) return { prompt: YONE_SPIRIT_TRAVEL_HINT, npcId: null };
+      const locked = portal.requiredQuestIndex !== undefined && ctx.save.questIndex < portal.requiredQuestIndex;
+      return {
+        prompt: locked
+          ? `Cổng ${portal.label} đang khóa (Hoàn thành nhiệm vụ trước)`
+          : `[F] Vào cổng tới ${portal.label}`,
+        npcId: null,
+      };
+    }
+  }
+
+  return { prompt: null, npcId: null };
+}
+
+export function grantExp(ctx: GameEngineContext, amount: number): void {
+  if (amount <= 0) return;
+  ctx.save.exp += amount;
+  spawnFloatingText(ctx, ctx.player.x + ctx.player.w / 2, ctx.player.y - 24, `+${amount} EXP`, '#c084fc', 0.9);
+
+  while (ctx.save.exp >= ctx.save.expToNext) {
+    ctx.save.exp -= ctx.save.expToNext;
+    ctx.save.level += 1;
+    ctx.save.expToNext = Math.round(ctx.save.expToNext * 1.38 + 40);
+    ctx.recalcPlayerStats(true);
+    soundFX.playLevelUp();
+    spawnFloatingText(ctx, ctx.player.x + ctx.player.w / 2, ctx.player.y - 42, `LÊN CẤP ${ctx.save.level}!`, '#fde047', 1.35);
+    spawnBurst(ctx, ctx.player.x + ctx.player.w / 2, ctx.player.y + ctx.player.h / 2, '#fde047', 24, 220);
+  }
+}
+
+export function completeCurrentQuest(ctx: GameEngineContext): void {
+  const q = QUESTS[ctx.save.questIndex];
+  if (!q) return;
+
+  ctx.save.gold += q.rewardGold;
+  grantExp(ctx, q.rewardExp);
+
+  if (q.unlocksRegion && !ctx.save.unlockedRegions.includes(q.unlocksRegion)) {
+    ctx.save.unlockedRegions.push(q.unlocksRegion);
+  }
+  if (q.id === 'q_tutorial_wasteland' && !ctx.save.unlockedRegions.includes('ionia_forest')) {
+    ctx.save.unlockedRegions.push('ionia_forest');
+  }
+
+  ctx.save.questIndex += 1;
+  ctx.save.questKills = 0;
+  soundFX.playLevelUp();
+
+  if (q.id === 'q_tutorial_wasteland') {
+    ctx.showBanner('Đã quét sạch kẻ truy sát! Hãy vào Cổng Gió phía đông tới Làng Cổ Ionia');
+  } else {
+    const unlockedMsg = q.unlocksRegion ? ` · Mở khóa ${REGIONS[q.unlocksRegion].name}!` : '';
+    ctx.showBanner(`Hoàn thành: ${q.title} (+${q.rewardGold} Vàng)${unlockedMsg}`);
+  }
+
+  if (ctx.save.questIndex >= QUESTS.length && !ctx.victoryShownOnce) {
+    ctx.victoryShownOnce = true;
+    ctx.persistSave();
+    ctx.setGameState('VICTORY');
+    return;
+  }
+
+  ctx.persistSave();
+}
+
+export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
+  e.dead = true;
+
+  if (ctx.dev.isDevMode) {
+    spawnBurst(ctx, e.x + e.w / 2, e.y + e.h / 2, e.isBoss ? '#fbbf24' : '#5eead4', e.isBoss ? 24 : 12, 210);
+    if (e.bot) ctx.showBanner(`Đã hạ ${e.name}`);
+    ctx.emitHud();
+    return;
+  }
+
+  const region = REGIONS[ctx.save.currentRegion];
+  const spawnDef = region.spawns[e.spawnIndex];
+  if (spawnDef) {
+    ctx.respawnTimers.push({ spawnIndex: e.spawnIndex, timer: spawnDef.respawnSec });
+  }
+
+  ctx.save.totalKills += 1;
+  grantExp(ctx, e.expReward);
+
+  const coinCount = e.isBoss ? 8 : 3;
+  const goldPerCoin = Math.max(1, Math.round(e.goldReward / coinCount));
+  for (let i = 0; i < coinCount; i++) {
+    ctx.drops.push({
+      x: e.x + e.w / 2,
+      y: e.y + e.h * 0.5,
+      vx: (Math.random() - 0.5) * 210,
+      vy: -220 - Math.random() * 140,
+      kind: 'gold',
+      amount: goldPerCoin,
+      life: 16,
+    });
+  }
+
+  spawnBurst(ctx, e.x + e.w / 2, e.y + e.h / 2, e.isBoss ? '#fbbf24' : '#5eead4', e.isBoss ? 32 : 14, 240);
+
+  if (e.isBoss) {
+    ctx.hitstopTimer = 0.07;
+    addShake(ctx, 12, 0.35);
+    if (!ctx.save.bossesDefeated.includes(e.kind)) {
+      ctx.save.bossesDefeated.push(e.kind);
+    }
+    ctx.showBanner(`Đã hạ gục ${e.name}!`);
+  }
+
+  const activeQuest = QUESTS[ctx.save.questIndex];
+  const matchesPrologue =
+    ctx.save.questIndex === 0 &&
+    (e.kind === 'wasteland_stalker' || e.kind === 'wasteland_scout');
+  if (activeQuest && (activeQuest.targetEnemyKind === e.kind || matchesPrologue)) {
+    ctx.save.questKills += 1;
+    if (ctx.save.questKills >= activeQuest.targetCount) {
+      completeCurrentQuest(ctx);
+    }
+  }
+
+  ctx.persistSave();
+  ctx.emitHud();
+}
+
+export function respawnInVillage(ctx: GameEngineContext, onStartDevDuel: (kind: EnemyEntity['kind']) => void): void {
+  const duel = ctx.dev.isDevMode ? ctx.enemies.find((enemy) => enemy.bot) : undefined;
+  if (duel) {
+    onStartDevDuel(duel.kind);
+    ctx.emitHud();
+    return;
+  }
+  soundFX.playPortal();
+  ctx.recalcPlayerStats(true);
+  const targetRegion: RegionId = ctx.save.unlockedRegions.includes('ionia_village')
+    ? 'ionia_village'
+    : 'wasteland_prologue';
+  ctx.loadRegion(targetRegion);
+  ctx.setGameState('PLAYING');
+  ctx.showBanner(
+    targetRegion === 'ionia_village'
+      ? 'Hồi sinh tại Làng Cổ Ionia'
+      : 'Hồi sinh tại Đèo Gió Hoang Vắng'
+  );
+}
+
+export { PORO_POTION_BASE_HEAL_PERCENT };

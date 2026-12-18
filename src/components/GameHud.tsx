@@ -1,9 +1,9 @@
-import { Backpack, ChevronDown, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, ChevronDown, Eye, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
   CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS,
-  SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN, YASUO_R_MANA_COST, YASUO_W_MANA_COST,
+  SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN,
 } from '../game/worldData';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 
@@ -14,7 +14,8 @@ interface GameHudProps {
   onPause: () => void;
   onOpenMap: () => void;
   onOpenBag: () => void;
-  onTriggerSkill: (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'MP' | 'WIND' | 'INTERACT') => void;
+  onOpenQuestLog: () => void;
+  onTriggerSkill: (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'INTERACT') => void;
   onTouchKey: (code: string, down: boolean) => void;
 }
 
@@ -25,6 +26,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onPause,
   onOpenMap,
   onOpenBag,
+  onOpenQuestLog,
   onTriggerSkill,
   onTouchKey,
 }) => {
@@ -33,7 +35,6 @@ export const GameHud: React.FC<GameHudProps> = ({
   const spiritActive = hud.yoneSpiritTimer !== null;
   const recallActive = hud.yoneRecallTimer !== null;
   const expPct = Math.max(0, Math.min(100, (hud.exp / Math.max(1, hud.expToNext)) * 100));
-  const showManaCost = !isYone && !hud.devNoCooldown;
   const statusTimer = hud.yoneRecallTimer ?? hud.yoneSpiritTimer;
   const activeBoss = hud.activeBoss;
   const [questsOpen, setQuestsOpen] = useState(true);
@@ -48,8 +49,8 @@ export const GameHud: React.FC<GameHudProps> = ({
             <button
               type="button"
               onClick={onOpenBag}
-              title={`Mở trang bị · EXP ${Math.floor(expPct)}%`}
-              aria-label={`Mở trang bị, EXP ${Math.floor(expPct)}%`}
+              title={`Mở túi đồ · EXP ${Math.floor(expPct)}%`}
+              aria-label={`Mở túi đồ, EXP ${Math.floor(expPct)}%`}
               className="pointer-events-auto h-10 w-10 rounded-full p-[2px] transition-transform hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:h-12 sm:w-12"
               style={{
                 background: `conic-gradient(from 180deg, ${isYone ? '#fb7185' : '#2dd4bf'} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
@@ -221,11 +222,11 @@ export const GameHud: React.FC<GameHudProps> = ({
           <button
             type="button"
             onClick={onOpenBag}
-            title="Trang bị & Nâng cấp (B)"
+            title="Túi đồ & Vật phẩm (B)"
             className="flex h-11 items-center gap-1.5 border border-slate-700/80 bg-[#090f1c]/90 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-amber-400/70 hover:text-amber-300 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Backpack className="h-4 w-4" />
-            <span className="hidden md:inline">Trang Bị</span>
+            <span className="hidden md:inline">Túi Đồ</span>
           </button>
           <button
             type="button"
@@ -247,51 +248,70 @@ export const GameHud: React.FC<GameHudProps> = ({
 
           {!hud.isDevMode && (
             <section className="hidden w-64 border border-slate-600/60 bg-[#090f1c]/45 text-left shadow-lg shadow-black/10 sm:block lg:w-72" aria-label="Danh sách nhiệm vụ">
-              <button
-                type="button"
-                onClick={() => setQuestsOpen((open) => !open)}
-                aria-expanded={questsOpen}
-                className="flex w-full items-center justify-between gap-2 bg-[#090f1c]/35 px-2.5 py-2 text-xs font-semibold text-amber-300 hover:bg-slate-800/50 cursor-pointer"
-              >
-                <span className="flex items-center gap-1.5"><ScrollText className="h-4 w-4" />Nhiệm vụ</span>
-                <span className="flex items-center gap-1 text-[10px] font-mono-num text-slate-300">
-                  {Math.min(hud.questIndex + 1, QUESTS.length)}/{QUESTS.length}
-                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${questsOpen ? '' : '-rotate-90'}`} />
-                </span>
-              </button>
-              {questsOpen && (
-                <ol className="max-h-64 space-y-0.5 overflow-y-auto border-t border-slate-700/70 p-1.5">
-                  {QUESTS.map((quest, index) => {
-                    const completed = index < hud.questIndex;
-                    const active = index === hud.questIndex;
-                    return (
-                      <li key={quest.id} className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${active ? 'bg-amber-950/25 text-amber-200' : completed ? 'text-emerald-300' : 'text-slate-300/80'}`}>
-                        <span className="w-3 shrink-0 text-center">{completed ? '✓' : active ? '◆' : '○'}</span>
+              <div className="flex items-stretch bg-[#090f1c]/35">
+                <button
+                  type="button"
+                  onClick={() => setQuestsOpen((open) => !open)}
+                  aria-expanded={questsOpen}
+                  className="flex flex-1 items-center justify-between gap-2 px-2.5 py-2 text-xs font-semibold text-amber-300 hover:bg-slate-800/50 cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5"><ScrollText className="h-4 w-4" />Nhiệm vụ</span>
+                  <span className="flex items-center gap-1 text-[10px] font-mono-num text-slate-300">
+                    {Math.min(hud.questIndex + 1, QUESTS.length)}/{QUESTS.length}
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${questsOpen ? '' : '-rotate-90'}`} />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenQuestLog}
+                  title="Xem lại toàn bộ nhiệm vụ"
+                  aria-label="Xem lại toàn bộ nhiệm vụ"
+                  className="flex items-center justify-center border-l border-slate-700/70 px-2.5 text-slate-300 transition-colors hover:bg-slate-800/60 hover:text-amber-300 cursor-pointer"
+                >
+                  <Eye className="h-4 w-4" />
+                </button>
+              </div>
+              {questsOpen && (() => {
+                const remainingQuests = QUESTS.slice(hud.questIndex);
+                const showAreliaQuest = hud.unlockedRegions.includes('ionia_village') && !hud.firstPotionGranted;
+                return (
+                  <ol className="max-h-64 space-y-0.5 overflow-y-auto border-t border-slate-700/70 p-1.5">
+                    {remainingQuests.map((quest, offset) => {
+                      const active = offset === 0;
+                      return (
+                        <li key={quest.id} className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${active ? 'bg-amber-950/25 text-amber-200' : 'text-slate-300/80'}`}>
+                          <span className="w-3 shrink-0 text-center">{active ? '◆' : '○'}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold leading-tight">{quest.title}</div>
+                            {active && (
+                              <>
+                                <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">{quest.description}</p>
+                                <div className="mt-1 font-mono-num text-[10px] text-amber-300">
+                                  Tiến độ {Math.min(hud.questKills, quest.targetCount)}/{quest.targetCount}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                    {showAreliaQuest && (
+                      <li className="flex gap-2 bg-teal-950/30 px-1.5 py-1.5 text-[11px] text-teal-200">
+                        <span className="w-3 shrink-0 text-center">◆</span>
                         <div className="min-w-0 flex-1">
-                          <div className="font-semibold leading-tight">{quest.title}</div>
-                          {active && (
-                            <>
-                              <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">{quest.description}</p>
-                              <div className="mt-1 font-mono-num text-[10px] text-amber-300">
-                                Tiến độ {Math.min(hud.questKills, quest.targetCount)}/{quest.targetCount}
-                              </div>
-                            </>
-                          )}
+                          <div className="font-semibold leading-tight">Gặp Arelia nhận 2 Bình máu Poro</div>
+                          <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">Nói chuyện với Arelia ở Làng Cổ Ionia.</p>
                         </div>
                       </li>
-                    );
-                  })}
-                  {hud.unlockedRegions.includes('ionia_village') && (
-                    <li className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${hud.firstPotionGranted ? 'text-emerald-300' : 'bg-teal-950/30 text-teal-200'}`}>
-                      <span className="w-3 shrink-0 text-center">{hud.firstPotionGranted ? '✓' : '◆'}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-semibold leading-tight">Gặp Arelia nhận 2 Bình máu Poro</div>
-                        {!hud.firstPotionGranted && <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">Nói chuyện với Arelia ở Làng Cổ Ionia.</p>}
-                      </div>
-                    </li>
-                  )}
-                </ol>
-              )}
+                    )}
+                    {remainingQuests.length === 0 && !showAreliaQuest && (
+                      <li className="px-1.5 py-2 text-[11px] text-emerald-300">
+                        Đã hoàn thành tất cả nhiệm vụ hiện tại.
+                      </li>
+                    )}
+                  </ol>
+                );
+              })()}
             </section>
           )}
         </div>
@@ -376,8 +396,6 @@ export const GameHud: React.FC<GameHudProps> = ({
               label={isYone ? 'Trảm Hồn' : 'Tường Gió'}
               cd={hud.cdW}
               maxCd={hud.maxCdW}
-              manaCost={showManaCost ? YASUO_W_MANA_COST : undefined}
-              mana={hud.mp}
               onClick={() => onTriggerSkill('W')}
               iconSrc={isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png'}
             />
@@ -400,8 +418,6 @@ export const GameHud: React.FC<GameHudProps> = ({
               label={isYone ? 'Đoạt Mệnh' : 'Trăn Trối'}
               cd={hud.cdR}
               maxCd={hud.maxCdR}
-              manaCost={showManaCost ? YASUO_R_MANA_COST : undefined}
-              mana={hud.mp}
               highlight={hud.rReadyAirborne}
               onClick={() => onTriggerSkill('R')}
               iconSrc={isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC}
@@ -421,31 +437,6 @@ export const GameHud: React.FC<GameHudProps> = ({
                 : 'Ô vật phẩm trống · Gặp Arelia ở Làng Cổ Ionia'}
               onClick={() => onTriggerSkill('HP')}
               iconSrc={potionUnlocked ? PORO_POTION_ICON_SRC : undefined}
-            />
-
-            {!isYone && (
-              <SkillSlot
-                hotkey="2"
-                label=""
-                cd={hud.mpPotionCooldown}
-                maxCd={hud.maxPotionCooldown}
-                quantity={hud.mpPotions}
-                titleText={`Bình Nội Lực · ${hud.mp}/${hud.maxMp} nội lực`}
-                onClick={() => onTriggerSkill('MP')}
-                iconFallback="+MP"
-              />
-            )}
-
-            <SkillSlot
-              hotkey="3"
-              label=""
-              cd={hud.windBuffTimer}
-              maxCd={8}
-              highlight={hud.windBuffTimer > 0}
-              quantity={hud.windElixirs}
-              titleText="Cuồng Phong Đan · Hồi Q/E, +25% Công, +35% Tốc trong 8 giây"
-              onClick={() => onTriggerSkill('WIND')}
-              iconFallback="Gió"
             />
           </div>
         </div>
@@ -561,8 +552,6 @@ interface SkillSlotProps {
   cd: number;
   maxCd: number;
   highlight?: boolean;
-  manaCost?: number;
-  mana?: number;
   disabled?: boolean;
   stacks?: number;
   quantity?: number;
@@ -578,8 +567,6 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   cd,
   maxCd,
   highlight,
-  manaCost,
-  mana = 0,
   disabled,
   stacks,
   quantity,
@@ -589,14 +576,13 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   iconSrc,
 }) => {
   const onCd = cd > 0;
-  const lowMana = manaCost !== undefined && mana < manaCost;
 
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      title={titleText ?? (manaCost === undefined ? label : `${label} · ${manaCost} nội lực (${mana} hiện có)`)}
+      title={titleText ?? label}
       className={`relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 flex-col items-center justify-end overflow-hidden border transition-colors cursor-pointer disabled:cursor-default ${
         highlight
           ? 'border-teal-300 shadow-[0_0_12px_rgba(94,234,212,0.45)]'
@@ -608,9 +594,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
           src={iconSrc}
           alt={label}
           referrerPolicy="no-referrer"
-          className={`absolute inset-0 h-full w-full object-cover transition-transform duration-150 ${
-            lowMana ? 'brightness-50 saturate-50' : 'brightness-95'
-          }`}
+          className="absolute inset-0 h-full w-full object-cover brightness-95 transition-transform duration-150"
         />
       ) : (
         <span className="absolute inset-0 grid place-items-center bg-slate-900 text-xs font-bold text-teal-200">{iconFallback}</span>

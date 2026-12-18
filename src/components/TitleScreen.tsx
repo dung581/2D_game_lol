@@ -27,7 +27,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     <div className="relative h-screen w-screen overflow-hidden bg-[#070b14] text-slate-100">
       {/* Key Art Backdrop */}
       <img
-        src="/src/assets/images/title_key_art_1797381566553.jpg"
+        src="/src/assets/images/title_key_art_1797381566553.webp"
         alt="Yasuo nhìn về vùng đất Ionia trên đỉnh núi Runeterra"
         referrerPolicy="no-referrer"
         className="absolute inset-0 h-full w-full object-cover object-center"

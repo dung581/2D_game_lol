@@ -47,6 +47,7 @@
 - Tốc độ đánh bắt đầu ở 900 ms/đòn, giảm 5 ms mỗi cấp và chặn ở 600 ms/đòn. Tốc độ di chuyển giữ ở 320 px/s theo nhịp map platform hiện tại.
 - Tốc độ đánh scale tốc độ ra đòn Q và hồi Q1/Q2 cho Yasuo, Yone và bot. Q3 vẫn giữ khóa hồi tối thiểu 1,25 giây để tránh spam.
 - Sát thương vật lý/ma thuật áp dụng giáp/kháng phép tương ứng cho player và bot tướng; bonus giáp từ trang bị vẫn cộng vào giáp vật lý.
+- Nâng toàn diện chỉ số (HP, công, tốc độ di chuyển, tốc độ ra đòn và phần thưởng) cho 8 unit quái thường ở các vùng đất để tương xứng với bộ chỉ số tướng mới. Bù nhìn tập kiếm (`dummy`) được ghi chú riêng là mục tiêu luyện tập, không tính là unit thường nên giữ nguyên thông số.
 
 ### HUD
 
@@ -60,6 +61,18 @@
 - Khi bắt đầu lại duel Dev, cờ panel được mở lại đồng bộ với bảng Dev để bot không tự đánh khi bảng đang hiển thị.
 - Modal túi đồ, bản đồ và NPC tạm dừng toàn bộ gameplay update, nên quái không tiếp tục gây sát thương trong lúc xem modal.
 - Phím `M` và `B` vẫn được xử lý khi modal đang mở để đóng hoặc chuyển modal nhanh.
+
+### Nhiệm vụ, cửa hàng và tinh gọn cơ chế
+
+- Ẩn các nhiệm vụ cốt truyện và nhiệm vụ phụ gặp Arelia khỏi bảng nhiệm vụ trên HUD ngay sau khi hoàn thành; thêm nút biểu tượng con mắt bên phải tiêu đề để mở modal **Danh Sách Nhiệm Vụ**, xem lại toàn bộ nhiệm vụ đã xong, đang làm và chưa mở.
+- Khi không đủ Vàng nâng cấp Bình máu Poro trong cửa hàng Arelia, nút nâng cấp chuyển sang màu xám (`disabled`), đổi con trỏ và chặn hoàn toàn sự kiện click.
+- Loại bỏ hoàn toàn cơ chế **Nội Lực (MP)**, **Phong Đan** và nâng cấp trang bị **Kiếm Thép Lãng Khách** / **Áo Vải Lãng Du** khỏi `worldData`, `types`, `save`, `engine`, `renderer`, HUD, túi đồ/cửa hàng và bảng Dev; thanh vật phẩm nhanh chỉ giữ ô **Bình máu Poro (1)** và bỏ rớt ngọc nội lực.
+
+### Tái cấu trúc mã nguồn và Unit Test
+
+- Tách `src/game/engine.ts` và `src/game/renderer.ts` thành các module theo tướng trong `src/game/champions/` (`yasuo.ts`, `yasuoRenderer.ts`, `yoneCombat.ts`, `yoneRenderer.ts`, `championBotRunner.ts`, `botRenderer.ts`) và theo hệ thống trong `src/game/systems/` (`context.ts`, `combat.ts`, `physics.ts`, `enemies.ts`, `projectiles.ts`, `quests.ts`, `devSandbox.ts`, `hudSnapshot.ts`, `worldRenderer.ts`, `enemyRenderer.ts`, `imageCache.ts`); giữ `engine.ts` và `renderer.ts` làm lớp điều phối gọn nhẹ, không phá vỡ API giao tiếp với React.
+- Tách thuần hàm tính chỉ số tướng và công thức sát thương đầu ra/đầu vào (chí mạng, xuyên giáp Trăn Trối, giáp/kháng phép, nội tại Yasuo, khiên và kết liễu Yone) trong `src/game/systems/combat.ts`.
+- Bổ sung 3 bộ unit test mới trong `tests/`: `tests/combatDamage.test.ts` (công thức sát thương), `tests/championBot.test.ts` (logic AI chọn chiêu của bot Yasuo/Yone) và `tests/save.test.ts` (tải, chuẩn hóa save cũ và giới hạn dữ liệu trong `loadSaveData`), chạy qua `npx tsx --test tests/*.test.ts`.
 
 ## 17/12/2026 · Bản cập nhật buổi chiều
 

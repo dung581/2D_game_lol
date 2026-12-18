@@ -1,0 +1,164 @@
+import { selectYasuoAnimFrame } from '../champions/yasuoRenderer';
+import { REGIONS, SWEEPING_BLADE } from '../worldData';
+import { computeChampionStats, damageEnemy } from './combat';
+import type { GameEngineContext } from './context';
+import { handleEnemyDeath } from './quests';
+
+export const GRAVITY = 1580;
+export const MOVE_SPEED = 320;
+export const JUMP_SPEED = 620;
+export const DOUBLE_JUMP_SPEED = 560;
+
+export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
+  const p = ctx.player;
+  const region = REGIONS[ctx.save.currentRegion];
+
+  if (p.ultTimer > 0 || ctx.yone.action?.kind === 'r' || ctx.yone.action?.kind === 'eBack') return;
+  const heldByBot = ctx.duelStunnedUntilLanding && ctx.enemies.some((enemy) =>
+    !enemy.dead && enemy.bot?.champion === 'yasuo' && enemy.bot.action?.move === 'r'
+  );
+  if (heldByBot) return;
+
+  const dashDt = Math.min(dt, p.dashingTimer);
+  if (dashDt > 0) {
+    p.dashingTimer = Math.max(0, p.dashingTimer - dt);
+    p.vx = p.dashVx;
+    p.vy = 0;
+
+    if (Math.random() < 0.7) {
+      const frame = selectYasuoAnimFrame(p, ctx.time);
+      p.afterimages.push({
+        x: p.x,
+        y: p.y,
+        facing: p.facing,
+        alpha: 0.7,
+        anim: frame.anim,
+        frameIndex: frame.frameIndex,
+      });
+    }
+  } else {
+    p.vy = Math.min(980, p.vy + GRAVITY * dt);
+  }
+
+  const prevX = p.x;
+  p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt)));
+
+  if (dashDt > 0) {
+    const sweptLeft = Math.min(prevX, p.x);
+    const sweptRight = Math.max(prevX, p.x) + p.w;
+    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion()).attack;
+    for (const e of ctx.enemies) {
+      if (e.dead || e.markedByETimer > 0) continue;
+      if (
+        sweptLeft < e.x + e.w &&
+        sweptRight > e.x &&
+        p.y < e.y + e.h &&
+        p.y + p.h > e.y
+      ) {
+        e.markedByETimer = SWEEPING_BLADE.markDuration;
+        // Reduce the cooldown from the original cast without restarting it on each hit.
+        p.cdE = Math.max(0, p.cdE - (p.maxCdE - SWEEPING_BLADE.hitCooldown));
+        p.maxCdE = SWEEPING_BLADE.hitCooldown;
+        damageEnemy(
+          ctx,
+          e,
+          baseDmg * 0.9,
+          false,
+          false,
+          'E Lướt',
+          'skill',
+          'physical',
+          (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+        );
+        ctx.slashArcs.push({
+          x: e.x + e.w / 2,
+          y: e.y + e.h / 2,
+          facing: p.facing,
+          angle: 0,
+          radius: 52,
+          life: 0.16,
+          maxLife: 0.16,
+          color: '#38bdf8',
+          kind: 'e_dash',
+        });
+      }
+    }
+  }
+
+  // Vertical move & platform collisions
+  const prevFootY = p.y + p.h;
+  p.y += p.vy * dt;
+  const newFootY = p.y + p.h;
+
+  const wasOnGround = p.onGround;
+  p.onGround = false;
+
+  for (const plat of region.platforms) {
+    if (p.x + p.w <= plat.x + 4 || p.x >= plat.x + plat.w - 4) continue;
+    if (plat.oneWay && p.dropThroughTimer > 0) continue;
+
+    if (p.vy >= 0 && prevFootY <= plat.y + 10 && newFootY >= plat.y) {
+      p.y = plat.y - p.h;
+      p.vy = 0;
+      p.onGround = true;
+      p.jumpsLeft = 2;
+      if (!wasOnGround) {
+        p.scaleX = 1.15;
+        p.scaleY = 0.86;
+      }
+      break;
+    }
+  }
+
+  if (p.onGround) {
+    ctx.duelStunnedUntilLanding = false;
+    ctx.coyoteTimer = 0.1;
+  } else {
+    ctx.coyoteTimer = Math.max(0, ctx.coyoteTimer - dt);
+  }
+
+  // Update trailing scarf physics
+  const anchorX = p.x + p.w / 2 - p.facing * 8;
+  const anchorY = p.y + 19;
+  if (p.scarfPoints.length > 0) {
+    p.scarfPoints[0].x = anchorX;
+    p.scarfPoints[0].y = anchorY;
+    for (let i = 1; i < p.scarfPoints.length; i++) {
+      const prev = p.scarfPoints[i - 1];
+      const curr = p.scarfPoints[i];
+      curr.x += (-p.facing * 42 + Math.sin(ctx.time * 9 + i) * 18) * dt;
+      curr.y += (Math.cos(ctx.time * 7 + i) * 14 + 12) * dt;
+      const dx = curr.x - prev.x;
+      const dy = curr.y - prev.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const maxSeg = 9;
+      if (dist > maxSeg) {
+        curr.x = prev.x + (dx / dist) * maxSeg;
+        curr.y = prev.y + (dy / dist) * maxSeg;
+      }
+    }
+  }
+
+  // Decay afterimages
+  for (let i = p.afterimages.length - 1; i >= 0; i--) {
+    p.afterimages[i].alpha -= dt * 3.8;
+    if (p.afterimages[i].alpha <= 0) {
+      p.afterimages.splice(i, 1);
+    }
+  }
+}
+
+export function updateCamera(ctx: GameEngineContext, dt: number): void {
+  const { viewW, viewH } = ctx.getViewportSize();
+  const region = REGIONS[ctx.save.currentRegion];
+
+  const targetX = Math.max(0, Math.min(region.width - viewW, ctx.player.x + ctx.player.w / 2 - viewW * 0.45));
+  const targetY = Math.max(0, Math.min(region.height - viewH, ctx.player.y + ctx.player.h / 2 - viewH * 0.58));
+
+  ctx.cameraX += (targetX - ctx.cameraX) * Math.min(1, dt * 8.5);
+  ctx.cameraY += (targetY - ctx.cameraY) * Math.min(1, dt * 7.5);
+
+  if (ctx.shakeTimer > 0) {
+    ctx.shakeTimer = Math.max(0, ctx.shakeTimer - dt);
+  }
+}

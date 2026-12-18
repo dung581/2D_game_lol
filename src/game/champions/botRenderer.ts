@@ -1,0 +1,41 @@
+import type { ChampionBotState } from '../championBot';
+import type { RenderPlayerState } from '../renderer';
+import type { EnemyEntity } from '../types';
+import { drawYasuo } from './yasuoRenderer';
+import { drawYone, yoneBotPose } from './yoneRenderer';
+
+export function drawChampionBot(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  bot: ChampionBotState,
+  time: number
+): void {
+  const move = bot.action?.move;
+  const remaining = bot.action ? 1 - bot.action.elapsed / bot.action.spec.duration : 0;
+  const attackAnimKind = move === 'eq3' ? 'eq' : move === 'q1' || move === 'q2' || move === 'q3' ? move : 'basic';
+  const striking = move === 'basic' || move === 'eq3' || move === 'q1' || move === 'q2' || move === 'q3';
+  const pose: RenderPlayerState = {
+    ...e,
+    defeatTimer: 0,
+    scaleX: 1,
+    scaleY: 1,
+    invulnTimer: 0,
+    dashingTimer: move === 'e' ? remaining * 0.24 : 0,
+    wAnimTimer: move === 'w' ? remaining * 0.28 : 0,
+    ultTimer: move === 'r' ? remaining * 0.96 : 0,
+    attackAnimKind,
+    basicAttackVariant: bot.basicAttackVariant,
+    attackAnimTimer: striking ? remaining * (move === 'eq3' ? 0.36 : 0.30) : 0,
+    qStacks: bot.qStacks,
+    qStackTimer: bot.qTimer,
+    q3ReadyFadeTimer: bot.q3ReadyFadeTimer,
+    hpPotionRegenTimer: bot.hpPotionRegenTimer,
+    scarfPoints: [],
+    afterimages: [],
+  };
+  if (bot.champion === 'yone') {
+    drawYone(ctx, pose, { action: yoneBotPose(bot), spirit: bot.spirit, shield: bot.shield }, time);
+  } else {
+    drawYasuo(ctx, pose, time);
+  }
+}

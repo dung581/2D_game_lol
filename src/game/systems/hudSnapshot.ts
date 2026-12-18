@@ -1,0 +1,113 @@
+import { canCastR, getLastBreathTargets } from '../champions/yasuo';
+import type { HudSnapshot } from '../types';
+import { REGIONS, getPoroPotionCapacity } from '../worldData';
+import { YONE_EXECUTE_HP_RATIO, YONE_SPIRIT_DURATION, isYoneExecuteReady } from '../yone';
+import type { GameEngineContext } from './context';
+import { getNearbyInteraction } from './quests';
+
+export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
+  const region = REGIONS[ctx.save.currentRegion];
+  const p = ctx.player;
+  const px = p.x + p.w / 2;
+  const py = p.y + p.h / 2;
+
+  const rReadyAirborne = canCastR(ctx) && getLastBreathTargets(ctx).length > 0;
+
+  const nearbyHudTargets = ctx.enemies.filter(
+    (e) => !e.dead && (e.isBoss || e.bot || e.isDummy) &&
+      Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 720
+  );
+  const activeBossEntity = nearbyHudTargets.find((e) => !e.isDummy) ?? nearbyHudTargets
+    .sort((a, b) => Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px))[0];
+
+  const nearby = getNearbyInteraction(ctx);
+
+  return {
+    hp: Math.ceil(p.hp),
+    maxHp: p.maxHp,
+    passiveCd: Number(p.passiveCd.toFixed(1)),
+    passiveMaxCd: p.passiveMaxCd,
+    level: ctx.save.level,
+    exp: ctx.save.exp,
+    expToNext: ctx.save.expToNext,
+    gold: ctx.save.gold,
+    hpPotions: ctx.save.hpPotions,
+    firstPotionGranted: ctx.save.firstPotionGranted,
+    hpPotionHealPercent: ctx.save.hpPotionHealPercent,
+    hpPotionCapacity: getPoroPotionCapacity(ctx.save.hpPotionHealPercent),
+    hpPotionCooldown: p.hpPotionCooldown,
+    hpPotionRegenTimer: p.hpPotionRegenTimer,
+    hpPotionRegenMaxDuration: p.hpPotionRegenMaxDuration,
+    maxPotionCooldown: p.maxPotionCooldown,
+    qStacks: p.qStacks,
+    qStackTimer: p.qStackTimer,
+    cdQ: p.cdQ,
+    maxCdQ: p.maxCdQ,
+    cdW: p.cdW,
+    maxCdW: p.maxCdW,
+    cdE: p.cdE,
+    maxCdE: p.maxCdE,
+    cdR: p.cdR,
+    maxCdR: p.maxCdR,
+    rReadyAirborne,
+    regionId: region.id,
+    regionName: region.name,
+    regionSubtitle: region.subtitle,
+    questIndex: ctx.save.questIndex,
+    questKills: ctx.save.questKills,
+    unlockedRegions: [...ctx.save.unlockedRegions],
+    totalKills: ctx.save.totalKills,
+    bossesDefeated: [...ctx.save.bossesDefeated],
+    nearbyPrompt: nearby.prompt,
+    nearbyNpcId: nearby.npcId,
+    activeBoss: activeBossEntity
+      ? {
+          uid: activeBossEntity.uid,
+          name: activeBossEntity.name,
+          isDummy: activeBossEntity.isDummy,
+          hp: Math.max(0, activeBossEntity.dummyHealth?.hp ?? activeBossEntity.hp),
+          maxHp: activeBossEntity.dummyHealth?.maxHp ?? activeBossEntity.maxHp,
+          shield: activeBossEntity.bot?.shield ?? 0,
+          champion: activeBossEntity.bot?.champion,
+          level: activeBossEntity.bot?.level,
+          passiveCd: activeBossEntity.bot?.passiveCd ?? 0,
+          hpPotionRegenTimer: activeBossEntity.bot?.hpPotionRegenTimer ?? 0,
+          hpPotionRegenMaxDuration: activeBossEntity.bot?.hpPotionRegenMaxDuration ?? 0,
+          yoneShieldTimer: activeBossEntity.bot?.shieldTimer ?? 0,
+          yoneSpiritTimer: activeBossEntity.bot?.spirit?.remaining ?? null,
+          yoneSpiritMaxDuration: YONE_SPIRIT_DURATION,
+          markedByETimer: activeBossEntity.markedByETimer,
+          crowdControl: activeBossEntity.stunnedUntilLanding
+            ? 'stunned'
+            : activeBossEntity.airborneTimer > 0
+            ? 'airborne'
+            : activeBossEntity.suspendedTimer > 0
+            ? 'suspended'
+            : null,
+          yoneExecuteReady: isYoneExecuteReady(activeBossEntity, ctx.yone.spirit),
+        }
+      : null,
+    bannerMessage: ctx.bannerMessage,
+    tutorialFlags: { ...ctx.tutorialFlags },
+    champion: ctx.getChampion(),
+    yoneShield: ctx.yone.shield,
+    yoneSpiritTimer: ctx.yone.spirit?.remaining ?? null,
+    yoneRecallTimer: ctx.yone.action?.kind === 'eBack' ? ctx.yone.action.duration - ctx.yone.action.elapsed : null,
+    isDevMode: ctx.dev.isDevMode,
+    devDuel: ctx.dev.isDevMode && ctx.enemies.some((enemy) => enemy.bot),
+    duelPlayerExecuteReady: p.hp <= p.maxHp * YONE_EXECUTE_HP_RATIO &&
+      ctx.enemies.some((enemy) => !enemy.dead && (enemy.bot?.spirit?.damage ?? 0) > 0),
+    devSelectedUnit: ctx.dev.selectedUnit,
+    devTimeScale: ctx.dev.timeScale,
+    devGodMode: ctx.dev.godMode,
+    devNoCooldown: ctx.dev.noCooldown,
+    devEnemyAiActive: ctx.dev.enemyAiActive,
+    devYasuoAnimOverride: ctx.dev.yasuoAnimOverride,
+    devActiveEnemiesCount: ctx.enemies.filter((e) => !e.dead).length,
+    devLastDamageDealt: ctx.dev.lastDamageDealt,
+    devTotalDamageDealt: ctx.dev.totalDamageDealt,
+    devLastDamageTaken: ctx.dev.lastDamageTaken,
+    devTotalDamageTaken: ctx.dev.totalDamageTaken,
+    devDamageLogs: [...ctx.dev.damageLogs],
+  };
+}

@@ -1,0 +1,469 @@
+import { soundFX } from '../audio';
+import type { ChampionKind, DamageKind, DevDamageLogEntry, EnemyEntity } from '../types';
+import {
+  CHAMPION_BASE_STATS,
+  Q3_MIN_COOLDOWN,
+  YASUO_PASSIVE_COOLDOWN,
+  getChampionQCooldown,
+} from '../worldData';
+import type { GameEngineContext } from './context';
+
+export const Q3_KNOCKUP_SPEED = 320;
+export const Q3_STUN_DURATION = 0.75;
+export const DAMAGE_COLORS: Record<DamageKind, string> = {
+  physical: '#ffffff',
+  magic: '#5ab9ff',
+  crit: '#ff643c',
+};
+
+export interface ChampionComputedStats {
+  maxHp: number;
+  attack: number;
+  armor: number;
+  magicResist: number;
+  maxCdQ: number;
+}
+
+export function computeChampionStats(level: number, champion: ChampionKind): ChampionComputedStats {
+  const safeLevel = Math.max(1, level);
+  const delta = safeLevel - 1;
+  return {
+    maxHp: Math.round(CHAMPION_BASE_STATS.hp + delta * CHAMPION_BASE_STATS.hpPerLevel),
+    attack: Math.round(CHAMPION_BASE_STATS.attack + delta * CHAMPION_BASE_STATS.attackPerLevel),
+    armor: CHAMPION_BASE_STATS.armor + delta * CHAMPION_BASE_STATS.armorPerLevel,
+    magicResist: CHAMPION_BASE_STATS.magicResist + delta * CHAMPION_BASE_STATS.magicResistPerLevel,
+    maxCdQ: Math.max(Q3_MIN_COOLDOWN, getChampionQCooldown(champion, safeLevel)),
+  };
+}
+
+export function computePlayerDefense(level: number, kind: DamageKind = 'physical'): number {
+  const safeLevel = Math.max(1, level);
+  const magic = kind === 'magic';
+  const base = magic ? CHAMPION_BASE_STATS.magicResist : CHAMPION_BASE_STATS.armor;
+  const perLevel = magic ? CHAMPION_BASE_STATS.magicResistPerLevel : CHAMPION_BASE_STATS.armorPerLevel;
+  return base + (safeLevel - 1) * perLevel;
+}
+
+export interface OutgoingDamageInput {
+  rawDamage: number;
+  forceCrit: boolean;
+  hitType: 'basic' | 'skill' | 'echo';
+  kind?: DamageKind;
+  armorPenActive: boolean;
+  randomValue?: number;
+  bot?: {
+    champion: ChampionKind;
+    level: number;
+    passiveCd: number;
+    shield: number;
+  };
+}
+
+export interface OutgoingDamageResult {
+  finalDamage: number;
+  isCrit: boolean;
+  passiveTriggered: boolean;
+  passiveReduced: number;
+  shieldAbsorbed: number;
+  note: string;
+}
+
+export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamageResult {
+  const {
+    rawDamage,
+    forceCrit,
+    hitType,
+    kind = 'physical',
+    armorPenActive,
+    randomValue = Math.random(),
+    bot,
+  } = input;
+
+  const critChance = armorPenActive ? 0.5 : 0.25;
+  const isCrit = forceCrit || (hitType !== 'echo' && randomValue < critChance);
+  let incoming = Math.round(rawDamage * (isCrit ? 1.55 : 1) * (armorPenActive ? 1.2 : 1));
+
+  if (bot) {
+    const magicHit = kind === 'magic';
+    const botResistance = (magicHit ? CHAMPION_BASE_STATS.magicResist : CHAMPION_BASE_STATS.armor) +
+      Math.max(0, bot.level - 1) * (magicHit ? CHAMPION_BASE_STATS.magicResistPerLevel : CHAMPION_BASE_STATS.armorPerLevel);
+    incoming = Math.max(1, Math.round(incoming - botResistance * 0.55));
+  }
+
+  let passiveTriggered = false;
+  let passiveReduced = 0;
+  if (bot?.champion === 'yasuo' && bot.passiveCd <= 0 && hitType !== 'echo') {
+    passiveTriggered = true;
+    passiveReduced = hitType === 'basic' ? incoming : Math.round(incoming * 0.22);
+    incoming -= passiveReduced;
+  }
+
+  const shieldAbsorbed = Math.min(incoming, bot?.shield ?? 0);
+  const finalDamage = incoming - shieldAbsorbed;
+
+  return {
+    finalDamage,
+    isCrit,
+    passiveTriggered,
+    passiveReduced,
+    shieldAbsorbed,
+    note: shieldAbsorbed > 0 ? `Khiên chặn ${shieldAbsorbed}` : isCrit ? 'Chí mạng' : 'Thường',
+  };
+}
+
+export interface IncomingDamageInput {
+  rawAtk: number;
+  hitType: 'basic' | 'skill';
+  mode?: 'normal' | 'echo' | 'execute';
+  kind?: DamageKind;
+  defense: number;
+  champion: ChampionKind;
+  passiveCd: number;
+  yoneShield: number;
+}
+
+export interface IncomingDamageResult {
+  mitigated: number;
+  finalDamage: number;
+  passiveTriggered: boolean;
+  passiveBlockedBasic: boolean;
+  passiveReduced: number;
+  shieldAbsorbed: number;
+  note: string;
+}
+
+export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamageResult {
+  const {
+    rawAtk,
+    hitType,
+    mode = 'normal',
+    kind = 'physical',
+    defense,
+    champion,
+    passiveCd,
+    yoneShield,
+  } = input;
+
+  const mitigated = mode === 'normal'
+    ? Math.max(4, Math.round(rawAtk - defense * 0.55))
+    : Math.round(rawAtk);
+
+  let remaining = mitigated;
+  let note = mode === 'execute' ? 'Kết liễu' : kind === 'crit' ? 'Chí mạng' : 'Trúng trực tiếp';
+  let passiveTriggered = false;
+  let passiveBlockedBasic = false;
+  let passiveReduced = 0;
+
+  // Way of the Wanderer passive (18s CD):
+  // Blocks 1 enemy basic attack completely, or reduces enemy skill damage (-22%).
+  if (mode === 'normal' && champion === 'yasuo' && passiveCd <= 0) {
+    passiveTriggered = true;
+    if (hitType === 'basic') {
+      passiveBlockedBasic = true;
+      passiveReduced = remaining;
+      remaining = 0;
+      note = 'Nội tại chặn 100%';
+    } else {
+      passiveReduced = Math.max(1, Math.round(remaining * 0.22));
+      remaining = Math.max(1, remaining - passiveReduced);
+      note = `Nội tại giảm -${passiveReduced}`;
+    }
+  }
+
+  let shieldAbsorbed = 0;
+  if (mode !== 'execute' && yoneShield > 0) {
+    shieldAbsorbed = Math.min(remaining, yoneShield);
+    remaining -= shieldAbsorbed;
+    note = `Khiên -${shieldAbsorbed}`;
+  }
+
+  return {
+    mitigated,
+    finalDamage: remaining,
+    passiveTriggered,
+    passiveBlockedBasic,
+    passiveReduced,
+    shieldAbsorbed,
+    note,
+  };
+}
+
+export function pushDevLog(ctx: GameEngineContext, entry: Omit<DevDamageLogEntry, 'id' | 'timeSec'>): void {
+  if (!ctx.dev.isDevMode) return;
+  ctx.dev.damageLogs.unshift({
+    ...entry,
+    id: ctx.dev.logUid++,
+    timeSec: Number(ctx.time.toFixed(1)),
+  });
+  if (ctx.dev.damageLogs.length > 8) {
+    ctx.dev.damageLogs.length = 8;
+  }
+}
+
+export function addShake(ctx: GameEngineContext, intensity: number, duration: number): void {
+  ctx.shakeIntensity = Math.max(ctx.shakeIntensity, intensity);
+  ctx.shakeTimer = Math.max(ctx.shakeTimer, duration);
+}
+
+export function spawnBurst(ctx: GameEngineContext, x: number, y: number, color: string, count: number, speed: number): void {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = speed * (0.35 + Math.random() * 0.65);
+    const maxLife = 0.28 + Math.random() * 0.25;
+    ctx.particles.push({
+      x,
+      y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      size: 2.2 + Math.random() * 2.8,
+      color,
+      alpha: 0.9,
+      life: maxLife,
+      maxLife,
+      gravity: 280,
+    });
+  }
+}
+
+export function spawnFloatingText(
+  ctx: GameEngineContext,
+  x: number,
+  y: number,
+  text: string,
+  color: string,
+  scale = 1,
+  critical = false,
+  category: 'damage' | 'status' | 'info' = 'info'
+): void {
+  ctx.floatingTexts.push({
+    x,
+    y,
+    vy: -52,
+    text,
+    color,
+    scale,
+    critical,
+    category,
+    life: 0.85,
+    maxLife: 0.85,
+  });
+}
+
+export function spawnDamageText(
+  ctx: GameEngineContext,
+  x: number,
+  y: number,
+  amount: number,
+  kind: DamageKind,
+  taken = false
+): void {
+  const scale = Math.min(1.95, 0.78 + Math.sqrt(amount) * 0.065);
+  spawnFloatingText(ctx, x, y, `${taken ? '-' : ''}${amount}`, DAMAGE_COLORS[kind], scale, kind === 'crit', 'damage');
+}
+
+export function knockupEnemy(ctx: GameEngineContext, e: EnemyEntity): void {
+  if (e.dead || e.suspendedTimer > 0) return;
+
+  e.knockedUpAt = ctx.time;
+  e.airborneTimer = Math.max(e.airborneTimer, Q3_STUN_DURATION);
+  e.vx = 0;
+  e.vy = -Q3_KNOCKUP_SPEED;
+  e.onGround = false;
+  e.aiState = 'patrol';
+  e.aiTimer = 0;
+
+  if (e.isDummy) {
+    e.hitFlashTimer = 0.46;
+    spawnFloatingText(ctx, e.x + e.w / 2, e.y - 44, 'HẤT TUNG!', '#5eead4', 0.92, false, 'status');
+  }
+}
+
+export function knockupDuelPlayer(ctx: GameEngineContext): void {
+  const p = ctx.player;
+  const unstoppable = ctx.getChampion() === 'yone' && (ctx.yone.action?.kind === 'r' || ctx.yone.action?.kind === 'eBack');
+  if (p.hp <= 0 || unstoppable) return;
+  ctx.yone.action = null;
+  p.dashingTimer = p.attackAnimTimer = p.wAnimTimer = 0;
+  p.onGround = false;
+  p.vx = 0;
+  p.vy = -Q3_KNOCKUP_SPEED;
+  ctx.duelKnockup = Math.max(ctx.duelKnockup, Q3_STUN_DURATION);
+  spawnFloatingText(ctx, p.x + p.w / 2, p.y - 44, 'HẤT TUNG!', '#a5f3fc', 0.92, false, 'status');
+}
+
+export function damageEnemy(
+  ctx: GameEngineContext,
+  e: EnemyEntity,
+  rawDamage: number,
+  forceCrit: boolean,
+  heavyImpact: boolean,
+  skillLabel = 'Đánh',
+  hitType: 'basic' | 'skill' | 'echo' = 'skill',
+  kind: DamageKind = 'physical',
+  onDeath?: (enemy: EnemyEntity) => void
+): void {
+  const result = computeOutgoingDamage({
+    rawDamage,
+    forceCrit,
+    hitType,
+    kind,
+    armorPenActive: ctx.player.armorPenTimer > 0,
+    bot: e.bot,
+  });
+
+  if (result.passiveTriggered && e.bot) {
+    e.bot.passiveCd = YASUO_PASSIVE_COOLDOWN;
+    spawnFloatingText(
+      ctx,
+      e.x + e.w / 2,
+      e.y - 8,
+      hitType === 'basic' ? 'CHẶN ĐÒN!' : `GIẢM -${result.passiveReduced}`,
+      '#67e8f9',
+      0.86
+    );
+  }
+
+  if (e.bot) e.bot.shield -= result.shieldAbsorbed;
+  const dmg = result.finalDamage;
+  if (!e.isDummy && (dmg > 0 || result.shieldAbsorbed > 0)) ctx.hudVitalDirty = true;
+  if (ctx.yone.spirit) {
+    const dealt = e.isDummy ? dmg : Math.min(dmg, e.hp);
+    const totals = ctx.yone.spirit.damage;
+    totals.set(e, (totals.get(e) ?? 0) + dealt);
+  }
+
+  if (ctx.dev.isDevMode) {
+    ctx.dev.lastDamageDealt = dmg;
+    ctx.dev.totalDamageDealt += dmg;
+    pushDevLog(ctx, {
+      sourceName: `${ctx.getChampion() === 'yone' ? 'Yone' : 'Yasuo'} (${skillLabel})`,
+      targetName: e.name,
+      hitType: hitType === 'basic' ? 'basic' : 'skill',
+      rawDamage: Math.round(rawDamage),
+      finalDamage: dmg,
+      note: result.note,
+    });
+  }
+
+  e.hitFlashTimer = e.isDummy ? 0.46 : 0.12;
+  soundFX.playHit(heavyImpact || result.isCrit);
+
+  if (dmg > 0) {
+    spawnDamageText(ctx, e.x + e.w / 2 + (Math.random() - 0.5) * 20, e.y - 6, dmg, result.isCrit ? 'crit' : kind);
+  }
+  spawnBurst(ctx, e.x + e.w / 2, e.y + e.h * 0.45, result.isCrit ? '#5eead4' : '#e2e8f0', result.isCrit ? 10 : 6, 150);
+
+  if (e.isDummy) {
+    if (e.dummyHealth && dmg > 0) {
+      e.dummyHealth.hp = Math.max(0, e.dummyHealth.hp - dmg);
+      e.dummyHealth.recoveryTimer = 1;
+    }
+    return;
+  }
+
+  if (ctx.dev.isDevMode && ctx.dev.godMode && e.bot) {
+    e.hp = Math.max(1, e.hp - dmg);
+    return;
+  }
+
+  e.hp -= dmg;
+  if (heavyImpact) {
+    ctx.hitstopTimer = Math.max(ctx.hitstopTimer, 0.042);
+    addShake(ctx, 5.5, 0.15);
+  }
+
+  if (e.hp <= 0 && onDeath) {
+    onDeath(e);
+  }
+}
+
+export function damagePlayer(
+  ctx: GameEngineContext,
+  rawAtk: number,
+  hitType: 'basic' | 'skill' = 'basic',
+  sourceName = 'Kẻ địch',
+  mode: 'normal' | 'echo' | 'execute' = 'normal',
+  kind: DamageKind = 'physical'
+): number | null {
+  const p = ctx.player;
+  const champ = ctx.getChampion();
+  const unstoppable = champ === 'yone' && (ctx.yone.action?.kind === 'r' || ctx.yone.action?.kind === 'eBack');
+  if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable) || ctx.gameState !== 'PLAYING') return null;
+
+  const resistanceKind = kind === 'crit' ? 'physical' : kind;
+  const result = computeIncomingDamage({
+    rawAtk,
+    hitType,
+    mode,
+    kind,
+    defense: computePlayerDefense(ctx.save.level, resistanceKind),
+    champion: champ,
+    passiveCd: p.passiveCd,
+    yoneShield: ctx.yone.shield,
+  });
+
+  if (result.passiveTriggered) {
+    p.passiveCd = p.passiveMaxCd;
+    if (result.passiveBlockedBasic) {
+      p.invulnTimer = 0.25;
+      soundFX.playBlockProjectile();
+      spawnFloatingText(ctx, p.x + p.w / 2, p.y - 16, 'CHẶN ĐÒN!', '#67e8f9', 0.95);
+      spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#67e8f9', 10, 140);
+    } else {
+      soundFX.playBlockProjectile();
+      spawnFloatingText(ctx, p.x + p.w / 2, p.y - 26, `GIẢM -${result.passiveReduced}`, '#67e8f9', 0.85);
+      spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#67e8f9', 7, 110);
+    }
+  }
+
+  if (result.shieldAbsorbed > 0) {
+    ctx.yone.shield -= result.shieldAbsorbed;
+    ctx.hudVitalDirty = true;
+  }
+
+  const remaining = result.finalDamage;
+  if (ctx.dev.isDevMode) {
+    ctx.dev.lastDamageTaken = remaining;
+    ctx.dev.totalDamageTaken += remaining;
+    pushDevLog(ctx, {
+      sourceName,
+      targetName: champ === 'yone' ? 'Yone' : 'Yasuo',
+      hitType,
+      rawDamage: Math.round(rawAtk),
+      finalDamage: remaining,
+      note: `${result.note} (Sau giáp: ${result.mitigated})`,
+    });
+  }
+
+  if (remaining > 0) {
+    p.hp -= remaining;
+    ctx.hudVitalDirty = true;
+    p.hitFlashTimer = 0.16;
+    if (!unstoppable) p.invulnTimer = 0.55;
+    soundFX.playHurt();
+    addShake(ctx, 6, 0.18);
+    spawnDamageText(ctx, p.x + p.w / 2, p.y - 10, remaining, kind, true);
+    spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#ef4444', 8, 130);
+  }
+
+  if (ctx.dev.isDevMode && ctx.dev.godMode && p.hp <= 0) {
+    p.hp = 1;
+    ctx.emitHud();
+    return remaining;
+  }
+
+  if (p.hp <= 0) {
+    p.hp = 0;
+    ctx.yone.action = null;
+    ctx.yone.spirit = null;
+    ctx.yone.shield = 0;
+    ctx.yone.shieldTimer = 0;
+    ctx.yone.nextSlashRight = false;
+    p.defeatTimer = 0;
+    p.dashingTimer = 0;
+    p.ultTimer = 0;
+    p.hitFlashTimer = 0;
+    ctx.emitHud();
+  }
+  return remaining;
+}

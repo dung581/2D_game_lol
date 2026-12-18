@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, test } from 'node:test';
+import { clearSaveData, createInitialSave, loadSaveData, writeSaveData } from '../src/game/save';
+import {
+  PORO_POTION_BASE_HEAL_PERCENT,
+  PORO_POTION_MAX_HEAL_PERCENT,
+  getPoroPotionCapacity,
+} from '../src/game/worldData';
+
+const SAVE_KEY = 'yasuo_runeterra_save_v1';
+
+class MemoryStorage {
+  private map = new Map<string, string>();
+  get length() { return this.map.size; }
+  clear() { this.map.clear(); }
+  getItem(key: string) { return this.map.get(key) ?? null; }
+  key(index: number) { return Array.from(this.map.keys())[index] ?? null; }
+  removeItem(key: string) { this.map.delete(key); }
+  setItem(key: string, value: string) { this.map.set(key, value); }
+}
+
+const originalStorage = (globalThis as { localStorage?: unknown }).localStorage;
+let storage: MemoryStorage;
+
+beforeEach(() => {
+  storage = new MemoryStorage();
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: storage,
+    configurable: true,
+    writable: true,
+  });
+});
+
+afterEach(() => {
+  if (originalStorage === undefined) {
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  } else {
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: originalStorage,
+      configurable: true,
+      writable: true,
+    });
+  }
+});
+
+test('loadSaveData returns null when empty, malformed JSON, or missing numeric level/gold', () => {
+  assert.equal(loadSaveData(), null);
+
+  storage.setItem(SAVE_KEY, '{not-valid-json');
+  assert.equal(loadSaveData(), null);
+
+  storage.setItem(SAVE_KEY, JSON.stringify({ level: '5', gold: 100 }));
+  assert.equal(loadSaveData(), null);
+
+  storage.setItem(SAVE_KEY, JSON.stringify({ level: 5 }));
+  assert.equal(loadSaveData(), null);
+});
+
+test('loadSaveData returns null safely when localStorage throws', () => {
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: {
+      getItem() { throw new Error('SecurityError'); },
+    },
+    configurable: true,
+  });
+  assert.equal(loadSaveData(), null);
+});
+
+test('loadSaveData writes and reloads valid save data', () => {
+  const save = {
+    ...createInitialSave(),
+    level: 7,
+    gold: 850,
+    hpPotions: 3,
+    firstPotionGranted: true,
+    hpPotionHealPercent: 12,
+    currentRegion: 'ionia_forest' as const,
+    unlockedRegions: ['wasteland_prologue', 'ionia_village', 'ionia_forest'] as Array<'wasteland_prologue' | 'ionia_village' | 'ionia_forest'>,
+    questIndex: 2,
+    questKills: 4,
+    totalKills: 25,
+    bossesDefeated: ['boss_azakana'] as Array<'boss_azakana'>,
+  };
+  writeSaveData(save);
+
+  assert.deepEqual(loadSaveData(), save);
+
+  clearSaveData();
+  assert.equal(loadSaveData(), null);
+});
+
+test('loadSaveData normalizes legacy saves missing firstPotionGranted and clamps potions/regions', () => {
+  // Legacy save with questIndex > 0 should mark firstPotionGranted = true
+  storage.setItem(SAVE_KEY, JSON.stringify({
+    level: 4,
+    gold: 400,
+    questIndex: 1,
+    hpPotions: 99,
+    hpPotionHealPercent: 999,
+    unlockedRegions: [],
+    bossesDefeated: 'invalid',
+  }));
+
+  const normalized = loadSaveData();
+  assert.ok(normalized);
+  assert.equal(normalized.firstPotionGranted, true);
+  assert.equal(normalized.hpPotionHealPercent, PORO_POTION_MAX_HEAL_PERCENT);
+  assert.equal(normalized.hpPotions, getPoroPotionCapacity(PORO_POTION_MAX_HEAL_PERCENT));
+  assert.deepEqual(normalized.unlockedRegions, ['wasteland_prologue']);
+  assert.deepEqual(normalized.bossesDefeated, []);
+
+  // Legacy save at questIndex 0 with 0 potions keeps firstPotionGranted = false and clamps below minimum
+  storage.setItem(SAVE_KEY, JSON.stringify({
+    level: 2,
+    gold: 50,
+    questIndex: 0,
+    hpPotions: -3,
+    hpPotionHealPercent: 2,
+  }));
+
+  const clampedLow = loadSaveData();
+  assert.ok(clampedLow);
+  assert.equal(clampedLow.firstPotionGranted, false);
+  assert.equal(clampedLow.hpPotionHealPercent, PORO_POTION_BASE_HEAL_PERCENT);
+  assert.equal(clampedLow.hpPotions, 0);
+});

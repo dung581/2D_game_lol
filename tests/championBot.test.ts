@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chooseBotMove, createChampionBot } from '../src/game/championBot';
+
+function baseSituation(overrides: Partial<Parameters<typeof chooseBotMove>[1]> = {}) {
+  return {
+    distance: 80,
+    height: 10,
+    opponentAirborne: false,
+    opponentKnockedUp: false,
+    opponentAttacking: false,
+    opponentInvuln: 0,
+    projectileInbound: false,
+    executeReady: false,
+    healthRatio: 1,
+    ...overrides,
+  };
+}
+
+test('createChampionBot initializes expected defaults', () => {
+  const bot = createChampionBot('yasuo', 12);
+  assert.equal(bot.champion, 'yasuo');
+  assert.equal(bot.level, 12);
+  assert.equal(bot.hpPotions, 2);
+  assert.equal(bot.qStacks, 0);
+  assert.equal(bot.spirit, null);
+  assert.deepEqual(bot.cooldowns, { basic: 0, q: 0, w: 0, e: 0, r: 0 });
+});
+
+test('Yasuo bot prioritizes Wind Wall against inbound projectiles and R against knocked up targets', () => {
+  const bot = createChampionBot('yasuo', 12);
+
+  assert.equal(
+    chooseBotMove(bot, baseSituation({ distance: 200, projectileInbound: true })),
+    'w'
+  );
+
+  bot.cooldowns.w = 4;
+  assert.equal(
+    chooseBotMove(bot, baseSituation({ distance: 260, opponentKnockedUp: true, opponentInvuln: 0.2 })),
+    'r'
+  );
+
+  // Invulnerable target or out-of-range R should not trigger R
+  assert.notEqual(
+    chooseBotMove(bot, baseSituation({ distance: 260, opponentKnockedUp: true, opponentInvuln: 0.7 })),
+    'r'
+  );
+});
+
+test('Yasuo bot executes EQ3/E gap-closers, Q3 tornado, Q1/Q2, and basic attacks by range', () => {
+  const bot = createChampionBot('yasuo', 12);
+  bot.qStacks = 2;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 150 })), 'eq3');
+
+  bot.cooldowns.e = 2;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 300 })), 'q3');
+
+  bot.qStacks = 0;
+  bot.cooldowns.e = 0;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 160 })), 'e');
+
+  bot.cooldowns.e = 3;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 110 })), 'q1');
+
+  bot.qStacks = 1;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 110 })), 'q2');
+
+  bot.cooldowns.q = 0.5;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 70 })), 'basic');
+});
+
+test('Yone bot triggers recall on execute, low remaining spirit, or low HP', () => {
+  const bot = createChampionBot('yone', 12);
+  bot.spirit = { x: 100, y: 500, facing: 1, remaining: 2.5, damage: 180 };
+
+  assert.equal(chooseBotMove(bot, baseSituation({ executeReady: true })), 'recall');
+
+  bot.spirit.remaining = 0.25;
+  assert.equal(chooseBotMove(bot, baseSituation({ executeReady: false })), 'recall');
+
+  bot.spirit.remaining = 2.5;
+  assert.equal(chooseBotMove(bot, baseSituation({ healthRatio: 0.20 })), 'recall');
+});
+
+test('Yone bot selects E, R, Q3, W, Q1/Q2, and basic attack based on situation', () => {
+  const bot = createChampionBot('yone', 12);
+
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 180 })), 'e');
+
+  bot.cooldowns.e = 5;
+  assert.equal(
+    chooseBotMove(bot, baseSituation({ distance: 260, opponentAirborne: true })),
+    'r'
+  );
+
+  bot.cooldowns.r = 10;
+  bot.qStacks = 2;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 200 })), 'q3');
+
+  bot.qStacks = 0;
+  bot.cooldowns.q = 0.5;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 130 })), 'w');
+
+  bot.cooldowns.q = 0;
+  bot.cooldowns.w = 4;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 150 })), 'q1');
+
+  bot.cooldowns.q = 0.5;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 70 })), 'basic');
+});

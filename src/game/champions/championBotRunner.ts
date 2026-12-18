@@ -1,0 +1,374 @@
+import { soundFX } from '../audio';
+import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
+import { damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText } from '../systems/combat';
+import type { GameEngineContext } from '../systems/context';
+import type { EnemyEntity } from '../types';
+import {
+  ENEMY_TEMPLATES,
+  PORO_POTION_BASE_HEAL_PERCENT,
+  Q3_MIN_COOLDOWN,
+  REGIONS,
+  SWEEPING_BLADE,
+  YASUO_TORNADO,
+  getChampionAttackSpeedScale,
+  getChampionBasicAttackTime,
+  getChampionQCooldown,
+} from '../worldData';
+import {
+  YONE_COOLDOWNS,
+  YONE_EXECUTE_HP_RATIO,
+  YONE_MOVES,
+  YONE_RECALL_WINDUP,
+  YONE_SPIRIT_DURATION,
+  getYoneRecallDuration,
+  sampleYoneRecall,
+} from '../yone';
+
+export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, dt: number): boolean {
+  for (const slot of Object.keys(bot.cooldowns) as Array<keyof ChampionBotState['cooldowns']>) {
+    bot.cooldowns[slot] = Math.max(0, bot.cooldowns[slot] - dt);
+  }
+  bot.qTimer = Math.max(0, bot.qTimer - dt);
+  bot.q3ReadyFadeTimer = Math.max(0, bot.q3ReadyFadeTimer - dt);
+  if (bot.qTimer === 0) {
+    if (bot.qStacks >= 2) bot.q3ReadyFadeTimer = 0.24;
+    bot.qStacks = 0;
+  }
+  bot.thinkDelay = Math.max(0, bot.thinkDelay - dt);
+  bot.jumpCooldown = Math.max(0, bot.jumpCooldown - dt);
+  bot.hpPotionCooldown = Math.max(0, bot.hpPotionCooldown - dt);
+  if (bot.hpPotionRegenTimer > 0) {
+    const regenDt = Math.min(dt, bot.hpPotionRegenTimer);
+    bot.hpPotionRegenTimer = Math.max(0, bot.hpPotionRegenTimer - regenDt);
+    bot.hpPotionRegenTickTimer += regenDt;
+    while (bot.hpPotionRegenTickTimer >= 1 - 1e-6) {
+      bot.hpPotionRegenTickTimer -= 1;
+      const heal = e.maxHp * (PORO_POTION_BASE_HEAL_PERCENT / 100 / 6);
+      e.hp = Math.min(e.maxHp, e.hp + heal);
+      spawnFloatingText(ctx, e.x + e.w / 2, e.y - 12, `+${Math.round(heal)} HP`, '#4ade80', 0.78);
+    }
+    if (bot.hpPotionRegenTimer === 0) {
+      bot.hpPotionRegenMaxDuration = 0;
+      bot.hpPotionRegenTickTimer = 0;
+    }
+  }
+
+  if (ctx.dev.isDevMode && ctx.dev.enemyAiActive && !ctx.dev.panelOpen && bot.hpPotions > 0 &&
+    bot.hpPotionCooldown <= 0 && bot.hpPotionRegenTimer <= 0 && e.hp <= e.maxHp * 0.5) {
+    bot.hpPotions -= 1;
+    bot.hpPotionCooldown = 1;
+    bot.hpPotionRegenTimer = 6;
+    bot.hpPotionRegenMaxDuration = 6;
+    soundFX.playPotion();
+    spawnFloatingText(ctx, e.x + e.w / 2, e.y - 24, 'BÌNH MÁU PORO · 6s', '#4ade80', 0.78);
+    spawnBurst(ctx, e.x + e.w / 2, e.y + e.h / 2, '#4ade80', 10, 100);
+  }
+
+  bot.passiveCd = Math.max(0, bot.passiveCd - dt);
+  bot.targetLock = Math.max(0, bot.targetLock - dt);
+  bot.shieldTimer = Math.max(0, bot.shieldTimer - dt);
+  if (bot.shieldTimer === 0 && bot.shield > 0) {
+    bot.shield = 0;
+    ctx.hudVitalDirty = true;
+  }
+  if (bot.spirit) bot.spirit.remaining = Math.max(0, bot.spirit.remaining - dt);
+
+  if (e.airborneTimer > 0 || e.stunnedUntilLanding) {
+    bot.action = null;
+    e.vx *= 0.94;
+    return false;
+  }
+  if (ctx.dev.isDevMode && ctx.dev.panelOpen) {
+    bot.action = null;
+    e.vx = 0;
+    return false;
+  }
+
+  const p = ctx.player;
+  const dx = p.x + p.w / 2 - (e.x + e.w / 2);
+  const dy = p.y + p.h / 2 - (e.y + e.h / 2);
+  const distance = Math.abs(dx);
+  const facing: 1 | -1 = dx >= 0 ? 1 : -1;
+
+  if (ctx.dev.enemyAiActive && bot.jumpCooldown <= 0 && !e.onGround && bot.jumpCount === 1 &&
+    p.y + p.h < e.y + e.h - 175 && e.vy > -220) {
+    bot.jumpCount = 2;
+    bot.jumpCooldown = 0.7;
+    e.vy = -650;
+    e.vx = facing * ENEMY_TEMPLATES[e.kind].speed;
+    return false;
+  }
+
+  if (bot.action) return advanceBotMove(ctx, e, bot, dt);
+  if (bot.spirit?.remaining === 0) {
+    startBotMove(ctx, e, bot, 'recall');
+    return advanceBotMove(ctx, e, bot, dt);
+  }
+
+  e.facing = facing;
+  if (!ctx.dev.enemyAiActive) {
+    e.vx = 0;
+    return false;
+  }
+
+  const playerRCharging = ctx.yone.action?.kind === 'r' && ctx.yone.action.elapsed < YONE_MOVES.r.strike.at &&
+    ctx.yone.action.facing !== facing && distance < 330 && Math.abs(dy) < 76;
+  const opponentAttacking = p.attackAnimTimer > 0 || p.dashingTimer > 0 || ctx.yone.action !== null;
+  const center = e.x + e.w / 2;
+  const incomingTornado = bot.champion === 'yasuo' ? ctx.tornadoes.find((tor) => {
+    const gap = center - tor.x;
+    return !tor.owner && gap * tor.vx > 0 && Math.abs(gap) <= 265 && Math.abs(tor.y - e.y - e.h / 2) < 62;
+  }) : undefined;
+  if (incomingTornado && ctx.windWalls.some((wall) => wall.owner === e &&
+    (wall.x + wall.w / 2 - incomingTornado.x) * (wall.x + wall.w / 2 - center) <= 0
+  )) {
+    e.vx = 0;
+    return false;
+  }
+  if (bot.thinkDelay === 0) {
+    bot.thinkDelay = 0.17 + (e.uid % 3) * 0.03;
+    const playerOnHigherLevel = dy < -72 && distance < 310;
+    if (bot.jumpCooldown <= 0 && e.onGround && (playerRCharging || playerOnHigherLevel)) {
+      bot.jumpCooldown = 0.30;
+      bot.jumpCount = 1;
+      e.vy = playerRCharging ? -620 : -760;
+      e.vx = facing * (playerRCharging ? -170 : ENEMY_TEMPLATES[e.kind].speed);
+      return false;
+    }
+    const move = chooseBotMove(bot, {
+      distance,
+      height: Math.abs(dy),
+      opponentAttacking,
+      projectileInbound: Boolean(incomingTornado),
+      opponentAirborne: !p.onGround,
+      opponentKnockedUp: ctx.duelKnockup > 0 && !p.onGround && !ctx.duelStunnedUntilLanding,
+      opponentInvuln: p.invulnTimer,
+      executeReady: (bot.spirit?.damage ?? 0) > 0 && p.hp <= p.maxHp * YONE_EXECUTE_HP_RATIO,
+      healthRatio: e.hp / e.maxHp,
+    });
+    if (move) {
+      startBotMove(ctx, e, bot, move);
+      return advanceBotMove(ctx, e, bot, dt);
+    }
+  }
+
+  const speed = ENEMY_TEMPLATES[e.kind].speed;
+  if (!e.onGround && bot.jumpCooldown > 1.35) return false;
+  const canTradeBasic = bot.cooldowns.q > 0.14 && bot.cooldowns.basic <= 0.20;
+  const spacing = canTradeBasic ? 72 : bot.champion === 'yone' ? 110 : 96;
+  e.vx = distance > spacing ? facing * speed : distance < 55 && opponentAttacking ? -facing * speed * 0.7 : 0;
+  return false;
+}
+
+function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, move: BotMoveId): void {
+  let spec = BOT_MOVES[bot.champion][move];
+  if (!spec) return;
+  if (move === 'basic') spec = { ...spec, cooldown: getChampionBasicAttackTime(bot.champion, bot.level) };
+  if (move === 'q1' || move === 'q2' || move === 'q3' || move === 'eq3') {
+    const qSpeedScale = getChampionAttackSpeedScale(bot.champion, bot.level);
+    spec = {
+      ...spec,
+      duration: spec.duration / qSpeedScale,
+      at: spec.at / qSpeedScale,
+      cooldown: move === 'q3' || move === 'eq3'
+        ? Q3_MIN_COOLDOWN
+        : getChampionQCooldown(bot.champion, bot.level),
+    };
+  }
+  if (move === 'recall' && bot.spirit) {
+    const duration = getYoneRecallDuration(e, bot.spirit);
+    spec = { ...spec, duration, at: duration };
+  }
+  const p = ctx.player;
+  const yasuoR = bot.champion === 'yasuo' && move === 'r';
+  const facing = e.facing;
+  const region = REGIONS[ctx.save.currentRegion];
+  const destination = yasuoR ? p.x + p.w / 2 - e.w / 2 - facing * 44 : e.x + facing * (spec.dash?.distance ?? 0);
+  bot.action = {
+    move,
+    spec,
+    elapsed: 0,
+    rGroundedAtCast: move === 'r' && bot.champion === 'yone' ? e.onGround : undefined,
+    x: e.x,
+    y: e.y,
+    endX: Math.max(20, Math.min(region.width - e.w - 20, destination)),
+    endY: yasuoR ? p.y + p.h - e.h - 18 : e.y,
+    facing,
+    impacts: [],
+  };
+  e.vx = 0;
+  if (spec.slot) bot.cooldowns[spec.slot] = spec.cooldown ?? 0;
+  if (move === 'q3' || move === 'eq3') {
+    bot.qStacks = bot.qTimer = 0;
+    bot.q3ReadyFadeTimer = 0.24;
+  }
+  if (move === 'basic' && bot.champion === 'yone') bot.nextRight = !bot.nextRight;
+  if (move === 'basic' && bot.champion === 'yasuo') bot.basicAttackVariant = Math.random() < 0.5 ? 1 : 2;
+  if (move === 'eq3') bot.cooldowns.q = Q3_MIN_COOLDOWN;
+  if (move === 'e' && bot.champion === 'yone') {
+    bot.spirit = { x: e.x, y: e.y, facing, remaining: YONE_SPIRIT_DURATION, damage: 0 };
+  }
+  if (move === 'recall' && bot.spirit) {
+    bot.action.facing = e.x >= bot.spirit.x ? 1 : -1;
+    e.facing = bot.action.facing;
+  }
+  if (yasuoR) {
+    ctx.duelStunnedUntilLanding = true;
+    p.vx = p.vy = 0;
+  }
+  if (move === 'r') soundFX.playLastBreath();
+  if (move === 'e' || move === 'eq3' || move === 'recall') soundFX.playDash();
+  if (move !== 'basic') {
+    const key = move === 'recall' ? 'E ↩' : move === 'eq3' ? 'E + Q3' : move.toUpperCase();
+    spawnFloatingText(ctx, e.x + e.w / 2, e.y - 21, key, ENEMY_TEMPLATES[e.kind].accentColor, 0.84);
+  }
+}
+
+function advanceBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, dt: number): boolean {
+  const action = bot.action;
+  if (!action) return false;
+  const { move, spec, facing } = action;
+  const previous = action.elapsed;
+  action.elapsed = Math.min(spec.duration, previous + dt);
+  e.facing = facing;
+  e.vx = 0;
+
+  if (move === 'recall' && bot.spirit) {
+    const position = sampleYoneRecall(action, bot.spirit, action.elapsed, spec.duration);
+    e.x = position.x;
+    e.y = position.y;
+    e.vy = 0;
+    if (action.elapsed > YONE_RECALL_WINDUP) e.onGround = false;
+  } else if (spec.dash) {
+    const progress = Math.max(0, Math.min(1, (action.elapsed - spec.dash.start) / (spec.dash.end - spec.dash.start)));
+    e.x = action.x + (action.endX - action.x) * progress;
+    e.y = action.y + (action.endY - action.y) * progress;
+    e.vy = 0;
+    if (move === 'r' && bot.champion === 'yasuo') e.onGround = false;
+  }
+
+  if (previous < spec.at && action.elapsed >= spec.at) resolveBotMove(ctx, e, bot, action);
+  if (action.elapsed >= spec.duration) {
+    bot.action = null;
+    bot.thinkDelay = Math.max(bot.thinkDelay, 0.12);
+  }
+  return Boolean(spec.dash || move === 'recall');
+}
+
+function resolveBotMove(
+  ctx: GameEngineContext,
+  e: EnemyEntity,
+  bot: ChampionBotState,
+  action: NonNullable<ChampionBotState['action']>
+): void {
+  const { move, spec, facing } = action;
+  const p = ctx.player;
+  const px = p.x + p.w / 2;
+  const py = p.y + p.h / 2;
+  const ex = e.x + e.w / 2;
+  const ey = e.y + e.h / 2;
+  const yasuo = bot.champion === 'yasuo';
+  const damage = e.atk * spec.power;
+
+  if (move === 'recall' && bot.spirit) {
+    const dealt = bot.spirit.damage;
+    bot.spirit = null;
+    bot.cooldowns.e = YONE_COOLDOWNS.E;
+    if (dealt > 0) {
+      const execute = p.hp <= p.maxHp * YONE_EXECUTE_HP_RATIO;
+      damagePlayer(
+        ctx,
+        execute ? p.hp : dealt * 0.30,
+        'skill',
+        `${e.name} (${execute ? 'E Kết Liễu' : 'E Nhập Xác'})`,
+        execute ? 'execute' : 'echo'
+      );
+    }
+    spawnBurst(ctx, ex, ey, '#fb315b', 12, 155);
+    return;
+  }
+  if (move === 'e' && !yasuo) {
+    spawnBurst(ctx, ex, ey, '#fb315b', 9, 145);
+    return;
+  }
+  if (move === 'w' && yasuo) {
+    ctx.windWalls.push({
+      x: ex + facing * 34 - 12,
+      y: e.y + e.h - 121,
+      w: 24,
+      h: 126,
+      facing,
+      life: 3.2,
+      maxLife: 3.2,
+      owner: e,
+    });
+    soundFX.playWindWall();
+    return;
+  }
+  if (move === 'q3' && yasuo) {
+    ctx.tornadoes.push({
+      x: ex + facing * 24,
+      y: ey,
+      vx: YASUO_TORNADO.speed * facing,
+      radius: 48,
+      life: YASUO_TORNADO.life,
+      damage,
+      hitIds: new Set(),
+      rotation: 0,
+      owner: e,
+    });
+    soundFX.playTornado();
+    return;
+  }
+
+  const line = ((move === 'r' || move === 'q3') && !yasuo) || move === 'e';
+  const startX = line ? action.x + e.w / 2 : ex;
+  const startY = line ? action.y + e.h / 2 : ey;
+  const dx = (px - startX) * facing;
+  const inFront = move === 'eq3' || (move === 'r' && yasuo) || dx >= -p.w / 2;
+  const hit = inFront && Math.abs(dx) <= spec.reach + p.w / 2 && Math.abs(py - startY) <= (move === 'basic' ? 45 : 68);
+  const label = move === 'basic' ? 'Đánh thường' : move === 'eq3' ? 'E + Q3' : move.toUpperCase();
+  if (move === 'q1' || move === 'q2' || move === 'eq3') {
+    const spin = move === 'eq3';
+    ctx.slashArcs.push({
+      x: spin ? ex : startX + facing * 12,
+      y: startY,
+      facing,
+      angle: 0,
+      radius: spin ? 74 : spec.reach * 0.70,
+      life: 0.17,
+      maxLife: 0.17,
+      color: yasuo ? '#8ae7ff' : '#fb3467',
+      kind: spin ? 'q_spin' : 'q_thrust',
+    });
+  }
+  if (move === 'r' && !yasuo) action.impacts.push({ x: hit ? px : startX + facing * 153, y: hit ? py : startY });
+  soundFX.playSlash(move === 'r' || move === 'q3' || move === 'eq3');
+  if (!hit) return;
+
+  const critical = move === 'eq3' || (yasuo && move === 'r') || Math.random() < 0.25;
+  const kind = !yasuo && (move === 'w' || move === 'r' || (move === 'basic' && !bot.nextRight)) ? 'magic' : 'physical';
+  const dealt = damagePlayer(
+    ctx,
+    damage * (critical ? 1.55 : 1),
+    move === 'basic' ? 'basic' : 'skill',
+    `${e.name} (${label})`,
+    'normal',
+    critical ? 'crit' : kind
+  );
+  if (dealt === null) return;
+  if (bot.spirit) bot.spirit.damage += dealt;
+  if (move === 'q1' || move === 'q2') {
+    bot.qStacks = Math.min(2, bot.qStacks + 1);
+    bot.qTimer = 8;
+  } else if (move === 'w' && !yasuo) {
+    bot.shield = Math.round(damage * 0.72);
+    bot.shieldTimer = 2;
+    ctx.hudVitalDirty = true;
+  }
+  if (yasuo && (move === 'e' || move === 'eq3')) {
+    bot.targetLock = SWEEPING_BLADE.markDuration;
+    bot.cooldowns.e = Math.max(0, SWEEPING_BLADE.hitCooldown - action.elapsed);
+  }
+  if (move === 'q3' || move === 'eq3' || (move === 'r' && !yasuo)) knockupDuelPlayer(ctx);
+}

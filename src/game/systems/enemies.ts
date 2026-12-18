@@ -1,0 +1,249 @@
+import { createChampionBot } from '../championBot';
+import { updateChampionBot } from '../champions/championBotRunner';
+import type { EnemyEntity, EnemyKind } from '../types';
+import { ENEMY_TEMPLATES, REGIONS } from '../worldData';
+import { damagePlayer } from './combat';
+import type { GameEngineContext } from './context';
+import { GRAVITY } from './physics';
+
+export function spawnEnemyFromTemplate(
+  ctx: GameEngineContext,
+  spawnIndex: number,
+  kind: EnemyKind,
+  x: number,
+  y: number,
+  patrolMinX: number,
+  patrolMaxX: number
+): void {
+  const tmpl = ENEMY_TEMPLATES[kind];
+  const left = x - tmpl.w / 2;
+  const onGround = REGIONS[ctx.save.currentRegion].platforms.some(
+    (plat) => y === plat.y && left + tmpl.w > plat.x + 4 && left < plat.x + plat.w - 4
+  );
+  ctx.enemies.push({
+    uid: ctx.nextEnemyUid++,
+    spawnIndex,
+    kind,
+    name: tmpl.name,
+    isBoss: tmpl.isBoss,
+    isDummy: Boolean(tmpl.isDummy),
+    bot: tmpl.botChampion ? createChampionBot(tmpl.botChampion, ctx.save.level) : undefined,
+    x: left,
+    y: y - tmpl.h,
+    vx: 0,
+    vy: 0,
+    w: tmpl.w,
+    h: tmpl.h,
+    facing: -1,
+    hp: tmpl.hp,
+    maxHp: tmpl.hp,
+    dummyHealth: tmpl.isDummy
+      ? { hp: Math.max(500, ctx.player.maxHp), maxHp: Math.max(500, ctx.player.maxHp), recoveryTimer: 0 }
+      : undefined,
+    atk: tmpl.atk,
+    expReward: tmpl.expReward,
+    goldReward: tmpl.goldReward,
+    patrolMinX,
+    patrolMaxX,
+    onGround,
+    airborneTimer: 0,
+    knockedUpAt: -Infinity,
+    suspendedTimer: 0,
+    stunnedUntilLanding: false,
+    hitFlashTimer: 0,
+    aiState: 'patrol',
+    aiTimer: 0,
+    attackCooldown: 0.6 + Math.random() * 0.8,
+    telegraphDuration: tmpl.telegraphDuration,
+    attackType: tmpl.attackType,
+    markedByETimer: 0,
+    dead: false,
+  });
+}
+
+export function updateEnemies(ctx: GameEngineContext, dt: number): void {
+  const region = REGIONS[ctx.save.currentRegion];
+  const px = ctx.player.x + ctx.player.w / 2;
+  const py = ctx.player.y + ctx.player.h / 2;
+
+  for (const e of ctx.enemies) {
+    if (e.dead) continue;
+    const tmpl = ENEMY_TEMPLATES[e.kind];
+
+    if (e.onGround && e.bot) e.bot.jumpCount = 0;
+
+    e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
+    if (e.dummyHealth?.recoveryTimer && e.dummyHealth.recoveryTimer > 0) {
+      e.dummyHealth.recoveryTimer = Math.max(0, e.dummyHealth.recoveryTimer - dt);
+      if (e.dummyHealth.recoveryTimer === 0) e.dummyHealth.hp = e.dummyHealth.maxHp;
+    }
+    e.attackCooldown = Math.max(0, e.attackCooldown - dt);
+    e.airborneTimer = Math.max(0, e.airborneTimer - dt);
+
+    if (e.suspendedTimer > 0) {
+      e.suspendedTimer -= dt;
+      if (e.bot) e.bot.action = null;
+      e.vx = 0;
+      e.vy = 0;
+      continue;
+    }
+
+    if (e.bot && updateChampionBot(ctx, e, e.bot, dt)) continue;
+
+    e.vy = Math.min(920, e.vy + GRAVITY * dt);
+
+    const ex = e.x + e.w / 2;
+    const ey = e.y + e.h / 2;
+    const distToPlayer = Math.hypot(px - ex, py - ey);
+
+    const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding;
+    if (!e.bot && !e.isDummy && !stunned) {
+      if (e.aiState === 'windup') {
+        e.vx = 0;
+        e.aiTimer -= dt;
+        if (e.aiTimer <= 0) {
+          executeEnemyAttack(ctx, e);
+          e.aiState = 'recover';
+          e.aiTimer = 0.42;
+          e.attackCooldown = e.isBoss ? 1.45 : 1.5;
+        }
+      } else if (e.aiState === 'recover') {
+        e.vx *= 0.85;
+        e.aiTimer -= dt;
+        if (e.aiTimer <= 0) {
+          e.aiState = 'patrol';
+        }
+      } else if (ctx.dev.isDevMode && !ctx.dev.enemyAiActive) {
+        e.facing = px >= ex ? 1 : -1;
+        e.vx = 0;
+      } else if (distToPlayer <= 480) {
+        e.facing = px >= ex ? 1 : -1;
+        if (distToPlayer <= tmpl.attackRange && e.attackCooldown <= 0) {
+          e.aiState = 'windup';
+          e.aiTimer = e.telegraphDuration;
+          e.vx = 0;
+        } else if (distToPlayer > tmpl.attackRange * 0.72) {
+          e.vx = e.facing * tmpl.speed;
+        } else {
+          e.vx = 0;
+        }
+      } else {
+        if (e.vx === 0) e.vx = (e.facing || 1) * tmpl.speed * 0.55;
+        if (e.x + e.w / 2 <= e.patrolMinX) {
+          e.facing = 1;
+          e.vx = tmpl.speed * 0.55;
+        } else if (e.x + e.w / 2 >= e.patrolMaxX) {
+          e.facing = -1;
+          e.vx = -tmpl.speed * 0.55;
+        }
+      }
+    } else if (!e.bot && stunned) {
+      e.vx *= 0.94;
+    }
+
+    e.x += e.vx * dt;
+    e.x = Math.max(20, Math.min(region.width - e.w - 20, e.x));
+
+    const prevFootY = e.y + e.h;
+    e.y += e.vy * dt;
+    const newFootY = e.y + e.h;
+    e.onGround = false;
+
+    for (const plat of region.platforms) {
+      if (e.x + e.w <= plat.x + 4 || e.x >= plat.x + plat.w - 4) continue;
+      if (e.vy >= 0 && prevFootY <= plat.y + 10 && newFootY >= plat.y) {
+        e.y = plat.y - e.h;
+        e.vy = 0;
+        e.onGround = true;
+        e.knockedUpAt = -Infinity;
+        e.stunnedUntilLanding = false;
+        if (e.bot) e.bot.jumpCount = 0;
+        break;
+      }
+    }
+  }
+}
+
+export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void {
+  const px = ctx.player.x + ctx.player.w / 2;
+  const py = ctx.player.y + ctx.player.h / 2;
+  const ex = e.x + e.w / 2;
+  const ey = e.y + e.h / 2;
+
+  if (e.attackType === 'ranged' || e.attackType === 'summon') {
+    const count = e.isBoss ? 3 : 1;
+    const isSkillProj = e.isBoss || e.kind === 'noxus_cannoneer' || e.kind === 'sun_mage';
+    for (let i = 0; i < count; i++) {
+      const angleBase = Math.atan2(py - ey, px - ex);
+      const angle = angleBase + (i - (count - 1) / 2) * 0.22;
+      const speed = e.kind === 'noxus_cannoneer' ? 390 : 440;
+      const style = e.kind === 'shadow_archer'
+        ? 'arrow'
+        : e.kind === 'noxus_cannoneer'
+        ? 'cannon'
+        : e.kind === 'sun_mage' || e.kind === 'boss_azir'
+        ? 'sunbolt'
+        : 'orb';
+
+      ctx.projectiles.push({
+        x: ex + e.facing * 20,
+        y: ey - 6,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: style === 'cannon' ? 9 : 7,
+        damage: e.atk,
+        color: ENEMY_TEMPLATES[e.kind].accentColor,
+        glowColor: ENEMY_TEMPLATES[e.kind].accentColor,
+        fromPlayer: false,
+        life: 2.6,
+        style,
+        isSkill: isSkillProj,
+        sourceName: e.name,
+      });
+    }
+    return;
+  }
+
+  if (e.attackType === 'leap') {
+    e.vy = -340;
+    e.vx = e.facing * 320;
+    if (e.kind === 'boss_azakana') {
+      ctx.projectiles.push({
+        x: ex + e.facing * 24,
+        y: ey,
+        vx: e.facing * 420,
+        vy: 0,
+        radius: 9,
+        damage: e.atk * 0.85,
+        color: '#fb7185',
+        glowColor: '#be123c',
+        fromPlayer: false,
+        life: 2.0,
+        style: 'orb',
+        isSkill: true,
+        sourceName: e.name,
+      });
+    }
+  }
+
+  const hitDist = e.isBoss ? 125 : 88;
+  if (Math.hypot(px - ex, py - ey) <= hitDist) {
+    const hitKind: 'basic' | 'skill' = e.isBoss || e.attackType === 'leap' ? 'skill' : 'basic';
+    damagePlayer(ctx, e.atk, hitKind, e.name);
+  }
+}
+
+export function updateRespawns(ctx: GameEngineContext, dt: number): void {
+  const region = REGIONS[ctx.save.currentRegion];
+  for (let i = ctx.respawnTimers.length - 1; i >= 0; i--) {
+    ctx.respawnTimers[i].timer -= dt;
+    if (ctx.respawnTimers[i].timer <= 0) {
+      const idx = ctx.respawnTimers[i].spawnIndex;
+      const sp = region.spawns[idx];
+      if (sp) {
+        spawnEnemyFromTemplate(ctx, idx, sp.kind, sp.x, sp.y, sp.patrolMinX, sp.patrolMaxX);
+      }
+      ctx.respawnTimers.splice(i, 1);
+    }
+  }
+}

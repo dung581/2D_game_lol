@@ -42,83 +42,83 @@ interface SheetConfig {
 
 const SHEET_PATHS: Record<YasuoAnimName, SheetConfig> = {
   idle: {
-    src: '/assets/aistudio/B__sprite_chibi_Yasuo_nh_p_th__1fee6be4.png',
+    src: '/assets/aistudio/B__sprite_chibi_Yasuo_nh_p_th__1fee6be4.webp',
     expectedFrames: 4,
   },
   run: {
-    src: '/assets/aistudio/B__sprite_Yasuo_chibi_ch_y_999534c0.png',
+    src: '/assets/aistudio/B__sprite_Yasuo_chibi_ch_y_999534c0.webp',
     expectedFrames: 5,
   },
   slash: {
-    src: '/assets/aistudio/Chu_i_ch_m_katana_5_khung_3f6c756a.png',
+    src: '/assets/aistudio/Chu_i_ch_m_katana_5_khung_3f6c756a.webp',
     expectedFrames: 5,
   },
   basic_attack_1: {
-    src: '/assets/aistudio/yasuo-attack-type-1.png',
+    src: '/assets/aistudio/yasuo-attack-type-1.webp',
     expectedFrames: 5,
     isGridPanel: true,
     gridColumns: 5,
     gridRows: 1,
   },
   basic_attack_2: {
-    src: '/assets/aistudio/yasuo-attack-type-2.png',
+    src: '/assets/aistudio/yasuo-attack-type-2.webp',
     expectedFrames: 5,
     isGridPanel: true,
     gridColumns: 5,
     gridRows: 1,
   },
   hurt: {
-    src: '/assets/aistudio/B__sprite_chibi_ph_n__ng_tr_ng___n_448e87b2.png',
+    src: '/assets/aistudio/B__sprite_chibi_ph_n__ng_tr_ng___n_448e87b2.webp',
     expectedFrames: 3,
   },
   defeat: {
-    src: '/assets/aistudio/B__sprite_Yasuo_chibi_ng__g_c_658da8db.png',
+    src: '/assets/aistudio/B__sprite_Yasuo_chibi_ng__g_c_658da8db.webp',
     expectedFrames: 5,
   },
   q_skill: {
-    src: '/assets/aistudio/Yasuo_-_Q_skill_6139a84b.png',
+    src: '/assets/aistudio/Yasuo_-_Q_skill_6139a84b.webp',
     expectedFrames: 5,
   },
   w_skill: {
-    src: '/assets/aistudio/Yasuo_-_W_skill_ce41e919.png',
+    src: '/assets/aistudio/Yasuo_-_W_skill_ce41e919.webp',
     expectedFrames: 5,
   },
   e_skill: {
-    src: '/assets/aistudio/Yasuo_-_E_skill_beb800bc.png',
+    src: '/assets/aistudio/Yasuo_-_E_skill_beb800bc.webp',
     expectedFrames: 5,
   },
   eq_combo: {
-    src: '/assets/aistudio/Combo_E___Q_41acc520.png',
+    src: '/assets/aistudio/Combo_E___Q_41acc520.webp',
     expectedFrames: 6,
   },
   r_1: {
-    src: '/assets/aistudio/R_skill_start_-_1_a4b33ff4.png',
+    src: '/assets/aistudio/R_skill_start_-_1_a4b33ff4.webp',
     expectedFrames: 4,
   },
   r_2: {
-    src: '/assets/aistudio/R_skill_start_-_2_3a0dc61e.png',
+    src: '/assets/aistudio/R_skill_start_-_2_3a0dc61e.webp',
     expectedFrames: 4,
   },
   r_3: {
-    src: '/assets/aistudio/R_skill_-_3_dc17ccf0.png',
+    src: '/assets/aistudio/R_skill_-_3_dc17ccf0.webp',
     expectedFrames: 4,
   },
   r_4: {
-    src: '/assets/aistudio/R_skill_-_4_a2b83fc3.png',
+    src: '/assets/aistudio/R_skill_-_4_a2b83fc3.webp',
     expectedFrames: 4,
     stripSecondaryDummy: true,
   },
   wind_wall: {
-    src: '/assets/aistudio/W_assest_56b6e937.png',
+    src: '/assets/aistudio/W_assest_56b6e937.webp',
     expectedFrames: 10,
   },
   q3_aura: {
-    src: '/assets/aistudio/Q3_effect_66cecbdd.png',
+    src: '/assets/aistudio/Q3_effect_66cecbdd.webp',
     expectedFrames: 4,
     isGridPanel: true,
   },
   q3_tornado: {
-    src: '/assets/aistudio/Q3_tonardo_effect_a9f78042.png',
+    src: '/assets/aistudio/Q3_tonardo_effect_a9f78042.webp',
     expectedFrames: 4,
   },
 };
@@ -127,8 +127,8 @@ class YasuoSpriteManager {
   private animations: Partial<Record<YasuoAnimName, SpriteFrame[]>> = {};
   private animRefMass: Partial<Record<YasuoAnimName, number>> = {};
   private loadingStarted = false;
-  private standingRefHeight = 622;
-  private standingRefMass = 317;
+  private standingRefHeight = 311;
+  private standingRefMass = 158;
 
   public ensureLoaded(): void {
     if (this.loadingStarted || typeof window === 'undefined') return;
@@ -168,11 +168,11 @@ class YasuoSpriteManager {
   }
 
   public getUniformScale(anim: YasuoAnimName, targetStandingHeight = 84): number {
-    const idleH = Math.max(200, this.standingRefHeight);
-    const idleMass = Math.max(40, this.standingRefMass);
+    const idleH = Math.max(100, this.standingRefHeight);
+    const idleMass = Math.max(20, this.standingRefMass);
     const animMass = this.animRefMass[anim] || idleMass;
     const effectiveRefH = idleH * (animMass / idleMass);
-    return targetStandingHeight / Math.max(120, effectiveRefH);
+    return targetStandingHeight / Math.max(60, effectiveRefH);
   }
 
   public getMaxFrameHeight(anim: YasuoAnimName): number {
@@ -213,30 +213,32 @@ class YasuoSpriteManager {
     const b0 = data[2];
     const a0 = data[3];
 
+    const sheetScale = w / 2172;
     let segments: Array<{ x0: number; x1: number; y0?: number; y1?: number }>;
     if (cfg.isGridPanel) {
       const columns = Math.max(1, cfg.gridColumns ?? cfg.expectedFrames);
       const rows = Math.max(1, cfg.gridRows ?? 1);
-      this.cleanGridPanelLines(data, w, h, columns, rows);
+      this.cleanGridPanelLines(data, w, h, columns, rows, sheetScale);
+      const margin = Math.max(2, Math.round(6 * sheetScale));
       segments = Array.from({ length: cfg.expectedFrames }, (_, i) => {
         const row = Math.floor(i / columns);
         const column = i % columns;
         return {
-          x0: Math.floor((column * w) / columns) + 6,
-          x1: Math.floor(((column + 1) * w) / columns) - 6,
-          y0: Math.floor((row * h) / rows) + 6,
-          y1: Math.floor(((row + 1) * h) / rows) - 6,
+          x0: Math.floor((column * w) / columns) + margin,
+          x1: Math.floor(((column + 1) * w) / columns) - margin,
+          y0: Math.floor((row * h) / rows) + margin,
+          y1: Math.floor(((row + 1) * h) / rows) - margin,
         };
       });
     } else {
       if (a0 > 20 && r0 > 225 && g0 > 225 && b0 > 225) {
         this.removeEdgeConnectedWhite(data, w, h);
       }
-      segments = this.segmentSheet(data, w, h, cfg.expectedFrames);
+      segments = this.segmentSheet(data, w, h, cfg.expectedFrames, sheetScale);
     }
 
     if (cfg.stripSecondaryDummy) {
-      this.removeSecondaryCharacters(data, w, h, segments);
+      this.removeSecondaryCharacters(data, w, h, segments, sheetScale);
     }
 
     ctx.putImageData(imgData, 0, 0);
@@ -281,8 +283,9 @@ class YasuoSpriteManager {
 
       if (maxX <= minX || maxY <= minY) continue;
       const fw = maxX - minX + 1;
+      const minBodySamples = Math.max(5, Math.round(20 * sheetScale * sheetScale));
       const bodyCenterX =
-        bodyCount > 20 ? bodySumX / bodyCount - minX : fw * 0.5;
+        bodyCount > minBodySamples ? bodySumX / bodyCount - minX : fw * 0.5;
 
       boundsList.push({
         minX,
@@ -330,7 +333,8 @@ class YasuoSpriteManager {
     data: Uint8ClampedArray,
     w: number,
     h: number,
-    expectedFrames: number
+    expectedFrames: number,
+    sheetScale = 1
   ): Array<{ x0: number; x1: number }> {
     if (expectedFrames <= 1) {
       return [{ x0: 0, x1: w - 1 }];
@@ -355,7 +359,8 @@ class YasuoSpriteManager {
       colEnergy[x] = energy;
     }
 
-    // Bridge small horizontal gaps (< 26px) so detached wind sparks stay attached to their pose
+    // Bridge small horizontal gaps so detached wind sparks stay attached to their pose
+    const maxBridgeGap = Math.max(6, Math.round(26 * sheetScale));
     const bridged = new Uint8Array(colActive);
     let gapCount = 0;
     let gapStart = -1;
@@ -364,7 +369,7 @@ class YasuoSpriteManager {
         if (gapStart === -1) gapStart = x;
         gapCount++;
       } else {
-        if (gapStart !== -1 && gapStart > 0 && gapCount < 26) {
+        if (gapStart !== -1 && gapStart > 0 && gapCount < maxBridgeGap) {
           for (let gx = gapStart; gx < x; gx++) bridged[gx] = 1;
         }
         gapStart = -1;
@@ -372,6 +377,7 @@ class YasuoSpriteManager {
       }
     }
 
+    const minSegmentWidth = Math.max(12, Math.round(45 * sheetScale));
     const rawSegments: Array<{ x0: number; x1: number }> = [];
     let inSeg = false;
     let segStart = 0;
@@ -380,13 +386,13 @@ class YasuoSpriteManager {
         inSeg = true;
         segStart = x;
       } else if (!bridged[x] && inSeg) {
-        if (x - 1 - segStart > 45) {
+        if (x - 1 - segStart > minSegmentWidth) {
           rawSegments.push({ x0: segStart, x1: x - 1 });
         }
         inSeg = false;
       }
     }
-    if (inSeg && w - 1 - segStart > 45) {
+    if (inSeg && w - 1 - segStart > minSegmentWidth) {
       rawSegments.push({ x0: segStart, x1: w - 1 });
     }
 
@@ -396,11 +402,12 @@ class YasuoSpriteManager {
 
     // Fallback: locate lowest-ink vertical valley near each expected cell boundary
     const splitXs: number[] = [0];
-    const searchRadius = Math.min(95, Math.floor(w / (expectedFrames * 3.2)));
+    const searchRadius = Math.min(Math.max(20, Math.round(95 * sheetScale)), Math.floor(w / (expectedFrames * 3.2)));
+    const minCellPad = Math.max(12, Math.round(40 * sheetScale));
     for (let i = 1; i < expectedFrames; i++) {
       const center = Math.round((i * w) / expectedFrames);
-      const lo = Math.max(splitXs[splitXs.length - 1] + 40, center - searchRadius);
-      const hi = Math.min(w - 40, center + searchRadius);
+      const lo = Math.max(splitXs[splitXs.length - 1] + minCellPad, center - searchRadius);
+      const hi = Math.min(w - minCellPad, center + searchRadius);
 
       let bestX = center;
       let bestEnergy = Infinity;
@@ -434,7 +441,8 @@ class YasuoSpriteManager {
     data: Uint8ClampedArray,
     w: number,
     h: number,
-    segments: Array<{ x0: number; x1: number; y0?: number; y1?: number }>
+    segments: Array<{ x0: number; x1: number; y0?: number; y1?: number }>,
+    sheetScale = 1
   ): void {
     const isCharPixel = (idx: number): boolean => {
       const p = idx * 4;
@@ -503,7 +511,8 @@ class YasuoSpriteManager {
             }
           }
 
-          if (q.length > 200) {
+          const areaScale = sheetScale * sheetScale;
+          if (q.length > Math.max(25, Math.round(200 * areaScale))) {
             comps.push({ pixels: q, warm });
           }
         }
@@ -515,16 +524,18 @@ class YasuoSpriteManager {
         if (c.pixels.length > maxSize) maxSize = c.pixels.length;
       }
 
+      const minWarmPixels = Math.max(150, Math.round(1200 * sheetScale * sheetScale));
+      const fringe = Math.max(1, Math.round(2 * sheetScale));
       for (const c of comps) {
-        if (c.pixels.length < maxSize * 0.45 && c.warm > 1200) {
+        if (c.pixels.length < maxSize * 0.45 && c.warm > minWarmPixels) {
           for (const li of c.pixels) {
             const cy = (li / sw) | 0;
             const cx = seg.x0 + (li % sw);
-            // Clear pixel and tiny 2px anti-aliased fringe (preserving bright cyan wind if nearby)
-            for (let dy = -2; dy <= 2; dy++) {
+            // Clear pixel and tiny anti-aliased fringe (preserving bright cyan wind if nearby)
+            for (let dy = -fringe; dy <= fringe; dy++) {
               const ny = cy + dy;
               if (ny < 0 || ny >= h) continue;
-              for (let dx = -2; dx <= 2; dx++) {
+              for (let dx = -fringe; dx <= fringe; dx++) {
                 const nx = cx + dx;
                 if (nx < seg.x0 || nx > seg.x1) continue;
                 const p = (ny * w + nx) * 4;
@@ -610,7 +621,8 @@ class YasuoSpriteManager {
     w: number,
     h: number,
     columns: number,
-    rows: number
+    rows: number,
+    sheetScale = 1
   ): void {
     const dividers: number[] = [];
     for (let i = 1; i < columns; i++) {
@@ -621,11 +633,13 @@ class YasuoSpriteManager {
       rowDividers.push(Math.round((i * h) / rows));
     }
 
+    const borderPad = Math.max(2, Math.round(6 * sheetScale));
+    const linePad = Math.max(1, Math.round(5 * sheetScale));
     for (let y = 0; y < h; y++) {
-      const borderY = y < 6 || y >= h - 6 || rowDividers.some((dy) => Math.abs(y - dy) <= 5);
+      const borderY = y < borderPad || y >= h - borderPad || rowDividers.some((dy) => Math.abs(y - dy) <= linePad);
       for (let x = 0; x < w; x++) {
         const p = (y * w + x) * 4;
-        if (borderY || x < 6 || x >= w - 6 || dividers.some((dx) => Math.abs(x - dx) <= 5)) {
+        if (borderY || x < borderPad || x >= w - borderPad || dividers.some((dx) => Math.abs(x - dx) <= linePad)) {
           data[p + 3] = 0;
           continue;
         }

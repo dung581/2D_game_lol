@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, Crosshair, Flame, LogOut, RotateCcw, Shield, Sp
 import React, { useState } from 'react';
 import { YasuoAnimName } from '../game/sprites';
 import { CombatSkill, DevUnitKind, EnemyKind, HudSnapshot, RegionId } from '../game/types';
-import { ARMOR_TIERS, CHAMPION_PORTRAITS, DEV_CHAMPION_LEVEL, ENEMY_TEMPLATES, WEAPON_TIERS } from '../game/worldData';
+import { CHAMPION_PORTRAITS, DEV_CHAMPION_LEVEL, ENEMY_TEMPLATES } from '../game/worldData';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
 
 interface DevPanelProps {
@@ -16,8 +16,6 @@ interface DevPanelProps {
   onSelectYasuoAnim: (anim: YasuoAnimName | 'auto') => void;
   onUpdateConfig: (opts: {
     level?: number;
-    weaponTier?: number;
-    armorTier?: number;
     timeScale?: number;
     godMode?: boolean;
     noCooldown?: boolean;
@@ -101,7 +99,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
     const tmpl = ENEMY_TEMPLATES[kind];
     if (tmpl.botChampion === 'yasuo') return 'Tích Q3, nối E + Q3 và dùng R khi đối thủ trên không';
     if (tmpl.botChampion === 'yone') return 'Dùng khiên W, xuất hồn áp sát và thu hồn kết liễu';
-    if (tmpl.isDummy) return 'Không tấn công';
+    if (tmpl.isDummy) return 'Mục tiêu tập luyện (không phải unit thường · không tấn công)';
     if (tmpl.isBoss || tmpl.attackType === 'leap' || kind === 'noxus_cannoneer' || kind === 'sun_mage') {
       return isYone ? 'Kỹ năng' : 'Kỹ năng (Nội tại giảm -22%)';
     }
@@ -215,7 +213,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                       : 'border-slate-800 bg-slate-900/80 text-slate-300 hover:border-slate-600'
                   }`}
                 >
-                  {tmpl.isBoss ? `Boss · ${tmpl.name}` : tmpl.name}
+                  {tmpl.isBoss ? `Boss · ${tmpl.name}` : tmpl.isDummy ? `Tập luyện · ${tmpl.name}` : tmpl.name}
                 </button>
               );
             })}
@@ -295,49 +293,28 @@ export const DevPanel: React.FC<DevPanelProps> = ({
           <div className="border-t border-slate-800 pt-3 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-teal-300">{championName} · Cấp {hud.level}</span>
-              <span className="text-[11px] text-slate-400 font-mono-num">
-                {WEAPON_TIERS[hud.weaponTier]?.name}
-              </span>
             </div>
 
-            {/* Level & Gear */}
-            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-              <div className="flex items-center justify-between border border-slate-800 bg-slate-900/80 px-2 py-1">
-                <span className="text-slate-400">Cấp</span>
-                <div className="flex items-center gap-1 font-mono-num">
-                  <button
-                    type="button"
-                    onClick={() => onUpdateConfig({ level: Math.max(1, hud.level - 1) })}
-                    className="px-1 text-slate-300 hover:text-white cursor-pointer"
-                  >
-                    -
-                  </button>
-                  <span className="text-slate-100">{hud.level}</span>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateConfig({ level: Math.min(DEV_CHAMPION_LEVEL, hud.level + 1) })}
-                    className="px-1 text-slate-300 hover:text-white cursor-pointer"
-                  >
-                    +
-                  </button>
-                </div>
+            {/* Level */}
+            <div className="flex items-center justify-between border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-[11px]">
+              <span className="text-slate-400">Cấp độ</span>
+              <div className="flex items-center gap-1.5 font-mono-num">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ level: Math.max(1, hud.level - 1) })}
+                  className="px-1.5 text-slate-300 hover:text-white cursor-pointer"
+                >
+                  -
+                </button>
+                <span className="text-slate-100">{hud.level}</span>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ level: Math.min(DEV_CHAMPION_LEVEL, hud.level + 1) })}
+                  className="px-1.5 text-slate-300 hover:text-white cursor-pointer"
+                >
+                  +
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => onUpdateConfig({ weaponTier: (hud.weaponTier + 1) % WEAPON_TIERS.length })}
-                className="border border-slate-800 bg-slate-900/80 px-2 py-1 text-slate-200 hover:border-teal-400/70 cursor-pointer"
-              >
-                Kiếm: T{hud.weaponTier + 1}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onUpdateConfig({ armorTier: (hud.armorTier + 1) % ARMOR_TIERS.length })}
-                className="border border-slate-800 bg-slate-900/80 px-2 py-1 text-slate-200 hover:border-teal-400/70 cursor-pointer"
-              >
-                Giáp: T{hud.armorTier + 1}
-              </button>
             </div>
 
             {isYone ? (
