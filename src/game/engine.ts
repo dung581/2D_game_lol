@@ -172,6 +172,9 @@ export class YasuoGameEngine {
     ultGroundY: 0,
     armorPenTimer: 0,
     windBuffTimer: 0,
+    hpPotionCooldown: 0,
+    mpPotionCooldown: 0,
+    maxPotionCooldown: 1,
     basicAttackCooldown: 0,
     attackAnimTimer: 0,
     attackAnimKind: 'q1' as AttackAnimKind,
@@ -1117,6 +1120,8 @@ export class YasuoGameEngine {
     p.dropThroughTimer = Math.max(0, p.dropThroughTimer - dt);
     p.armorPenTimer = Math.max(0, p.armorPenTimer - dt);
     p.windBuffTimer = Math.max(0, p.windBuffTimer - dt);
+    p.hpPotionCooldown = Math.max(0, p.hpPotionCooldown - dt);
+    p.mpPotionCooldown = Math.max(0, p.mpPotionCooldown - dt);
     p.basicAttackCooldown = Math.max(0, p.basicAttackCooldown - dt);
     p.passiveCd = Math.max(0, p.passiveCd - dt);
     p.q3ReadyFadeTimer = Math.max(0, p.q3ReadyFadeTimer - dt);
@@ -1852,8 +1857,9 @@ export class YasuoGameEngine {
 
   private useHpPotion(): void {
     const p = this.player;
-    if (this.save.hpPotions <= 0 || p.hp >= p.maxHp) return;
+    if (this.save.hpPotions <= 0 || p.hp >= p.maxHp || p.hpPotionCooldown > 0) return;
     this.save.hpPotions -= 1;
+    p.hpPotionCooldown = p.maxPotionCooldown;
     const heal = Math.round(p.maxHp * 0.45);
     p.hp = Math.min(p.maxHp, p.hp + heal);
     soundFX.playPotion();
@@ -1865,8 +1871,9 @@ export class YasuoGameEngine {
 
   private useMpPotion(): void {
     const p = this.player;
-    if (this.champion === 'yone' || this.save.mpPotions <= 0 || p.mp >= p.maxMp) return;
+    if (this.champion === 'yone' || this.save.mpPotions <= 0 || p.mp >= p.maxMp || p.mpPotionCooldown > 0) return;
     this.save.mpPotions -= 1;
+    p.mpPotionCooldown = p.maxPotionCooldown;
     const restore = Math.round(p.maxMp * 0.55);
     p.mp = Math.min(p.maxMp, p.mp + restore);
     soundFX.playPotion();
@@ -1878,7 +1885,7 @@ export class YasuoGameEngine {
 
   private useWindElixir(): void {
     const p = this.player;
-    if (this.save.windElixirs <= 0) return;
+    if (this.save.windElixirs <= 0 || p.windBuffTimer > 0) return;
     this.save.windElixirs -= 1;
     p.windBuffTimer = 8.0;
     p.passiveCd = 0;
@@ -3151,6 +3158,9 @@ export class YasuoGameEngine {
       mpPotions: this.save.mpPotions,
       windElixirs: this.save.windElixirs,
       windBuffTimer: p.windBuffTimer,
+      hpPotionCooldown: p.hpPotionCooldown,
+      mpPotionCooldown: p.mpPotionCooldown,
+      maxPotionCooldown: p.maxPotionCooldown,
       weaponTier: this.save.weaponTier,
       armorTier: this.save.armorTier,
       qStacks: p.qStacks,

@@ -11,6 +11,7 @@
 
 ### HUD
 
+- Ô vật phẩm 1/2/3 dùng chung giao diện slot Q/W/E/R, gồm phím góc trên, nhãn/icon, số lượng góc dưới và mặt đồng hồ hồi chiêu. Bình HP/MP có 1 giây hồi sau khi dùng; Phong Đan hiển thị đồng hồ trong 8 giây hiệu lực và không thể dùng chồng.
 - Bình hồi HP hiển thị icon Bình máu Poro ở giữa nút; số lượng không có tiền tố `x` và nằm ở góc dưới bên phải. Cửa hàng cũng dùng tên/icon Poro; hồi máu, số lượng và giá mua giữ nguyên.
 - Thay icon tiền ở HUD, màn hình chính và các bảng hiển thị số dư bằng SVG `money_icon.svg` do người dùng cung cấp.
 - Tiến trình EXP hiển thị thành vòng viền quanh avatar, bắt đầu từ vị trí 6 giờ và chạy theo chiều kim đồng hồ; đổi màu theo tướng. Nhãn cấp độ nằm bên dưới vòng tròn và dòng phần trăm EXP được bỏ khỏi HUD.

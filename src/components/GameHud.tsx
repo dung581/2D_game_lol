@@ -310,56 +310,41 @@ export const GameHud: React.FC<GameHudProps> = ({
 
             <div className="h-8 w-px bg-slate-700 sm:mx-1 sm:h-10" />
 
-            {/* Item 1: HP */}
-            <button
-              type="button"
+            <SkillSlot
+              hotkey="1"
+              label="Poro"
+              cd={hud.hpPotionCooldown}
+              maxCd={hud.maxPotionCooldown}
+              quantity={hud.hpPotions}
+              titleText="Bình máu Poro · Hồi 45% HP"
               onClick={() => onTriggerSkill('HP')}
-              title="Bình máu Poro (Phím 1) · Hồi 45% HP"
-              className="relative flex h-10 w-8 shrink-0 flex-col items-center justify-center border border-slate-700 bg-slate-900/90 text-rose-400 sm:h-12 sm:w-11 transition-colors hover:border-rose-400/70 cursor-pointer"
-            >
-              <span className="absolute top-0.5 left-1 text-[10px] text-slate-400 font-mono-num">1</span>
-              <img
-                src="https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd"
-                alt="Bình máu Poro"
-                className="h-6 w-6 rounded-sm object-contain sm:h-7 sm:w-7"
-              />
-              <span className="absolute bottom-0 right-0 min-w-3 bg-slate-950/95 px-0.5 text-center text-[9px] leading-3 text-slate-100 font-mono-num">
-                {hud.hpPotions}
-              </span>
-            </button>
+              iconSrc="https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd"
+            />
 
             {!isYone && (
-              <button
-                type="button"
+              <SkillSlot
+                hotkey="2"
+                label="Nội lực"
+                cd={hud.mpPotionCooldown}
+                maxCd={hud.maxPotionCooldown}
+                quantity={hud.mpPotions}
+                titleText={`Bình Nội Lực · ${hud.mp}/${hud.maxMp} nội lực`}
                 onClick={() => onTriggerSkill('MP')}
-                title={`Bình Nội Lực (Phím 2) · ${hud.mp}/${hud.maxMp} nội lực`}
-                className="relative flex h-10 w-8 shrink-0 flex-col items-center justify-center border border-slate-700 bg-slate-900/90 text-sky-400 sm:h-12 sm:w-11 transition-colors hover:border-sky-400/70 cursor-pointer"
-              >
-                <span className="absolute top-0.5 left-1 text-[10px] text-slate-400 font-mono-num">2</span>
-                <span className="text-xs font-bold">+MP</span>
-                <span className="text-[11px] text-slate-200 font-mono-num">x{hud.mpPotions}</span>
-              </button>
+                iconFallback="+MP"
+              />
             )}
 
-            {/* Item 3: Wind Elixir */}
-            <button
-              type="button"
+            <SkillSlot
+              hotkey="3"
+              label={hud.windBuffTimer > 0 ? 'Cuồng Phong' : 'Phong Đan'}
+              cd={hud.windBuffTimer}
+              maxCd={8}
+              highlight={hud.windBuffTimer > 0}
+              quantity={hud.windElixirs}
+              titleText="Cuồng Phong Đan · Hồi Q/E, +25% Công, +35% Tốc trong 8 giây"
               onClick={() => onTriggerSkill('WIND')}
-              title={isYone
-                ? 'Cuồng Phong Đan (Phím 3): Hồi Q/E, +25% Công & +35% Tốc 8s'
-                : 'Cuồng Phong Đan (Phím 3): Sẵn sàng Nội Tại, hồi Q/E, +25% Công & +35% Tốc 8s'}
-              className={`relative flex h-10 w-8 shrink-0 flex-col items-center justify-center border transition-colors cursor-pointer sm:h-12 sm:w-11 ${
-                hud.windBuffTimer > 0
-                  ? 'border-teal-300 bg-teal-950/90 text-teal-200'
-                  : 'border-slate-700 bg-slate-900/90 text-teal-300 hover:border-teal-400/70'
-              }`}
-            >
-              <span className="absolute top-0.5 left-1 text-[10px] text-slate-400 font-mono-num">3</span>
-              <span className="text-xs font-bold">
-                {hud.windBuffTimer > 0 ? `${Math.ceil(hud.windBuffTimer)}s` : 'Gió'}
-              </span>
-              <span className="text-[11px] text-slate-200 font-mono-num">x{hud.windElixirs}</span>
-            </button>
+              iconFallback="Gió"
+            />
           </div>
         </div>
       </div>
@@ -439,8 +424,11 @@ interface SkillSlotProps {
   mana?: number;
   disabled?: boolean;
   stacks?: number;
+  quantity?: number;
+  iconFallback?: string;
+  titleText?: string;
   onClick: () => void;
-  iconSrc: string;
+  iconSrc?: string;
 }
 
 const SkillSlot: React.FC<SkillSlotProps> = ({
@@ -453,6 +441,9 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   mana = 0,
   disabled,
   stacks,
+  quantity,
+  iconFallback,
+  titleText,
   onClick,
   iconSrc,
 }) => {
@@ -464,27 +455,36 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      title={manaCost === undefined ? label : `${label} · ${manaCost} nội lực (${mana} hiện có)`}
+      title={titleText ?? (manaCost === undefined ? label : `${label} · ${manaCost} nội lực (${mana} hiện có)`)}
       className={`relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 flex-col items-center justify-end overflow-hidden border transition-colors cursor-pointer disabled:cursor-default ${
         highlight
           ? 'border-teal-300 shadow-[0_0_12px_rgba(94,234,212,0.45)]'
           : 'border-slate-700 hover:border-teal-500/70'
       }`}
     >
-      <img
-        src={iconSrc}
-        alt={label}
-        referrerPolicy="no-referrer"
-        className={`absolute inset-0 h-full w-full object-cover transition-transform duration-150 ${
-          lowMana ? 'brightness-50 saturate-50' : 'brightness-95'
-        }`}
-      />
+      {iconSrc ? (
+        <img
+          src={iconSrc}
+          alt={label}
+          referrerPolicy="no-referrer"
+          className={`absolute inset-0 h-full w-full object-cover transition-transform duration-150 ${
+            lowMana ? 'brightness-50 saturate-50' : 'brightness-95'
+          }`}
+        />
+      ) : (
+        <span className="absolute inset-0 grid place-items-center bg-slate-900 text-xs font-bold text-teal-200">{iconFallback}</span>
+      )}
       <span className="absolute top-0 left-0 z-10 bg-[#070b14]/88 px-1 py-0.5 text-[10px] font-bold leading-none text-slate-100 font-mono-num">
         {hotkey}
       </span>
       {stacks !== undefined && stacks > 0 && (
         <span className="absolute top-0 right-0 z-10 bg-[#070b14]/88 px-1 py-0.5 text-[10px] font-bold leading-none text-teal-300 font-mono-num">
           {stacks}/2
+        </span>
+      )}
+      {quantity !== undefined && (
+        <span className="absolute bottom-0 right-0 z-20 min-w-3 bg-[#070b14]/92 px-0.5 text-center text-[9px] font-bold leading-3 text-slate-100 font-mono-num">
+          {quantity}
         </span>
       )}
       <span className="relative z-10 w-full truncate bg-[#070b14]/82 py-0.5 text-center text-[9px] font-medium leading-none text-slate-100 sm:text-[10px]">
