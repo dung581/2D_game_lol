@@ -2086,7 +2086,7 @@ export class YasuoGameEngine {
     e.aiTimer = 0;
 
     if (e.isDummy) {
-      e.hitFlashTimer = 0.16;
+      e.hitFlashTimer = 0.46;
       this.spawnFloatingText(e.x + e.w / 2, e.y - 44, 'HẤT TUNG!', '#5eead4', 0.92, false, 'status');
     }
   }
@@ -2138,7 +2138,7 @@ export class YasuoGameEngine {
       });
     }
 
-    e.hitFlashTimer = 0.12;
+    e.hitFlashTimer = e.isDummy ? 0.46 : 0.12;
     soundFX.playHit(heavyImpact || isCrit);
 
     if (dmg > 0) {

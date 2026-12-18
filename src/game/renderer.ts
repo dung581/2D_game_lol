@@ -96,6 +96,8 @@ const YONE_Q3_WIND_SRC = `${YONE_ASSETS}/q3-wind.webp`;
 const YONE_Q3_GROUND_WIND_SRC = `${YONE_ASSETS}/q3-ground-wind.webp`;
 const DROP_COIN_SRC = '/assets/icons/drop_coin.svg';
 const HEALING_SPRITE_SHEET_SRC = '/assets/effects/poro-heal-sheet.png';
+const DUMMY_ASSETS = '/assets/dummy';
+const DUMMY_HIT_DURATION = 0.46;
 
 function getCachedImage(src: string): HTMLImageElement | null {
   let img = imageCache.get(src);
@@ -1359,7 +1361,38 @@ function drawChampionBot(ctx: CanvasRenderingContext2D, e: EnemyEntity, bot: Cha
   }
 }
 
-function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: number): void {
+function drawTrainingDummy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number): boolean {
+  const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding || e.suspendedTimer > 0;
+  const hit = e.hitFlashTimer > 0;
+  const idleSheet = getCachedImage(`${DUMMY_ASSETS}/dummy_idle_spritesheet.png`);
+  const hitSheet = getCachedImage(`${DUMMY_ASSETS}/dummy_hit_spritesheet.png`);
+  const stunnedSheet = getCachedImage(`${DUMMY_ASSETS}/dummy_stunned_spritesheet.png`);
+  const sheet = hit ? hitSheet : stunned ? stunnedSheet : idleSheet;
+  const drawH = e.h * 1.05;
+
+  if (sheet) {
+    const frameWidth = sheet.naturalWidth / 8;
+    const frame = hit
+      ? Math.min(7, Math.floor((DUMMY_HIT_DURATION - e.hitFlashTimer) * 8 / DUMMY_HIT_DURATION))
+      : Math.floor(time * (stunned ? 9 : 7) + e.uid * 0.3) % 8;
+    const idleBottom = [908, 892, 892, 916, 940, 920, 920, 928];
+    const cropHeight = hit ? 550 : stunned ? 750 : 800;
+    const cropY = hit ? 300 : stunned ? 190 : idleBottom[frame] - cropHeight;
+    const drawW = drawH * frameWidth / cropHeight;
+    ctx.drawImage(sheet, frame * frameWidth, cropY, frameWidth, cropHeight, -drawW / 2, -drawH, drawW, drawH);
+    return true;
+  }
+
+  const still = getCachedImage(`${DUMMY_ASSETS}/dummy_chibi_transparent.png`);
+  if (still) {
+    const drawW = drawH * 760 / 1750;
+    ctx.drawImage(still, 300, 20, 760, 1750, -drawW / 2, -drawH, drawW, drawH);
+    return true;
+  }
+  return false;
+}
+
+function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: number, time: number): void {
   const tmpl = ENEMY_TEMPLATES[e.kind];
   const cx = e.x + e.w / 2;
   const footY = e.y + e.h;
@@ -1388,20 +1421,14 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: numbe
   ctx.scale(e.facing, 1);
 
   if (e.isDummy) {
-    // Training dummy post
-    ctx.fillStyle = flash ? '#ffffff' : '#78350f';
-    ctx.fillRect(-5, -e.h, 10, e.h);
-    ctx.fillStyle = flash ? '#ffffff' : '#d97706';
-    ctx.fillRect(-20, -e.h + 18, 40, 10);
-    ctx.fillStyle = flash ? '#ffffff' : '#eab308';
-    ctx.beginPath();
-    ctx.arc(0, -e.h + 10, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -e.h + 36, 9, 0, Math.PI * 2);
-    ctx.stroke();
+    if (!drawTrainingDummy(ctx, e, time)) {
+      ctx.fillStyle = '#a16207';
+      ctx.fillRect(-5, -e.h, 10, e.h);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, -e.h + 28, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
     // Stylized Enemy Body
     ctx.fillStyle = flash ? '#ffffff' : tmpl.primaryColor;
@@ -1518,7 +1545,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
   if (e.bot) {
     drawChampionBot(ctx, e, e.bot, time);
   } else {
-    drawEnemyBody(ctx, e, bob);
+    drawEnemyBody(ctx, e, bob, time);
   }
 
   // Enemy Overhead UI (HP Bar, Airborne state, Windup Telegraph)
