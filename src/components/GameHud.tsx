@@ -44,16 +44,28 @@ export const GameHud: React.FC<GameHudProps> = ({
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Champion Portrait & Meters */}
         <div className="flex shrink-0 items-center gap-2 bg-[#090f1c]/88 border border-slate-700/80 p-2">
-          <div className="relative h-10 w-10 sm:h-12 sm:w-12 shrink-0">
-            <div className={`h-full w-full rounded-full border-2 bg-slate-950 overflow-hidden ${isYone ? 'border-rose-400/80' : 'border-teal-400/70'}`}>
+          <div className="flex shrink-0 flex-col items-center gap-0.5">
+            <div
+              className="h-10 w-10 rounded-full p-[2px] sm:h-12 sm:w-12"
+              style={{
+                background: `conic-gradient(from -90deg, ${isYone ? '#fb7185' : '#2dd4bf'} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
+              }}
+              role="meter"
+              aria-label="Tiến trình kinh nghiệm"
+              aria-valuenow={Math.floor(expPct)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div className="h-full w-full overflow-hidden rounded-full bg-slate-950">
               <img
                 src={CHAMPION_PORTRAITS[hud.champion]}
                 alt={isYone ? 'Yone' : 'Yasuo'}
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"
               />
+              </div>
             </div>
-            <span className="absolute -bottom-0.5 -right-1 border border-amber-400/50 bg-[#070b14]/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-300 font-mono-num">
+            <span className="border border-amber-400/50 bg-[#070b14]/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-300 font-mono-num">
               Lv.{hud.level}
             </span>
           </div>
@@ -75,7 +87,6 @@ export const GameHud: React.FC<GameHudProps> = ({
               )}
             </div>
             <div className="flex items-center justify-between gap-1 text-[10px] text-slate-300 font-mono-num whitespace-nowrap">
-              <span>EXP {Math.floor(expPct)}%</span>
               <span className="text-amber-300 font-semibold">{hud.gold} Vàng</span>
             </div>
           </div>

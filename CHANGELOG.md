@@ -2,6 +2,10 @@
 
 ## 18/12/2026
 
+### HUD
+
+- Tiến trình EXP hiển thị thành vòng viền quanh avatar, đổi màu theo tướng; nhãn cấp độ nằm bên dưới vòng tròn và dòng phần trăm EXP được bỏ khỏi HUD.
+
 ### Phòng Dev và modal
 
 - Khi bắt đầu lại duel Dev, cờ panel được mở lại đồng bộ với bảng Dev để bot không tự đánh khi bảng đang hiển thị.
