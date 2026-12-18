@@ -5,6 +5,7 @@ import { ActiveModalType, GameModals } from './components/GameModals';
 import { TitleScreen } from './components/TitleScreen';
 import { soundFX } from './game/audio';
 import { YasuoGameEngine } from './game/engine';
+import { MINIMAP_SIZE } from './game/minimap';
 import { loadSaveData } from './game/save';
 import { YasuoAnimName } from './game/sprites';
 import { DevUnitKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
@@ -46,6 +47,7 @@ const DEFAULT_HUD: HudSnapshot = {
   regionId: 'wasteland_prologue',
   regionName: 'Đèo Gió Hoang Vắng',
   regionSubtitle: 'Khúc Mở Đầu · Luyện Kiếm',
+  minimapPlayer: { x: MINIMAP_SIZE.left, y: MINIMAP_SIZE.groundY },
   questIndex: 0,
   questKills: 0,
   unlockedRegions: ['wasteland_prologue'],

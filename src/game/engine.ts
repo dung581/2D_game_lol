@@ -1,5 +1,6 @@
 import { soundFX } from './audio';
 import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove, createChampionBot } from './championBot';
+import { getRegionSchematic, resolveMinimapPlayerPoint } from './minimap';
 import { renderGameWorld, RenderWorldState, selectYasuoAnimFrame } from './renderer';
 import { createInitialSave, loadSaveData, writeSaveData } from './save';
 import { YasuoAnimName, yasuoSprites } from './sprites';
@@ -131,6 +132,8 @@ export class YasuoGameEngine {
   // World & Camera
   private cameraX = 0;
   private cameraY = 0;
+  private minimapRegionId: RegionId | undefined;
+  private minimapLaneId: string | undefined;
   private shakeTimer = 0;
   private shakeIntensity = 0;
   private hitstopTimer = 0;
@@ -851,6 +854,8 @@ export class YasuoGameEngine {
 
     this.player.x = spawnOverride ? spawnOverride.x : region.spawnX;
     this.player.y = (spawnOverride ? spawnOverride.y : region.spawnY) - this.player.h;
+    this.minimapRegionId = undefined;
+    this.minimapLaneId = undefined;
     this.player.vx = 0;
     this.player.vy = 0;
     this.player.dashingTimer = 0;
@@ -3186,6 +3191,13 @@ export class YasuoGameEngine {
     const p = this.player;
     const px = p.x + p.w / 2;
     const py = p.y + p.h / 2;
+    const minimapPoint = resolveMinimapPlayerPoint(
+      getRegionSchematic(region.id),
+      { x: px, footY: p.y + p.h, onGround: p.onGround },
+      this.minimapRegionId === region.id ? this.minimapLaneId : undefined,
+    );
+    this.minimapRegionId = region.id;
+    this.minimapLaneId = minimapPoint.laneId;
 
     const rReadyAirborne = this.canCastR() && this.getLastBreathTargets().length > 0;
 
@@ -3234,6 +3246,7 @@ export class YasuoGameEngine {
       regionId: region.id,
       regionName: region.name,
       regionSubtitle: region.subtitle,
+      minimapPlayer: { x: minimapPoint.x, y: minimapPoint.y },
       questIndex: this.save.questIndex,
       questKills: this.save.questKills,
       unlockedRegions: [...this.save.unlockedRegions],

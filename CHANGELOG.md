@@ -6,6 +6,7 @@
 
 - Chuyển toàn bộ font giao diện, tiêu đề và chữ trong canvas sang bộ Beaufort for LoL lưu local; hỗ trợ đầy đủ ký tự tiếng Việt và bỏ Google Fonts cũ.
 - Lưu icon Bình máu Poro trong `public/assets/icon/` và dùng file local cho HUD, status và cửa hàng.
+- Bản đồ Runeterra chỉ xuất hiện khi mở menu Bản đồ, theo địa hình ảnh tham khảo. Bên cạnh là sơ đồ minh họa tuyến đường của vùng hiện tại cho 5 vùng: mặt đất, bậc cao, lối nhảy có thể tới, cổng, khu an toàn và boss lấy từ dữ liệu level. Chấm vàng theo tọa độ thế giới; nhảy tại chỗ và camera cuộn không đổi nhánh.
 
 ### Loot và nhặt vật phẩm
 

@@ -10,6 +10,15 @@ import {
   WEAPON_TIERS,
 } from '../game/worldData';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
+import { Minimap } from './Minimap';
+
+const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
+  wasteland_prologue: { x: 43, y: 77 },
+  ionia_village: { x: 63, y: 21 },
+  ionia_forest: { x: 66, y: 25 },
+  noxus_bastion: { x: 39, y: 28 },
+  shurima_ruins: { x: 43, y: 75 },
+};
 
 export type ActiveModalType =
   | null
@@ -341,10 +350,22 @@ export const GameModals: React.FC<GameModalsProps> = ({
   if (activeModal === 'WORLD_MAP') {
     const travelBlocked = hud.yoneSpiritTimer !== null;
     return (
-      <ModalShell title="Bản Đồ Runeterra · Dịch Chuyển Nhanh" onClose={onCloseModal}>
+      <ModalShell title="Bản Đồ Runeterra · Dịch Chuyển Nhanh" onClose={onCloseModal} wide>
         <p className={`mb-4 text-xs ${travelBlocked ? 'text-rose-300' : 'text-slate-400'}`}>
           {travelBlocked ? YONE_SPIRIT_TRAVEL_HINT : 'Chọn vùng đất đã mở khóa để dịch chuyển tức thời như Cổng Làng Ninja School.'}
         </p>
+
+        <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]">
+          <div className="relative self-start overflow-hidden border-4 border-[#6b442a] bg-[#132027]">
+            <img src="/assets/maps/runeterra-overview.png" alt="Địa hình Runeterra với Ionia, Noxus và Shurima" className="block w-full" />
+            <div
+              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-amber-400 p-1 shadow-[0_0_14px_5px_rgba(250,204,21,.7)]"
+              style={{ left: `${WORLD_MAP_POINTS[hud.regionId].x}%`, top: `${WORLD_MAP_POINTS[hud.regionId].y}%` }}
+              title={REGIONS[hud.regionId].name}
+            />
+          </div>
+          <Minimap regionId={hud.regionId} player={hud.minimapPlayer} />
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {REGION_ORDER.map((id) => {
@@ -405,12 +426,13 @@ export const GameModals: React.FC<GameModalsProps> = ({
 interface ModalShellProps {
   title: string;
   onClose?: () => void;
+  wide?: boolean;
   children: React.ReactNode;
 }
 
-const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, children }) => (
+const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, children }) => (
   <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
-    <div className="w-full max-w-lg border border-slate-700 bg-[#0b1220] p-6 shadow-2xl">
+    <div className={`max-h-[calc(100vh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] p-6 shadow-2xl ${wide ? 'max-w-6xl' : 'max-w-lg'}`}>
       <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
         <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">{title}</h2>
         {onClose && (

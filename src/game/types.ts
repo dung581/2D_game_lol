@@ -288,6 +288,7 @@ export interface HudSnapshot {
   regionId: RegionId;
   regionName: string;
   regionSubtitle: string;
+  minimapPlayer: { x: number; y: number };
   questIndex: number;
   questKills: number;
   unlockedRegions: RegionId[];
