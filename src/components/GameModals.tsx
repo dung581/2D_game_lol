@@ -96,7 +96,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
           <span aria-hidden="true">·</span>
           <span>{hud.totalKills} Quái đã hạ</span>
           <span aria-hidden="true">·</span>
-          <span className="text-amber-300">{hud.gold} Vàng</span>
+          <span className="inline-flex items-center gap-1 text-amber-300"><img src="/assets/icons/money_icon.svg" alt="" className="h-4 w-4" />{hud.gold}</span>
         </div>
         <div className="flex flex-wrap gap-3">
           <button
@@ -135,7 +135,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
           </div>
           <div>
             <div className="text-[11px] text-slate-400">Tài Sản</div>
-            <div className="text-lg font-bold text-amber-300">{hud.gold}</div>
+            <div className="inline-flex items-center justify-center gap-1 text-lg font-bold text-amber-300"><img src="/assets/icons/money_icon.svg" alt="" className="h-5 w-5" />{hud.gold}</div>
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -226,7 +226,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       >
         <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3 text-sm font-mono-num">
           <span className="text-slate-300">Tài sản hiện có</span>
-          <span className="text-base font-bold text-amber-300">{hud.gold} Vàng</span>
+          <span className="inline-flex items-center gap-1 text-base font-bold text-amber-300"><img src="/assets/icons/money_icon.svg" alt="" className="h-5 w-5" />{hud.gold}</span>
         </div>
 
         {feedback && (

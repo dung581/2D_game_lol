@@ -87,7 +87,10 @@ export const GameHud: React.FC<GameHudProps> = ({
               )}
             </div>
             <div className="flex items-center justify-between gap-1 text-[10px] text-slate-300 font-mono-num whitespace-nowrap">
-              <span className="text-amber-300 font-semibold">{hud.gold} Vàng</span>
+              <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                <img src="/assets/icons/money_icon.svg" alt="" className="h-4 w-4" />
+                {hud.gold}
+              </span>
             </div>
           </div>
         </div>

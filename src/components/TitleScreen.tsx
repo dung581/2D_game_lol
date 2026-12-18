@@ -123,7 +123,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <span aria-hidden="true" className="text-slate-500">·</span>
               <span>{regionName}</span>
               <span aria-hidden="true" className="text-slate-500">·</span>
-              <span>{existingSave.gold} Vàng</span>
+              <span className="inline-flex items-center gap-1">
+                <img src="/assets/icons/money_icon.svg" alt="" className="h-4 w-4" />
+                {existingSave.gold}
+              </span>
             </div>
           )}
 
