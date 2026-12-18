@@ -5,7 +5,8 @@
 ### Loot và nhặt vật phẩm
 
 - Tiền rơi hiển thị bằng icon đồng xu vàng theo ảnh tham khảo.
-- Vật phẩm rơi không tự hút về phía người chơi; khi người chơi đứng trong bán kính 42 px, vật phẩm tự nhặt và cập nhật HP/nội lực/vàng.
+- Vật phẩm rơi không tự hút về phía người chơi; khi người chơi đứng trong bán kính 42 px, vật phẩm tự nhặt và cập nhật nội lực/vàng.
+- Quái không còn rơi ngọc hồi HP; đồ rơi chỉ còn vàng và ngọc nội lực, giữ nguyên xác suất ngọc nội lực trước đây.
 - Bình máu Poro hồi tổng 16% HP tối đa theo 6 nhịp, mỗi nhịp cách 1 giây. Dùng thêm bình cộng thêm 6 giây hiệu lực mà không tăng lượng hồi mỗi nhịp; status bar hiển thị icon dạng đồng hồ như nội tại Yasuo, có số giây ở giữa.
 - Bot Yasuo/Yone trong duel Dev có 3 Bình Poro và tự dùng khi HP còn 50% trở xuống; hồi theo cùng 6 nhịp, 16% HP tối đa mỗi bình.
 - HUD tướng/boss địch hiển thị các trạng thái đang có như nội tại, hồi máu Poro, khiên Yone, xuất hồn, dấu E và khống chế, kèm đồng hồ và thời gian còn lại khi phù hợp.

@@ -2189,7 +2189,7 @@ export class YasuoGameEngine {
     this.save.totalKills += 1;
     this.grantExp(e.expReward);
 
-    // Spawn Gold & Orbs
+    // Spawn gold and the occasional mana orb. Monster loot does not restore HP.
     const coinCount = e.isBoss ? 8 : 3;
     const goldPerCoin = Math.max(1, Math.round(e.goldReward / coinCount));
     for (let i = 0; i < coinCount; i++) {
@@ -2204,13 +2204,13 @@ export class YasuoGameEngine {
       });
     }
 
-    if (Math.random() < 0.42 || e.isBoss) {
+    if (Math.random() < (e.isBoss ? 0.45 : 0.42 * 0.45)) {
       this.drops.push({
         x: e.x + e.w / 2,
         y: e.y + e.h * 0.5,
         vx: (Math.random() - 0.5) * 140,
         vy: -260,
-        kind: Math.random() < 0.55 ? 'hp_orb' : 'mp_orb',
+        kind: 'mp_orb',
         amount: e.isBoss ? 65 : 28,
         life: 16,
       });
@@ -3030,10 +3030,6 @@ export class YasuoGameEngine {
           this.save.gold += d.amount;
           soundFX.playCoin();
           this.spawnFloatingText(d.x, d.y - 10, `+${d.amount} Vàng`, '#fbbf24', 0.85);
-        } else if (d.kind === 'hp_orb') {
-          this.player.hp = Math.min(this.player.maxHp, this.player.hp + d.amount);
-          soundFX.playPotion();
-          this.spawnFloatingText(d.x, d.y - 10, `+${d.amount} HP`, '#4ade80', 0.85);
         } else {
           this.player.mp = Math.min(this.player.maxMp, this.player.mp + d.amount);
           soundFX.playPotion();

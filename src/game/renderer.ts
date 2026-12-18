@@ -1840,15 +1840,6 @@ function drawDrop(ctx: CanvasRenderingContext2D, drop: DropItem, time: number): 
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
-  } else if (drop.kind === 'hp_orb') {
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.arc(0, 0, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fecaca';
-    ctx.beginPath();
-    ctx.arc(-2, -2, 2.5, 0, Math.PI * 2);
-    ctx.fill();
   } else {
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();

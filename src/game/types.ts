@@ -207,7 +207,7 @@ export interface DropItem {
   y: number;
   vx: number;
   vy: number;
-  kind: 'gold' | 'hp_orb' | 'mp_orb';
+  kind: 'gold' | 'mp_orb';
   amount: number;
   life: number;
 }
