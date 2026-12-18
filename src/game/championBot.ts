@@ -1,5 +1,5 @@
 import type { ChampionKind } from './types';
-import { CHAMPION_BASIC_ATTACK_TIMES, LAST_BREATH, Q3_MIN_COOLDOWN } from './worldData';
+import { LAST_BREATH, Q3_MIN_COOLDOWN } from './worldData';
 import { YONE_COOLDOWNS, YONE_MOVES, YONE_Q3_DASH, YONE_R_DASH } from './yone';
 
 export type BotMoveId = 'basic' | 'q1' | 'q2' | 'q3' | 'eq3' | 'w' | 'e' | 'r' | 'recall';
@@ -19,7 +19,7 @@ const yasuoThrust: BotMove = { duration: 0.44, at: 0.21, reach: 128, power: 1, s
 
 export const BOT_MOVES: Record<ChampionKind, Partial<Record<BotMoveId, BotMove>>> = {
   yasuo: {
-    basic: { duration: 0.39, at: 0.20, reach: 81, power: 0.78, slot: 'basic', cooldown: CHAMPION_BASIC_ATTACK_TIMES.yasuo },
+    basic: { duration: 0.39, at: 0.20, reach: 81, power: 0.78, slot: 'basic', cooldown: 0.9 },
     q1: yasuoThrust,
     q2: yasuoThrust,
     q3: { ...yasuoThrust, at: 0.25, reach: 325, power: 1.42, cooldown: Q3_MIN_COOLDOWN },
@@ -32,7 +32,7 @@ export const BOT_MOVES: Record<ChampionKind, Partial<Record<BotMoveId, BotMove>>
       dash: { distance: 350, start: 0.14, end: 0.32 } },
   },
   yone: {
-    basic: { duration: YONE_MOVES.slashLeft.duration, at: 0.16, reach: 84, power: 0.76, slot: 'basic', cooldown: CHAMPION_BASIC_ATTACK_TIMES.yone },
+    basic: { duration: YONE_MOVES.slashLeft.duration, at: 0.16, reach: 84, power: 0.76, slot: 'basic', cooldown: 0.9 },
     q1: { duration: 0.42, at: 0.20, reach: YONE_MOVES.qLeft.strike.reach, power: 0.95, slot: 'q', cooldown: 0.93 },
     q2: { duration: 0.42, at: 0.20, reach: YONE_MOVES.qRight.strike.reach, power: 0.95, slot: 'q', cooldown: 0.93 },
     q3: { duration: YONE_MOVES.q3.duration, at: 0.22, reach: YONE_MOVES.q3.strike.reach, power: 1.34,

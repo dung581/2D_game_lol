@@ -10,11 +10,30 @@ export const YASUO_W_MANA_COST = 22;
 export const YASUO_R_MANA_COST = 35;
 export const Q3_MIN_COOLDOWN = 1.25;
 
-/** Minimum time between champion basic attacks, shared by player and AI. */
-export const CHAMPION_BASIC_ATTACK_TIMES: Record<ChampionKind, number> = {
-  yasuo: 0.72,
-  yone: 0.72,
-};
+export const CHAMPION_BASE_STATS = {
+  hp: 500,
+  attack: 60,
+  armor: 20,
+  magicResist: 20,
+  hpPerLevel: 60,
+  attackPerLevel: 10,
+  armorPerLevel: 5,
+  magicResistPerLevel: 5,
+  /** Basic attack interval: 900 ms at level 1, reduced by 5 ms each level. */
+  attackIntervalMs: 900,
+  attackIntervalPerLevelMs: 5,
+  minAttackIntervalMs: 600,
+  /** World-space horizontal movement speed in pixels per second. */
+  moveSpeed: 320,
+} as const;
+
+export function getChampionBasicAttackTime(_champion: ChampionKind, level: number): number {
+  const intervalMs = Math.max(
+    CHAMPION_BASE_STATS.minAttackIntervalMs,
+    CHAMPION_BASE_STATS.attackIntervalMs - (Math.max(1, level) - 1) * CHAMPION_BASE_STATS.attackIntervalPerLevelMs
+  );
+  return intervalMs / 1000;
+}
 
 export const LAST_BREATH_ICON_SRC = '/assets/aistudio/image_0fc5ddfc.png';
 export const CHAMPION_PORTRAITS = {

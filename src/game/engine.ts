@@ -27,7 +27,7 @@ import {
 } from './types';
 import {
   ARMOR_TIERS,
-  CHAMPION_BASIC_ATTACK_TIMES,
+  CHAMPION_BASE_STATS,
   ENEMY_TEMPLATES,
   QUESTS,
   REGIONS,
@@ -40,6 +40,7 @@ import {
   YASUO_TORNADO,
   SWEEPING_BLADE,
   WEAPON_TIERS,
+  getChampionBasicAttackTime,
 } from './worldData';
 import {
   isYoneExecuteReady,
@@ -783,15 +784,17 @@ export class YasuoGameEngine {
   }
 
   private get statLevel(): number {
-    // Dev levels above five grant smaller stat increases to keep duels readable.
-    const level = this.save.level;
-    return this.isDevMode && level > 5 ? 5 + (level - 5) * 0.08 : level;
+    return Math.max(1, this.save.level);
+  }
+
+  private get mpStatLevel(): number {
+    return this.isDevMode && this.save.level > 5 ? 5 + (this.save.level - 5) * 0.08 : this.save.level;
   }
 
   private recalcPlayerStats(restoreFull = false): void {
     const armor = ARMOR_TIERS[this.save.armorTier] || ARMOR_TIERS[0];
-    this.player.maxHp = Math.round(180 + (this.statLevel - 1) * 42 + armor.hpBonus);
-    this.player.maxMp = Math.round(110 + (this.statLevel - 1) * 18);
+    this.player.maxHp = Math.round(CHAMPION_BASE_STATS.hp + (this.statLevel - 1) * CHAMPION_BASE_STATS.hpPerLevel + armor.hpBonus);
+    this.player.maxMp = Math.round(110 + (this.mpStatLevel - 1) * 18);
     if (restoreFull) {
       this.player.hp = this.player.maxHp;
       this.player.mp = this.player.maxMp;
@@ -809,13 +812,16 @@ export class YasuoGameEngine {
 
   private getBaseAttackDamage(): number {
     const weapon = WEAPON_TIERS[this.save.weaponTier] || WEAPON_TIERS[0];
-    const base = Math.round(24 + (this.statLevel - 1) * 9 + weapon.atkBonus);
+    const base = Math.round(CHAMPION_BASE_STATS.attack + (this.statLevel - 1) * CHAMPION_BASE_STATS.attackPerLevel + weapon.atkBonus);
     return this.player.windBuffTimer > 0 ? Math.round(base * 1.25) : base;
   }
 
-  private getDefense(): number {
+  private getDefense(kind: DamageKind = 'physical'): number {
     const armor = ARMOR_TIERS[this.save.armorTier] || ARMOR_TIERS[0];
-    return (this.statLevel - 1) * 2 + armor.defBonus;
+    const magic = kind === 'magic';
+    const base = magic ? CHAMPION_BASE_STATS.magicResist : CHAMPION_BASE_STATS.armor;
+    const perLevel = magic ? CHAMPION_BASE_STATS.magicResistPerLevel : CHAMPION_BASE_STATS.armorPerLevel;
+    return base + (this.statLevel - 1) * perLevel + (magic ? 0 : armor.defBonus);
   }
 
   public loadRegion(regionId: RegionId, spawnOverride?: { x: number; y: number }): void {
@@ -1242,7 +1248,7 @@ export class YasuoGameEngine {
     if (p.hp <= 0) return;
     if (this.champion === 'yone') {
       if (this.yoneAction || p.basicAttackCooldown > 0) return;
-      p.basicAttackCooldown = CHAMPION_BASIC_ATTACK_TIMES.yone;
+      p.basicAttackCooldown = getChampionBasicAttackTime(this.champion, this.save.level);
       this.beginYoneAction(this.yoneNextSlashRight ? 'slashRight' : 'slashLeft');
       this.yoneNextSlashRight = !this.yoneNextSlashRight;
       return;
@@ -1251,7 +1257,7 @@ export class YasuoGameEngine {
 
     p.attackAnimKind = 'basic';
     p.basicAttackVariant = Math.random() < 0.5 ? 1 : 2;
-    p.basicAttackCooldown = CHAMPION_BASIC_ATTACK_TIMES.yasuo;
+    p.basicAttackCooldown = getChampionBasicAttackTime(this.champion, this.save.level);
     p.attackAnimTimer = 0.30;
     soundFX.playSlash(false);
     const cx = p.x + p.w / 2;
@@ -2056,6 +2062,12 @@ export class YasuoGameEngine {
     const critChance = this.player.armorPenTimer > 0 ? 0.5 : 0.25;
     const isCrit = forceCrit || (hitType !== 'echo' && Math.random() < critChance);
     let incoming = Math.round(rawDamage * (isCrit ? 1.55 : 1) * (this.player.armorPenTimer > 0 ? 1.2 : 1));
+    if (e.bot) {
+      const magicHit = kind === 'magic';
+      const botResistance = (magicHit ? CHAMPION_BASE_STATS.magicResist : CHAMPION_BASE_STATS.armor) +
+        Math.max(0, e.bot.level - 1) * (magicHit ? CHAMPION_BASE_STATS.magicResistPerLevel : CHAMPION_BASE_STATS.armorPerLevel);
+      incoming = Math.max(1, Math.round(incoming - botResistance * 0.55));
+    }
     if (e.bot?.champion === 'yasuo' && e.bot.passiveCd <= 0 && hitType !== 'echo') {
       e.bot.passiveCd = YASUO_PASSIVE_COOLDOWN;
       const reduced = hitType === 'basic' ? incoming : Math.round(incoming * 0.22);
@@ -2455,6 +2467,7 @@ export class YasuoGameEngine {
   private startBotMove(e: EnemyEntity, bot: ChampionBotState, move: BotMoveId): void {
     let spec = BOT_MOVES[bot.champion][move];
     if (!spec) return;
+    if (move === 'basic') spec = { ...spec, cooldown: getChampionBasicAttackTime(bot.champion, bot.level) };
     if (move === 'recall' && bot.spirit) {
       const duration = getYoneRecallDuration(e, bot.spirit);
       spec = { ...spec, duration, at: duration };
@@ -2704,7 +2717,8 @@ export class YasuoGameEngine {
     const unstoppable = this.isYoneUnstoppable();
     if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable) || this.gameState !== 'PLAYING') return null;
 
-    const mitigated = mode === 'normal' ? Math.max(4, Math.round(rawAtk - this.getDefense() * 0.55)) : Math.round(rawAtk);
+    const resistanceKind = kind === 'crit' ? 'physical' : kind;
+    const mitigated = mode === 'normal' ? Math.max(4, Math.round(rawAtk - this.getDefense(resistanceKind) * 0.55)) : Math.round(rawAtk);
     let remaining = mitigated;
     let note = mode === 'execute' ? 'Kết liễu' : kind === 'crit' ? 'Chí mạng' : 'Trúng trực tiếp';
 

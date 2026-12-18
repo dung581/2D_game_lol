@@ -2,6 +2,12 @@
 
 ## 18/12/2026
 
+### Cân bằng chỉ số tướng
+
+- Yasuo và Yone dùng chỉ số cấp 1: 500 HP, 60 công, 20 giáp và 20 kháng phép; mỗi cấp tăng lần lượt 60 HP, 10 công, 5 giáp và 5 kháng phép. Chỉ số Dev cấp 30 cũng tính đầy đủ theo cấp.
+- Tốc độ đánh bắt đầu ở 900 ms/đòn, giảm 5 ms mỗi cấp và chặn ở 600 ms/đòn. Tốc độ di chuyển giữ ở 320 px/s theo nhịp map platform hiện tại.
+- Sát thương vật lý/ma thuật áp dụng giáp/kháng phép tương ứng cho player và bot tướng; bonus giáp từ trang bị vẫn cộng vào giáp vật lý.
+
 ### HUD
 
 - Thay icon tiền ở HUD, màn hình chính và các bảng hiển thị số dư bằng SVG `money_icon.svg` do người dùng cung cấp.
