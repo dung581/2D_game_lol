@@ -48,7 +48,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div
               className="h-10 w-10 rounded-full p-[2px] sm:h-12 sm:w-12"
               style={{
-                background: `conic-gradient(from -90deg, ${isYone ? '#fb7185' : '#2dd4bf'} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
+                background: `conic-gradient(from 180deg, ${isYone ? '#fb7185' : '#2dd4bf'} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
               }}
               role="meter"
               aria-label="Tiến trình kinh nghiệm"

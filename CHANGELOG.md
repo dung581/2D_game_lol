@@ -4,7 +4,7 @@
 
 ### HUD
 
-- Tiến trình EXP hiển thị thành vòng viền quanh avatar, đổi màu theo tướng; nhãn cấp độ nằm bên dưới vòng tròn và dòng phần trăm EXP được bỏ khỏi HUD.
+- Tiến trình EXP hiển thị thành vòng viền quanh avatar, bắt đầu từ vị trí 6 giờ và chạy theo chiều kim đồng hồ; đổi màu theo tướng. Nhãn cấp độ nằm bên dưới vòng tròn và dòng phần trăm EXP được bỏ khỏi HUD.
 
 ### Phòng Dev và modal
 
