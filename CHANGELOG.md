@@ -13,6 +13,7 @@
 - Thu gọn popup Arelia thành hai cột trên màn hình rộng; chỉ hiển thị mức hồi máu hiện tại và giá của lần nâng cấp kế tiếp, bỏ danh sách toàn bộ các mốc để popup vừa màn hình.
 - Giới hạn cửa hàng Arelia vào quà Bình máu Poro lần đầu và nâng cấp Bình máu Poro; bỏ mua bình, nội lực, phong đan, rèn kiếm và nâng giáp khỏi hội thoại của cô ấy. Các mặt hàng và nâng cấp khác vẫn ở menu Trang Bị.
 - Giảm độ đục nền bảng nhiệm vụ, làm phần tiêu đề và nhiệm vụ hiện tại nhẹ hơn để player thấy địa hình phía sau.
+- Khi nâng cấp Bình máu Poro tại Arelia, hiển thị hộp thoại riêng cho kết quả thành công hoặc thất bại, kèm thông báo và nút xác nhận.
 - Bot tướng trong Dev cũng bắt đầu với 2 Bình máu Poro hồi 8% để thống nhất mức cơ bản mới.
 - Chuyển toàn bộ font giao diện, tiêu đề và chữ trong canvas sang bộ Beaufort for LoL lưu local; hỗ trợ đầy đủ ký tự tiếng Việt và bỏ Google Fonts cũ.
 - Lưu icon Bình máu Poro trong `public/assets/icon/` và dùng file local cho HUD, status và cửa hàng.

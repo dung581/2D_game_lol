@@ -62,6 +62,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onTravelRegion,
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [upgradeResult, setUpgradeResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const showFeedback = (msg: string) => {
     setFeedback(msg);
@@ -280,7 +281,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             {nextPotionUpgrade ? (
               <button
                 type="button"
-                onClick={() => showFeedback(onUpgradeHpPotion().message)}
+                onClick={() => setUpgradeResult(onUpgradeHpPotion())}
                 className="mt-2 w-full bg-amber-500 px-3 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 cursor-pointer"
               >
                 Nâng lên {nextPotionUpgrade.healPercent}% ({nextPotionUpgrade.cost.toLocaleString('vi-VN')} Vàng)
@@ -393,6 +394,32 @@ export const GameModals: React.FC<GameModalsProps> = ({
           </div>
         </div>}
         </div>
+        {activeModal === 'NPC_MERCHANT' && upgradeResult && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="presentation">
+            <section
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="potion-upgrade-result-title"
+              className={`w-full max-w-sm border bg-[#0b1220] p-5 text-center shadow-2xl ${upgradeResult.ok ? 'border-emerald-500/70' : 'border-rose-500/70'}`}
+            >
+              <div className={`mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full text-2xl font-bold ${upgradeResult.ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}`}>
+                {upgradeResult.ok ? '✓' : '×'}
+              </div>
+              <h3 id="potion-upgrade-result-title" className={`font-display text-lg font-bold ${upgradeResult.ok ? 'text-emerald-200' : 'text-rose-200'}`}>
+                {upgradeResult.ok ? 'Nâng cấp thành công' : 'Nâng cấp thất bại'}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">{upgradeResult.message}</p>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setUpgradeResult(null)}
+                className={`mt-5 h-10 w-full font-semibold text-slate-950 cursor-pointer ${upgradeResult.ok ? 'bg-emerald-400 hover:bg-emerald-300' : 'bg-rose-400 hover:bg-rose-300'}`}
+              >
+                Đã hiểu
+              </button>
+            </section>
+          </div>
+        )}
       </ModalShell>
     );
   }
