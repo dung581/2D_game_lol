@@ -1362,22 +1362,20 @@ function drawChampionBot(ctx: CanvasRenderingContext2D, e: EnemyEntity, bot: Cha
 }
 
 function drawTrainingDummy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number): boolean {
-  const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding || e.suspendedTimer > 0;
   const hit = e.hitFlashTimer > 0;
   const idleSheet = getCachedImage(`${DUMMY_ASSETS}/dummy_idle_spritesheet.png`);
   const hitSheet = getCachedImage(`${DUMMY_ASSETS}/dummy_hit_spritesheet.png`);
-  const stunnedSheet = getCachedImage(`${DUMMY_ASSETS}/dummy_stunned_spritesheet.png`);
-  const sheet = hit ? hitSheet : stunned ? stunnedSheet : idleSheet;
-  const drawH = e.h * 1.05;
+  const sheet = hit ? hitSheet : idleSheet;
+  const drawH = e.h * 1.23;
 
   if (sheet) {
     const frameWidth = sheet.naturalWidth / 8;
     const frame = hit
       ? Math.min(7, Math.floor((DUMMY_HIT_DURATION - e.hitFlashTimer) * 8 / DUMMY_HIT_DURATION))
-      : Math.floor(time * (stunned ? 9 : 7) + e.uid * 0.3) % 8;
+      : Math.floor(time * 7 + e.uid * 0.3) % 8;
     const idleBottom = [908, 892, 892, 916, 940, 920, 920, 928];
-    const cropHeight = hit ? 550 : stunned ? 750 : 800;
-    const cropY = hit ? 300 : stunned ? 190 : idleBottom[frame] - cropHeight;
+    const cropHeight = hit ? 550 : 800;
+    const cropY = hit ? 300 : idleBottom[frame] - cropHeight;
     const drawW = drawH * frameWidth / cropHeight;
     ctx.drawImage(sheet, frame * frameWidth, cropY, frameWidth, cropHeight, -drawW / 2, -drawH, drawW, drawH);
     return true;
@@ -1417,7 +1415,7 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: numbe
 
   const strikeSwing = e.aiState === 'recover' && e.aiTimer > 0.16;
   const lungeOffset = e.aiState === 'windup' ? -5 : strikeSwing ? 10 : 0;
-  ctx.translate(cx + e.facing * lungeOffset, footY + bob);
+  ctx.translate(cx + e.facing * lungeOffset, footY + bob + (e.isDummy ? 6 : 0));
   ctx.scale(e.facing, 1);
 
   if (e.isDummy) {

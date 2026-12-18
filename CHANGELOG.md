@@ -15,7 +15,8 @@
 - HUD hiển thị HP và giáp ảo của player, bot và boss dưới dạng số nguyên, không để lộ phần thập phân của HP nội bộ.
 - Bỏ thẻ tên khu vực ở giữa HUD; danh sách nhiệm vụ chuyển sang góc phải dưới các nút tiện ích, có tiến độ nhiệm vụ hiện tại và nút thu gọn.
 - Avatar player có hiệu ứng hover, con trỏ bàn tay và mở trang bị khi bấm; các nút và liên kết có thể bấm dùng con trỏ bàn tay thống nhất.
-- Bù nhìn tập kiếm dùng model và các sprite sheet idle, trúng đòn, choáng mới; kích thước hitbox và điểm neo chân được căn lại theo model.
+- Bù nhìn tập kiếm dùng model mới với animation idle và trúng đòn; bỏ animation choáng.
+- Căn lại bù nhìn cao ngang tướng và hạ phần đế xuống sát mặt đất.
 - Icon trạng thái của player và tướng/boss địch hiện tooltip theo giao diện game khi hover hoặc dùng bàn phím; con trỏ trên status bar giữ dạng mặc định. Trạng thái E của Yone cũng hiển thị đồng hồ trên icon.
 
 ### Cân bằng chỉ số tướng
