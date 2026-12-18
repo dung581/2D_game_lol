@@ -1,5 +1,5 @@
-import { Backpack, Map as MapIcon, Pause, Volume2, VolumeX } from 'lucide-react';
-import React from 'react';
+import { Backpack, ChevronDown, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
+import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
   CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, QUESTS,
@@ -37,12 +37,11 @@ export const GameHud: React.FC<GameHudProps> = ({
   const showManaCost = !isYone && !hud.devNoCooldown;
   const statusTimer = hud.yoneRecallTimer ?? hud.yoneSpiritTimer;
   const activeBoss = hud.activeBoss;
-
-  const currentQuest = QUESTS[hud.questIndex];
+  const [questsOpen, setQuestsOpen] = useState(true);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 md:p-5">
-      {/* Top Row: Player Stats | Region & Quest / Boss | Action Icons */}
+      {/* Top Row: Player Stats | Boss | Action Icons and Quests */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Champion Portrait & Meters */}
         <div className="flex shrink-0 items-center gap-2 bg-[#090f1c]/88 border border-slate-700/80 p-2">
@@ -106,31 +105,8 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         </div>
 
-        {/* Top-Center: Region, Quest Objective & Boss Bar */}
+        {/* Top-Center: Tutorial and Boss Bar */}
         <div className="hidden sm:flex flex-col items-center gap-2 max-w-md text-center">
-          <div className="bg-[#090f1c]/85 border border-slate-700/70 px-4 py-1.5">
-            <div className="font-display text-sm font-bold tracking-wider text-teal-300">
-              {hud.regionName}
-            </div>
-            {hud.isDevMode ? (
-              <div className="mt-0.5 text-xs text-amber-300 font-mono-num">
-                Chế Độ Dev · Phòng Thử Nghiệm Unit
-              </div>
-            ) : currentQuest ? (
-              <div className="mt-0.5 text-xs text-slate-300 font-mono-num">
-                <span>{currentQuest.title}</span>
-                <span aria-hidden="true" className="mx-1.5 text-slate-500">·</span>
-                <span className="text-amber-300">
-                  {Math.min(hud.questKills, currentQuest.targetCount)}/{currentQuest.targetCount}
-                </span>
-              </div>
-            ) : (
-              <div className="mt-0.5 text-xs text-amber-300">
-                Đã hoàn thành tất cả nhiệm vụ Runeterra
-              </div>
-            )}
-          </div>
-
           {!hud.isDevMode && hud.regionId === 'wasteland_prologue' && hud.questIndex === 0 && (
             <div className="bg-[#090f1c]/82 border border-slate-700/70 px-3.5 py-1.5 text-[11px] text-slate-300 font-mono-num flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
               <span className={hud.tutorialFlags.moved ? 'text-teal-300' : 'text-slate-300'}>
@@ -214,8 +190,9 @@ export const GameHud: React.FC<GameHudProps> = ({
           )}
         </div>
 
-        {/* Top-Right: Utility Buttons */}
-        <div className="pointer-events-auto flex items-center gap-2">
+        {/* Top-Right: Utility Buttons and Quest List */}
+        <div className="pointer-events-auto flex shrink-0 flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onOpenMap}
@@ -250,6 +227,48 @@ export const GameHud: React.FC<GameHudProps> = ({
           >
             <Pause className="h-4 w-4" />
           </button>
+          </div>
+
+          {!hud.isDevMode && (
+            <section className="hidden w-64 border border-slate-700/80 bg-[#090f1c]/92 text-left sm:block lg:w-72" aria-label="Danh sách nhiệm vụ">
+              <button
+                type="button"
+                onClick={() => setQuestsOpen((open) => !open)}
+                aria-expanded={questsOpen}
+                className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-xs font-semibold text-amber-300 hover:bg-slate-800/70 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5"><ScrollText className="h-4 w-4" />Nhiệm vụ</span>
+                <span className="flex items-center gap-1 text-[10px] font-mono-num text-slate-300">
+                  {Math.min(hud.questIndex + 1, QUESTS.length)}/{QUESTS.length}
+                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${questsOpen ? '' : '-rotate-90'}`} />
+                </span>
+              </button>
+              {questsOpen && (
+                <ol className="max-h-64 space-y-0.5 overflow-y-auto border-t border-slate-700/70 p-1.5">
+                  {QUESTS.map((quest, index) => {
+                    const completed = index < hud.questIndex;
+                    const active = index === hud.questIndex;
+                    return (
+                      <li key={quest.id} className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${active ? 'bg-amber-950/35 text-amber-200' : completed ? 'text-emerald-300' : 'text-slate-500'}`}>
+                        <span className="w-3 shrink-0 text-center">{completed ? '✓' : active ? '◆' : '○'}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold leading-tight">{quest.title}</div>
+                          {active && (
+                            <>
+                              <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">{quest.description}</p>
+                              <div className="mt-1 font-mono-num text-[10px] text-amber-300">
+                                Tiến độ {Math.min(hud.questKills, quest.targetCount)}/{quest.targetCount}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+          )}
         </div>
       </div>
 
