@@ -910,6 +910,9 @@ export class YasuoGameEngine {
       facing: -1,
       hp: tmpl.hp,
       maxHp: tmpl.hp,
+      dummyHealth: tmpl.isDummy
+        ? { hp: Math.max(500, this.player.maxHp), maxHp: Math.max(500, this.player.maxHp), recoveryTimer: 0 }
+        : undefined,
       atk: tmpl.atk,
       expReward: tmpl.expReward,
       goldReward: tmpl.goldReward,
@@ -2147,8 +2150,11 @@ export class YasuoGameEngine {
     this.spawnBurst(e.x + e.w / 2, e.y + e.h * 0.45, isCrit ? '#5eead4' : '#e2e8f0', isCrit ? 10 : 6, 150);
 
     if (e.isDummy) {
-      // Training dummy absorbs combos gracefully without dying
-      e.hp = e.maxHp;
+      // Keep real HP infinite; the practice bar refills after one quiet second.
+      if (e.dummyHealth && dmg > 0) {
+        e.dummyHealth.hp = Math.max(0, e.dummyHealth.hp - dmg);
+        e.dummyHealth.recoveryTimer = 1;
+      }
       return;
     }
 
@@ -2306,6 +2312,10 @@ export class YasuoGameEngine {
       if (e.onGround && e.bot) e.bot.jumpCount = 0;
 
       e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
+      if (e.dummyHealth?.recoveryTimer && e.dummyHealth.recoveryTimer > 0) {
+        e.dummyHealth.recoveryTimer = Math.max(0, e.dummyHealth.recoveryTimer - dt);
+        if (e.dummyHealth.recoveryTimer === 0) e.dummyHealth.hp = e.dummyHealth.maxHp;
+      }
       e.attackCooldown = Math.max(0, e.attackCooldown - dt);
       e.airborneTimer = Math.max(0, e.airborneTimer - dt);
 
@@ -3236,8 +3246,8 @@ export class YasuoGameEngine {
             uid: activeBossEntity.uid,
             name: activeBossEntity.name,
             isDummy: activeBossEntity.isDummy,
-            hp: Math.max(0, activeBossEntity.hp),
-            maxHp: activeBossEntity.maxHp,
+            hp: Math.max(0, activeBossEntity.dummyHealth?.hp ?? activeBossEntity.hp),
+            maxHp: activeBossEntity.dummyHealth?.maxHp ?? activeBossEntity.maxHp,
             shield: activeBossEntity.bot?.shield ?? 0,
             champion: activeBossEntity.bot?.champion,
             level: activeBossEntity.bot?.level,

@@ -452,9 +452,9 @@ function HealthBar({ hp, maxHp, shield, executeReady = false, infinite = false }
 }) {
   // Keep the shield as a segment to the right of HP. If HP + shield exceeds
   // max HP, scale both segments together so the bar remains inside its frame.
-  const visualMax = infinite ? 1 : Math.max(1, maxHp, hp + shield);
+  const visualMax = Math.max(1, maxHp, hp + shield);
   const width = (amount: number) => `${Math.max(0, Math.min(100, (amount / visualMax) * 100))}%`;
-  const hpWidth = infinite ? '100%' : width(hp);
+  const hpWidth = width(hp);
   const shieldWidth = width(shield);
   const tween = 'transition-[width,left,opacity] duration-200 ease-out motion-reduce:transition-none';
   return (

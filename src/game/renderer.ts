@@ -1550,7 +1550,9 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
 
     ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
     ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-    const hp = e.isDummy ? 1 : Math.max(0, Math.min(1, e.hp / e.maxHp));
+    const hp = e.dummyHealth
+      ? e.dummyHealth.hp / e.dummyHealth.maxHp
+      : Math.max(0, Math.min(1, e.hp / e.maxHp));
     const shield = Math.max(0, Math.min(1, (e.bot?.shield ?? 0) / e.maxHp));
     let health = enemyHealthTweens.get(e);
     if (!health) {

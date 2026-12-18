@@ -131,6 +131,7 @@ export interface EnemyEntity {
   facing: 1 | -1;
   hp: number;
   maxHp: number;
+  dummyHealth?: { hp: number; maxHp: number; recoveryTimer: number };
   atk: number;
   expReward: number;
   goldReward: number;
