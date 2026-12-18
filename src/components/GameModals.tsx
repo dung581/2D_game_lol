@@ -239,7 +239,10 @@ export const GameModals: React.FC<GameModalsProps> = ({
           {/* Potions / Items 1, 2, 3 */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="border border-slate-800 bg-slate-950/70 p-3">
-              <div className="text-xs font-semibold text-rose-300">Bình Máu (1)</div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+                <img src="https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd" alt="" className="h-5 w-5 rounded-sm object-contain" />
+                Bình máu Poro (1)
+              </div>
               <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
                 Có: {hud.hpPotions} · +45% HP
               </div>

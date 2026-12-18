@@ -974,7 +974,7 @@ export class YasuoGameEngine {
       ok: true,
       message:
         type === 'hp'
-          ? 'Đã mua Bình Máu!'
+          ? 'Đã mua Bình máu Poro!'
           : type === 'mp'
           ? 'Đã mua Bình Nội Lực!'
           : 'Đã mua Cuồng Phong Đan!',

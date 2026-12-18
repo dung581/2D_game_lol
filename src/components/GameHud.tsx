@@ -314,11 +314,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             <button
               type="button"
               onClick={() => onTriggerSkill('HP')}
-              title="Bình Máu (Phím 1)"
+              title="Bình máu Poro (Phím 1) · Hồi 45% HP"
               className="relative flex h-10 w-8 shrink-0 flex-col items-center justify-center border border-slate-700 bg-slate-900/90 text-rose-400 sm:h-12 sm:w-11 transition-colors hover:border-rose-400/70 cursor-pointer"
             >
               <span className="absolute top-0.5 left-1 text-[10px] text-slate-400 font-mono-num">1</span>
-              <span className="text-xs font-bold">+HP</span>
+              <img
+                src="https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd"
+                alt="Bình máu Poro"
+                className="h-5 w-5 rounded-sm object-contain sm:h-6 sm:w-6"
+              />
               <span className="text-[11px] text-slate-200 font-mono-num">x{hud.hpPotions}</span>
             </button>
 
