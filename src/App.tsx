@@ -180,7 +180,7 @@ export default function App() {
   }, []);
 
   const handleTriggerSkill = useCallback(
-    (skill: 'Q' | 'W' | 'E' | 'R' | 'A' | 'HP' | 'MP' | 'WIND' | 'INTERACT') => {
+    (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'MP' | 'WIND' | 'INTERACT') => {
       engineRef.current?.triggerSkillFromUi(skill);
     },
     []
@@ -207,7 +207,7 @@ export default function App() {
   }, []);
 
   return (
-    <main className="relative h-dvh w-dvw overflow-hidden bg-[#070b14]">
+    <main className="relative h-screen w-screen overflow-hidden bg-[#070b14]">
       {/* Isolated 60fps Game Viewport */}
       <canvas
         ref={canvasRef}

@@ -2,7 +2,5 @@
   "name": "Yasuo: Hành Trình Runeterra",
   "description": "Game hành động nhập vai 2D phong cách Ninja School 3, hóa thân thành Yasuo khám phá các vùng đất Runeterra.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": []
 }
