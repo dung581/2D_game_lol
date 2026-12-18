@@ -8,6 +8,7 @@
 - Lưu icon Bình máu Poro trong `public/assets/icon/` và dùng file local cho HUD, status và cửa hàng.
 - Menu Bản đồ chỉ hiển thị bản đồ Runeterra theo địa hình ảnh tham khảo; bỏ danh sách thẻ vùng và sơ đồ tuyến đường nhỏ. Chấm vàng đánh dấu vùng hiện tại; các điểm trên bản đồ cho phép dịch chuyển đến vùng đã mở khóa.
 - Giới hạn kích thước cửa sổ Bản đồ theo cả chiều rộng và chiều cao màn hình để toàn bộ bản đồ vừa khít khi mở.
+- Thu nhỏ chấm đánh dấu trên bản đồ; rê chuột vào chấm hiện tooltip tên vùng, mô tả và trạng thái dịch chuyển.
 
 ### Loot và nhặt vật phẩm
 

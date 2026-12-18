@@ -356,27 +356,43 @@ export const GameModals: React.FC<GameModalsProps> = ({
           {REGION_ORDER.map((id) => {
             const current = hud.regionId === id;
             const unlocked = hud.unlockedRegions.includes(id);
+            const region = REGIONS[id];
+            const status = current
+              ? 'Vị trí hiện tại'
+              : !unlocked
+                ? 'Chưa mở khóa'
+                : travelBlocked
+                  ? 'Không thể dịch chuyển lúc này'
+                  : 'Nhấn để dịch chuyển';
             return (
-              <button
+              <div
                 key={id}
-                type="button"
-                disabled={!unlocked || current || travelBlocked}
-                aria-label={`${REGIONS[id].name}${current ? ' · vị trí hiện tại' : unlocked ? ' · dịch chuyển' : ' · chưa mở khóa'}`}
-                title={REGIONS[id].name}
-                onClick={() => {
-                  if (onTravelRegion(id)) {
-                    onCloseModal();
-                  }
-                }}
                 style={{ left: `${WORLD_MAP_POINTS[id].x}%`, top: `${WORLD_MAP_POINTS[id].y}%` }}
-                className={`absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/90 shadow-[0_0_9px_2px_rgba(0,0,0,.8)] sm:h-7 sm:w-7 ${
-                  current ? 'bg-amber-400 shadow-[0_0_15px_5px_rgba(250,204,21,.7)]' :
-                  unlocked && !travelBlocked ? 'cursor-pointer bg-teal-400 hover:scale-125 focus-visible:scale-125' :
-                  'cursor-not-allowed bg-slate-600/80 opacity-70'
-                }`}
+                className="group absolute z-10 -translate-x-1/2 -translate-y-1/2 hover:z-20 focus-within:z-20"
               >
-                <span className="sr-only">{REGIONS[id].name}</span>
-              </button>
+                <button
+                  type="button"
+                  disabled={!unlocked || current || travelBlocked}
+                  aria-label={`${region.name} · ${region.subtitle} · ${status}`}
+                  onClick={() => {
+                    if (onTravelRegion(id)) onCloseModal();
+                  }}
+                  className={`flex h-6 w-6 items-center justify-center rounded-full sm:h-7 sm:w-7 ${
+                    unlocked && !current && !travelBlocked ? 'cursor-pointer' : 'cursor-default'
+                  }`}
+                >
+                  <span className={`h-2.5 w-2.5 rounded-full border border-white/90 sm:h-3 sm:w-3 ${
+                    current ? 'bg-amber-400 shadow-[0_0_8px_2px_rgba(250,204,21,.7)]' :
+                    unlocked ? 'bg-teal-400 shadow-[0_0_5px_1px_rgba(45,212,191,.65)]' :
+                    'bg-slate-600/80'
+                  }`} />
+                </button>
+                <div role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-44 -translate-x-1/2 border border-amber-600/70 bg-[#0b1220]/95 px-3 py-2 text-center opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                  <div className="font-display text-sm font-bold text-amber-100">{region.name}</div>
+                  <div className="text-[11px] text-slate-300">{region.subtitle}</div>
+                  <div className={`mt-1 text-[11px] ${current ? 'text-amber-300' : unlocked && !travelBlocked ? 'text-teal-300' : 'text-slate-400'}`}>{status}</div>
+                </div>
+              </div>
             );
           })}
         </div>
