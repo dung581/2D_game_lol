@@ -2409,6 +2409,34 @@ export class YasuoGameEngine {
     }
     bot.thinkDelay = Math.max(0, bot.thinkDelay - dt);
     bot.jumpCooldown = Math.max(0, bot.jumpCooldown - dt);
+    bot.hpPotionCooldown = Math.max(0, bot.hpPotionCooldown - dt);
+    if (bot.hpPotionRegenTimer > 0) {
+      const regenDt = Math.min(dt, bot.hpPotionRegenTimer);
+      bot.hpPotionRegenTimer = Math.max(0, bot.hpPotionRegenTimer - regenDt);
+      bot.hpPotionRegenTickTimer += regenDt;
+      while (bot.hpPotionRegenTickTimer >= 1 - 1e-6) {
+        bot.hpPotionRegenTickTimer -= 1;
+        const heal = e.maxHp * (0.16 / 6);
+        e.hp = Math.min(e.maxHp, e.hp + heal);
+        this.spawnFloatingText(e.x + e.w / 2, e.y - 12, `+${Math.round(heal)} HP`, '#4ade80', 0.78);
+      }
+      if (bot.hpPotionRegenTimer === 0) {
+        bot.hpPotionRegenMaxDuration = 0;
+        bot.hpPotionRegenTickTimer = 0;
+      }
+    }
+
+    if (this.isDevMode && this.devEnemyAiActive && !this.devPanelOpen && bot.hpPotions > 0 &&
+      bot.hpPotionCooldown <= 0 && bot.hpPotionRegenTimer <= 0 && e.hp <= e.maxHp * 0.5) {
+      bot.hpPotions -= 1;
+      bot.hpPotionCooldown = 1;
+      bot.hpPotionRegenTimer = 6;
+      bot.hpPotionRegenMaxDuration = 6;
+      soundFX.playPotion();
+      this.spawnFloatingText(e.x + e.w / 2, e.y - 24, 'BÌNH MÁU PORO · 6s', '#4ade80', 0.78);
+      this.spawnBurst(e.x + e.w / 2, e.y + e.h / 2, '#4ade80', 10, 100);
+    }
+
     bot.passiveCd = Math.max(0, bot.passiveCd - dt);
     bot.targetLock = Math.max(0, bot.targetLock - dt);
     bot.shieldTimer = Math.max(0, bot.shieldTimer - dt);
