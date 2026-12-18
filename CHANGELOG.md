@@ -2,6 +2,11 @@
 
 ## 18/12/2026
 
+### Giao diện và tài nguyên
+
+- Chuyển toàn bộ font giao diện, tiêu đề và chữ trong canvas sang bộ Beaufort for LoL lưu local; hỗ trợ đầy đủ ký tự tiếng Việt và bỏ Google Fonts cũ.
+- Lưu icon Bình máu Poro trong `public/assets/icon/` và dùng file local cho HUD, status và cửa hàng.
+
 ### Loot và nhặt vật phẩm
 
 - Tiền rơi hiển thị bằng icon đồng xu vàng theo ảnh tham khảo.

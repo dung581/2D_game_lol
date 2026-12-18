@@ -298,7 +298,7 @@ export function renderGameWorld(
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
     const fontSize = Math.round(13 * ft.scale);
-    ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+    ctx.font = `700 ${fontSize}px "Beaufort for LoL", Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.lineWidth = category === 'status' ? 2.5 : 3;
     ctx.strokeStyle = 'rgba(7, 11, 20, 0.92)';
@@ -395,7 +395,7 @@ function drawLastBreathMarker(ctx: CanvasRenderingContext2D, target: EnemyEntity
     ctx.drawImage(icon, x + 1, y + 1, size - 2, size - 2);
   } else {
     ctx.fillStyle = '#ccfbf1';
-    ctx.font = '700 12px "JetBrains Mono", monospace';
+    ctx.font = '700 12px "Beaufort for LoL", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('R', x + size / 2, y + size / 2);
@@ -844,7 +844,7 @@ function drawPortal(ctx: CanvasRenderingContext2D, portal: Portal, time: number,
 
   // Label
   ctx.save();
-  ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '600 12px "Beaufort for LoL", Georgia, serif';
   ctx.textAlign = 'center';
   const labelText = locked ? `${portal.label} (Khóa)` : portal.label;
   ctx.fillStyle = 'rgba(7, 11, 20, 0.78)';
@@ -930,7 +930,7 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number): void
   }
 
   // Nameplate
-  ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '600 12px "Beaufort for LoL", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(7, 11, 20, 0.8)';
   const tw = ctx.measureText(npc.name).width + 14;
@@ -939,7 +939,7 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number): void
   ctx.fillText(npc.name, cx, footY - 80 + bob);
 
   // Quest / Shop marker
-  ctx.font = '700 16px "Cinzel", serif';
+  ctx.font = '700 16px "Beaufort for LoL", Georgia, serif';
   ctx.fillStyle = isElder ? '#fde047' : '#38bdf8';
   ctx.fillText(isElder ? '!' : '$', cx, footY - 102 + bob + Math.sin(time * 5) * 3);
   ctx.restore();
@@ -1592,7 +1592,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
     ctx.fillStyle = '#172033';
     ctx.fillRect(markX, markY, 16, 16);
     ctx.fillStyle = '#fbbf24';
-    ctx.font = '700 10px "JetBrains Mono", monospace';
+    ctx.font = '700 10px "Beaufort for LoL", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.fillText('E', markX + 8, markY + 11);
     ctx.fillRect(markX, markY + 14, 16 * (e.markedByETimer / SWEEPING_BLADE.markDuration), 2);
@@ -1602,14 +1602,14 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
   // Crowd-control status stays visible independently of R readiness.
   if ((e.airborneTimer > 0 || e.stunnedUntilLanding) && !e.isDummy) {
     ctx.save();
-    ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 10px "Beaufort for LoL", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#5eead4';
     ctx.fillText(e.onGround || e.stunnedUntilLanding ? 'CHOÁNG' : 'HẤT TUNG', cx, e.y + bob - 43);
     ctx.restore();
   } else if (e.aiState === 'windup') {
     ctx.save();
-    ctx.font = '700 14px "JetBrains Mono", monospace';
+    ctx.font = '700 14px "Beaufort for LoL", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fbbf24';
     ctx.fillText('!', cx, e.y + bob - 26);
@@ -1617,7 +1617,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
   }
   if (e.bot) {
     ctx.save();
-    ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 10px "Beaufort for LoL", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fbbf24';
     ctx.fillText('BOT', cx, e.y - (e.airborneTimer > 0 || e.stunnedUntilLanding ? 58 : 23));

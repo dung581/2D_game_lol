@@ -1,10 +1,90 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-Light.woff') format('woff');
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-Regular.woff') format('woff');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-Medium.woff') format('woff');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-Bold.woff') format('woff');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-Heavy.woff') format('woff');
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-LightItalic.woff') format('woff');
+  font-style: italic;
+  font-weight: 300;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-Italic.woff') format('woff');
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-MediumItalic.woff') format('woff');
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-BoldItalic.woff') format('woff');
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Beaufort for LoL';
+  src: url('/assets/fonts/BeaufortforLOL-HeavyItalic.woff') format('woff');
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+}
+
 @layer base {
   :root {
-    --font-display: 'Cinzel', serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'Beaufort for LoL', Georgia, serif;
+    --font-sans: 'Beaufort for LoL', Georgia, serif;
+    --font-mono: 'Beaufort for LoL', Georgia, serif;
   }
 
   html,
@@ -19,6 +99,13 @@
     background-color: #070b14;
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 
   button:not(:disabled),

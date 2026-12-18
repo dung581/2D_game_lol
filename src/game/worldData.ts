@@ -1,6 +1,7 @@
 import { ChampionKind, EnemyKind, QuestDef, RegionDef, RegionId } from './types';
 
 export const CRITICAL_HIT_ICON_SRC = '/assets/aistudio/criticon.png';
+export const PORO_POTION_ICON_SRC = '/assets/icon/poro_health_potion.png';
 export const CHAMPION_PASSIVES = {
   yasuo: { icon: '/assets/aistudio/yasuo-passive.png', label: 'Đạo Của Lãng Khách' },
   yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },

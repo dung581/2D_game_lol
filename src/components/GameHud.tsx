@@ -2,12 +2,10 @@ import { Backpack, ChevronDown, Map as MapIcon, Pause, ScrollText, Volume2, Volu
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
-  CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, QUESTS,
+  CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS,
   SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN, YASUO_R_MANA_COST, YASUO_W_MANA_COST,
 } from '../game/worldData';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
-
-const PORO_POTION_ICON_SRC = 'https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd';
 
 interface GameHudProps {
   hud: HudSnapshot;
