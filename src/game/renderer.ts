@@ -1361,23 +1361,17 @@ function drawChampionBot(ctx: CanvasRenderingContext2D, e: EnemyEntity, bot: Cha
   }
 }
 
-function drawTrainingDummy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number): boolean {
+function drawTrainingDummy(ctx: CanvasRenderingContext2D, e: EnemyEntity): boolean {
   const hit = e.hitFlashTimer > 0;
-  const idleSheet = getCachedImage(`${DUMMY_ASSETS}/dummy_idle_spritesheet.png`);
   const hitSheet = getCachedImage(`${DUMMY_ASSETS}/dummy_hit_spritesheet.png`);
-  const sheet = hit ? hitSheet : idleSheet;
   const drawH = e.h * 1.23;
 
-  if (sheet) {
-    const frameWidth = sheet.naturalWidth / 8;
-    const frame = hit
-      ? Math.min(7, Math.floor((DUMMY_HIT_DURATION - e.hitFlashTimer) * 8 / DUMMY_HIT_DURATION))
-      : Math.floor(time * 7 + e.uid * 0.3) % 8;
-    const idleBottom = [908, 892, 892, 916, 940, 920, 920, 928];
-    const cropHeight = hit ? 550 : 800;
-    const cropY = hit ? 300 : idleBottom[frame] - cropHeight;
+  if (hit && hitSheet) {
+    const frameWidth = hitSheet.naturalWidth / 8;
+    const frame = Math.min(7, Math.floor((DUMMY_HIT_DURATION - e.hitFlashTimer) * 8 / DUMMY_HIT_DURATION));
+    const cropHeight = 550;
     const drawW = drawH * frameWidth / cropHeight;
-    ctx.drawImage(sheet, frame * frameWidth, cropY, frameWidth, cropHeight, -drawW / 2, -drawH, drawW, drawH);
+    ctx.drawImage(hitSheet, frame * frameWidth, 300, frameWidth, cropHeight, -drawW / 2, -drawH, drawW, drawH);
     return true;
   }
 
@@ -1419,7 +1413,7 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: numbe
   ctx.scale(e.facing, 1);
 
   if (e.isDummy) {
-    if (!drawTrainingDummy(ctx, e, time)) {
+    if (!drawTrainingDummy(ctx, e)) {
       ctx.fillStyle = '#a16207';
       ctx.fillRect(-5, -e.h, 10, e.h);
       ctx.fillStyle = '#ef4444';
