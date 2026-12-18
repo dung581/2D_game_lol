@@ -1595,6 +1595,20 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
     }
   }
 
+  if (!e.isBoss && !e.bot && !e.isDummy) {
+    const name = ENEMY_TEMPLATES[e.kind].name;
+    ctx.save();
+    ctx.font = '600 9px "Beaufort for LoL", Georgia, serif';
+    ctx.textAlign = 'center';
+    const labelWidth = Math.min(150, ctx.measureText(name).width + 10);
+    const labelY = e.y + bob - 31;
+    ctx.fillStyle = 'rgba(7, 11, 20, 0.72)';
+    ctx.fillRect(cx - labelWidth / 2, labelY, labelWidth, 12);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(name, cx, labelY + 9, labelWidth - 6);
+    ctx.restore();
+  }
+
   if (e.markedByETimer > 0) {
     const markX = cx + Math.max(e.w / 2, 24) + 5;
     const markY = e.y + bob - 17;
