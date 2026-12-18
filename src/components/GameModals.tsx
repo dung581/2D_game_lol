@@ -244,7 +244,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 Bình máu Poro (1)
               </div>
               <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
-                Có: {hud.hpPotions} · +45% HP
+                Có: {hud.hpPotions} · Hồi 16% HP / 6 giây
               </div>
               <button
                 type="button"

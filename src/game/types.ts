@@ -267,6 +267,7 @@ export interface HudSnapshot {
   windElixirs: number;
   windBuffTimer: number;
   hpPotionCooldown: number;
+  hpPotionRegenTimer: number;
   mpPotionCooldown: number;
   maxPotionCooldown: number;
   weaponTier: number;

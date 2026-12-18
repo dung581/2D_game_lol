@@ -6,6 +6,7 @@
 
 - Tiền rơi hiển thị bằng icon đồng xu vàng theo ảnh tham khảo.
 - Vật phẩm rơi không tự hút về phía người chơi; khi người chơi đứng trong bán kính 42 px, vật phẩm tự nhặt và cập nhật HP/nội lực/vàng.
+- Bình máu Poro hồi tổng 16% HP tối đa theo 6 nhịp, mỗi nhịp cách 1 giây. Dùng thêm bình cộng thêm 6 giây hiệu lực mà không tăng lượng hồi mỗi nhịp; status bar hiển thị icon và thời gian còn lại.
 
 ### Cân bằng chỉ số tướng
 

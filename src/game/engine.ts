@@ -173,6 +173,8 @@ export class YasuoGameEngine {
     armorPenTimer: 0,
     windBuffTimer: 0,
     hpPotionCooldown: 0,
+    hpPotionRegenTimer: 0,
+    hpPotionRegenTickTimer: 0,
     mpPotionCooldown: 0,
     maxPotionCooldown: 1,
     basicAttackCooldown: 0,
@@ -1121,6 +1123,18 @@ export class YasuoGameEngine {
     p.armorPenTimer = Math.max(0, p.armorPenTimer - dt);
     p.windBuffTimer = Math.max(0, p.windBuffTimer - dt);
     p.hpPotionCooldown = Math.max(0, p.hpPotionCooldown - dt);
+    if (p.hpPotionRegenTimer > 0) {
+      const regenDt = Math.min(dt, p.hpPotionRegenTimer);
+      p.hpPotionRegenTimer = Math.max(0, p.hpPotionRegenTimer - regenDt);
+      p.hpPotionRegenTickTimer += regenDt;
+      while (p.hpPotionRegenTickTimer >= 1 - 1e-6) {
+        p.hpPotionRegenTickTimer -= 1;
+        const heal = p.maxHp * (0.16 / 6);
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        this.spawnFloatingText(p.x + p.w / 2, p.y - 12, `+${Math.round(heal)} HP`, '#4ade80', 0.78);
+      }
+      if (p.hpPotionRegenTimer === 0) p.hpPotionRegenTickTimer = 0;
+    }
     p.mpPotionCooldown = Math.max(0, p.mpPotionCooldown - dt);
     p.basicAttackCooldown = Math.max(0, p.basicAttackCooldown - dt);
     p.passiveCd = Math.max(0, p.passiveCd - dt);
@@ -1860,11 +1874,10 @@ export class YasuoGameEngine {
     if (this.save.hpPotions <= 0 || p.hp >= p.maxHp || p.hpPotionCooldown > 0) return;
     this.save.hpPotions -= 1;
     p.hpPotionCooldown = p.maxPotionCooldown;
-    const heal = Math.round(p.maxHp * 0.45);
-    p.hp = Math.min(p.maxHp, p.hp + heal);
+    p.hpPotionRegenTimer += 6;
     soundFX.playPotion();
-    this.spawnFloatingText(p.x + p.w / 2, p.y - 12, `+${heal} HP`, '#4ade80', 1.05);
     this.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#4ade80', 12, 120);
+    this.spawnFloatingText(p.x + p.w / 2, p.y - 12, 'HỒI MÁU · 6s', '#4ade80', 0.85);
     this.persistSave();
     this.emitHud();
   }
@@ -3159,6 +3172,7 @@ export class YasuoGameEngine {
       windElixirs: this.save.windElixirs,
       windBuffTimer: p.windBuffTimer,
       hpPotionCooldown: p.hpPotionCooldown,
+      hpPotionRegenTimer: p.hpPotionRegenTimer,
       mpPotionCooldown: p.mpPotionCooldown,
       maxPotionCooldown: p.maxPotionCooldown,
       weaponTier: this.save.weaponTier,

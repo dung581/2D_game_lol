@@ -26,6 +26,7 @@ const DEFAULT_HUD: HudSnapshot = {
   windElixirs: 2,
   windBuffTimer: 0,
   hpPotionCooldown: 0,
+  hpPotionRegenTimer: 0,
   mpPotionCooldown: 0,
   maxPotionCooldown: 1,
   weaponTier: 0,

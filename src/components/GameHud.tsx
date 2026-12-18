@@ -7,6 +7,8 @@ import {
 } from '../game/worldData';
 import { YONE_ASSETS } from '../game/yone';
 
+const PORO_POTION_ICON_SRC = 'https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd';
+
 interface GameHudProps {
   hud: HudSnapshot;
   muted: boolean;
@@ -78,6 +80,16 @@ export const GameHud: React.FC<GameHudProps> = ({
             <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
             <div className="flex min-h-6 items-center gap-1.5" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} />
+              {hud.hpPotionRegenTimer > 0 && (
+                <span
+                  className="pointer-events-auto relative flex h-6 items-center gap-1 overflow-hidden border border-emerald-700 bg-emerald-950/75 pr-1 text-[10px] text-emerald-100 font-mono-num"
+                  title={`Bình máu Poro · còn ${hud.hpPotionRegenTimer.toFixed(1)} giây hồi máu`}
+                  aria-label={`Bình máu Poro, còn ${hud.hpPotionRegenTimer.toFixed(1)} giây`}
+                >
+                  <img src={PORO_POTION_ICON_SRC} alt="" referrerPolicy="no-referrer" className="h-full w-5 object-cover" />
+                  {hud.hpPotionRegenTimer.toFixed(1)}s
+                </span>
+              )}
               {statusTimer !== null && (
                 <span className="pointer-events-auto relative flex h-6 items-center gap-1 overflow-hidden border border-rose-800 bg-rose-950/70 pr-1 text-[10px] text-rose-100 font-mono-num"
                   title={recallActive ? 'Đang nhập xác' : 'Xuất hồn'}>
@@ -316,9 +328,9 @@ export const GameHud: React.FC<GameHudProps> = ({
               cd={hud.hpPotionCooldown}
               maxCd={hud.maxPotionCooldown}
               quantity={hud.hpPotions}
-              titleText="Bình máu Poro · Hồi 45% HP"
+              titleText="Bình máu Poro · Hồi tổng 16% HP trong 6 giây"
               onClick={() => onTriggerSkill('HP')}
-              iconSrc="https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd"
+              iconSrc={PORO_POTION_ICON_SRC}
             />
 
             {!isYone && (
