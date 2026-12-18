@@ -396,7 +396,10 @@ interface ModalShellProps {
 
 const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, children }) => (
   <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
-    <div className={`max-h-[calc(100vh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] p-6 shadow-2xl ${wide ? 'max-w-6xl' : 'max-w-lg'}`}>
+    <div
+      className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] p-6 shadow-2xl ${wide ? '' : 'max-w-lg'}`}
+      style={wide ? { maxWidth: 'min(64rem, 88vw, calc((100dvh - 11rem) * 2.094 + 3rem))' } : undefined}
+    >
       <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
         <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">{title}</h2>
         {onClose && (
