@@ -209,7 +209,7 @@ export function renderGameWorld(
 
   // 5. NPCs
   for (const npc of region.npcs) {
-    drawNpc(ctx, npc, time);
+    drawNpc(ctx, npc, time, world.player.x + world.player.w / 2);
   }
 
   // 6. Drops
@@ -858,7 +858,7 @@ function drawPortal(ctx: CanvasRenderingContext2D, portal: Portal, time: number,
   ctx.restore();
 }
 
-function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number): void {
+function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number, playerX: number): void {
   const cx = npc.x;
   const footY = npc.y;
   const bob = Math.sin(time * 2.5) * 2;
@@ -873,7 +873,11 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number): void
   ctx.fill();
 
   if (merchantImage) {
-    ctx.drawImage(merchantImage, cx - 34, footY - 88 + bob, 68, 88);
+    ctx.save();
+    ctx.translate(cx, 0);
+    ctx.scale(playerX < cx ? -1 : 1, 1);
+    ctx.drawImage(merchantImage, -34, footY - 88 + bob, 68, 88);
+    ctx.restore();
   } else {
   // Robe
   ctx.fillStyle = isElder ? '#1e3a5f' : '#451a03';
