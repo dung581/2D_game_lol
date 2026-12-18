@@ -15,7 +15,7 @@ import {
   TornadoProjectile,
   WindWallEntity,
 } from './types';
-import { CRITICAL_HIT_ICON_SRC, ENEMY_TEMPLATES, LAST_BREATH_ICON_SRC, SWEEPING_BLADE, WEAPON_TIERS } from './worldData';
+import { CRITICAL_HIT_ICON_SRC, ENEMY_TEMPLATES, IONIA_POTION_MERCHANT_SRC, LAST_BREATH_ICON_SRC, SWEEPING_BLADE, WEAPON_TIERS } from './worldData';
 import {
   hasYoneSpiritMark,
   isYoneExecuteReady,
@@ -863,6 +863,7 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number): void
   const footY = npc.y;
   const bob = Math.sin(time * 2.5) * 2;
   const isElder = npc.id === 'elder_souma';
+  const merchantImage = isElder ? null : getCachedImage(IONIA_POTION_MERCHANT_SRC);
 
   ctx.save();
   // Shadow
@@ -871,6 +872,9 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number): void
   ctx.ellipse(cx, footY, 20, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  if (merchantImage) {
+    ctx.drawImage(merchantImage, cx - 34, footY - 88 + bob, 68, 88);
+  } else {
   // Robe
   ctx.fillStyle = isElder ? '#1e3a5f' : '#451a03';
   ctx.beginPath();
@@ -928,20 +932,22 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number): void
     ctx.fillStyle = '#f59e0b';
     ctx.fillRect(cx - 11, footY - 62 + bob, 22, 5);
   }
+  }
 
   // Nameplate
   ctx.font = '600 12px "Beaufort for LoL", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(7, 11, 20, 0.8)';
   const tw = ctx.measureText(npc.name).width + 14;
-  ctx.fillRect(cx - tw / 2, footY - 94 + bob, tw, 20);
+  const nameplateTop = footY - (merchantImage ? 111 : 94) + bob;
+  ctx.fillRect(cx - tw / 2, nameplateTop, tw, 20);
   ctx.fillStyle = isElder ? '#5eead4' : '#fcd34d';
-  ctx.fillText(npc.name, cx, footY - 80 + bob);
+  ctx.fillText(npc.name, cx, nameplateTop + 14);
 
   // Quest / Shop marker
   ctx.font = '700 16px "Beaufort for LoL", Georgia, serif';
   ctx.fillStyle = isElder ? '#fde047' : '#38bdf8';
-  ctx.fillText(isElder ? '!' : '$', cx, footY - 102 + bob + Math.sin(time * 5) * 3);
+  ctx.fillText(isElder ? '!' : '$', cx, nameplateTop - 8 + Math.sin(time * 5) * 3);
   ctx.restore();
 }
 

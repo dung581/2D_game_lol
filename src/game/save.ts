@@ -1,4 +1,5 @@
 import { PlayerSaveData } from './types';
+import { PORO_POTION_BASE_HEAL_PERCENT, PORO_POTION_MAX_HEAL_PERCENT, getPoroPotionCapacity } from './worldData';
 
 const SAVE_KEY = 'yasuo_runeterra_save_v1';
 
@@ -8,7 +9,9 @@ export function createInitialSave(): PlayerSaveData {
     exp: 0,
     expToNext: 100,
     gold: 120,
-    hpPotions: 3,
+    hpPotions: 0,
+    firstPotionGranted: false,
+    hpPotionHealPercent: PORO_POTION_BASE_HEAL_PERCENT,
     mpPotions: 3,
     windElixirs: 2,
     weaponTier: 0,
@@ -22,6 +25,13 @@ export function createInitialSave(): PlayerSaveData {
   };
 }
 
+export function grantFirstPoroPotions(save: PlayerSaveData): boolean {
+  if (save.firstPotionGranted) return false;
+  save.hpPotions = Math.min(getPoroPotionCapacity(save.hpPotionHealPercent), save.hpPotions + 2);
+  save.firstPotionGranted = true;
+  return true;
+}
+
 export function loadSaveData(): PlayerSaveData | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -31,9 +41,20 @@ export function loadSaveData(): PlayerSaveData | null {
       return null;
     }
     const base = createInitialSave();
+    const healPercent = typeof parsed.hpPotionHealPercent === 'number' && Number.isFinite(parsed.hpPotionHealPercent)
+      ? Math.max(PORO_POTION_BASE_HEAL_PERCENT, Math.min(PORO_POTION_MAX_HEAL_PERCENT, Math.floor(parsed.hpPotionHealPercent)))
+      : PORO_POTION_BASE_HEAL_PERCENT;
     return {
       ...base,
       ...parsed,
+      firstPotionGranted: typeof parsed.firstPotionGranted === 'boolean'
+        ? parsed.firstPotionGranted
+        : (typeof parsed.questIndex === 'number' && parsed.questIndex > 0) ||
+          (typeof parsed.hpPotions === 'number' && parsed.hpPotions > 0),
+      hpPotionHealPercent: healPercent,
+      hpPotions: typeof parsed.hpPotions === 'number' && Number.isFinite(parsed.hpPotions)
+        ? Math.max(0, Math.min(getPoroPotionCapacity(healPercent), Math.floor(parsed.hpPotions)))
+        : base.hpPotions,
       unlockedRegions: Array.isArray(parsed.unlockedRegions) && parsed.unlockedRegions.length > 0
         ? parsed.unlockedRegions
         : base.unlockedRegions,

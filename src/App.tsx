@@ -21,7 +21,10 @@ const DEFAULT_HUD: HudSnapshot = {
   exp: 0,
   expToNext: 100,
   gold: 120,
-  hpPotions: 3,
+  hpPotions: 0,
+  firstPotionGranted: false,
+  hpPotionHealPercent: 8,
+  hpPotionCapacity: 2,
   mpPotions: 3,
   windElixirs: 2,
   windBuffTimer: 0,
@@ -90,6 +93,7 @@ export default function App() {
   const [gameState, setGameState] = useState<GameScreenState>('TITLE_MENU');
   const [hud, setHud] = useState<HudSnapshot>(DEFAULT_HUD);
   const [activeModal, setActiveModal] = useState<ActiveModalType>(null);
+  const [areliaFirstGift, setAreliaFirstGift] = useState(false);
   const [muted, setMuted] = useState<boolean>(false);
   const [existingSave, setExistingSave] = useState<PlayerSaveData | null>(() => loadSaveData());
 
@@ -108,7 +112,8 @@ export default function App() {
           setActiveModal(null);
         }
       },
-      onOpenNpc: (npcId) => {
+      onOpenNpc: (npcId, firstPotionGift) => {
+        setAreliaFirstGift(firstPotionGift);
         setActiveModal(npcId === 'elder_souma' ? 'NPC_ELDER' : 'NPC_MERCHANT');
       },
       onToggleMap: () => {
@@ -207,6 +212,10 @@ export default function App() {
     return engineRef.current?.upgradeArmor() || { ok: false, message: 'Lỗi nâng giáp' };
   }, []);
 
+  const handleUpgradeHpPotion = useCallback(() => {
+    return engineRef.current?.upgradeHpPotion() || { ok: false, message: 'Lỗi nâng bình máu' };
+  }, []);
+
   const handleTravelRegion = useCallback((regionId: RegionId) => {
     return engineRef.current?.travelToRegion(regionId) || false;
   }, []);
@@ -266,6 +275,7 @@ export default function App() {
       <GameModals
         gameState={gameState}
         activeModal={activeModal}
+        areliaFirstGift={areliaFirstGift}
         hud={hud}
         onCloseModal={() => setActiveModal(null)}
         onResume={handleResume}
@@ -275,6 +285,7 @@ export default function App() {
         onBuyPotion={handleBuyPotion}
         onUpgradeWeapon={handleUpgradeWeapon}
         onUpgradeArmor={handleUpgradeArmor}
+        onUpgradeHpPotion={handleUpgradeHpPotion}
         onTravelRegion={handleTravelRegion}
       />
     </main>

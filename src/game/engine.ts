@@ -1,7 +1,7 @@
 import { soundFX } from './audio';
 import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove, createChampionBot } from './championBot';
 import { renderGameWorld, RenderWorldState, selectYasuoAnimFrame } from './renderer';
-import { createInitialSave, loadSaveData, writeSaveData } from './save';
+import { createInitialSave, grantFirstPoroPotions, loadSaveData, writeSaveData } from './save';
 import { YasuoAnimName, yasuoSprites } from './sprites';
 import {
   AttackAnimKind,
@@ -29,6 +29,9 @@ import {
   ARMOR_TIERS,
   CHAMPION_BASE_STATS,
   ENEMY_TEMPLATES,
+  PORO_POTION_BASE_HEAL_PERCENT,
+  getPoroPotionCapacity,
+  getNextPoroPotionUpgrade,
   QUESTS,
   REGIONS,
   DEV_CHAMPION_LEVEL,
@@ -73,7 +76,7 @@ const DAMAGE_COLORS: Record<DamageKind, string> = { physical: '#ffffff', magic: 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
   onGameStateChange: (state: GameScreenState) => void;
-  onOpenNpc: (npcId: 'elder_souma' | 'merchant_kenji') => void;
+  onOpenNpc: (npcId: 'elder_souma' | 'merchant_arelia', firstPotionGift: boolean) => void;
   onToggleMap: () => void;
   onToggleBag: () => void;
 }
@@ -968,6 +971,12 @@ export class YasuoGameEngine {
   }
 
   public buyPotion(type: 'hp' | 'mp' | 'wind'): { ok: boolean; message: string } {
+    if (type === 'hp' && !this.save.firstPotionGranted) {
+      return { ok: false, message: 'Hãy gặp Arelia ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
+    }
+    if (type === 'hp' && this.save.hpPotions >= getPoroPotionCapacity(this.save.hpPotionHealPercent)) {
+      return { ok: false, message: 'Đã mang đủ Bình máu Poro.' };
+    }
     const cost = type === 'hp' ? 35 : type === 'mp' ? 30 : 45;
     if (this.save.gold < cost) {
       return { ok: false, message: 'Không đủ Vàng!' };
@@ -988,6 +997,27 @@ export class YasuoGameEngine {
           ? 'Đã mua Bình Nội Lực!'
           : 'Đã mua Cuồng Phong Đan!',
     };
+  }
+
+  public upgradeHpPotion(): { ok: boolean; message: string } {
+    if (this.save.currentRegion !== 'ionia_village' || !this.save.firstPotionGranted) {
+      return { ok: false, message: 'Hãy gặp Arelia ở Làng Cổ Ionia trước.' };
+    }
+    const next = getNextPoroPotionUpgrade(this.save.hpPotionHealPercent);
+    if (!next) return { ok: false, message: 'Bình máu Poro đã đạt mức tối đa.' };
+    if (this.save.gold < next.cost) {
+      return { ok: false, message: `Cần ${next.cost} Vàng để nâng cấp bình máu.` };
+    }
+    this.save.gold -= next.cost;
+    this.save.hpPotionHealPercent = next.healPercent;
+    if (next.addsPotion) {
+      this.save.hpPotions = Math.min(getPoroPotionCapacity(next.healPercent), this.save.hpPotions + 1);
+    }
+    soundFX.playLevelUp();
+    this.persistSave();
+    this.emitHud();
+    const bonus = next.addsPotion ? ' và thêm 1 Bình máu Poro' : '';
+    return { ok: true, message: `Bình máu hồi ${next.healPercent}% HP trong 6 giây${bonus}!` };
   }
 
   public upgradeWeapon(): { ok: boolean; message: string } {
@@ -1028,9 +1058,15 @@ export class YasuoGameEngine {
 
   public travelToRegion(regionId: RegionId): boolean {
     if (this.blockYoneSpiritTravel() || !this.save.unlockedRegions.includes(regionId)) return false;
+    if (!this.isDevMode && regionId === 'ionia_forest' && !this.save.firstPotionGranted) {
+      this.showBanner('Hãy gặp Arelia ở Làng Cổ Ionia trước khi vào Rừng Linh Hồn.');
+      return false;
+    }
     soundFX.playPortal();
     this.loadRegion(regionId);
-    this.showBanner(REGIONS[regionId].name);
+    this.showBanner(regionId === 'ionia_village' && !this.save.firstPotionGranted
+      ? 'Làng Cổ Ionia · Gặp Arelia để nhận Bình máu Poro đầu tiên'
+      : REGIONS[regionId].name);
     return true;
   }
 
@@ -1133,7 +1169,7 @@ export class YasuoGameEngine {
       p.hpPotionRegenTickTimer += regenDt;
       while (p.hpPotionRegenTickTimer >= 1 - 1e-6) {
         p.hpPotionRegenTickTimer -= 1;
-        const heal = p.maxHp * (0.16 / 6);
+        const heal = p.maxHp * (this.save.hpPotionHealPercent / 100 / 6);
         p.hp = Math.min(p.maxHp, p.hp + heal);
         this.spawnFloatingText(p.x + p.w / 2, p.y - 12, `+${Math.round(heal)} HP`, '#4ade80', 0.78);
       }
@@ -1927,7 +1963,14 @@ export class YasuoGameEngine {
     for (const npc of region.npcs) {
       if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
         soundFX.playUiClick();
-        this.callbacks.onOpenNpc(npc.id);
+        const firstPotionGift = npc.id === 'merchant_arelia' && grantFirstPoroPotions(this.save);
+        if (firstPotionGift) {
+          soundFX.playPotion();
+          this.showBanner('Arelia đã tặng bạn 2 Bình máu Poro!');
+          this.persistSave();
+          this.emitHud();
+        }
+        this.callbacks.onOpenNpc(npc.id, firstPotionGift);
         return;
       }
     }
@@ -1935,13 +1978,19 @@ export class YasuoGameEngine {
     for (const portal of region.portals) {
       if (Math.hypot(portal.x - px, portal.y - py) <= 95) {
         if (this.blockYoneSpiritTravel()) return;
+        if (!this.isDevMode && portal.targetRegion === 'ionia_forest' && !this.save.firstPotionGranted) {
+          this.showBanner('Hãy gặp Arelia nhận Bình máu Poro trước khi vào Rừng Linh Hồn.');
+          return;
+        }
         if (portal.requiredQuestIndex !== undefined && this.save.questIndex < portal.requiredQuestIndex) {
           this.showBanner(`Cần hoàn thành nhiệm vụ trước để vào ${portal.label}`);
           return;
         }
         soundFX.playPortal();
         this.loadRegion(portal.targetRegion, { x: portal.targetX, y: portal.targetY });
-        this.showBanner(REGIONS[portal.targetRegion].name);
+        this.showBanner(portal.targetRegion === 'ionia_village' && !this.save.firstPotionGranted
+          ? 'Làng Cổ Ionia · Gặp Arelia để nhận Bình máu Poro đầu tiên'
+          : REGIONS[portal.targetRegion].name);
         return;
       }
     }
@@ -2426,7 +2475,7 @@ export class YasuoGameEngine {
       bot.hpPotionRegenTickTimer += regenDt;
       while (bot.hpPotionRegenTickTimer >= 1 - 1e-6) {
         bot.hpPotionRegenTickTimer -= 1;
-        const heal = e.maxHp * (0.16 / 6);
+        const heal = e.maxHp * (PORO_POTION_BASE_HEAL_PERCENT / 100 / 6);
         e.hp = Math.min(e.maxHp, e.hp + heal);
         this.spawnFloatingText(e.x + e.w / 2, e.y - 12, `+${Math.round(heal)} HP`, '#4ade80', 0.78);
       }
@@ -3153,7 +3202,7 @@ export class YasuoGameEngine {
     });
   }
 
-  private getNearbyInteraction(): { prompt: string | null; npcId: 'elder_souma' | 'merchant_kenji' | null } {
+  private getNearbyInteraction(): { prompt: string | null; npcId: 'elder_souma' | 'merchant_arelia' | null } {
     const region = REGIONS[this.save.currentRegion];
     const px = this.player.x + this.player.w / 2;
     const py = this.player.y + this.player.h;
@@ -3210,6 +3259,9 @@ export class YasuoGameEngine {
       expToNext: this.save.expToNext,
       gold: this.save.gold,
       hpPotions: this.save.hpPotions,
+      firstPotionGranted: this.save.firstPotionGranted,
+      hpPotionHealPercent: this.save.hpPotionHealPercent,
+      hpPotionCapacity: getPoroPotionCapacity(this.save.hpPotionHealPercent),
       mpPotions: this.save.mpPotions,
       windElixirs: this.save.windElixirs,
       windBuffTimer: p.windBuffTimer,

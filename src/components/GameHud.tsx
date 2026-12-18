@@ -82,7 +82,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   remaining={hud.hpPotionRegenTimer}
                   maxDuration={hud.hpPotionRegenMaxDuration}
                   title="Bình máu Poro"
-                  description="Hồi 16% HP tối đa trong 6 nhịp, mỗi giây một nhịp."
+                  description={`Hồi ${hud.hpPotionHealPercent}% HP tối đa trong 6 nhịp, mỗi giây một nhịp.`}
                   borderClass="border-emerald-700"
                 />
               )}
@@ -155,7 +155,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       remaining={activeBoss.hpPotionRegenTimer}
                       maxDuration={activeBoss.hpPotionRegenMaxDuration}
                       title="Bình máu Poro của địch"
-                      description="Hồi 16% HP tối đa trong 6 nhịp, mỗi giây một nhịp."
+                      description="Hồi 8% HP tối đa trong 6 nhịp, mỗi giây một nhịp."
                       borderClass="border-emerald-700"
                     />
                   )}
@@ -280,6 +280,15 @@ export const GameHud: React.FC<GameHudProps> = ({
                       </li>
                     );
                   })}
+                  {hud.unlockedRegions.includes('ionia_village') && (
+                    <li className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${hud.firstPotionGranted ? 'text-emerald-300' : 'bg-teal-950/30 text-teal-200'}`}>
+                      <span className="w-3 shrink-0 text-center">{hud.firstPotionGranted ? '✓' : '◆'}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold leading-tight">Gặp Arelia nhận 2 Bình máu Poro</div>
+                        {!hud.firstPotionGranted && <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">Nói chuyện với Arelia ở Làng Cổ Ionia.</p>}
+                      </div>
+                    </li>
+                  )}
                 </ol>
               )}
             </section>
@@ -405,7 +414,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               cd={hud.hpPotionCooldown}
               maxCd={hud.maxPotionCooldown}
               quantity={hud.hpPotions}
-              titleText="Bình máu Poro · Hồi tổng 16% HP trong 6 giây"
+              titleText={`Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`}
               onClick={() => onTriggerSkill('HP')}
               iconSrc={PORO_POTION_ICON_SRC}
             />

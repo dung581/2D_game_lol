@@ -3,11 +3,13 @@ import React, { useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
   ARMOR_TIERS,
+  IONIA_POTION_MERCHANT_SRC,
   PORO_POTION_ICON_SRC,
   QUESTS,
   REGION_ORDER,
   REGIONS,
   WEAPON_TIERS,
+  getNextPoroPotionUpgrade,
 } from '../game/worldData';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
 
@@ -29,6 +31,7 @@ export type ActiveModalType =
 interface GameModalsProps {
   gameState: GameScreenState;
   activeModal: ActiveModalType;
+  areliaFirstGift: boolean;
   hud: HudSnapshot;
   onCloseModal: () => void;
   onResume: () => void;
@@ -38,12 +41,14 @@ interface GameModalsProps {
   onBuyPotion: (type: 'hp' | 'mp' | 'wind') => { ok: boolean; message: string };
   onUpgradeWeapon: () => { ok: boolean; message: string };
   onUpgradeArmor: () => { ok: boolean; message: string };
+  onUpgradeHpPotion: () => { ok: boolean; message: string };
   onTravelRegion: (regionId: RegionId) => boolean;
 }
 
 export const GameModals: React.FC<GameModalsProps> = ({
   gameState,
   activeModal,
+  areliaFirstGift,
   hud,
   onCloseModal,
   onResume,
@@ -53,6 +58,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onBuyPotion,
   onUpgradeWeapon,
   onUpgradeArmor,
+  onUpgradeHpPotion,
   onTravelRegion,
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -227,11 +233,13 @@ export const GameModals: React.FC<GameModalsProps> = ({
     const nextWeapon = WEAPON_TIERS[hud.weaponTier + 1];
     const curArmor = ARMOR_TIERS[hud.armorTier];
     const nextArmor = ARMOR_TIERS[hud.armorTier + 1];
+    const nextPotionUpgrade = getNextPoroPotionUpgrade(hud.hpPotionHealPercent);
 
     return (
       <ModalShell
-        title={activeModal === 'NPC_MERCHANT' ? 'Thương Nhân Kenji · Rèn & Dược Phẩm' : 'Trang Bị & Rèn Kiếm'}
+        title={activeModal === 'NPC_MERCHANT' ? 'Arelia · Dược Phẩm & Rèn Kiếm' : 'Trang Bị & Rèn Kiếm'}
         onClose={onCloseModal}
+        merchant={activeModal === 'NPC_MERCHANT'}
       >
         <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3 text-sm font-mono-num">
           <span className="text-slate-300">Tài sản hiện có</span>
@@ -244,7 +252,48 @@ export const GameModals: React.FC<GameModalsProps> = ({
           </div>
         )}
 
-        <div className="space-y-4">
+        <div className={activeModal === 'NPC_MERCHANT' ? 'grid gap-3 md:grid-cols-[minmax(0,250px)_minmax(0,1fr)]' : ''}>
+        {activeModal === 'NPC_MERCHANT' && (
+          <div className="space-y-3">
+          <div className="flex items-center gap-2 border border-teal-700/50 bg-teal-950/30 p-2">
+            <img src={IONIA_POTION_MERCHANT_SRC} alt="Arelia" className="h-20 w-16 shrink-0 object-contain" />
+            <div>
+              <div className="font-display text-sm font-bold text-teal-200">Arelia</div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                {areliaFirstGift
+                  ? 'Ngươi đã vượt qua Đèo Gió. Cầm lấy Bình máu Poro này trước khi tiến vào Rừng Linh Hồn!'
+                  : 'Nếu cần chuẩn bị cho chặng đường tiếp theo, cứ xem các dược phẩm của ta.'}
+              </p>
+              {areliaFirstGift && (
+                <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                  <img src={PORO_POTION_ICON_SRC} alt="" className="h-4 w-4 object-contain" />
+                  Đã nhận 2 Bình máu Poro
+                </div>
+              )}
+            </div>
+          </div>
+          <section className="border border-amber-600/50 bg-amber-950/20 p-3">
+            <div className="font-display text-sm font-bold text-amber-200">Nâng cấp Bình máu Poro</div>
+            <p className="mt-1 text-xs text-slate-300">
+              Hiện tại: hồi {hud.hpPotionHealPercent}% HP / 6 giây · mang tối đa {hud.hpPotionCapacity} bình
+            </p>
+            {nextPotionUpgrade ? (
+              <button
+                type="button"
+                onClick={() => showFeedback(onUpgradeHpPotion().message)}
+                className="mt-2 w-full bg-amber-500 px-3 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 cursor-pointer"
+              >
+                Nâng lên {nextPotionUpgrade.healPercent}% ({nextPotionUpgrade.cost.toLocaleString('vi-VN')} Vàng)
+                {nextPotionUpgrade.addsPotion ? ' · +1 bình' : ''}
+              </button>
+            ) : (
+              <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 20% HP · 5 bình</div>
+            )}
+          </section>
+          </div>
+        )}
+
+        <div className="space-y-3">
           {/* Potions / Items 1, 2, 3 */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="border border-slate-800 bg-slate-950/70 p-3">
@@ -253,14 +302,15 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 Bình máu Poro (1)
               </div>
               <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
-                Có: {hud.hpPotions} · Hồi 16% HP / 6 giây
+                Có: {hud.hpPotions}/{hud.hpPotionCapacity} · Hồi {hud.hpPotionHealPercent}% HP / 6 giây
               </div>
               <button
                 type="button"
+                disabled={!hud.firstPotionGranted || hud.hpPotions >= hud.hpPotionCapacity}
                 onClick={() => showFeedback(onBuyPotion('hp').message)}
-                className="mt-2.5 h-8 w-full bg-slate-800 text-[11px] font-semibold text-amber-300 transition-colors hover:bg-slate-700 cursor-pointer"
+                className="mt-2.5 h-8 w-full bg-slate-800 text-[11px] font-semibold text-amber-300 transition-colors hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Mua (35 Vàng)
+                {!hud.firstPotionGranted ? 'Gặp Arelia trước' : hud.hpPotions >= hud.hpPotionCapacity ? 'Đã đủ bình' : 'Mua (35 Vàng)'}
               </button>
             </div>
 
@@ -342,6 +392,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             )}
           </div>
         </div>
+        </div>
       </ModalShell>
     );
   }
@@ -356,11 +407,14 @@ export const GameModals: React.FC<GameModalsProps> = ({
           {REGION_ORDER.map((id) => {
             const current = hud.regionId === id;
             const unlocked = hud.unlockedRegions.includes(id);
+            const storyBlocked = !hud.isDevMode && id === 'ionia_forest' && !hud.firstPotionGranted;
             const region = REGIONS[id];
             const status = current
               ? 'Vị trí hiện tại'
               : !unlocked
                 ? 'Chưa mở khóa'
+                : storyBlocked
+                  ? 'Gặp Arelia ở Làng Cổ Ionia trước'
                 : travelBlocked
                   ? 'Không thể dịch chuyển lúc này'
                   : 'Nhấn để dịch chuyển';
@@ -372,25 +426,25 @@ export const GameModals: React.FC<GameModalsProps> = ({
               >
                 <button
                   type="button"
-                  disabled={!unlocked || current || travelBlocked}
+                  disabled={!unlocked || current || travelBlocked || storyBlocked}
                   aria-label={`${region.name} · ${region.subtitle} · ${status}`}
                   onClick={() => {
                     if (onTravelRegion(id)) onCloseModal();
                   }}
                   className={`flex h-6 w-6 items-center justify-center rounded-full sm:h-7 sm:w-7 ${
-                    unlocked && !current && !travelBlocked ? 'cursor-pointer' : 'cursor-default'
+                    unlocked && !current && !travelBlocked && !storyBlocked ? 'cursor-pointer' : 'cursor-default'
                   }`}
                 >
                   <span className={`h-2.5 w-2.5 rounded-full border border-white/90 sm:h-3 sm:w-3 ${
                     current ? 'bg-amber-400 shadow-[0_0_8px_2px_rgba(250,204,21,.7)]' :
-                    unlocked ? 'bg-teal-400 shadow-[0_0_5px_1px_rgba(45,212,191,.65)]' :
+                    unlocked && !storyBlocked ? 'bg-teal-400 shadow-[0_0_5px_1px_rgba(45,212,191,.65)]' :
                     'bg-slate-600/80'
                   }`} />
                 </button>
                 <div role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-44 -translate-x-1/2 border border-amber-600/70 bg-[#0b1220]/95 px-3 py-2 text-center opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                   <div className="font-display text-sm font-bold text-amber-100">{region.name}</div>
                   <div className="text-[11px] text-slate-300">{region.subtitle}</div>
-                  <div className={`mt-1 text-[11px] ${current ? 'text-amber-300' : unlocked && !travelBlocked ? 'text-teal-300' : 'text-slate-400'}`}>{status}</div>
+                  <div className={`mt-1 text-[11px] ${current ? 'text-amber-300' : unlocked && !travelBlocked && !storyBlocked ? 'text-teal-300' : 'text-slate-400'}`}>{status}</div>
                 </div>
               </div>
             );
@@ -407,13 +461,14 @@ interface ModalShellProps {
   title: string;
   onClose?: () => void;
   wide?: boolean;
+  merchant?: boolean;
   children: React.ReactNode;
 }
 
-const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, children }) => (
+const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant, children }) => (
   <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
     <div
-      className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] p-6 shadow-2xl ${wide ? '' : 'max-w-lg'}`}
+      className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'max-w-4xl p-4' : 'p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
       style={wide ? { maxWidth: 'min(64rem, 88vw, calc((100dvh - 11rem) * 2.094 + 3rem))' } : undefined}
     >
       <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">

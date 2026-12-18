@@ -90,7 +90,7 @@ export function createChampionBot(champion: ChampionKind, level: number): Champi
   return {
     champion, level, cooldowns: { basic: 0, q: 0, w: 0, e: 0, r: 0 }, action: null,
     thinkDelay: 0.35, jumpCooldown: 0, jumpCount: 0, basicAttackVariant: 1, passiveCd: 0, qStacks: 0, qTimer: 0, q3ReadyFadeTimer: 0, targetLock: 0,
-    shield: 0, shieldTimer: 0, hpPotions: 3, hpPotionCooldown: 0,
+    shield: 0, shieldTimer: 0, hpPotions: 2, hpPotionCooldown: 0,
     hpPotionRegenTimer: 0, hpPotionRegenMaxDuration: 0, hpPotionRegenTickTimer: 0,
     spirit: null, nextRight: false,
   };

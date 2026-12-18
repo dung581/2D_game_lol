@@ -2,6 +2,22 @@ import { ChampionKind, EnemyKind, QuestDef, RegionDef, RegionId } from './types'
 
 export const CRITICAL_HIT_ICON_SRC = '/assets/aistudio/criticon.png';
 export const PORO_POTION_ICON_SRC = '/assets/icon/poro_health_potion.png';
+export const IONIA_POTION_MERCHANT_SRC = '/assets/npc/ionia-potion-merchant.png';
+export const PORO_POTION_BASE_HEAL_PERCENT = 8;
+export const PORO_POTION_MAX_HEAL_PERCENT = 20;
+
+export function getPoroPotionCapacity(healPercent: number): number {
+  return 2 + Number(healPercent >= 10) + Number(healPercent >= 15) + Number(healPercent >= 20);
+}
+
+export function getNextPoroPotionUpgrade(healPercent: number): { healPercent: number; cost: number; addsPotion: boolean } | null {
+  if (healPercent >= PORO_POTION_MAX_HEAL_PERCENT) return null;
+  const nextPercent = healPercent + 1;
+  const addsPotion = nextPercent === 10 || nextPercent === 15 || nextPercent === 20;
+  // The 15% and 20% capacity premiums carry into later tiers so prices never decrease.
+  const milestoneCost = (nextPercent >= 15 ? 2000 : 0) + (nextPercent >= 20 ? 2000 : 0);
+  return { healPercent: nextPercent, cost: (nextPercent - 8) * 1000 + milestoneCost, addsPotion };
+}
 export const CHAMPION_PASSIVES = {
   yasuo: { icon: '/assets/aistudio/yasuo-passive.png', label: 'Đạo Của Lãng Khách' },
   yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },
@@ -453,12 +469,12 @@ export const REGIONS: Record<RegionId, RegionDef> = {
         dialog: 'Ngọn gió đang xao động khắp Runeterra, Yasuo. Hãy hoàn thành thử thách từng vùng đất!',
       },
       {
-        id: 'merchant_kenji',
-        name: 'Thương Nhân Kenji',
-        title: 'Rèn Kiếm & Dược Phẩm',
+        id: 'merchant_arelia',
+        name: 'Arelia',
+        title: 'Thương Nhân Dược Phẩm',
         x: 860,
         y: 700,
-        dialog: 'Ta có bình hồi phục và thép tinh luyện từ Ionia. Chuẩn bị kỹ trước khi xuất phát!',
+        dialog: 'Ngươi đã vượt qua Đèo Gió. Cầm lấy Bình máu Poro này trước khi tiến vào Rừng Linh Hồn!',
       },
     ],
     spawns: [

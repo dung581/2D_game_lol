@@ -46,7 +46,7 @@ export interface Portal {
 }
 
 export interface NpcDef {
-  id: 'elder_souma' | 'merchant_kenji';
+  id: 'elder_souma' | 'merchant_arelia';
   name: string;
   title: string;
   x: number;
@@ -102,6 +102,8 @@ export interface PlayerSaveData {
   expToNext: number;
   gold: number;
   hpPotions: number;
+  firstPotionGranted: boolean;
+  hpPotionHealPercent: number;
   mpPotions: number;
   windElixirs: number;
   weaponTier: number;
@@ -264,6 +266,9 @@ export interface HudSnapshot {
   expToNext: number;
   gold: number;
   hpPotions: number;
+  firstPotionGranted: boolean;
+  hpPotionHealPercent: number;
+  hpPotionCapacity: number;
   mpPotions: number;
   windElixirs: number;
   windBuffTimer: number;
@@ -294,7 +299,7 @@ export interface HudSnapshot {
   totalKills: number;
   bossesDefeated: EnemyKind[];
   nearbyPrompt: string | null;
-  nearbyNpcId: 'elder_souma' | 'merchant_kenji' | null;
+  nearbyNpcId: 'elder_souma' | 'merchant_arelia' | null;
   activeBoss: {
     uid: number;
     name: string;
