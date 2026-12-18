@@ -11,7 +11,7 @@
 
 ### HUD
 
-- Bình hồi HP hiển thị icon Bình máu Poro trong ô vật phẩm và cửa hàng; hồi máu, số lượng và giá mua giữ nguyên.
+- Bình hồi HP hiển thị icon Bình máu Poro ở giữa nút; số lượng không có tiền tố `x` và nằm ở góc dưới bên phải. Cửa hàng cũng dùng tên/icon Poro; hồi máu, số lượng và giá mua giữ nguyên.
 - Thay icon tiền ở HUD, màn hình chính và các bảng hiển thị số dư bằng SVG `money_icon.svg` do người dùng cung cấp.
 - Tiến trình EXP hiển thị thành vòng viền quanh avatar, bắt đầu từ vị trí 6 giờ và chạy theo chiều kim đồng hồ; đổi màu theo tướng. Nhãn cấp độ nằm bên dưới vòng tròn và dòng phần trăm EXP được bỏ khỏi HUD.
 

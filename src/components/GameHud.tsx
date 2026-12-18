@@ -321,9 +321,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               <img
                 src="https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd"
                 alt="Bình máu Poro"
-                className="h-5 w-5 rounded-sm object-contain sm:h-6 sm:w-6"
+                className="h-6 w-6 rounded-sm object-contain sm:h-7 sm:w-7"
               />
-              <span className="text-[11px] text-slate-200 font-mono-num">x{hud.hpPotions}</span>
+              <span className="absolute bottom-0 right-0 min-w-3 bg-slate-950/95 px-0.5 text-center text-[9px] leading-3 text-slate-100 font-mono-num">
+                {hud.hpPotions}
+              </span>
             </button>
 
             {!isYone && (
