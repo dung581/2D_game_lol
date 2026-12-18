@@ -3,7 +3,6 @@ import type { ChampionKind, DamageKind, DevDamageLogEntry, EnemyEntity } from '.
 import {
   CHAMPION_BASE_STATS,
   Q3_MIN_COOLDOWN,
-  YASUO_PASSIVE_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
 import type { GameEngineContext } from './context';
@@ -56,14 +55,17 @@ export interface OutgoingDamageInput {
     level: number;
     passiveCd: number;
     shield: number;
+    shieldTimer?: number;
+    maxHp?: number;
   };
+  bypassShield?: boolean;
 }
 
 export interface OutgoingDamageResult {
   finalDamage: number;
   isCrit: boolean;
   passiveTriggered: boolean;
-  passiveReduced: number;
+  passiveShield: number;
   shieldAbsorbed: number;
   note: string;
 }
@@ -77,6 +79,7 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
     armorPenActive,
     randomValue = Math.random(),
     bot,
+    bypassShield = false,
   } = input;
 
   const critChance = armorPenActive ? 0.5 : 0.25;
@@ -90,22 +93,18 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
     incoming = Math.max(1, Math.round(incoming - botResistance * 0.55));
   }
 
-  let passiveTriggered = false;
-  let passiveReduced = 0;
-  if (bot?.champion === 'yasuo' && bot.passiveCd <= 0 && hitType !== 'echo') {
-    passiveTriggered = true;
-    passiveReduced = hitType === 'basic' ? incoming : Math.round(incoming * 0.22);
-    incoming -= passiveReduced;
-  }
-
-  const shieldAbsorbed = Math.min(incoming, bot?.shield ?? 0);
+  const passiveShield = !bypassShield && bot?.champion === 'yasuo' && bot.passiveCd <= 0 && !(bot.shieldTimer && bot.shieldTimer > 0) && incoming > 0
+    ? Math.round((bot.maxHp ?? computeChampionStats(bot.level, 'yasuo').maxHp) * YASUO_PASSIVE_SHIELD_RATIO)
+    : 0;
+  const passiveTriggered = passiveShield > 0;
+  const shieldAbsorbed = bypassShield ? 0 : Math.min(incoming, passiveShield || (bot?.shield ?? 0));
   const finalDamage = incoming - shieldAbsorbed;
 
   return {
     finalDamage,
     isCrit,
     passiveTriggered,
-    passiveReduced,
+    passiveShield,
     shieldAbsorbed,
     note: shieldAbsorbed > 0 ? `Khiên chặn ${shieldAbsorbed}` : isCrit ? 'Chí mạng' : 'Thường',
   };
@@ -120,14 +119,15 @@ export interface IncomingDamageInput {
   champion: ChampionKind;
   passiveCd: number;
   yoneShield: number;
+  shieldTimer?: number;
+  maxHp?: number;
 }
 
 export interface IncomingDamageResult {
   mitigated: number;
   finalDamage: number;
   passiveTriggered: boolean;
-  passiveBlockedBasic: boolean;
-  passiveReduced: number;
+  passiveShield: number;
   shieldAbsorbed: number;
   note: string;
 }
@@ -135,13 +135,14 @@ export interface IncomingDamageResult {
 export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamageResult {
   const {
     rawAtk,
-    hitType,
     mode = 'normal',
     kind = 'physical',
     defense,
     champion,
     passiveCd,
     yoneShield,
+    shieldTimer = 0,
+    maxHp = 0,
   } = input;
 
   const mitigated = mode === 'normal'
@@ -150,29 +151,14 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
 
   let remaining = mitigated;
   let note = mode === 'execute' ? 'Kết liễu' : kind === 'crit' ? 'Chí mạng' : 'Trúng trực tiếp';
-  let passiveTriggered = false;
-  let passiveBlockedBasic = false;
-  let passiveReduced = 0;
-
-  // Way of the Wanderer passive (18s CD):
-  // Blocks 1 enemy basic attack completely, or reduces enemy skill damage (-22%).
-  if (mode === 'normal' && champion === 'yasuo' && passiveCd <= 0) {
-    passiveTriggered = true;
-    if (hitType === 'basic') {
-      passiveBlockedBasic = true;
-      passiveReduced = remaining;
-      remaining = 0;
-      note = 'Nội tại chặn 100%';
-    } else {
-      passiveReduced = Math.max(1, Math.round(remaining * 0.22));
-      remaining = Math.max(1, remaining - passiveReduced);
-      note = `Nội tại giảm -${passiveReduced}`;
-    }
-  }
-
+  const passiveShield = mode !== 'execute' && champion === 'yasuo' && passiveCd <= 0 && shieldTimer <= 0 && mitigated > 0
+    ? Math.round(maxHp * YASUO_PASSIVE_SHIELD_RATIO)
+    : 0;
+  const passiveTriggered = passiveShield > 0;
   let shieldAbsorbed = 0;
-  if (mode !== 'execute' && yoneShield > 0) {
-    shieldAbsorbed = Math.min(remaining, yoneShield);
+  const activeShield = passiveShield || yoneShield;
+  if (mode !== 'execute' && activeShield > 0) {
+    shieldAbsorbed = Math.min(remaining, activeShield);
     remaining -= shieldAbsorbed;
     note = `Khiên -${shieldAbsorbed}`;
   }
@@ -181,11 +167,23 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
     mitigated,
     finalDamage: remaining,
     passiveTriggered,
-    passiveBlockedBasic,
-    passiveReduced,
+    passiveShield,
     shieldAbsorbed,
     note,
   };
+}
+
+export const YASUO_PASSIVE_SHIELD_DURATION = 1.25;
+export const YASUO_PASSIVE_SHIELD_RATIO = 0.04;
+export function tickChampionShield(
+  shield: number, shieldTimer: number, passiveCd: number, dt: number,
+  yasuoCooldown: number
+): { shield: number; shieldTimer: number; passiveCd: number } {
+  if (shieldTimer > 0) {
+    if (shieldTimer > dt + 1e-9) return { shield, shieldTimer: shieldTimer - dt, passiveCd };
+    return { shield: 0, shieldTimer: 0, passiveCd: Math.max(0, yasuoCooldown - Math.max(0, dt - shieldTimer)) };
+  }
+  return { shield, shieldTimer, passiveCd: Math.max(0, passiveCd - dt) };
 }
 
 export function pushDevLog(ctx: GameEngineContext, entry: Omit<DevDamageLogEntry, 'id' | 'timeSec'>): void {
@@ -300,7 +298,8 @@ export function damageEnemy(
   skillLabel = 'Đánh',
   hitType: 'basic' | 'skill' | 'echo' = 'skill',
   kind: DamageKind = 'physical',
-  onDeath?: (enemy: EnemyEntity) => void
+  onDeath?: (enemy: EnemyEntity) => void,
+  bypassShield = false
 ): void {
   const result = computeOutgoingDamage({
     rawDamage,
@@ -308,16 +307,18 @@ export function damageEnemy(
     hitType,
     kind,
     armorPenActive: ctx.player.armorPenTimer > 0,
-    bot: e.bot,
+    bot: e.bot ? { ...e.bot, maxHp: e.maxHp } : undefined,
+    bypassShield,
   });
 
   if (result.passiveTriggered && e.bot) {
-    e.bot.passiveCd = YASUO_PASSIVE_COOLDOWN;
+    e.bot.shield = result.passiveShield;
+    e.bot.shieldTimer = YASUO_PASSIVE_SHIELD_DURATION;
     spawnFloatingText(
       ctx,
       e.x + e.w / 2,
       e.y - 8,
-      hitType === 'basic' ? 'CHẶN ĐÒN!' : `GIẢM -${result.passiveReduced}`,
+      `KHIÊN +${result.passiveShield}`,
       '#67e8f9',
       0.86
     );
@@ -400,20 +401,16 @@ export function damagePlayer(
     champion: champ,
     passiveCd: p.passiveCd,
     yoneShield: ctx.yone.shield,
+    shieldTimer: ctx.yone.shieldTimer,
+    maxHp: p.maxHp,
   });
 
   if (result.passiveTriggered) {
-    p.passiveCd = p.passiveMaxCd;
-    if (result.passiveBlockedBasic) {
-      p.invulnTimer = 0.25;
-      soundFX.playBlockProjectile();
-      spawnFloatingText(ctx, p.x + p.w / 2, p.y - 16, 'CHẶN ĐÒN!', '#67e8f9', 0.95);
-      spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#67e8f9', 10, 140);
-    } else {
-      soundFX.playBlockProjectile();
-      spawnFloatingText(ctx, p.x + p.w / 2, p.y - 26, `GIẢM -${result.passiveReduced}`, '#67e8f9', 0.85);
-      spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#67e8f9', 7, 110);
-    }
+    ctx.yone.shield = result.passiveShield;
+    ctx.yone.shieldTimer = YASUO_PASSIVE_SHIELD_DURATION;
+    ctx.hudVitalDirty = true;
+    soundFX.playBlockProjectile();
+    spawnFloatingText(ctx, p.x + p.w / 2, p.y - 16, `KHIÊN +${result.passiveShield}`, '#67e8f9', 0.95);
   }
 
   if (result.shieldAbsorbed > 0) {

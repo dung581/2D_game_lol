@@ -1,6 +1,6 @@
 import { soundFX } from '../audio';
 import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
-import { damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText } from '../systems/combat';
+import { damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
 import type { EnemyEntity } from '../types';
 import {
@@ -9,6 +9,7 @@ import {
   Q3_MIN_COOLDOWN,
   REGIONS,
   SWEEPING_BLADE,
+  YASUO_PASSIVE_COOLDOWN,
   YASUO_TORNADO,
   getChampionAttackSpeedScale,
   getChampionBasicAttackTime,
@@ -64,13 +65,11 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     spawnBurst(ctx, e.x + e.w / 2, e.y + e.h / 2, '#4ade80', 10, 100);
   }
 
-  bot.passiveCd = Math.max(0, bot.passiveCd - dt);
   bot.targetLock = Math.max(0, bot.targetLock - dt);
-  bot.shieldTimer = Math.max(0, bot.shieldTimer - dt);
-  if (bot.shieldTimer === 0 && bot.shield > 0) {
-    bot.shield = 0;
-    ctx.hudVitalDirty = true;
-  }
+  const previousShield = bot.shield;
+  Object.assign(bot, tickChampionShield(bot.shield, bot.shieldTimer, bot.passiveCd, dt,
+    bot.champion === 'yasuo' ? YASUO_PASSIVE_COOLDOWN : 0));
+  if (previousShield !== bot.shield) ctx.hudVitalDirty = true;
   if (bot.spirit) bot.spirit.remaining = Math.max(0, bot.spirit.remaining - dt);
 
   if (e.airborneTimer > 0 || e.stunnedUntilLanding) {
@@ -326,7 +325,8 @@ function resolveBotMove(
   const startY = line ? action.y + e.h / 2 : ey;
   const dx = (px - startX) * facing;
   const inFront = move === 'eq3' || (move === 'r' && yasuo) || dx >= -p.w / 2;
-  const hit = inFront && Math.abs(dx) <= spec.reach + p.w / 2 && Math.abs(py - startY) <= (move === 'basic' ? 45 : 68);
+  const hitHeight = move === 'r' && !yasuo ? YONE_MOVES.r.strike.height + p.h * 0.25 : move === 'basic' ? 45 : 68;
+  const hit = inFront && Math.abs(dx) <= spec.reach + p.w / 2 && Math.abs(py - startY) <= hitHeight;
   const label = move === 'basic' ? 'Đánh thường' : move === 'eq3' ? 'E + Q3' : move.toUpperCase();
   if (move === 'q1' || move === 'q2' || move === 'eq3') {
     const spin = move === 'eq3';

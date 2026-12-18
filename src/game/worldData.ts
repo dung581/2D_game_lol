@@ -22,7 +22,7 @@ export const CHAMPION_PASSIVES = {
   yasuo: { icon: '/assets/aistudio/yasuo-passive.png', label: 'Đạo Của Lãng Khách' },
   yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },
 };
-export const YASUO_PASSIVE_COOLDOWN = 18;
+export const YASUO_PASSIVE_COOLDOWN = 11;
 export const Q3_MIN_COOLDOWN = 1.25;
 
 export const CHAMPION_BASE_STATS = {

@@ -101,9 +101,9 @@ export const DevPanel: React.FC<DevPanelProps> = ({
     if (tmpl.botChampion === 'yone') return 'Dùng khiên W, xuất hồn áp sát và thu hồn kết liễu';
     if (tmpl.isDummy) return 'Mục tiêu tập luyện (không phải unit thường · không tấn công)';
     if (tmpl.isBoss || tmpl.attackType === 'leap' || kind === 'noxus_cannoneer' || kind === 'sun_mage') {
-      return isYone ? 'Kỹ năng' : 'Kỹ năng (Nội tại giảm -22%)';
+      return isYone ? 'Kỹ năng' : 'Kỹ năng (có thể kích hoạt khiên Yasuo)';
     }
-    return isYone ? 'Đánh thường' : 'Đánh thường (Nội tại chặn 100%)';
+    return isYone ? 'Đánh thường' : 'Đánh thường (có thể kích hoạt khiên Yasuo)';
   };
 
   if (collapsed) {

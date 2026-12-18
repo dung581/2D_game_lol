@@ -27,6 +27,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     maxHp: p.maxHp,
     passiveCd: Number(p.passiveCd.toFixed(1)),
     passiveMaxCd: p.passiveMaxCd,
+    yasuoShieldWindow: ctx.getChampion() === 'yasuo' ? ctx.yone.shieldTimer : 0,
     level: ctx.save.level,
     exp: ctx.save.exp,
     expToNext: ctx.save.expToNext,

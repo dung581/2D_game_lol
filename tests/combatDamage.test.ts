@@ -5,6 +5,7 @@ import {
   computeIncomingDamage,
   computeOutgoingDamage,
   computePlayerDefense,
+  tickChampionShield,
 } from '../src/game/systems/combat';
 import { CHAMPION_BASE_STATS, Q3_MIN_COOLDOWN } from '../src/game/worldData';
 
@@ -68,7 +69,7 @@ test('computeOutgoingDamage applies crit, armor penetration, and echo rules', ()
 test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone bot shield', () => {
   const botStats = computeChampionStats(1, 'yasuo');
 
-  // Basic attack against ready Yasuo bot passive is 100% blocked
+  // Yasuo bot starts a shield against the triggering hit.
   const blockedBasic = computeOutgoingDamage({
     rawDamage: 100,
     forceCrit: false,
@@ -78,12 +79,11 @@ test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone 
     bot: { champion: 'yasuo', level: 1, passiveCd: 0, shield: 0 },
   });
   assert.equal(blockedBasic.passiveTriggered, true);
-  assert.equal(blockedBasic.finalDamage, 0);
+  assert.equal(blockedBasic.finalDamage, 69);
 
-  // Skill against ready Yasuo bot passive is reduced by 22% after armor mitigation
-  const mitigatedBeforePassive = Math.max(1, Math.round(100 - botStats.armor * 0.55));
+  // Skills use the same finite shield as basic attacks.
   const reducedSkill = computeOutgoingDamage({
-    rawDamage: 100,
+    rawDamage: 201,
     forceCrit: false,
     hitType: 'skill',
     armorPenActive: false,
@@ -91,8 +91,9 @@ test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone 
     bot: { champion: 'yasuo', level: 1, passiveCd: 0, shield: 0 },
   });
   assert.equal(reducedSkill.passiveTriggered, true);
-  assert.equal(reducedSkill.passiveReduced, Math.round(mitigatedBeforePassive * 0.22));
-  assert.equal(reducedSkill.finalDamage, mitigatedBeforePassive - reducedSkill.passiveReduced);
+  assert.equal(reducedSkill.passiveShield, 20);
+  assert.equal(reducedSkill.shieldAbsorbed, 20);
+  assert.equal(reducedSkill.finalDamage, 170);
 
   // Magic damage uses magicResist and consumes shield on Yone bot
   const mitigatedMagic = Math.max(1, Math.round(100 - botStats.magicResist * 0.55));
@@ -110,7 +111,7 @@ test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone 
   assert.equal(shieldedHit.finalDamage, mitigatedMagic - 30);
 });
 
-test('computeIncomingDamage enforces armor floor, Yasuo passive block/reduction, and Yone shield/execute', () => {
+test('computeIncomingDamage enforces armor floor, Yasuo passive shield, and Yone shield/execute', () => {
   // Minimum damage floor of 4 on heavily armored normal hits
   const floored = computeIncomingDamage({
     rawAtk: 10,
@@ -124,33 +125,21 @@ test('computeIncomingDamage enforces armor floor, Yasuo passive block/reduction,
   assert.equal(floored.mitigated, 4);
   assert.equal(floored.finalDamage, 4);
 
-  // Yasuo blocks basic attack when passive is ready
+  // At 500 maximum HP a 20-point shield can absorb only 20 of this attack.
   const yasuoBlock = computeIncomingDamage({
-    rawAtk: 120,
-    hitType: 'basic',
-    mode: 'normal',
-    defense: 20,
-    champion: 'yasuo',
-    passiveCd: 0,
-    yoneShield: 0,
+    rawAtk: 120, hitType: 'basic', defense: 20, champion: 'yasuo',
+    passiveCd: 0, yoneShield: 0, maxHp: 500,
   });
-  assert.equal(yasuoBlock.passiveTriggered, true);
-  assert.equal(yasuoBlock.passiveBlockedBasic, true);
-  assert.equal(yasuoBlock.finalDamage, 0);
+  assert.equal(yasuoBlock.passiveShield, 20);
+  assert.equal(yasuoBlock.finalDamage, 89);
 
-  // Yasuo reduces skill damage by 22% when passive is ready
   const yasuoSkill = computeIncomingDamage({
-    rawAtk: 111,
-    hitType: 'skill',
-    mode: 'normal',
-    defense: 20,
-    champion: 'yasuo',
-    passiveCd: 0,
-    yoneShield: 0,
+    rawAtk: 111, hitType: 'skill', defense: 20, champion: 'yasuo',
+    passiveCd: 0, yoneShield: 0, maxHp: 10_000,
   });
-  assert.equal(yasuoSkill.mitigated, 100);
-  assert.equal(yasuoSkill.passiveReduced, 22);
-  assert.equal(yasuoSkill.finalDamage, 78);
+  assert.equal(yasuoSkill.passiveShield, 400);
+  assert.equal(yasuoSkill.shieldAbsorbed, 100);
+  assert.equal(yasuoSkill.finalDamage, 0);
 
   // Yone shield absorbs normal/echo damage, but execute bypasses both defense and shield
   const yoneShielded = computeIncomingDamage({
@@ -176,4 +165,19 @@ test('computeIncomingDamage enforces armor floor, Yasuo passive block/reduction,
   });
   assert.equal(yoneExecute.shieldAbsorbed, 0);
   assert.equal(yoneExecute.finalDamage, 250);
+});
+
+
+test('Yasuo waits out the full shield window even if the shield breaks early', () => {
+  const hit = computeIncomingDamage({
+    rawAtk: 150, hitType: 'skill', defense: 0, champion: 'yasuo',
+    passiveCd: 0, shieldTimer: 1.5, yoneShield: 0, maxHp: 10_000,
+  });
+  assert.equal(hit.passiveTriggered, false);
+  assert.equal(hit.finalDamage, 150);
+  assert.deepEqual(tickChampionShield(0, 1.25, 0, 1, 11), { shield: 0, shieldTimer: 0.25, passiveCd: 0 });
+  assert.deepEqual(tickChampionShield(0, 0.25, 0, 0.25, 11), { shield: 0, shieldTimer: 0, passiveCd: 11 });
+  assert.equal(tickChampionShield(0, 0, 9, 8, 9).passiveCd, 1);
+  assert.equal(tickChampionShield(0, 0, 1, 1, 9).passiveCd, 0);
+  assert.equal(tickChampionShield(20, 1, 0, 1, 0).shield, 0);
 });

@@ -8,13 +8,13 @@ import { YasuoGameEngine } from './game/engine';
 import { loadSaveData } from './game/save';
 import { YasuoAnimName } from './game/sprites';
 import { DevUnitKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
-import { Q3_MIN_COOLDOWN, SWEEPING_BLADE } from './game/worldData';
+import { Q3_MIN_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from './game/worldData';
 
 const DEFAULT_HUD: HudSnapshot = {
   hp: 180,
   maxHp: 180,
   passiveCd: 0,
-  passiveMaxCd: 18,
+  passiveMaxCd: YASUO_PASSIVE_COOLDOWN,
   level: 1,
   exp: 0,
   expToNext: 100,

@@ -77,7 +77,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
             <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
             <div className="flex min-h-6 items-center gap-1.5" aria-label="Trạng thái">
-              <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} />
+              <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} />
               {hud.hpPotionRegenTimer > 0 && (
                 <TimedStatusIcon
                   src={PORO_POTION_ICON_SRC}
@@ -149,7 +149,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                     </StatusTooltip>
                   )}
                   {activeBoss.champion && (
-                  <PassiveStatus champion={activeBoss.champion} cd={activeBoss.passiveCd} maxCd={YASUO_PASSIVE_COOLDOWN} />
+                  <PassiveStatus champion={activeBoss.champion} cd={activeBoss.passiveCd} maxCd={YASUO_PASSIVE_COOLDOWN} shieldWindow={activeBoss.yoneShieldTimer} />
                   )}
                   {activeBoss.hpPotionRegenTimer > 0 && (
                     <TimedStatusIcon
@@ -161,7 +161,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       borderClass="border-emerald-700"
                     />
                   )}
-                  {activeBoss.shield > 0 && (
+                  {activeBoss.champion === 'yone' && activeBoss.shield > 0 && (
                     <TimedStatusIcon
                       src={`${YONE_ASSETS}/w.png`}
                       remaining={activeBoss.yoneShieldTimer}
@@ -525,17 +525,20 @@ function TimedStatusIcon({ src, remaining, maxDuration, title, description, bord
   );
 }
 
-function PassiveStatus({ champion, cd, maxCd }: { champion: HudSnapshot['champion']; cd: number; maxCd: number }) {
+function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0 }: { champion: HudSnapshot['champion']; cd: number; maxCd: number; shieldWindow?: number }) {
   const passive = CHAMPION_PASSIVES[champion];
-  const remaining = champion === 'yasuo' ? cd : 0;
+  const inShieldWindow = champion === 'yasuo' && shieldWindow > 0;
+  const remaining = champion === 'yasuo' ? (inShieldWindow ? shieldWindow : cd) : 0;
   const detail = champion === 'yasuo'
-    ? (remaining > 0 ? `Chặn hoặc giảm sát thương đòn kế tiếp. Hồi sau ${remaining.toFixed(1)} giây.` : 'Sẵn sàng chặn hoặc giảm sát thương đòn kế tiếp.')
+    ? (inShieldWindow ? `Pha khiên còn ${remaining.toFixed(1)}s; sau đó mới bắt đầu hồi.`
+      : remaining > 0 ? `Hồi sau ${remaining.toFixed(1)} giây.`
+        : 'Nhận sát thương sẽ tạo khiên bằng 4% máu tối đa trong 1,25 giây rồi mới hồi nội tại.')
     : 'Đòn đánh có tỉ lệ chí mạng tăng.';
   return (
     <StatusTooltip label={passive.label} detail={detail}>
       <span className="relative block h-6 w-6 overflow-hidden border border-slate-600">
         <img src={passive.icon} alt="" className="h-full w-full object-cover" />
-        <CooldownClock cd={remaining} maxCd={maxCd} />
+        <CooldownClock cd={remaining} maxCd={inShieldWindow ? 1.25 : maxCd} />
         {remaining > 0 && (
           <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
             {Math.ceil(remaining)}

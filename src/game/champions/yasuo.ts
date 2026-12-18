@@ -417,8 +417,8 @@ export function updateUltSequence(ctx: GameEngineContext, dt: number): void {
     }
   };
 
-  if (p.ultSlashStep === 0 && elapsed >= 0.24) triggerSlash(1, 0.55, -0.55);
-  if (p.ultSlashStep === 1 && elapsed >= 0.42) triggerSlash(2, 0.55, 0.65);
-  if (p.ultSlashStep === 2 && elapsed >= 0.65) triggerSlash(3, 0.65, -0.1);
-  if (p.ultSlashStep === 3 && elapsed >= 0.82) triggerSlash(4, 1.15, 1.57);
+  if (p.ultSlashStep === 0 && elapsed >= 0.24) triggerSlash(1, 0.40, -0.55);
+  if (p.ultSlashStep === 1 && elapsed >= 0.42) triggerSlash(2, 0.40, 0.65);
+  if (p.ultSlashStep === 2 && elapsed >= 0.65) triggerSlash(3, 0.50, -0.1);
+  if (p.ultSlashStep === 3 && elapsed >= 0.82) triggerSlash(4, 0.75, 1.57);
 }

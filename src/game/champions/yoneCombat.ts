@@ -152,7 +152,8 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
         execute ? 'E Kết Liễu' : 'E Nhập Xác',
         'echo',
         'physical',
-        (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+        (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
+        execute
       );
     }
   }
@@ -160,13 +161,6 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
 }
 
 export function updateYoneCombat(ctx: GameEngineContext, dt: number): void {
-  if (ctx.yone.shieldTimer > 0) {
-    ctx.yone.shieldTimer = Math.max(0, ctx.yone.shieldTimer - dt);
-    if (ctx.yone.shieldTimer === 0 && ctx.yone.shield > 0) {
-      ctx.yone.shield = 0;
-      ctx.hudVitalDirty = true;
-    }
-  }
   const anchor = ctx.yone.spirit;
   if (anchor && ctx.yone.action?.kind !== 'eBack') {
     anchor.remaining = Math.max(0, anchor.remaining - dt);

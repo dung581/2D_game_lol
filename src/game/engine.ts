@@ -18,7 +18,7 @@ import {
 import { renderGameWorld, RenderWorldState } from './renderer';
 import { createInitialSave, loadSaveData, writeSaveData } from './save';
 import { YasuoAnimName, yasuoSprites } from './sprites';
-import { computeChampionStats, spawnBurst, spawnFloatingText } from './systems/combat';
+import { computeChampionStats, spawnBurst, spawnFloatingText, tickChampionShield } from './systems/combat';
 import { createInitialPlayerState, GameEngineCallbacks, GameEngineContext } from './systems/context';
 import {
   clearDevEnemies,
@@ -317,6 +317,8 @@ export class YasuoGameEngine {
       this.state.dev.timeScale = 1;
       this.state.dev.yasuoAnimOverride = 'auto';
       this.state.save = loadSaveData() || createInitialSave();
+      clearYoneCombat(this.state);
+      this.state.player.passiveCd = 0;
       this.recalcPlayerStats(true);
       this.loadRegion(this.state.save.currentRegion);
     }
@@ -355,6 +357,8 @@ export class YasuoGameEngine {
     this.state.dev.timeScale = 1;
     this.state.dev.yasuoAnimOverride = 'auto';
     this.state.save = createInitialSave();
+    clearYoneCombat(this.state);
+    this.state.player.passiveCd = 0;
     this.state.victoryShownOnce = false;
     this.state.tutorialFlags = { moved: false, qTornado: false, windWall: false, dash: false, ult: false };
     this.state.persistSave();
@@ -405,7 +409,11 @@ export class YasuoGameEngine {
       this.state.save.unlockedRegions.push(regionId);
     }
     this.state.persistSave();
+    const yasuoDefense = this.state.getChampion() === 'yasuo'
+      ? { shield: this.state.yone.shield, shieldTimer: this.state.yone.shieldTimer }
+      : undefined;
     clearYoneCombat(this.state);
+    if (yasuoDefense) Object.assign(this.state.yone, yasuoDefense);
     this.state.duelKnockup = 0;
     this.state.duelStunnedUntilLanding = false;
 
@@ -582,7 +590,13 @@ export class YasuoGameEngine {
       }
     }
     p.basicAttackCooldown = Math.max(0, p.basicAttackCooldown - dt);
-    p.passiveCd = Math.max(0, p.passiveCd - dt);
+    const previousShield = this.state.yone.shield;
+    const defense = tickChampionShield(previousShield, this.state.yone.shieldTimer, p.passiveCd, dt,
+      this.state.getChampion() === 'yasuo' ? p.passiveMaxCd : 0);
+    this.state.yone.shield = defense.shield;
+    this.state.yone.shieldTimer = defense.shieldTimer;
+    p.passiveCd = defense.passiveCd;
+    if (previousShield !== defense.shield) this.state.hudVitalDirty = true;
     p.q3ReadyFadeTimer = Math.max(0, p.q3ReadyFadeTimer - dt);
 
     for (const enemy of this.state.enemies) {
