@@ -93,6 +93,7 @@ interface YoneRenderState {
 const imageCache = new Map<string, HTMLImageElement>();
 const YONE_Q3_WIND_SRC = `${YONE_ASSETS}/q3-wind.webp`;
 const YONE_Q3_GROUND_WIND_SRC = `${YONE_ASSETS}/q3-ground-wind.webp`;
+const DROP_COIN_SRC = '/assets/icons/drop_coin.svg';
 
 function getCachedImage(src: string): HTMLImageElement | null {
   let img = imageCache.get(src);
@@ -1790,13 +1791,20 @@ function drawDrop(ctx: CanvasRenderingContext2D, drop: DropItem, time: number): 
   ctx.translate(drop.x, drop.y + hover);
 
   if (drop.kind === 'gold') {
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fef3c7';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    const coin = getCachedImage(DROP_COIN_SRC);
+    if (coin) {
+      ctx.shadowColor = 'rgba(251, 191, 36, 0.6)';
+      ctx.shadowBlur = 8;
+      ctx.drawImage(coin, -15, -15, 30, 30);
+    } else {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   } else if (drop.kind === 'hp_orb') {
     ctx.fillStyle = '#ef4444';
     ctx.beginPath();

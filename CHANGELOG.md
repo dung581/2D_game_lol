@@ -2,6 +2,11 @@
 
 ## 18/12/2026
 
+### Loot và nhặt vật phẩm
+
+- Tiền rơi hiển thị bằng icon đồng xu vàng theo ảnh tham khảo.
+- Vật phẩm rơi không còn tự hút về phía người chơi hoặc tự nhặt khi chạm. Đứng trong tầm gần và nhấn Enter để nhặt; HUD hiện gợi ý vật phẩm có thể nhặt.
+
 ### Cân bằng chỉ số tướng
 
 - Yasuo và Yone dùng chỉ số cấp 1: 500 HP, 60 công, 20 giáp và 20 kháng phép; mỗi cấp tăng lần lượt 60 HP, 10 công, 5 giáp và 5 kháng phép. Chỉ số Dev cấp 30 cũng tính đầy đủ theo cấp.
