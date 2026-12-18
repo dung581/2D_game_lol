@@ -17,6 +17,7 @@
 - Avatar player có hiệu ứng hover, con trỏ bàn tay và mở trang bị khi bấm; các nút và liên kết có thể bấm dùng con trỏ bàn tay thống nhất.
 - Bù nhìn tập kiếm dùng model tĩnh khi đứng yên; chỉ chạy animation khi trúng đòn, bỏ animation idle và choáng.
 - Căn lại bù nhìn cao ngang tướng và hạ phần đế xuống sát mặt đất.
+- Bù nhìn có HP vô hạn, thanh máu trên đầu và HUD mục tiêu như tướng; HUD hiển thị `∞/∞` và các trạng thái đang tác động lên bù nhìn.
 - Icon trạng thái của player và tướng/boss địch hiện tooltip theo giao diện game khi hover hoặc dùng bàn phím; con trỏ trên status bar giữ dạng mặc định. Trạng thái E của Yone cũng hiển thị đồng hồ trên icon.
 
 ### Cân bằng chỉ số tướng

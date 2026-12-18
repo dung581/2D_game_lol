@@ -136,13 +136,18 @@ export const GameHud: React.FC<GameHudProps> = ({
               <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-rose-200 font-mono-num">
                 <span>{activeBoss.name}{activeBoss.level !== undefined && <span className="ml-1 text-amber-300">Lv.{activeBoss.level}</span>}</span>
                 <span className="whitespace-nowrap">
-                  {Math.ceil(activeBoss.hp)}/{Math.ceil(activeBoss.maxHp)}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{Math.ceil(activeBoss.shield)}</span>}
+                  {activeBoss.isDummy ? '∞/∞' : `${Math.ceil(activeBoss.hp)}/${Math.ceil(activeBoss.maxHp)}`}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{Math.ceil(activeBoss.shield)}</span>}
                 </span>
               </div>
-              <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} />
-              {(activeBoss.champion || activeBoss.hpPotionRegenTimer > 0 || activeBoss.shield > 0 ||
+              <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} infinite={activeBoss.isDummy} />
+              {(activeBoss.isDummy || activeBoss.champion || activeBoss.hpPotionRegenTimer > 0 || activeBoss.shield > 0 ||
                 activeBoss.yoneSpiritTimer !== null || activeBoss.markedByETimer > 0 || activeBoss.crowdControl) && (
-                <div className="mt-1 flex flex-wrap items-center gap-1" aria-label="Trạng thái kẻ địch">
+                <div className="mt-1 flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái kẻ địch">
+                  {activeBoss.isDummy && (
+                    <StatusTooltip label="Bù nhìn bất tử" detail="Máu vô hạn; dùng để luyện đòn đánh và kỹ năng.">
+                      <span className="flex h-6 w-6 items-center justify-center border border-amber-600/70 bg-amber-950/80 text-sm font-bold text-amber-300">∞</span>
+                    </StatusTooltip>
+                  )}
                   {activeBoss.champion && (
                   <PassiveStatus champion={activeBoss.champion} cd={activeBoss.passiveCd} maxCd={YASUO_PASSIVE_COOLDOWN} />
                   )}
@@ -438,26 +443,27 @@ export const GameHud: React.FC<GameHudProps> = ({
   );
 };
 
-function HealthBar({ hp, maxHp, shield, executeReady = false }: {
+function HealthBar({ hp, maxHp, shield, executeReady = false, infinite = false }: {
   hp: number;
   maxHp: number;
   shield: number;
   executeReady?: boolean;
+  infinite?: boolean;
 }) {
   // Keep the shield as a segment to the right of HP. If HP + shield exceeds
   // max HP, scale both segments together so the bar remains inside its frame.
-  const visualMax = Math.max(1, maxHp, hp + shield);
+  const visualMax = infinite ? 1 : Math.max(1, maxHp, hp + shield);
   const width = (amount: number) => `${Math.max(0, Math.min(100, (amount / visualMax) * 100))}%`;
-  const hpWidth = width(hp);
+  const hpWidth = infinite ? '100%' : width(hp);
   const shieldWidth = width(shield);
   const tween = 'transition-[width,left,opacity] duration-200 ease-out motion-reduce:transition-none';
   return (
     <div
       role="meter"
       aria-label="Máu"
-      aria-valuenow={Math.ceil(Math.max(0, hp))}
-      aria-valuemax={Math.ceil(maxHp)}
-      aria-valuetext={`${Math.ceil(Math.max(0, hp))}/${Math.ceil(maxHp)} HP${shield > 0 ? `, ${Math.ceil(shield)} giáp ảo` : ''}`}
+      aria-valuenow={infinite ? 1 : Math.ceil(Math.max(0, hp))}
+      aria-valuemax={infinite ? 1 : Math.ceil(maxHp)}
+      aria-valuetext={infinite ? 'Máu vô hạn' : `${Math.ceil(Math.max(0, hp))}/${Math.ceil(maxHp)} HP${shield > 0 ? `, ${Math.ceil(shield)} giáp ảo` : ''}`}
       className={`relative h-2.5 w-full overflow-hidden border bg-slate-950 ${
         executeReady ? 'border-rose-300 motion-safe:animate-pulse' : 'border-slate-700/80'
       }`}

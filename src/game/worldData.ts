@@ -205,7 +205,7 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     isDummy: true,
     w: 38,
     h: 68,
-    hp: 9999,
+    hp: Number.POSITIVE_INFINITY,
     atk: 0,
     expReward: 0,
     goldReward: 0,

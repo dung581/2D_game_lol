@@ -297,6 +297,7 @@ export interface HudSnapshot {
   activeBoss: {
     uid: number;
     name: string;
+    isDummy: boolean;
     hp: number;
     maxHp: number;
     shield: number;

@@ -3179,9 +3179,12 @@ export class YasuoGameEngine {
 
     const rReadyAirborne = this.canCastR() && this.getLastBreathTargets().length > 0;
 
-    const activeBossEntity = this.enemies.find(
-      (e) => !e.dead && (e.isBoss || e.bot) && Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 720
+    const nearbyHudTargets = this.enemies.filter(
+      (e) => !e.dead && (e.isBoss || e.bot || e.isDummy) &&
+        Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 720
     );
+    const activeBossEntity = nearbyHudTargets.find((e) => !e.isDummy) ?? nearbyHudTargets
+      .sort((a, b) => Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px))[0];
 
     const nearby = this.getNearbyInteraction();
 
@@ -3232,6 +3235,7 @@ export class YasuoGameEngine {
         ? {
             uid: activeBossEntity.uid,
             name: activeBossEntity.name,
+            isDummy: activeBossEntity.isDummy,
             hp: Math.max(0, activeBossEntity.hp),
             maxHp: activeBossEntity.maxHp,
             shield: activeBossEntity.bot?.shield ?? 0,

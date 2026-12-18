@@ -231,7 +231,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                 <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
                   {selectedEnemyTemplate.botChampion
                     ? `${championName} vs ${selectedEnemyTemplate.name}`
-                    : `HP ${selectedEnemyTemplate.hp} · ATK ${selectedEnemyTemplate.atk} · Tầm ${selectedEnemyTemplate.attackRange}`}
+                    : `HP ${selectedEnemyTemplate.isDummy ? '∞' : selectedEnemyTemplate.hp} · ATK ${selectedEnemyTemplate.atk} · Tầm ${selectedEnemyTemplate.attackRange}`}
                 </div>
                 <div className="mt-0.5 text-[11px] text-cyan-300/90">
                   {getEnemyHitKindLabel(hud.devSelectedUnit as EnemyKind)}

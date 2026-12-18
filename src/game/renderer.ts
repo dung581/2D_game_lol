@@ -1350,6 +1350,7 @@ function drawChampionBot(ctx: CanvasRenderingContext2D, e: EnemyEntity, bot: Cha
     qStacks: bot.qStacks,
     qStackTimer: bot.qTimer,
     q3ReadyFadeTimer: bot.q3ReadyFadeTimer,
+    hpPotionRegenTimer: bot.hpPotionRegenTimer,
     weaponTier: 0,
     scarfPoints: [],
     afterimages: [],
@@ -1541,7 +1542,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
   }
 
   // Enemy Overhead UI (HP Bar, Airborne state, Windup Telegraph)
-  if ((!e.isDummy && !e.isBoss) || yoneExecuteReady) {
+  if (!e.isBoss || yoneExecuteReady) {
     const barW = 48;
     const barH = 5;
     const bx = cx - barW / 2;
@@ -1549,7 +1550,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, 
 
     ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
     ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-    const hp = Math.max(0, Math.min(1, e.hp / e.maxHp));
+    const hp = e.isDummy ? 1 : Math.max(0, Math.min(1, e.hp / e.maxHp));
     const shield = Math.max(0, Math.min(1, (e.bot?.shield ?? 0) / e.maxHp));
     let health = enemyHealthTweens.get(e);
     if (!health) {
