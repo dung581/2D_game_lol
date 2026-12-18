@@ -237,7 +237,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
     return (
       <ModalShell
-        title={activeModal === 'NPC_MERCHANT' ? 'Arelia · Dược Phẩm & Rèn Kiếm' : 'Trang Bị & Rèn Kiếm'}
+        title={activeModal === 'NPC_MERCHANT' ? 'Arelia · Bình máu Poro' : 'Trang Bị & Rèn Kiếm'}
         onClose={onCloseModal}
         merchant={activeModal === 'NPC_MERCHANT'}
       >
@@ -252,7 +252,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
           </div>
         )}
 
-        <div className={activeModal === 'NPC_MERCHANT' ? 'grid gap-3 md:grid-cols-[minmax(0,250px)_minmax(0,1fr)]' : ''}>
+        <div className={activeModal === 'NPC_MERCHANT' ? 'mx-auto max-w-xl' : ''}>
         {activeModal === 'NPC_MERCHANT' && (
           <div className="space-y-3">
           <div className="flex items-center gap-2 border border-teal-700/50 bg-teal-950/30 p-2">
@@ -262,7 +262,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
               <p className="mt-1 text-xs leading-relaxed text-slate-200">
                 {areliaFirstGift
                   ? 'Ngươi đã vượt qua Đèo Gió. Cầm lấy Bình máu Poro này trước khi tiến vào Rừng Linh Hồn!'
-                  : 'Nếu cần chuẩn bị cho chặng đường tiếp theo, cứ xem các dược phẩm của ta.'}
+                  : 'Hãy mang Bình máu Poro này theo. Ta có thể giúp ngươi nâng cấp nó khi cần.'}
               </p>
               {areliaFirstGift && (
                 <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
@@ -293,7 +293,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
           </div>
         )}
 
-        <div className="space-y-3">
+        {activeModal === 'BAG_UPGRADE' && <div className="space-y-3">
           {/* Potions / Items 1, 2, 3 */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="border border-slate-800 bg-slate-950/70 p-3">
@@ -391,7 +391,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
               <span className="text-xs font-semibold text-amber-300 whitespace-nowrap">Tối Đa</span>
             )}
           </div>
-        </div>
+        </div>}
         </div>
       </ModalShell>
     );
@@ -468,7 +468,7 @@ interface ModalShellProps {
 const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant, children }) => (
   <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
     <div
-      className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'max-w-4xl p-4' : 'p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
+      className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'max-w-xl p-4' : 'p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
       style={wide ? { maxWidth: 'min(64rem, 88vw, calc((100dvh - 11rem) * 2.094 + 3rem))' } : undefined}
     >
       <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
