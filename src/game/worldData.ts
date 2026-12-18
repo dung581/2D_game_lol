@@ -35,6 +35,15 @@ export function getChampionBasicAttackTime(_champion: ChampionKind, level: numbe
   return intervalMs / 1000;
 }
 
+export function getChampionAttackSpeedScale(champion: ChampionKind, level: number): number {
+  return CHAMPION_BASE_STATS.attackIntervalMs / (getChampionBasicAttackTime(champion, level) * 1000);
+}
+
+export function getChampionQCooldown(champion: ChampionKind, level: number): number {
+  const baseCooldown = champion === 'yone' ? 0.8 : 0.65;
+  return baseCooldown / getChampionAttackSpeedScale(champion, level);
+}
+
 export const LAST_BREATH_ICON_SRC = '/assets/aistudio/image_0fc5ddfc.png';
 export const CHAMPION_PORTRAITS = {
   yasuo: '/assets/aistudio/yasuo-hud-portrait.png',

@@ -41,6 +41,8 @@ import {
   SWEEPING_BLADE,
   WEAPON_TIERS,
   getChampionBasicAttackTime,
+  getChampionAttackSpeedScale,
+  getChampionQCooldown,
 } from './worldData';
 import {
   isYoneExecuteReady,
@@ -486,7 +488,9 @@ export class YasuoGameEngine {
     this.slashArcs = [];
 
     const p = this.player;
-    const cooldowns = champion === 'yone' ? YONE_COOLDOWNS : { Q: 0.65, W: 8.5, E: SWEEPING_BLADE.missCooldown, R: 13 };
+    const cooldowns = champion === 'yone'
+      ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, this.save.level) }
+      : { Q: getChampionQCooldown(champion, this.save.level), W: 8.5, E: SWEEPING_BLADE.missCooldown, R: 13 };
     // Q3 keeps its own longer lockout, so the HUD can represent its full cooldown.
     p.maxCdQ = Math.max(cooldowns.Q, Q3_MIN_COOLDOWN);
     p.maxCdW = cooldowns.W;
@@ -795,6 +799,10 @@ export class YasuoGameEngine {
     const armor = ARMOR_TIERS[this.save.armorTier] || ARMOR_TIERS[0];
     this.player.maxHp = Math.round(CHAMPION_BASE_STATS.hp + (this.statLevel - 1) * CHAMPION_BASE_STATS.hpPerLevel + armor.hpBonus);
     this.player.maxMp = Math.round(110 + (this.mpStatLevel - 1) * 18);
+    this.player.maxCdQ = Math.max(
+      Q3_MIN_COOLDOWN,
+      getChampionQCooldown(this.champion, this.save.level)
+    );
     if (restoreFull) {
       this.player.hp = this.player.maxHp;
       this.player.mp = this.player.maxMp;
@@ -1292,7 +1300,9 @@ export class YasuoGameEngine {
     switch (skill) {
       case 'Q':
         p.cdQ = isQ3 ? Q3_MIN_COOLDOWN : noCd ? 0 : p.maxCdQ;
-        this.beginYoneAction(p.qStacks >= 2 ? 'q3' : p.qStacks === 1 ? 'qRight' : 'qLeft');
+        this.beginYoneAction(p.qStacks >= 2 ? 'q3' : p.qStacks === 1 ? 'qRight' : 'qLeft',
+          YONE_MOVES[p.qStacks >= 2 ? 'q3' : p.qStacks === 1 ? 'qRight' : 'qLeft'].duration /
+          getChampionAttackSpeedScale(this.champion, this.save.level));
         if (p.qStacks >= 2) {
           p.qStacks = p.qStackTimer = 0;
           p.q3ReadyFadeTimer = 0.24;
@@ -1401,7 +1411,11 @@ export class YasuoGameEngine {
       p.vx = 0;
     }
     const strike = move.strike;
-    if (strike && previous < strike.at && action.elapsed >= strike.at) this.applyYoneStrike(action, strike);
+    const qSpeedScale = action.kind === 'qLeft' || action.kind === 'qRight' || action.kind === 'q3'
+      ? getChampionAttackSpeedScale(this.champion, this.save.level)
+      : 1;
+    const strikeAt = strike ? strike.at / qSpeedScale : 0;
+    if (strike && previous < strikeAt && action.elapsed >= strikeAt) this.applyYoneStrike(action, strike);
     if (action.kind === 'r') this.updateYoneRTargets(action);
     if (action.elapsed >= action.duration) this.yoneAction = null;
   }
@@ -1485,15 +1499,16 @@ export class YasuoGameEngine {
     const q3Locked = isQ3 && p.cdQ > 0.001;
     if ((!noCd && p.cdQ > 0) || q3Locked || p.ultTimer > 0) return;
 
+    const qSpeedScale = getChampionAttackSpeedScale(this.champion, this.save.level);
     p.cdQ = isQ3 ? Q3_MIN_COOLDOWN : noCd ? 0 : p.maxCdQ;
-    p.attackAnimTimer = 0.30;
+    p.attackAnimTimer = 0.30 / qSpeedScale;
 
     const baseDmg = this.getBaseAttackDamage();
 
     // If Q is cast during E dash -> EQ Circular Wind Slash!
     if (p.dashingTimer > 0) {
       const isTornadoSpin = p.qStacks >= 2;
-      p.attackAnimTimer = 0.36;
+      p.attackAnimTimer = 0.36 / qSpeedScale;
       p.attackAnimKind = 'eq';
       const cx = p.x + p.w / 2;
       const cy = p.y + p.h * 0.5;
@@ -2468,6 +2483,17 @@ export class YasuoGameEngine {
     let spec = BOT_MOVES[bot.champion][move];
     if (!spec) return;
     if (move === 'basic') spec = { ...spec, cooldown: getChampionBasicAttackTime(bot.champion, bot.level) };
+    if (move === 'q1' || move === 'q2' || move === 'q3' || move === 'eq3') {
+      const qSpeedScale = getChampionAttackSpeedScale(bot.champion, bot.level);
+      spec = {
+        ...spec,
+        duration: spec.duration / qSpeedScale,
+        at: spec.at / qSpeedScale,
+        cooldown: move === 'q3' || move === 'eq3'
+          ? Q3_MIN_COOLDOWN
+          : getChampionQCooldown(bot.champion, bot.level),
+      };
+    }
     if (move === 'recall' && bot.spirit) {
       const duration = getYoneRecallDuration(e, bot.spirit);
       spec = { ...spec, duration, at: duration };
