@@ -38,6 +38,7 @@ import {
 import { spawnEnemyFromTemplate, updateEnemies, updateRespawns } from './systems/enemies';
 import { buildHudSnapshot } from './systems/hudSnapshot';
 import {
+  canUseSecondJump,
   DOUBLE_JUMP_SPEED,
   JUMP_SPEED,
   MOVE_SPEED,
@@ -668,7 +669,7 @@ export class YasuoGameEngine {
           p.scaleY = 1.18;
           soundFX.playJump();
           spawnBurst(this.state, p.x + p.w / 2, p.y + p.h, '#99f6e4', 6, 90);
-        } else if (p.jumpsLeft > 0) {
+        } else if (canUseSecondJump(p.jumpsLeft, p.vy)) {
           p.vy = -DOUBLE_JUMP_SPEED;
           p.jumpsLeft -= 1;
           this.state.jumpBufferTimer = 0;

@@ -174,7 +174,7 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
 }
 
 export const YASUO_PASSIVE_SHIELD_DURATION = 1.25;
-export const YASUO_PASSIVE_SHIELD_RATIO = 0.04;
+export const YASUO_PASSIVE_SHIELD_RATIO = 0.03;
 export function tickChampionShield(
   shield: number, shieldTimer: number, passiveCd: number, dt: number,
   yasuoCooldown: number

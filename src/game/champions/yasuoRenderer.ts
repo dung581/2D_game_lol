@@ -3,6 +3,7 @@ import type { EnemyEntity, TornadoProjectile, WindWallEntity } from '../types';
 import type { RenderPlayerState } from '../renderer';
 import { LAST_BREATH_ICON_SRC } from '../worldData';
 import { getCachedImage } from '../systems/imageCache';
+import { TORNADO_BOTTOM_OFFSET, TORNADO_DRAW_HEIGHT } from '../systems/attackGeometry';
 
 export function selectYasuoAnimFrame(
   p: Pick<
@@ -453,12 +454,12 @@ export function drawTornado(ctx: CanvasRenderingContext2D, tor: TornadoProjectil
 
   if (torFrame) {
     const maxTorH = Math.max(100, yasuoSprites.getMaxFrameHeight('q3_tornado'));
-    const targetH = 134;
+    const targetH = TORNADO_DRAW_HEIGHT;
     const scale = targetH / maxTorH;
     const drawW = torFrame.w * scale;
     const drawH = torFrame.h * scale;
     const dir = tor.vx < 0 ? -1 : 1;
-    const bottomY = 38 - torFrame.liftFromGround * scale;
+    const bottomY = TORNADO_BOTTOM_OFFSET - torFrame.liftFromGround * scale;
 
     ctx.globalAlpha = Math.min(1, tor.life / 0.22);
     ctx.scale(dir, 1);
@@ -467,14 +468,17 @@ export function drawTornado(ctx: CanvasRenderingContext2D, tor: TornadoProjectil
     return;
   }
 
-  for (let i = 0; i < 6; i++) {
-    const yOff = 38 - i * 15;
-    const w = 14 + i * 7;
+  const rings = 8;
+  const ringHalfHeight = 7;
+  for (let i = 0; i < rings; i++) {
+    const yOff = TORNADO_BOTTOM_OFFSET - ringHalfHeight -
+      (TORNADO_DRAW_HEIGHT - 2 * ringHalfHeight) * i / (rings - 1);
+    const w = 14 + i * 5;
     const tilt = Math.sin(time * 18 + i) * 5;
     ctx.strokeStyle = i % 2 === 0 ? 'rgba(94, 234, 212, 0.85)' : 'rgba(224, 242, 254, 0.8)';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.ellipse(tilt, yOff, w, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(tilt, yOff, w, ringHalfHeight, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 

@@ -1,4 +1,5 @@
 import { soundFX } from '../audio';
+import { tornadoTouchesBody } from './attackGeometry';
 import { REGIONS } from '../worldData';
 import { damageEnemy, damagePlayer, knockupDuelPlayer, knockupEnemy, pushDevLog, spawnBurst, spawnFloatingText } from './combat';
 import type { GameEngineContext } from './context';
@@ -27,7 +28,7 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
 
     if (tor.owner) {
       const p = ctx.player;
-      if (Math.abs(p.x + p.w / 2 - tor.x) <= tor.radius + p.w * 0.45 && Math.abs(p.y + p.h / 2 - tor.y) <= 75) {
+      if (tornadoTouchesBody(p, previousX, tor.x, tor.y, tor.radius)) {
         const dealt = damagePlayer(ctx, tor.damage * 1.55, 'skill', `${tor.owner.name} (Q3 Lốc)`, 'normal', 'crit');
         if (dealt !== null) knockupDuelPlayer(ctx);
         ctx.tornadoes.splice(i, 1);
@@ -39,9 +40,7 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
 
     for (const e of ctx.enemies) {
       if (e.dead || tor.hitIds.has(e.uid)) continue;
-      const ex = e.x + e.w / 2;
-      const ey = e.y + e.h / 2;
-      if (Math.abs(ex - tor.x) <= tor.radius + e.w * 0.45 && Math.abs(ey - tor.y) <= 75) {
+      if (tornadoTouchesBody(e, previousX, tor.x, tor.y, tor.radius)) {
         tor.hitIds.add(e.uid);
         damageEnemy(
           ctx,

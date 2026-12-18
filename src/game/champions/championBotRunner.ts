@@ -1,4 +1,5 @@
 import { soundFX } from '../audio';
+import { tornadoOverlapsHeight, yoneRReachesBody } from '../systems/attackGeometry';
 import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
 import { damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
@@ -89,15 +90,6 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   const distance = Math.abs(dx);
   const facing: 1 | -1 = dx >= 0 ? 1 : -1;
 
-  if (ctx.dev.enemyAiActive && bot.jumpCooldown <= 0 && !e.onGround && bot.jumpCount === 1 &&
-    p.y + p.h < e.y + e.h - 175 && e.vy > -220) {
-    bot.jumpCount = 2;
-    bot.jumpCooldown = 0.7;
-    e.vy = -650;
-    e.vx = facing * ENEMY_TEMPLATES[e.kind].speed;
-    return false;
-  }
-
   if (bot.action) return advanceBotMove(ctx, e, bot, dt);
   if (bot.spirit?.remaining === 0) {
     startBotMove(ctx, e, bot, 'recall');
@@ -116,7 +108,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   const center = e.x + e.w / 2;
   const incomingTornado = bot.champion === 'yasuo' ? ctx.tornadoes.find((tor) => {
     const gap = center - tor.x;
-    return !tor.owner && gap * tor.vx > 0 && Math.abs(gap) <= 265 && Math.abs(tor.y - e.y - e.h / 2) < 62;
+    return !tor.owner && gap * tor.vx > 0 && Math.abs(gap) <= 265 && tornadoOverlapsHeight(e, tor.y);
   }) : undefined;
   if (incomingTornado && ctx.windWalls.some((wall) => wall.owner === e &&
     (wall.x + wall.w / 2 - incomingTornado.x) * (wall.x + wall.w / 2 - center) <= 0
@@ -325,8 +317,10 @@ function resolveBotMove(
   const startY = line ? action.y + e.h / 2 : ey;
   const dx = (px - startX) * facing;
   const inFront = move === 'eq3' || (move === 'r' && yasuo) || dx >= -p.w / 2;
-  const hitHeight = move === 'r' && !yasuo ? YONE_MOVES.r.strike.height + p.h * 0.25 : move === 'basic' ? 45 : 68;
-  const hit = inFront && Math.abs(dx) <= spec.reach + p.w / 2 && Math.abs(py - startY) <= hitHeight;
+  const hitHeight = move === 'basic' ? 45 : 68;
+  const hit = move === 'r' && !yasuo
+    ? yoneRReachesBody(p, startX, startY, facing, spec.reach, YONE_MOVES.r.strike.height)
+    : inFront && Math.abs(dx) <= spec.reach + p.w / 2 && Math.abs(py - startY) <= hitHeight;
   const label = move === 'basic' ? 'Đánh thường' : move === 'eq3' ? 'E + Q3' : move.toUpperCase();
   if (move === 'q1' || move === 'q2' || move === 'eq3') {
     const spin = move === 'eq3';

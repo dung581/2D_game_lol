@@ -1,6 +1,16 @@
 # Tổng kết review game 2D: Yasuo vs Yone
 
-## Chốt để review
+## Cập nhật để merge: khiên 3% và va chạm khi nhảy
+
+Phần dưới ghi các mốc thử đã qua; cấu hình đích của nhánh này là **3% máu tối đa**, giữ khiên **1,25 giây** rồi hồi **11 giây**. Khiên 10.000 HP là 300.
+
+- Lốc Q3 và R Yone đối chiếu thân người, thay vì chỉ tâm nhân vật. Chạm chân vẫn trúng, vượt hẳn vùng đòn vẫn né. Dùng cùng quy tắc cho bot và người chơi.
+- Bot không tự nhảy lần hai. Người chơi giữ một cú nhảy thứ hai để vượt địa hình, kích hoạt từ đỉnh cú nhảy trở đi; bước khỏi mép không cấp thêm lượt nhảy giữa không trung.
+- Trong cùng 100 trận bot đối chứng (cấp 30, 10.000 HP mỗi bên, 3 lượt Poro hồi 15%, khiên Yasuo 3%): cho bot Yasuo chỉ dùng E + Q3 rồi nối R khi hất trúng cho tỷ số Yasuo–Yone **36–64 trước sửa / 43–57 sau sửa**. Với luật ưu tiên lốc xa hiện có: **19–81 / 41–59**. Không có trận hòa.
+- Điều kiện 10.000 HP, bình thử, và luật bắt bot chỉ E + Q3 đều **chỉ thuộc bài test**. Nhánh này không xóa lốc xa, không đưa luật bot thử nghiệm vào gameplay, và không đổi damage hoặc hồi chiêu kỹ năng.
+- Kiểm tra hồi quy: 24 bài kiểm tra tự động. Kết quả bot không phải tỷ lệ thắng người thật.
+
+## Mốc review ban đầu (4%, trước cập nhật)
 
 - **Nội tại Yasuo:** khi sẵn sàng và nhận sát thương, tạo khiên bằng **4% máu tối đa**. Khiên hấp thụ ngay cú kích hoạt và các cú sau trong **1,25 giây**, nếu còn giá trị. Sát thương dư đi vào máu. Hồi **11 giây sau cửa sổ khiên**, kể cả khi khiên vỡ sớm; lần kích hoạt kế tiếp sớm nhất sau **12,25 giây**. Không còn luật chặn riêng đòn thường hoặc giảm riêng kỹ năng. Ở 10.000 HP, khiên là 400; 10.000 HP là thiết lập test, không phải máu mặc định của game.
 - **Q/R:** cân Yasuo với **Yone**, không có Riven trong phép so này. Q1/Q2 cùng hệ số `1×`, Q3 cùng `1,45×`. R Yasuo chia bốn hit (`0,40 / 0,40 / 0,50 / 0,75`); R Yone là một hit `2,45×`. Hệ số không trực tiếp bằng sát thương vào máu vì cách tính theo đòn và mục tiêu.

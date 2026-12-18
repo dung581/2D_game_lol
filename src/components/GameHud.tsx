@@ -532,7 +532,7 @@ function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0 }: { champion: Hu
   const detail = champion === 'yasuo'
     ? (inShieldWindow ? `Pha khiên còn ${remaining.toFixed(1)}s; sau đó mới bắt đầu hồi.`
       : remaining > 0 ? `Hồi sau ${remaining.toFixed(1)} giây.`
-        : 'Nhận sát thương sẽ tạo khiên bằng 4% máu tối đa trong 1,25 giây rồi mới hồi nội tại.')
+        : 'Nhận sát thương sẽ tạo khiên bằng 3% máu tối đa trong 1,25 giây rồi mới hồi nội tại.')
     : 'Đòn đánh có tỉ lệ chí mạng tăng.';
   return (
     <StatusTooltip label={passive.label} detail={detail}>

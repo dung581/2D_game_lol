@@ -8,6 +8,12 @@ export const GRAVITY = 1580;
 export const MOVE_SPEED = 320;
 export const JUMP_SPEED = 620;
 export const DOUBLE_JUMP_SPEED = 560;
+export function canUseSecondJump(jumpsLeft: number, verticalVelocity: number): boolean {
+  // Two charges means no first jump was spent, e.g. walking off a ledge.
+  // Do not turn those into two jumps in midair, or allow an early mash to boost ascent.
+  return jumpsLeft === 1 && verticalVelocity >= 0;
+}
+
 
 export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
   const p = ctx.player;

@@ -79,7 +79,7 @@ test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone 
     bot: { champion: 'yasuo', level: 1, passiveCd: 0, shield: 0 },
   });
   assert.equal(blockedBasic.passiveTriggered, true);
-  assert.equal(blockedBasic.finalDamage, 69);
+  assert.equal(blockedBasic.finalDamage, 74);
 
   // Skills use the same finite shield as basic attacks.
   const reducedSkill = computeOutgoingDamage({
@@ -91,9 +91,9 @@ test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone 
     bot: { champion: 'yasuo', level: 1, passiveCd: 0, shield: 0 },
   });
   assert.equal(reducedSkill.passiveTriggered, true);
-  assert.equal(reducedSkill.passiveShield, 20);
-  assert.equal(reducedSkill.shieldAbsorbed, 20);
-  assert.equal(reducedSkill.finalDamage, 170);
+  assert.equal(reducedSkill.passiveShield, 15);
+  assert.equal(reducedSkill.shieldAbsorbed, 15);
+  assert.equal(reducedSkill.finalDamage, 175);
 
   // Magic damage uses magicResist and consumes shield on Yone bot
   const mitigatedMagic = Math.max(1, Math.round(100 - botStats.magicResist * 0.55));
@@ -125,19 +125,19 @@ test('computeIncomingDamage enforces armor floor, Yasuo passive shield, and Yone
   assert.equal(floored.mitigated, 4);
   assert.equal(floored.finalDamage, 4);
 
-  // At 500 maximum HP a 20-point shield can absorb only 20 of this attack.
+  // At 500 maximum HP a 15-point shield can absorb only 15 of this attack.
   const yasuoBlock = computeIncomingDamage({
     rawAtk: 120, hitType: 'basic', defense: 20, champion: 'yasuo',
     passiveCd: 0, yoneShield: 0, maxHp: 500,
   });
-  assert.equal(yasuoBlock.passiveShield, 20);
-  assert.equal(yasuoBlock.finalDamage, 89);
+  assert.equal(yasuoBlock.passiveShield, 15);
+  assert.equal(yasuoBlock.finalDamage, 94);
 
   const yasuoSkill = computeIncomingDamage({
     rawAtk: 111, hitType: 'skill', defense: 20, champion: 'yasuo',
     passiveCd: 0, yoneShield: 0, maxHp: 10_000,
   });
-  assert.equal(yasuoSkill.passiveShield, 400);
+  assert.equal(yasuoSkill.passiveShield, 300);
   assert.equal(yasuoSkill.shieldAbsorbed, 100);
   assert.equal(yasuoSkill.finalDamage, 0);
 

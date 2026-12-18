@@ -1,4 +1,5 @@
 import { soundFX } from '../audio';
+import { yoneRReachesBody } from '../systems/attackGeometry';
 import { addShake, computeChampionStats, damageEnemy, knockupEnemy, spawnBurst, spawnFloatingText } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
 import { handleEnemyDeath } from '../systems/quests';
@@ -247,8 +248,11 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
     const ex = enemy.x + enemy.w / 2;
     const ey = enemy.y + enemy.h / 2;
     const distance = (ex - x) * action.facing;
-    if (distance < -enemy.w / 2 || distance > strike.reach + enemy.w / 2 ||
-        Math.abs(ey - y) > strike.height + enemy.h * 0.25) continue;
+    const hit = action.kind === 'r'
+      ? yoneRReachesBody(enemy, x, y, action.facing, strike.reach, strike.height)
+      : distance >= -enemy.w / 2 && distance <= strike.reach + enemy.w / 2 &&
+        Math.abs(ey - y) <= strike.height + enemy.h * 0.25;
+    if (!hit) continue;
     hits++;
     const kind = action.kind === 'w' || action.kind === 'r' || action.kind === 'slashRight' ? 'magic' : 'physical';
     damageEnemy(
