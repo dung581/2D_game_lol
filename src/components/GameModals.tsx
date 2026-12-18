@@ -1,4 +1,4 @@
-import { Check, Lock, Shield, Sword, X } from 'lucide-react';
+import { Shield, Sword, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
@@ -10,14 +10,13 @@ import {
   WEAPON_TIERS,
 } from '../game/worldData';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
-import { Minimap } from './Minimap';
 
 const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
-  wasteland_prologue: { x: 43, y: 77 },
+  wasteland_prologue: { x: 36, y: 77 },
   ionia_village: { x: 63, y: 21 },
-  ionia_forest: { x: 66, y: 25 },
+  ionia_forest: { x: 69, y: 24 },
   noxus_bastion: { x: 39, y: 28 },
-  shurima_ruins: { x: 43, y: 75 },
+  shurima_ruins: { x: 46, y: 75 },
 };
 
 export type ActiveModalType =
@@ -350,68 +349,33 @@ export const GameModals: React.FC<GameModalsProps> = ({
   if (activeModal === 'WORLD_MAP') {
     const travelBlocked = hud.yoneSpiritTimer !== null;
     return (
-      <ModalShell title="Bản Đồ Runeterra · Dịch Chuyển Nhanh" onClose={onCloseModal} wide>
-        <p className={`mb-4 text-xs ${travelBlocked ? 'text-rose-300' : 'text-slate-400'}`}>
-          {travelBlocked ? YONE_SPIRIT_TRAVEL_HINT : 'Chọn vùng đất đã mở khóa để dịch chuyển tức thời như Cổng Làng Ninja School.'}
-        </p>
-
-        <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]">
-          <div className="relative self-start overflow-hidden border-4 border-[#6b442a] bg-[#132027]">
-            <img src="/assets/maps/runeterra-overview.png" alt="Địa hình Runeterra với Ionia, Noxus và Shurima" className="block w-full" />
-            <div
-              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-amber-400 p-1 shadow-[0_0_14px_5px_rgba(250,204,21,.7)]"
-              style={{ left: `${WORLD_MAP_POINTS[hud.regionId].x}%`, top: `${WORLD_MAP_POINTS[hud.regionId].y}%` }}
-              title={REGIONS[hud.regionId].name}
-            />
-          </div>
-          <Minimap regionId={hud.regionId} player={hud.minimapPlayer} />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <ModalShell title="Bản Đồ Runeterra" onClose={onCloseModal} wide>
+        {travelBlocked && <p className="mb-3 text-xs text-rose-300">{YONE_SPIRIT_TRAVEL_HINT}</p>}
+        <div className="relative overflow-hidden border-4 border-[#6b442a] bg-[#132027]">
+          <img src="/assets/maps/runeterra-overview.png" alt="Địa hình Runeterra với Ionia, Noxus và Shurima" className="block w-full" />
           {REGION_ORDER.map((id) => {
-            const reg = REGIONS[id];
-            const unlocked = hud.unlockedRegions.includes(id);
             const current = hud.regionId === id;
-
+            const unlocked = hud.unlockedRegions.includes(id);
             return (
               <button
                 key={id}
                 type="button"
                 disabled={!unlocked || current || travelBlocked}
+                aria-label={`${REGIONS[id].name}${current ? ' · vị trí hiện tại' : unlocked ? ' · dịch chuyển' : ' · chưa mở khóa'}`}
+                title={REGIONS[id].name}
                 onClick={() => {
                   if (onTravelRegion(id)) {
                     onCloseModal();
                   }
                 }}
-                className={`group relative overflow-hidden border text-left transition-colors cursor-pointer ${
-                  current
-                    ? 'border-teal-400 bg-teal-950/40'
-                    : unlocked && !travelBlocked
-                    ? 'border-slate-700 bg-slate-900/80 hover:border-teal-400/70'
-                    : 'border-slate-800 bg-slate-950/70 opacity-60 cursor-not-allowed'
+                style={{ left: `${WORLD_MAP_POINTS[id].x}%`, top: `${WORLD_MAP_POINTS[id].y}%` }}
+                className={`absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/90 shadow-[0_0_9px_2px_rgba(0,0,0,.8)] sm:h-7 sm:w-7 ${
+                  current ? 'bg-amber-400 shadow-[0_0_15px_5px_rgba(250,204,21,.7)]' :
+                  unlocked && !travelBlocked ? 'cursor-pointer bg-teal-400 hover:scale-125 focus-visible:scale-125' :
+                  'cursor-not-allowed bg-slate-600/80 opacity-70'
                 }`}
               >
-                <div className="relative h-20 w-full overflow-hidden">
-                  <img
-                    src={reg.bgImage}
-                    alt={reg.name}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#090f1c] via-[#090f1c]/40 to-transparent" />
-                </div>
-
-                <div className="p-3 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-display text-sm font-bold text-slate-100">{reg.name}</div>
-                    <div className="text-[11px] text-slate-400">{reg.subtitle}</div>
-                  </div>
-                  {current ? (
-                    <Check className="h-4 w-4 text-teal-400 shrink-0" />
-                  ) : !unlocked || travelBlocked ? (
-                    <Lock className="h-4 w-4 text-slate-500 shrink-0" />
-                  ) : null}
-                </div>
+                <span className="sr-only">{REGIONS[id].name}</span>
               </button>
             );
           })}
