@@ -5,7 +5,7 @@ import {
   CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, QUESTS,
   SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN, YASUO_R_MANA_COST, YASUO_W_MANA_COST,
 } from '../game/worldData';
-import { YONE_ASSETS } from '../game/yone';
+import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 
 const PORO_POTION_ICON_SRC = 'https://wiki.leagueoflegends.com/en-us/images/Health_Potion_item_Winter.png?b26bd';
 
@@ -84,15 +84,19 @@ export const GameHud: React.FC<GameHudProps> = ({
                   remaining={hud.hpPotionRegenTimer}
                   maxDuration={hud.hpPotionRegenMaxDuration}
                   title="Bình máu Poro"
+                  description="Hồi 16% HP tối đa trong 6 nhịp, mỗi giây một nhịp."
                   borderClass="border-emerald-700"
                 />
               )}
               {statusTimer !== null && (
-                <span className="pointer-events-auto relative flex h-6 items-center gap-1 overflow-hidden border border-rose-800 bg-rose-950/70 pr-1 text-[10px] text-rose-100 font-mono-num"
-                  title={recallActive ? 'Đang nhập xác' : 'Xuất hồn'}>
-                  <img src={`${YONE_ASSETS}/${recallActive ? 'e-back' : 'e-start'}.png`} alt="" className="h-full w-5 object-cover" />
-                  {statusTimer.toFixed(1)}s
-                </span>
+                <TimedStatusIcon
+                  src={`${YONE_ASSETS}/${recallActive ? 'e-back' : 'e-start'}.png`}
+                  remaining={statusTimer}
+                  maxDuration={recallActive ? YONE_RECALL_MAX_DURATION : YONE_SPIRIT_DURATION}
+                  title={recallActive ? 'Yone nhập xác' : 'Yone xuất hồn'}
+                  description={recallActive ? 'Yone đang được kéo về bóng.' : 'Yone đang ở dạng linh hồn; hết thời gian sẽ trở về bóng.'}
+                  borderClass="border-rose-700"
+                />
               )}
             </div>
             <div className="flex items-center justify-between gap-1 text-[10px] text-slate-300 font-mono-num whitespace-nowrap">
@@ -148,6 +152,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       remaining={activeBoss.hpPotionRegenTimer}
                       maxDuration={activeBoss.hpPotionRegenMaxDuration}
                       title="Bình máu Poro của địch"
+                      description="Hồi 16% HP tối đa trong 6 nhịp, mỗi giây một nhịp."
                       borderClass="border-emerald-700"
                     />
                   )}
@@ -157,6 +162,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       remaining={activeBoss.yoneShieldTimer}
                       maxDuration={2}
                       title="Khiên Yone"
+                      description="Hấp thụ sát thương cho đến khi hết hiệu lực."
                       borderClass="border-rose-700"
                     />
                   )}
@@ -166,6 +172,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       remaining={activeBoss.yoneSpiritTimer}
                       maxDuration={activeBoss.yoneSpiritMaxDuration}
                       title="Yone xuất hồn"
+                      description="Yone đang ở dạng linh hồn; hết thời gian sẽ trở về bóng."
                       borderClass="border-rose-700"
                     />
                   )}
@@ -175,13 +182,19 @@ export const GameHud: React.FC<GameHudProps> = ({
                       remaining={activeBoss.markedByETimer}
                       maxDuration={SWEEPING_BLADE.markDuration}
                       title="Đang bị Yasuo đánh dấu E"
+                      description="Yasuo chưa thể lướt E qua mục tiêu này lần nữa."
                       borderClass="border-amber-600"
                     />
                   )}
                   {activeBoss.crowdControl && (
-                    <span className="border border-cyan-600/70 bg-cyan-950/80 px-1.5 py-1 text-[9px] font-bold text-cyan-200">
-                      {activeBoss.crowdControl === 'airborne' ? 'HẤT TUNG' : activeBoss.crowdControl === 'stunned' ? 'CHOÁNG' : 'TREO'}
-                    </span>
+                    <StatusTooltip
+                      label={activeBoss.crowdControl === 'airborne' ? 'Hất tung' : activeBoss.crowdControl === 'stunned' ? 'Choáng' : 'Treo trên không'}
+                      detail="Kẻ địch đang bị khống chế và không thể tự hành động."
+                    >
+                      <span className="border border-cyan-600/70 bg-cyan-950/80 px-1.5 py-1 text-[9px] font-bold text-cyan-200">
+                        {activeBoss.crowdControl === 'airborne' ? 'HẤT TUNG' : activeBoss.crowdControl === 'stunned' ? 'CHOÁNG' : 'TREO'}
+                      </span>
+                    </StatusTooltip>
                   )}
                 </div>
               )}
@@ -466,29 +479,41 @@ function CooldownClock({ cd, maxCd }: { cd: number; maxCd: number }) {
     style={{ background: `conic-gradient(from 0deg, transparent 0deg ${360 - angle}deg, rgba(2,6,23,0.86) ${360 - angle}deg 360deg)` }} />;
 }
 
-function TimedStatusIcon({ src, remaining, maxDuration, title, borderClass }: {
+function StatusTooltip({ label, detail, children }: { label: string; detail: string; children: React.ReactNode }) {
+  return (
+    <span className="pointer-events-auto group/status relative inline-flex shrink-0 cursor-default" tabIndex={0} role="img" aria-label={`${label}. ${detail}`}>
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-0 top-full z-50 mt-1 hidden w-52 border border-amber-500/50 bg-[#090f1c]/98 px-2.5 py-2 text-left text-[10px] leading-snug text-slate-200 shadow-lg group-hover/status:block group-focus/status:block"
+      >
+        <span className="mb-1 block font-semibold text-amber-300">{label}</span>
+        <span className="block">{detail}</span>
+      </span>
+    </span>
+  );
+}
+
+function TimedStatusIcon({ src, remaining, maxDuration, title, description, borderClass }: {
   src: string;
   remaining: number;
   maxDuration: number;
   title: string;
+  description: string;
   borderClass: string;
 }) {
   return (
-    <span
-      className={`pointer-events-auto relative block h-6 w-6 shrink-0 overflow-hidden border ${borderClass}`}
-      title={`${title} · còn ${remaining.toFixed(1)} giây`}
-      tabIndex={0}
-      role="img"
-      aria-label={`${title}, còn ${remaining.toFixed(1)} giây`}
-    >
-      <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
-      <CooldownClock cd={remaining} maxCd={maxDuration} />
-      {remaining > 0 && (
-        <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
-          {Math.ceil(remaining)}
-        </span>
-      )}
-    </span>
+    <StatusTooltip label={title} detail={`${description} Còn ${remaining.toFixed(1)} giây.`}>
+      <span className={`relative block h-6 w-6 overflow-hidden border ${borderClass}`}>
+        <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+        <CooldownClock cd={remaining} maxCd={maxDuration} />
+        {remaining > 0 && (
+          <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
+            {Math.ceil(remaining)}
+          </span>
+        )}
+      </span>
+    </StatusTooltip>
   );
 }
 
@@ -496,20 +521,20 @@ function PassiveStatus({ champion, cd, maxCd }: { champion: HudSnapshot['champio
   const passive = CHAMPION_PASSIVES[champion];
   const remaining = champion === 'yasuo' ? cd : 0;
   const detail = champion === 'yasuo'
-    ? (remaining > 0 ? ` • hồi sau ${Math.ceil(remaining)} giây` : ' • chặn hoặc giảm sát thương đòn kế tiếp')
-    : ' • chí mạng';
-  const title = passive.label + detail;
+    ? (remaining > 0 ? `Chặn hoặc giảm sát thương đòn kế tiếp. Hồi sau ${remaining.toFixed(1)} giây.` : 'Sẵn sàng chặn hoặc giảm sát thương đòn kế tiếp.')
+    : 'Đòn đánh có tỉ lệ chí mạng tăng.';
   return (
-    <span className="pointer-events-auto relative block h-6 w-6 shrink-0 overflow-hidden border border-slate-600"
-      tabIndex={0} role="img" aria-label={title} title={title}>
-      <img src={passive.icon} alt="" className="h-full w-full object-cover" />
-      <CooldownClock cd={remaining} maxCd={maxCd} />
-      {remaining > 0 && (
-        <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
-          {Math.ceil(remaining)}
-        </span>
-      )}
-    </span>
+    <StatusTooltip label={passive.label} detail={detail}>
+      <span className="relative block h-6 w-6 overflow-hidden border border-slate-600">
+        <img src={passive.icon} alt="" className="h-full w-full object-cover" />
+        <CooldownClock cd={remaining} maxCd={maxCd} />
+        {remaining > 0 && (
+          <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
+            {Math.ceil(remaining)}
+          </span>
+        )}
+      </span>
+    </StatusTooltip>
   );
 }
 
