@@ -29,6 +29,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTouchKey,
 }) => {
   const isYone = hud.champion === 'yone';
+  const potionUnlocked = hud.firstPotionGranted || hud.isDevMode;
   const spiritActive = hud.yoneSpiritTimer !== null;
   const recallActive = hud.yoneRecallTimer !== null;
   const expPct = Math.max(0, Math.min(100, (hud.exp / Math.max(1, hud.expToNext)) * 100));
@@ -411,12 +412,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             <SkillSlot
               hotkey="1"
               label=""
-              cd={hud.hpPotionCooldown}
+              cd={potionUnlocked ? hud.hpPotionCooldown : 0}
               maxCd={hud.maxPotionCooldown}
-              quantity={hud.hpPotions}
-              titleText={`Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`}
+              quantity={potionUnlocked ? hud.hpPotions : undefined}
+              disabled={!potionUnlocked}
+              titleText={potionUnlocked
+                ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
+                : 'Ô vật phẩm trống · Gặp Arelia ở Làng Cổ Ionia'}
               onClick={() => onTriggerSkill('HP')}
-              iconSrc={PORO_POTION_ICON_SRC}
+              iconSrc={potionUnlocked ? PORO_POTION_ICON_SRC : undefined}
             />
 
             {!isYone && (
