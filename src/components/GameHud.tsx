@@ -246,12 +246,12 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
 
           {!hud.isDevMode && (
-            <section className="hidden w-64 border border-slate-700/80 bg-[#090f1c]/92 text-left sm:block lg:w-72" aria-label="Danh sách nhiệm vụ">
+            <section className="hidden w-64 border border-slate-600/60 bg-[#090f1c]/45 text-left shadow-lg shadow-black/10 sm:block lg:w-72" aria-label="Danh sách nhiệm vụ">
               <button
                 type="button"
                 onClick={() => setQuestsOpen((open) => !open)}
                 aria-expanded={questsOpen}
-                className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-xs font-semibold text-amber-300 hover:bg-slate-800/70 cursor-pointer"
+                className="flex w-full items-center justify-between gap-2 bg-[#090f1c]/35 px-2.5 py-2 text-xs font-semibold text-amber-300 hover:bg-slate-800/50 cursor-pointer"
               >
                 <span className="flex items-center gap-1.5"><ScrollText className="h-4 w-4" />Nhiệm vụ</span>
                 <span className="flex items-center gap-1 text-[10px] font-mono-num text-slate-300">
@@ -265,7 +265,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                     const completed = index < hud.questIndex;
                     const active = index === hud.questIndex;
                     return (
-                      <li key={quest.id} className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${active ? 'bg-amber-950/35 text-amber-200' : completed ? 'text-emerald-300' : 'text-slate-500'}`}>
+                      <li key={quest.id} className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${active ? 'bg-amber-950/25 text-amber-200' : completed ? 'text-emerald-300' : 'text-slate-300/80'}`}>
                         <span className="w-3 shrink-0 text-center">{completed ? '✓' : active ? '◆' : '○'}</span>
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold leading-tight">{quest.title}</div>

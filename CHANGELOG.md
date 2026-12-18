@@ -12,6 +12,7 @@
 - Giảm hồi máu cơ bản của Bình máu Poro từ 16% xuống 8% HP tối đa trong 6 giây, sức chứa ban đầu 2 bình. Arelia nâng mỗi bậc thêm 1% đến 20%: 8→9 tốn 1.000 Vàng, 9→10 tốn 2.000 Vàng; mốc 15% tốn 9.000 Vàng và mốc 20% tốn 16.000 Vàng. Giá tăng dần qua các bậc. Đạt 10%, 15%, 20% tăng sức chứa và tặng thêm 1 bình mỗi mốc, tối đa 5 bình. Save cũ được chuẩn hóa theo mức sức chứa mới.
 - Thu gọn popup Arelia thành hai cột trên màn hình rộng; chỉ hiển thị mức hồi máu hiện tại và giá của lần nâng cấp kế tiếp, bỏ danh sách toàn bộ các mốc để popup vừa màn hình.
 - Giới hạn cửa hàng Arelia vào quà Bình máu Poro lần đầu và nâng cấp Bình máu Poro; bỏ mua bình, nội lực, phong đan, rèn kiếm và nâng giáp khỏi hội thoại của cô ấy. Các mặt hàng và nâng cấp khác vẫn ở menu Trang Bị.
+- Giảm độ đục nền bảng nhiệm vụ, làm phần tiêu đề và nhiệm vụ hiện tại nhẹ hơn để player thấy địa hình phía sau.
 - Bot tướng trong Dev cũng bắt đầu với 2 Bình máu Poro hồi 8% để thống nhất mức cơ bản mới.
 - Chuyển toàn bộ font giao diện, tiêu đề và chữ trong canvas sang bộ Beaufort for LoL lưu local; hỗ trợ đầy đủ ký tự tiếng Việt và bỏ Google Fonts cũ.
 - Lưu icon Bình máu Poro trong `public/assets/icon/` và dùng file local cho HUD, status và cửa hàng.
