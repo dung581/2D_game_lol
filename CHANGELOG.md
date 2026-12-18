@@ -8,6 +8,7 @@
 - Vật phẩm rơi không tự hút về phía người chơi; khi người chơi đứng trong bán kính 42 px, vật phẩm tự nhặt và cập nhật HP/nội lực/vàng.
 - Bình máu Poro hồi tổng 16% HP tối đa theo 6 nhịp, mỗi nhịp cách 1 giây. Dùng thêm bình cộng thêm 6 giây hiệu lực mà không tăng lượng hồi mỗi nhịp; status bar hiển thị icon dạng đồng hồ như nội tại Yasuo, có số giây ở giữa.
 - Bot Yasuo/Yone trong duel Dev có 3 Bình Poro và tự dùng khi HP còn 50% trở xuống; hồi theo cùng 6 nhịp, 16% HP tối đa mỗi bình.
+- HUD hiển thị HP và giáp ảo của player, bot và boss dưới dạng số nguyên, không để lộ phần thập phân của HP nội bộ.
 
 ### Cân bằng chỉ số tướng
 

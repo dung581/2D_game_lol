@@ -74,7 +74,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
           <div className="w-28 sm:w-36 md:w-40 space-y-1">
             <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-slate-200 font-mono-num">
-              <span>HP{hud.yoneShield > 0 && <span className="ml-1 text-white">+{hud.yoneShield}</span>}</span>
+              <span>HP{hud.yoneShield > 0 && <span className="ml-1 text-white">+{Math.ceil(hud.yoneShield)}</span>}</span>
               <span>{hud.hp}/{hud.maxHp}</span>
             </div>
             <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
@@ -163,7 +163,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-rose-200 font-mono-num">
                 <span>{activeBoss.name}{activeBoss.level !== undefined && <span className="ml-1 text-amber-300">Lv.{activeBoss.level}</span>}</span>
                 <span className="whitespace-nowrap">
-                  {activeBoss.hp}/{activeBoss.maxHp}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{activeBoss.shield}</span>}
+                  {Math.ceil(activeBoss.hp)}/{Math.ceil(activeBoss.maxHp)}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{Math.ceil(activeBoss.shield)}</span>}
                 </span>
               </div>
               <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} />
@@ -386,9 +386,9 @@ function HealthBar({ hp, maxHp, shield, executeReady = false }: {
     <div
       role="meter"
       aria-label="Máu"
-      aria-valuenow={Math.max(0, hp)}
-      aria-valuemax={maxHp}
-      aria-valuetext={`${Math.max(0, hp)}/${maxHp} HP${shield > 0 ? `, ${shield} giáp ảo` : ''}`}
+      aria-valuenow={Math.ceil(Math.max(0, hp))}
+      aria-valuemax={Math.ceil(maxHp)}
+      aria-valuetext={`${Math.ceil(Math.max(0, hp))}/${Math.ceil(maxHp)} HP${shield > 0 ? `, ${Math.ceil(shield)} giáp ảo` : ''}`}
       className={`relative h-2.5 w-full overflow-hidden border bg-slate-950 ${
         executeReady ? 'border-rose-300 motion-safe:animate-pulse' : 'border-slate-700/80'
       }`}
