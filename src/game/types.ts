@@ -268,6 +268,7 @@ export interface HudSnapshot {
   windBuffTimer: number;
   hpPotionCooldown: number;
   hpPotionRegenTimer: number;
+  hpPotionRegenMaxDuration: number;
   mpPotionCooldown: number;
   maxPotionCooldown: number;
   weaponTier: number;

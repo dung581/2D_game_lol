@@ -82,12 +82,17 @@ export const GameHud: React.FC<GameHudProps> = ({
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} />
               {hud.hpPotionRegenTimer > 0 && (
                 <span
-                  className="pointer-events-auto relative flex h-6 items-center gap-1 overflow-hidden border border-emerald-700 bg-emerald-950/75 pr-1 text-[10px] text-emerald-100 font-mono-num"
+                  className="pointer-events-auto relative block h-6 w-6 shrink-0 overflow-hidden border border-emerald-700"
                   title={`Bình máu Poro · còn ${hud.hpPotionRegenTimer.toFixed(1)} giây hồi máu`}
+                  tabIndex={0}
+                  role="img"
                   aria-label={`Bình máu Poro, còn ${hud.hpPotionRegenTimer.toFixed(1)} giây`}
                 >
-                  <img src={PORO_POTION_ICON_SRC} alt="" referrerPolicy="no-referrer" className="h-full w-5 object-cover" />
-                  {hud.hpPotionRegenTimer.toFixed(1)}s
+                  <img src={PORO_POTION_ICON_SRC} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                  <CooldownClock cd={hud.hpPotionRegenTimer} maxCd={hud.hpPotionRegenMaxDuration} />
+                  <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
+                    {Math.ceil(hud.hpPotionRegenTimer)}
+                  </span>
                 </span>
               )}
               {statusTimer !== null && (

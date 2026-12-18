@@ -174,6 +174,7 @@ export class YasuoGameEngine {
     windBuffTimer: 0,
     hpPotionCooldown: 0,
     hpPotionRegenTimer: 0,
+    hpPotionRegenMaxDuration: 0,
     hpPotionRegenTickTimer: 0,
     mpPotionCooldown: 0,
     maxPotionCooldown: 1,
@@ -1133,7 +1134,10 @@ export class YasuoGameEngine {
         p.hp = Math.min(p.maxHp, p.hp + heal);
         this.spawnFloatingText(p.x + p.w / 2, p.y - 12, `+${Math.round(heal)} HP`, '#4ade80', 0.78);
       }
-      if (p.hpPotionRegenTimer === 0) p.hpPotionRegenTickTimer = 0;
+      if (p.hpPotionRegenTimer === 0) {
+        p.hpPotionRegenMaxDuration = 0;
+        p.hpPotionRegenTickTimer = 0;
+      }
     }
     p.mpPotionCooldown = Math.max(0, p.mpPotionCooldown - dt);
     p.basicAttackCooldown = Math.max(0, p.basicAttackCooldown - dt);
@@ -1875,6 +1879,7 @@ export class YasuoGameEngine {
     this.save.hpPotions -= 1;
     p.hpPotionCooldown = p.maxPotionCooldown;
     p.hpPotionRegenTimer += 6;
+    p.hpPotionRegenMaxDuration += 6;
     soundFX.playPotion();
     this.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#4ade80', 12, 120);
     this.spawnFloatingText(p.x + p.w / 2, p.y - 12, 'HỒI MÁU · 6s', '#4ade80', 0.85);
@@ -3173,6 +3178,7 @@ export class YasuoGameEngine {
       windBuffTimer: p.windBuffTimer,
       hpPotionCooldown: p.hpPotionCooldown,
       hpPotionRegenTimer: p.hpPotionRegenTimer,
+      hpPotionRegenMaxDuration: p.hpPotionRegenMaxDuration,
       mpPotionCooldown: p.mpPotionCooldown,
       maxPotionCooldown: p.maxPotionCooldown,
       weaponTier: this.save.weaponTier,
