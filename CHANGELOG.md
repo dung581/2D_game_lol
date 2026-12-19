@@ -1,5 +1,24 @@
 # Nhật ký cập nhật
 
+## 19/12/2026
+
+### Cân bằng tướng và giao tranh
+
+- Giảm mức tăng mỗi cấp của Yasuo và Yone cho cả người chơi và bot từ 10 xuống 5 công, từ 5 xuống 2 giáp và từ 5 xuống 2 kháng phép. Ở cấp 30, chỉ số cơ bản còn 205 công, 78 giáp và 78 kháng phép. Máu vẫn tăng 60 mỗi cấp.
+- Đưa [bản cập nhật giao tranh #1](https://github.com/khanh2142/2D_game_lol/pull/1) vào `main`. Khiên nội tại Yasuo bằng 3% máu tối đa, tồn tại 1,25 giây rồi hồi trong 11 giây.
+- Lốc Q3 Yasuo và R Yone vẫn trúng nếu chạm chân mục tiêu đang nhảy. Người chơi có thể nhảy lần hai từ đỉnh cú nhảy đầu tiên. Bot không còn tự nhảy lần hai.
+
+### Giao diện và sửa lỗi
+
+- Bấm avatar để xem cấp độ, máu, công kích, giáp, kháng phép, tốc độ đánh và tốc độ di chuyển.
+- Sửa lỗi bot tiếp tục tấn công khi bảng Dev mở lại sau khi tạm dừng. Nói chuyện với Arelia trong Dev không còn làm số bình máu giảm từ 99 xuống 2.
+- Khi đọc bản lưu cũ chưa có thông tin nhận quà, game dựa vào tiến độ chơi để xác định quyền dùng Bình máu Poro. Bản lưu chưa có tiến độ không còn tự mở khóa bình.
+- Tooltip của hai điểm Ionia trên bản đồ mở xuống dưới để tránh bị cắt tên vùng. Các nút di chuyển và nhảy tự nhả khi thao tác cảm ứng bị hủy.
+
+### Cài đặt và kiểm thử
+
+- Gỡ các gói không dùng và phiên bản `esbuild` xung đột với Vite. Thêm `package-lock.json`, lệnh `npm test` và sửa `npm run clean` để chạy được trên Windows. Cấu hình Vite dùng `import.meta.dirname`.
+
 ## 18/12/2026
 
 ### Giao diện và tài nguyên
@@ -15,9 +34,6 @@
 - Giảm độ đục nền bảng nhiệm vụ, làm phần tiêu đề và nhiệm vụ hiện tại nhẹ hơn để player thấy địa hình phía sau.
 - Khi nâng cấp Bình máu Poro tại Arelia, hiển thị hộp thoại riêng cho kết quả thành công hoặc thất bại, kèm thông báo và nút xác nhận.
 - Hiển thị tên phía trên thanh máu của quái thường để nhận diện từng loại unit trong giao tranh.
-- Bấm avatar player để mở bảng chỉ số hiện tại: máu, nội lực, công kích, giáp, kháng phép, tốc độ đánh và tốc độ di chuyển; tốc chạy và công phản ánh buff đang có.
-- Sửa các lỗi QA: đồng bộ trạng thái bảng Dev khi mount lại, giữ quà Arelia trong Dev, đặt tooltip bản đồ không bị cắt ở mép trên, migrate save cũ theo tiến độ cốt truyện và nhả input cảm ứng khi pointer bị hủy.
-- Dọn cấu hình cài đặt: bỏ dependency không dùng và esbuild phiên bản xung đột, thêm lockfile và lệnh test/clean chạy đa nền tảng; chuyển cấu hình Vite sang `import.meta.dirname`.
 - Bot tướng trong Dev cũng bắt đầu với 2 Bình máu Poro hồi 8% để thống nhất mức cơ bản mới.
 - Chuyển toàn bộ font giao diện, tiêu đề và chữ trong canvas sang bộ Beaufort for LoL lưu local; hỗ trợ đầy đủ ký tự tiếng Việt và bỏ Google Fonts cũ.
 - Lưu icon Bình máu Poro trong `public/assets/icon/` và dùng file local cho HUD, status và cửa hàng.
@@ -46,8 +62,7 @@
 
 ### Cân bằng chỉ số tướng
 
-- Yasuo và Yone bắt đầu ở cấp 1 với 500 HP, 60 công, 20 giáp và 20 kháng phép. Mỗi cấp vẫn tăng 60 HP.
-- Giảm mức tăng mỗi cấp từ 10 xuống 5 công, từ 5 xuống 2 giáp và từ 5 xuống 2 kháng phép cho cả người chơi và bot tướng. Ở cấp 30, chỉ số cơ bản còn 205 công, 78 giáp và 78 kháng phép.
+- Yasuo và Yone bắt đầu ở cấp 1 với 500 HP, 60 công, 20 giáp và 20 kháng phép. Bản ngày 18/12 tăng 60 HP, 10 công, 5 giáp và 5 kháng phép mỗi cấp. Chỉ số Dev cấp 30 cũng tính đầy đủ theo cấp.
 - Tốc độ đánh bắt đầu ở 900 ms/đòn, giảm 5 ms mỗi cấp và chặn ở 600 ms/đòn. Tốc độ di chuyển giữ ở 320 px/s theo nhịp map platform hiện tại.
 - Tốc độ đánh scale tốc độ ra đòn Q và hồi Q1/Q2 cho Yasuo, Yone và bot. Q3 vẫn giữ khóa hồi tối thiểu 1,25 giây để tránh spam.
 - Sát thương vật lý/ma thuật áp dụng giáp/kháng phép tương ứng cho player và bot tướng; bonus giáp từ trang bị vẫn cộng vào giáp vật lý.
