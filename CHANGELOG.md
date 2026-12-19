@@ -46,7 +46,8 @@
 
 ### Cân bằng chỉ số tướng
 
-- Yasuo và Yone dùng chỉ số cấp 1: 500 HP, 60 công, 20 giáp và 20 kháng phép; mỗi cấp tăng lần lượt 60 HP, 10 công, 5 giáp và 5 kháng phép. Chỉ số Dev cấp 30 cũng tính đầy đủ theo cấp.
+- Yasuo và Yone bắt đầu ở cấp 1 với 500 HP, 60 công, 20 giáp và 20 kháng phép. Mỗi cấp vẫn tăng 60 HP.
+- Giảm mức tăng mỗi cấp từ 10 xuống 5 công, từ 5 xuống 2 giáp và từ 5 xuống 2 kháng phép cho cả người chơi và bot tướng. Ở cấp 30, chỉ số cơ bản còn 205 công, 78 giáp và 78 kháng phép.
 - Tốc độ đánh bắt đầu ở 900 ms/đòn, giảm 5 ms mỗi cấp và chặn ở 600 ms/đòn. Tốc độ di chuyển giữ ở 320 px/s theo nhịp map platform hiện tại.
 - Tốc độ đánh scale tốc độ ra đòn Q và hồi Q1/Q2 cho Yasuo, Yone và bot. Q3 vẫn giữ khóa hồi tối thiểu 1,25 giây để tránh spam.
 - Sát thương vật lý/ma thuật áp dụng giáp/kháng phép tương ứng cho player và bot tướng; bonus giáp từ trang bị vẫn cộng vào giáp vật lý.

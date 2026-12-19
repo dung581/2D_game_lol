@@ -31,9 +31,9 @@ export const CHAMPION_BASE_STATS = {
   armor: 20,
   magicResist: 20,
   hpPerLevel: 60,
-  attackPerLevel: 10,
-  armorPerLevel: 5,
-  magicResistPerLevel: 5,
+  attackPerLevel: 5,
+  armorPerLevel: 2,
+  magicResistPerLevel: 2,
   /** Basic attack interval: 900 ms at level 1, reduced by 5 ms each level. */
   attackIntervalMs: 900,
   attackIntervalPerLevelMs: 5,
