@@ -7,7 +7,7 @@ export type CombatSkill = 'Q' | 'W' | 'E' | 'R';
 export type AttackAnimKind = 'basic' | 'q1' | 'q2' | 'q3' | 'eq' | 'w' | 'e' | 'r';
 export type DevUnitKind = ChampionKind | EnemyKind;
 
-export type RegionId = 'wasteland_prologue' | 'ionia_village' | 'ionia_forest' | 'noxus_bastion' | 'shurima_ruins';
+export type RegionId = 'wasteland_prologue' | 'ionia_bridge' | 'ionia_village' | 'ionia_forest' | 'noxus_bastion' | 'shurima_ruins';
 
 export type EnemyKind =
   | 'yasuo_bot'
@@ -31,7 +31,7 @@ export interface Platform {
   w: number;
   h: number;
   oneWay?: boolean;
-  style?: 'wood' | 'stone' | 'iron' | 'sandstone' | 'moss';
+  style?: 'wood' | 'stone' | 'iron' | 'sandstone' | 'moss' | 'bridge';
 }
 
 export interface Portal {
@@ -76,6 +76,7 @@ export interface RegionDef {
   skyBottom: string;
   particleType: 'sakura' | 'spirit' | 'ember' | 'sand';
   isSafeZone?: boolean;
+  resetOnFall?: boolean;
   spawnX: number;
   spawnY: number;
   platforms: Platform[];
@@ -117,6 +118,8 @@ export interface EnemyEntity {
   spawnIndex: number;
   kind: EnemyKind;
   name: string;
+  /** Campaign level, snapshotted when this enemy spawns. */
+  level?: number;
   isBoss: boolean;
   isDummy: boolean;
   bot?: ChampionBotState;
@@ -239,6 +242,8 @@ export interface FloatingText {
   maxLife: number;
 }
 
+export type PhysicalMagicDamageSplit = { physical: number; magic: number };
+
 export interface DevDamageLogEntry {
   id: number;
   sourceName: string;
@@ -246,6 +251,7 @@ export interface DevDamageLogEntry {
   hitType: 'basic' | 'skill';
   rawDamage: number;
   finalDamage: number;
+  damageSplit?: PhysicalMagicDamageSplit;
   note: string;
   timeSec: number;
 }
@@ -293,6 +299,7 @@ export interface HudSnapshot {
   totalKills: number;
   bossesDefeated: EnemyKind[];
   nearbyPrompt: string | null;
+  openingHint?: string;
   nearbyNpcId: 'elder_souma' | 'merchant_arelia' | null;
   activeBoss: {
     uid: number;

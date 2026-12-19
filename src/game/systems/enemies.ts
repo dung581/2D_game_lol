@@ -3,6 +3,7 @@ import { updateChampionBot } from '../champions/championBotRunner';
 import type { EnemyEntity, EnemyKind } from '../types';
 import { ENEMY_TEMPLATES, REGIONS } from '../worldData';
 import { damagePlayer } from './combat';
+import { getCampaignEnemyStats } from './encounterBalance';
 import type { GameEngineContext } from './context';
 import { GRAVITY } from './physics';
 
@@ -16,6 +17,10 @@ export function spawnEnemyFromTemplate(
   patrolMaxX: number
 ): void {
   const tmpl = ENEMY_TEMPLATES[kind];
+  // Snapshot on spawn so enemies do not gain HP in the middle of a fight.
+  const stats = ctx.dev.isDevMode
+    ? { hp: tmpl.hp, atk: tmpl.atk, level: undefined }
+    : getCampaignEnemyStats(ctx.save.currentRegion, kind, ctx.save.level);
   const left = x - tmpl.w / 2;
   const onGround = REGIONS[ctx.save.currentRegion].platforms.some(
     (plat) => y === plat.y && left + tmpl.w > plat.x + 4 && left < plat.x + plat.w - 4
@@ -25,6 +30,7 @@ export function spawnEnemyFromTemplate(
     spawnIndex,
     kind,
     name: tmpl.name,
+    level: stats.level,
     isBoss: tmpl.isBoss,
     isDummy: Boolean(tmpl.isDummy),
     bot: tmpl.botChampion ? createChampionBot(tmpl.botChampion, ctx.save.level) : undefined,
@@ -35,12 +41,12 @@ export function spawnEnemyFromTemplate(
     w: tmpl.w,
     h: tmpl.h,
     facing: -1,
-    hp: tmpl.hp,
-    maxHp: tmpl.hp,
+    hp: stats.hp,
+    maxHp: stats.hp,
     dummyHealth: tmpl.isDummy
       ? { hp: Math.max(500, ctx.player.maxHp), maxHp: Math.max(500, ctx.player.maxHp), recoveryTimer: 0 }
       : undefined,
-    atk: tmpl.atk,
+    atk: stats.atk,
     expReward: tmpl.expReward,
     goldReward: tmpl.goldReward,
     patrolMinX,

@@ -9,10 +9,16 @@ import {
   REGIONS,
   SWEEPING_BLADE,
   YASUO_TORNADO,
+  YASUO_TORNADO_RECOVERY,
   getChampionAttackSpeedScale,
   getChampionBasicAttackTime,
 } from '../worldData';
 import { selectYasuoAnimFrame } from './yasuoRenderer';
+
+function isRecoveringFromTornado(ctx: GameEngineContext): boolean {
+  const p = ctx.player;
+  return p.attackAnimKind === 'q3' && p.attackAnimTimer > 1e-6;
+}
 
 export function tryBasicAttackYasuo(ctx: GameEngineContext): void {
   const p = ctx.player;
@@ -54,6 +60,7 @@ export function tryBasicAttackYasuo(ctx: GameEngineContext): void {
 }
 
 export function tryCastQ(ctx: GameEngineContext): void {
+  if (isRecoveringFromTornado(ctx)) return;
   const p = ctx.player;
   const noCd = ctx.dev.isDevMode && ctx.dev.noCooldown;
   const isQ3 = p.qStacks >= 2;
@@ -131,6 +138,7 @@ export function tryCastQ(ctx: GameEngineContext): void {
     p.qStackTimer = 0;
     p.q3ReadyFadeTimer = 0.24;
     p.attackAnimKind = 'q3';
+    p.attackAnimTimer = YASUO_TORNADO_RECOVERY;
     soundFX.playTornado();
     addShake(ctx, 4.5, 0.16);
 
@@ -140,7 +148,7 @@ export function tryCastQ(ctx: GameEngineContext): void {
       vx: p.facing * YASUO_TORNADO.speed,
       radius: 52,
       life: YASUO_TORNADO.life,
-      damage: baseDmg * 1.45,
+      damage: baseDmg * 1.35,
       hitIds: new Set<number>(),
       rotation: 0,
     });
@@ -198,6 +206,7 @@ export function tryCastQ(ctx: GameEngineContext): void {
 }
 
 export function tryCastW(ctx: GameEngineContext): void {
+  if (isRecoveringFromTornado(ctx)) return;
   const p = ctx.player;
   const noCd = ctx.dev.isDevMode && ctx.dev.noCooldown;
   if ((!noCd && p.cdW > 0) || p.ultTimer > 0) {
@@ -228,6 +237,7 @@ export function tryCastW(ctx: GameEngineContext): void {
 }
 
 export function tryCastE(ctx: GameEngineContext): void {
+  if (isRecoveringFromTornado(ctx)) return;
   const p = ctx.player;
   const noCd = ctx.dev.isDevMode && ctx.dev.noCooldown;
   if ((!noCd && p.cdE > 0) || p.dashingTimer > 0 || p.ultTimer > 0) return;
@@ -252,7 +262,7 @@ export function canCastR(ctx: GameEngineContext): boolean {
   const p = ctx.player;
   const noCooldown = ctx.dev.isDevMode && ctx.dev.noCooldown;
   return ctx.getChampion() === 'yasuo' && ctx.gameState === 'PLAYING' && p.hp > 0 && p.ultTimer <= 0 &&
-    (noCooldown || p.cdR <= 0);
+    (noCooldown || p.cdR <= 0) && !isRecoveringFromTornado(ctx);
 }
 
 export function getLastBreathTargets(ctx: GameEngineContext): EnemyEntity[] {
@@ -402,12 +412,14 @@ export function updateUltSequence(ctx: GameEngineContext, dt: number): void {
         ctx,
         target,
         baseDmg * dmgMult,
-        true,
+        step === 4,
         step === 4,
         `R Đòn ${step}`,
         'skill',
         'physical',
-        (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+        (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
+        false,
+        { allowRandomCrit: false }
       );
     }
     if (step === 4) {

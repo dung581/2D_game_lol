@@ -68,6 +68,7 @@ const YASUO_ANIMS: Array<{ id: YasuoAnimName | 'auto'; label: string }> = [
 const REGION_OPTIONS: Array<{ id: RegionId; label: string }> = [
   { id: 'ionia_village', label: 'Làng Ionia' },
   { id: 'wasteland_prologue', label: 'Đèo Hoang' },
+  { id: 'ionia_bridge', label: 'Cầu Gió' },
   { id: 'ionia_forest', label: 'Rừng Ionia' },
   { id: 'noxus_bastion', label: 'Noxus' },
   { id: 'shurima_ruins', label: 'Shurima' },

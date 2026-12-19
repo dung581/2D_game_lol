@@ -16,7 +16,7 @@ import type {
   TornadoProjectile,
   WindWallEntity,
 } from '../types';
-import { SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from '../worldData';
+import { DUELIST_R_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from '../worldData';
 import type { YoneAction, YoneSpirit } from '../yone';
 
 export interface PlayerCombatState {
@@ -107,6 +107,7 @@ export interface YoneCombatState {
   shield: number;
   shieldTimer: number;
   nextSlashRight: boolean;
+  q3Recovery: number;
 }
 
 export interface GameEngineCallbacks {
@@ -211,7 +212,7 @@ export function createInitialPlayerState(): PlayerCombatState {
     cdE: 0,
     maxCdE: SWEEPING_BLADE.missCooldown,
     cdR: 0,
-    maxCdR: 13.0,
+    maxCdR: DUELIST_R_COOLDOWN,
     defeatTimer: 0,
     scarfPoints: [],
     afterimages: [],

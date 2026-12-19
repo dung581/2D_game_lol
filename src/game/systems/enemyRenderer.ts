@@ -231,7 +231,7 @@ export function drawEnemy(
   }
 
   if (!e.isBoss && !e.bot && !e.isDummy) {
-    const name = ENEMY_TEMPLATES[e.kind].name;
+    const name = e.level === undefined ? e.name : `Lv.${e.level} · ${e.name}`;
     ctx.save();
     ctx.font = '600 9px "Beaufort for LoL", Georgia, serif';
     ctx.textAlign = 'center';

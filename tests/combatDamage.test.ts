@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   computeChampionStats,
+  getChampionCritChance,
   computeIncomingDamage,
   computeOutgoingDamage,
   computePlayerDefense,
@@ -40,10 +41,10 @@ test('computeOutgoingDamage applies crit, armor penetration, and echo rules', ()
     forceCrit: false,
     hitType: 'basic',
     armorPenActive: false,
-    randomValue: 0.2,
+    randomValue: 0.02,
   });
   assert.equal(randomCrit.isCrit, true);
-  assert.equal(randomCrit.finalDamage, 155);
+  assert.equal(randomCrit.finalDamage, 130);
 
   const armorPenCrit = computeOutgoingDamage({
     rawDamage: 100,
@@ -53,7 +54,7 @@ test('computeOutgoingDamage applies crit, armor penetration, and echo rules', ()
     randomValue: 0.4,
   });
   assert.equal(armorPenCrit.isCrit, true);
-  assert.equal(armorPenCrit.finalDamage, Math.round(100 * 1.55 * 1.2));
+  assert.equal(armorPenCrit.finalDamage, Math.round(100 * 1.3 * 1.2));
 
   const echoHit = computeOutgoingDamage({
     rawDamage: 100,
@@ -180,4 +181,17 @@ test('Yasuo waits out the full shield window even if the shield breaks early', (
   assert.equal(tickChampionShield(0, 0, 9, 8, 9).passiveCd, 1);
   assert.equal(tickChampionShield(0, 0, 1, 1, 9).passiveCd, 0);
   assert.equal(tickChampionShield(20, 1, 0, 1, 0).shield, 0);
+});
+
+test('crit chance grows with the attacker level without altering forced hits, echo, or the R buff', () => {
+  assert.equal(getChampionCritChance(1), .05);
+  assert.ok(Math.abs(getChampionCritChance(30) - .1225) < 1e-10);
+  const base = { rawDamage: 100, forceCrit: false, hitType: 'skill' as const,
+    armorPenActive: false, randomValue: .10 };
+  assert.equal(computeOutgoingDamage({ ...base, attackerLevel: 1 }).finalDamage, 100);
+  assert.equal(computeOutgoingDamage({ ...base, attackerLevel: 30 }).finalDamage, 130);
+  assert.equal(computeOutgoingDamage({ ...base, attackerLevel: 30, randomValue: .123 }).finalDamage, 100);
+  assert.equal(computeOutgoingDamage({ ...base, forceCrit: true, randomValue: .99 }).finalDamage, 130);
+  assert.equal(computeOutgoingDamage({ ...base, hitType: 'echo', randomValue: 0 }).finalDamage, 100);
+  assert.equal(computeOutgoingDamage({ ...base, randomValue: .49, armorPenActive: true }).finalDamage, 156);
 });

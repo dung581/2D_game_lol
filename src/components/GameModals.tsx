@@ -7,12 +7,16 @@ import {
   QUESTS,
   REGION_ORDER,
   REGIONS,
+  REGION_MIN_LEVEL,
+  getForwardLevelRequirement,
   getNextPoroPotionUpgrade,
 } from '../game/worldData';
+import { ChampionSkillPanel } from './ChampionSkillPanel';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
 
 const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
   wasteland_prologue: { x: 36, y: 77 },
+  ionia_bridge: { x: 57, y: 25 },
   ionia_village: { x: 63, y: 21 },
   ionia_forest: { x: 69, y: 24 },
   noxus_bastion: { x: 39, y: 28 },
@@ -57,6 +61,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onUpgradeHpPotion,
   onTravelRegion,
 }) => {
+  const [playerTab, setPlayerTab] = useState<'stats' | 'skills'>('stats');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [upgradeResult, setUpgradeResult] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -278,7 +283,23 @@ export const GameModals: React.FC<GameModalsProps> = ({
       ['Cấp độ', `Lv.${hud.level}`],
     ];
     return (
-      <ModalShell title={`Chỉ Số · ${hud.champion === 'yone' ? 'Yone' : 'Yasuo'} · Lv.${hud.level}`} onClose={onCloseModal}>
+      <ModalShell title={`${hud.champion === 'yone' ? 'Yone' : 'Yasuo'} · Lv.${hud.level}`} onClose={() => { setPlayerTab('stats'); onCloseModal(); }}>
+        <div className="mb-4 grid grid-cols-2 gap-2" aria-label="Thông tin tướng" role="group">
+          {(['stats', 'skills'] as const).map((tab) => (
+            <button
+              key={tab}
+              id={`champion-${tab}-tab`}
+              type="button"
+              aria-pressed={playerTab === tab}
+              onClick={() => setPlayerTab(tab)}
+              className={`min-h-10 border px-3 text-sm font-semibold cursor-pointer ${playerTab === tab ? 'border-teal-500 bg-teal-950/60 text-teal-200' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+            >
+              {tab === 'stats' ? 'Chỉ số' : 'Kỹ năng'}
+            </button>
+          ))}
+        </div>
+        {playerTab === 'skills' ? <ChampionSkillPanel hud={hud} /> : (
+        <div id="champion-stats-panel" aria-labelledby="champion-stats-tab">
         <div className="mb-4 border border-rose-500/30 bg-rose-950/20 p-3">
           <div className="flex justify-between text-xs font-semibold text-slate-200">
             <span>Máu</span><span className="font-mono-num">{hud.hp}/{hud.maxHp}</span>
@@ -295,6 +316,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
             </div>
           ))}
         </div>
+        </div>
+        )}
       </ModalShell>
     );
   }
@@ -429,17 +452,22 @@ export const GameModals: React.FC<GameModalsProps> = ({
           {REGION_ORDER.map((id) => {
             const current = hud.regionId === id;
             const unlocked = hud.unlockedRegions.includes(id);
-            const storyBlocked = !hud.isDevMode && id === 'ionia_forest' && !hud.firstPotionGranted;
+            const onOpeningRoute = !hud.isDevMode && (hud.regionId === 'wasteland_prologue' || hud.regionId === 'ionia_bridge');
+            const needsPotion = !hud.isDevMode && id === 'ionia_forest' && !hud.firstPotionGranted;
+            const minimum = hud.isDevMode ? undefined : getForwardLevelRequirement(hud.regionId, id, hud.level);
+            const blocked = onOpeningRoute || needsPotion || minimum !== undefined;
             const region = REGIONS[id];
             const status = current
               ? 'Vị trí hiện tại'
-              : !unlocked
-                ? 'Chưa mở khóa'
-                : storyBlocked
-                  ? 'Gặp Arelia ở Làng Cổ Ionia trước'
-                : travelBlocked
-                  ? 'Không thể dịch chuyển lúc này'
-                  : 'Nhấn để dịch chuyển';
+              : minimum !== undefined
+                ? `Cần cấp ${minimum} (hiện cấp ${hud.level})`
+                : !unlocked
+                  ? 'Chưa mở khóa'
+                  : onOpeningRoute
+                    ? 'Đi bộ qua Cầu Gió trước'
+                    : needsPotion
+                      ? 'Gặp Arelia ở Làng Cổ Ionia trước'
+                      : travelBlocked ? 'Không thể dịch chuyển lúc này' : 'Nhấn để dịch chuyển';
             return (
               <div
                 key={id}
@@ -448,25 +476,25 @@ export const GameModals: React.FC<GameModalsProps> = ({
               >
                 <button
                   type="button"
-                  disabled={!unlocked || current || travelBlocked || storyBlocked}
+                  disabled={!unlocked || current || travelBlocked || blocked}
                   aria-label={`${region.name} · ${region.subtitle} · ${status}`}
                   onClick={() => {
                     if (onTravelRegion(id)) onCloseModal();
                   }}
                   className={`flex h-6 w-6 items-center justify-center rounded-full sm:h-7 sm:w-7 ${
-                    unlocked && !current && !travelBlocked && !storyBlocked ? 'cursor-pointer' : 'cursor-default'
+                    unlocked && !current && !travelBlocked && !blocked ? 'cursor-pointer' : 'cursor-default'
                   }`}
                 >
                   <span className={`h-2.5 w-2.5 rounded-full border border-white/90 sm:h-3 sm:w-3 ${
                     current ? 'bg-amber-400 shadow-[0_0_8px_2px_rgba(250,204,21,.7)]' :
-                    unlocked && !storyBlocked ? 'bg-teal-400 shadow-[0_0_5px_1px_rgba(45,212,191,.65)]' :
+                    unlocked && !blocked ? 'bg-teal-400 shadow-[0_0_5px_1px_rgba(45,212,191,.65)]' :
                     'bg-slate-600/80'
                   }`} />
                 </button>
                 <div role="tooltip" className={`pointer-events-none absolute left-1/2 z-30 w-44 -translate-x-1/2 border border-amber-600/70 bg-[#0b1220]/95 px-3 py-2 text-center opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${WORLD_MAP_POINTS[id].y < 35 ? 'top-full mt-2' : 'bottom-full mb-2'}`}>
                   <div className="font-display text-sm font-bold text-amber-100">{region.name}</div>
-                  <div className="text-[11px] text-slate-300">{region.subtitle}</div>
-                  <div className={`mt-1 text-[11px] ${current ? 'text-amber-300' : unlocked && !travelBlocked && !storyBlocked ? 'text-teal-300' : 'text-slate-400'}`}>{status}</div>
+                  <div className="text-[11px] text-slate-300">{region.subtitle} · Cấp {REGION_MIN_LEVEL[id]}+</div>
+                  <div className={`mt-1 text-[11px] ${current ? 'text-amber-300' : unlocked && !travelBlocked && !blocked ? 'text-teal-300' : 'text-slate-400'}`}>{status}</div>
                 </div>
               </div>
             );

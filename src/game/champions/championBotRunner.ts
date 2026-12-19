@@ -1,7 +1,8 @@
+import { BOT_DODGE_COOLDOWN, BOT_DODGE_JUMP_SPEED, shouldDodgeLine, shouldDodgeTornado, shouldSpaceReadyTornado, tornadoEscapeDashDirection } from './botDodge';
 import { soundFX } from '../audio';
 import { tornadoOverlapsHeight, yoneRReachesBody } from '../systems/attackGeometry';
 import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
-import { damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
+import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance, damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
 import type { EnemyEntity } from '../types';
 import {
@@ -12,6 +13,7 @@ import {
   SWEEPING_BLADE,
   YASUO_PASSIVE_COOLDOWN,
   YASUO_TORNADO,
+  YASUO_TORNADO_RECOVERY,
   getChampionAttackSpeedScale,
   getChampionBasicAttackTime,
   getChampionQCooldown,
@@ -20,6 +22,7 @@ import {
   YONE_COOLDOWNS,
   YONE_EXECUTE_HP_RATIO,
   YONE_MOVES,
+  YONE_Q3_RECOVERY,
   YONE_RECALL_WINDUP,
   YONE_SPIRIT_DURATION,
   getYoneRecallDuration,
@@ -31,6 +34,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     bot.cooldowns[slot] = Math.max(0, bot.cooldowns[slot] - dt);
   }
   bot.qTimer = Math.max(0, bot.qTimer - dt);
+  bot.q3Recovery = Math.max(0, bot.q3Recovery - dt);
   bot.q3ReadyFadeTimer = Math.max(0, bot.q3ReadyFadeTimer - dt);
   if (bot.qTimer === 0) {
     if (bot.qStacks >= 2) bot.q3ReadyFadeTimer = 0.24;
@@ -91,6 +95,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   const facing: 1 | -1 = dx >= 0 ? 1 : -1;
 
   if (bot.action) return advanceBotMove(ctx, e, bot, dt);
+  if (bot.q3Recovery > 1e-6) return false;
   if (bot.spirit?.remaining === 0) {
     startBotMove(ctx, e, bot, 'recall');
     return advanceBotMove(ctx, e, bot, dt);
@@ -102,8 +107,39 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     return false;
   }
 
-  const playerRCharging = ctx.yone.action?.kind === 'r' && ctx.yone.action.elapsed < YONE_MOVES.r.strike.at &&
-    ctx.yone.action.facing !== facing && distance < 330 && Math.abs(dy) < 76;
+  const playerAction = ctx.yone.action;
+  const playerStrike = playerAction?.kind === 'q3' || playerAction?.kind === 'r'
+    ? YONE_MOVES[playerAction.kind].strike : null;
+  const dodgeLine = playerAction && playerStrike && playerAction.elapsed >= 0.10 && shouldDodgeLine(e, {
+    x: playerAction.x + p.w / 2, y: playerAction.y + p.h / 2, facing: playerAction.facing,
+    reach: playerStrike.reach, height: playerStrike.height + (playerAction.kind === 'q3' ? e.h * 0.25 : 0),
+    at: playerStrike.at - playerAction.elapsed, bodyHit: playerAction.kind === 'r',
+  });
+  if (e.onGround && bot.jumpCooldown <= 0 && (dodgeLine ||
+    ctx.tornadoes.some((tor) => !tor.owner && shouldDodgeTornado(e, tor)))) {
+    bot.jumpCooldown = BOT_DODGE_COOLDOWN;
+    bot.jumpCount = 1;
+    e.vy = -BOT_DODGE_JUMP_SPEED;
+    e.onGround = false;
+    return false;
+  }
+  if (e.onGround && bot.champion === 'yone' && bot.qStacks >= 2 && bot.cooldowns.q <= 0) {
+    const region = REGIONS[ctx.save.currentRegion];
+    const dash = BOT_MOVES.yone.q3!.dash!;
+    for (const tor of ctx.tornadoes) {
+      if (tor.owner) continue;
+      const direction = tornadoEscapeDashDirection(e, tor, dash, 20, region.width - e.w - 20);
+      if (!direction) continue;
+      e.facing = direction;
+      startBotMove(ctx, e, bot, 'q3');
+      return advanceBotMove(ctx, e, bot, dt);
+    }
+  }
+  if (e.onGround && bot.champion === 'yone' && ctx.getChampion() === 'yasuo' &&
+    shouldSpaceReadyTornado(distance, Math.abs(dy), p.qStacks >= 2)) {
+    e.vx = -facing * ENEMY_TEMPLATES[e.kind].speed;
+    return false;
+  }
   const opponentAttacking = p.attackAnimTimer > 0 || p.dashingTimer > 0 || ctx.yone.action !== null;
   const center = e.x + e.w / 2;
   const incomingTornado = bot.champion === 'yasuo' ? ctx.tornadoes.find((tor) => {
@@ -119,11 +155,11 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   if (bot.thinkDelay === 0) {
     bot.thinkDelay = 0.17 + (e.uid % 3) * 0.03;
     const playerOnHigherLevel = dy < -72 && distance < 310;
-    if (bot.jumpCooldown <= 0 && e.onGround && (playerRCharging || playerOnHigherLevel)) {
+    if (bot.jumpCooldown <= 0 && e.onGround && playerOnHigherLevel) {
       bot.jumpCooldown = 0.30;
       bot.jumpCount = 1;
-      e.vy = playerRCharging ? -620 : -760;
-      e.vx = facing * (playerRCharging ? -170 : ENEMY_TEMPLATES[e.kind].speed);
+      e.vy = -760;
+      e.vx = facing * ENEMY_TEMPLATES[e.kind].speed;
       return false;
     }
     const move = chooseBotMove(bot, {
@@ -159,7 +195,9 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
     const qSpeedScale = getChampionAttackSpeedScale(bot.champion, bot.level);
     spec = {
       ...spec,
-      duration: spec.duration / qSpeedScale,
+      duration: bot.champion === 'yasuo' && move === 'q3'
+        ? spec.at / qSpeedScale + YASUO_TORNADO_RECOVERY
+        : spec.duration / qSpeedScale,
       at: spec.at / qSpeedScale,
       cooldown: move === 'q3' || move === 'eq3'
         ? Q3_MIN_COOLDOWN
@@ -238,7 +276,10 @@ function advanceBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBot
     if (move === 'r' && bot.champion === 'yasuo') e.onGround = false;
   }
 
-  if (previous < spec.at && action.elapsed >= spec.at) resolveBotMove(ctx, e, bot, action);
+  if (previous < spec.at && action.elapsed >= spec.at) {
+    if (move === 'q3' && bot.champion === 'yone') bot.q3Recovery = Math.max(0, YONE_Q3_RECOVERY - (previous + dt - spec.at));
+    resolveBotMove(ctx, e, bot, action);
+  }
   if (action.elapsed >= spec.duration) {
     bot.action = null;
     bot.thinkDelay = Math.max(bot.thinkDelay, 0.12);
@@ -340,15 +381,16 @@ function resolveBotMove(
   soundFX.playSlash(move === 'r' || move === 'q3' || move === 'eq3');
   if (!hit) return;
 
-  const critical = move === 'eq3' || (yasuo && move === 'r') || Math.random() < 0.25;
+  const critical = move === 'eq3' || (yasuo && move === 'r') || Math.random() < getChampionCritChance(bot.level);
   const kind = !yasuo && (move === 'w' || move === 'r' || (move === 'basic' && !bot.nextRight)) ? 'magic' : 'physical';
   const dealt = damagePlayer(
     ctx,
-    damage * (critical ? 1.55 : 1),
+    damage * (critical ? CRITICAL_DAMAGE_MULTIPLIER : 1),
     move === 'basic' ? 'basic' : 'skill',
     `${e.name} (${label})`,
     'normal',
-    critical ? 'crit' : kind
+    critical && kind !== 'magic' ? 'crit' : kind,
+    critical
   );
   if (dealt === null) return;
   if (bot.spirit) bot.spirit.damage += dealt;

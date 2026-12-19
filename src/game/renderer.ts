@@ -93,7 +93,7 @@ export interface RenderWorldState {
   drops: DropItem[];
   particles: Particle[];
   floatingTexts: FloatingText[];
-  questIndex: number;
+  portalLockReason: (portal: RegionDef['portals'][number]) => string | undefined;
   ambientMotes: Array<{ x: number; y: number; size: number; speedX: number; speedY: number; phase: number }>;
 }
 
@@ -127,7 +127,7 @@ export function renderGameWorld(
   }
 
   for (const portal of region.portals) {
-    drawPortal(ctx, portal, time, world.questIndex);
+    drawPortal(ctx, portal, time, world.portalLockReason(portal));
   }
 
   for (const npc of region.npcs) {

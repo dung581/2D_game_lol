@@ -1,10 +1,31 @@
 import { canCastR, getLastBreathTargets } from '../champions/yasuo';
 import type { HudSnapshot } from '../types';
-import { CHAMPION_BASE_STATS, REGIONS, getChampionBasicAttackTime, getPoroPotionCapacity } from '../worldData';
+import { CHAMPION_BASE_STATS, REGIONS, REGION_MIN_LEVEL, getChampionBasicAttackTime, getPoroPotionCapacity } from '../worldData';
 import { computeChampionStats } from './combat';
 import { YONE_EXECUTE_HP_RATIO, YONE_SPIRIT_DURATION, isYoneExecuteReady } from '../yone';
 import type { GameEngineContext } from './context';
 import { getNearbyInteraction } from './quests';
+
+export function getOpeningHint(ctx: GameEngineContext): string | undefined {
+  if (ctx.dev.isDevMode) return undefined;
+  const id = ctx.save.currentRegion;
+  const p = ctx.player;
+  if (id === 'ionia_bridge') {
+    const villageLevel = REGION_MIN_LEVEL.ionia_village;
+    return ctx.save.level < villageLevel
+      ? `Màn 2 · Hạ quái trên cầu lấy vàng và EXP. Đạt cấp ${villageLevel} để vào Làng Ionia (hiện cấp ${ctx.save.level}).`
+      : 'Màn 2 · Đã đủ cấp vào Làng Ionia. Đi về bên phải hoặc ở lại farm thêm.';
+  }
+  if (id !== 'wasteland_prologue') return undefined;
+  if (p.y + p.h > 535) {
+    if (!ctx.tutorialFlags.moved) return 'Màn 1 · Dùng mũi tên hoặc nút ◀ ▶ để tiến đến chân vách.';
+    return 'Giữ tiến và bấm Space / Nhảy để leo từng bậc đá. Có thể nhảy lần hai khi đến đỉnh cú nhảy.';
+  }
+  if (ctx.save.questIndex === 0) {
+    return `Đánh thường bằng A hoặc nút Đánh. Dùng Q hai lần trúng địch để tích lốc. Hạ kẻ truy sát: ${ctx.save.questKills}/3.`;
+  }
+  return 'Đến cổng trên đỉnh đèo. Bấm F hoặc chạm nút tương tác để sang Cầu Gió.';
+}
 
 export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
   const region = REGIONS[ctx.save.currentRegion];
@@ -68,6 +89,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     totalKills: ctx.save.totalKills,
     bossesDefeated: [...ctx.save.bossesDefeated],
     nearbyPrompt: nearby.prompt,
+    openingHint: getOpeningHint(ctx),
     nearbyNpcId: nearby.npcId,
     activeBoss: activeBossEntity
       ? {
@@ -78,7 +100,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
           maxHp: activeBossEntity.dummyHealth?.maxHp ?? activeBossEntity.maxHp,
           shield: activeBossEntity.bot?.shield ?? 0,
           champion: activeBossEntity.bot?.champion,
-          level: activeBossEntity.bot?.level,
+          level: activeBossEntity.bot?.level ?? activeBossEntity.level,
           passiveCd: activeBossEntity.bot?.passiveCd ?? 0,
           hpPotionRegenTimer: activeBossEntity.bot?.hpPotionRegenTimer ?? 0,
           hpPotionRegenMaxDuration: activeBossEntity.bot?.hpPotionRegenMaxDuration ?? 0,

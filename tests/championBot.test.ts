@@ -90,7 +90,7 @@ test('Yone bot selects E, R, Q3, W, Q1/Q2, and basic attack based on situation',
 
   bot.cooldowns.e = 5;
   assert.equal(
-    chooseBotMove(bot, baseSituation({ distance: 260, opponentAirborne: true })),
+    chooseBotMove(bot, baseSituation({ distance: 260, opponentAirborne: true, opponentKnockedUp: true })),
     'r'
   );
 
@@ -108,4 +108,14 @@ test('Yone bot selects E, R, Q3, W, Q1/Q2, and basic attack based on situation',
 
   bot.cooldowns.q = 0.5;
   assert.equal(chooseBotMove(bot, baseSituation({ distance: 70 })), 'basic');
+});
+
+test('Yone holds R against a normal jump or an exposed attack and prioritizes Q3 over E', () => {
+  const bot = createChampionBot('yone', 30);
+  assert.notEqual(chooseBotMove(bot, baseSituation({ distance: 260, opponentAirborne: true })), 'r');
+  assert.notEqual(chooseBotMove(bot, baseSituation({ distance: 260, opponentAttacking: true })), 'r');
+  bot.qStacks = 2;
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 200, opponentAttacking: true })), 'q3');
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 200, opponentAirborne: true, opponentKnockedUp: true })), 'r');
+  assert.notEqual(chooseBotMove(bot, baseSituation({ distance: 200, opponentKnockedUp: true, opponentInvuln: 0.6 })), 'r');
 });

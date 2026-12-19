@@ -1,4 +1,4 @@
-import { Backpack, ChevronDown, Eye, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, ChevronDown, Eye, Map as MapIcon, Maximize2, Minimize2, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
@@ -6,6 +6,7 @@ import {
   SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN,
 } from '../game/worldData';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
+import { MobileMovePad, useMobileFullscreen, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -40,6 +41,8 @@ export const GameHud: React.FC<GameHudProps> = ({
   const statusTimer = hud.yoneRecallTimer ?? hud.yoneSpiritTimer;
   const activeBoss = hud.activeBoss;
   const [questsOpen, setQuestsOpen] = useState(true);
+  const showTouchControls = useShowTouchControls();
+  const { supported: fsSupported, isFullscreen, toggleFullscreen } = useMobileFullscreen();
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 md:p-5">
@@ -52,7 +55,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               type="button"
               onClick={onOpenStats}
               title={`Xem chỉ số · EXP ${Math.floor(expPct)}%`}
-              aria-label={`Xem chỉ số player, EXP ${Math.floor(expPct)}%`}
+              aria-label={`Xem chỉ số và kỹ năng, EXP ${Math.floor(expPct)}%`}
               className="pointer-events-auto h-10 w-10 rounded-full p-[2px] transition-transform hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:h-12 sm:w-12"
               style={{
                 background: `conic-gradient(from 180deg, ${isYone ? '#fb7185' : '#2dd4bf'} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
@@ -112,27 +115,6 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Top-Center: Tutorial and Boss Bar */}
         <div className="hidden sm:flex flex-col items-center gap-2 max-w-md text-center">
-          {!hud.isDevMode && hud.regionId === 'wasteland_prologue' && hud.questIndex === 0 && (
-            <div className="bg-[#090f1c]/82 border border-slate-700/70 px-3.5 py-1.5 text-[11px] text-slate-300 font-mono-num flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-              <span className={hud.tutorialFlags.moved ? 'text-teal-300' : 'text-slate-300'}>
-                {hud.tutorialFlags.moved ? '✓' : '·'} Mũi tên/Space: Chạy & Nhảy
-              </span>
-              <span>· A: Đánh thường</span>
-              <span className={hud.tutorialFlags.qTornado ? 'text-teal-300' : 'text-slate-300'}>
-                {hud.tutorialFlags.qTornado ? '✓' : '·'} Q x3: Lốc Xoáy
-              </span>
-              <span className={hud.tutorialFlags.windWall ? 'text-teal-300' : 'text-slate-300'}>
-                {hud.tutorialFlags.windWall ? '✓' : '·'} W: Tường Gió
-              </span>
-              <span className={hud.tutorialFlags.dash ? 'text-teal-300' : 'text-slate-300'}>
-                {hud.tutorialFlags.dash ? '✓' : '·'} E: Lướt
-              </span>
-              <span className={hud.tutorialFlags.ult ? 'text-teal-300' : 'text-slate-300'}>
-                {hud.tutorialFlags.ult ? '✓' : '·'} R: Trăn Trối
-              </span>
-            </div>
-          )}
-
           {activeBoss && (
             <div key={activeBoss.uid} className="w-48 lg:w-64 bg-[#090f1c]/92 border border-rose-500/60 px-2.5 py-1.5">
               <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-rose-200 font-mono-num">
@@ -210,13 +192,13 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
 
         {/* Top-Right: Utility Buttons and Quest List */}
-        <div className="pointer-events-auto flex shrink-0 flex-col items-end gap-2">
-          <div className="flex items-center gap-2">
+        <div className="pointer-events-auto flex min-w-0 flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:flex-nowrap sm:gap-2">
           <button
             type="button"
             onClick={onOpenMap}
             title="Bản đồ Runeterra (M)"
-            className="flex h-11 items-center gap-1.5 border border-slate-700/80 bg-[#090f1c]/90 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex h-10 items-center gap-1.5 border border-slate-700/80 bg-[#090f1c]/90 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-3"
           >
             <MapIcon className="h-4 w-4" />
             <span className="hidden md:inline">Bản Đồ</span>
@@ -225,16 +207,27 @@ export const GameHud: React.FC<GameHudProps> = ({
             type="button"
             onClick={onOpenBag}
             title="Túi đồ & Vật phẩm (B)"
-            className="flex h-11 items-center gap-1.5 border border-slate-700/80 bg-[#090f1c]/90 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-amber-400/70 hover:text-amber-300 whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex h-10 items-center gap-1.5 border border-slate-700/80 bg-[#090f1c]/90 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-amber-400/70 hover:text-amber-300 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-3"
           >
             <Backpack className="h-4 w-4" />
             <span className="hidden md:inline">Túi Đồ</span>
           </button>
+          {showTouchControls && fsSupported && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Bật toàn màn hình'}
+              className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 shrink-0 cursor-pointer sm:h-11 sm:w-11"
+            >
+              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-            className="flex h-11 w-11 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 cursor-pointer"
+            className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 shrink-0 cursor-pointer sm:h-11 sm:w-11"
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
@@ -242,7 +235,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             type="button"
             onClick={onPause}
             aria-label="Tạm dừng (Esc)"
-            className="flex h-11 w-11 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 cursor-pointer"
+            className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 shrink-0 cursor-pointer sm:h-11 sm:w-11"
           >
             <Pause className="h-4 w-4" />
           </button>
@@ -328,6 +321,11 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* Bottom Row: Interact Prompt + Ninja School 3 Skill Hotbar + Touch D-pad on mobile */}
       <div className="flex flex-col items-center gap-2.5">
+        {hud.openingHint && !hud.nearbyPrompt && (
+          <div className="max-w-md border border-teal-700/75 bg-[#090f1c]/95 px-3 py-2 text-center text-xs leading-snug text-slate-100" aria-live="polite">
+            {hud.openingHint}
+          </div>
+        )}
         {hud.nearbyPrompt && (
           <button
             type="button"
@@ -338,113 +336,161 @@ export const GameHud: React.FC<GameHudProps> = ({
           </button>
         )}
 
-        <div className="flex w-full flex-col-reverse items-center gap-1 sm:flex-row sm:items-end sm:justify-between md:justify-center">
-          {/* Mobile / Tablet Movement Pad (hidden on md+) */}
-          <div className="pointer-events-auto flex items-center gap-2 md:hidden">
-            <button
-              type="button"
-              onPointerDown={() => onTouchKey('ArrowLeft', true)}
-              onPointerUp={() => onTouchKey('ArrowLeft', false)}
-              onPointerLeave={() => onTouchKey('ArrowLeft', false)}
-              onPointerCancel={() => onTouchKey('ArrowLeft', false)}
-              className="flex h-12 w-12 items-center justify-center border border-slate-700 bg-[#090f1c]/90 text-slate-200 font-bold"
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => onTouchKey('ArrowRight', true)}
-              onPointerUp={() => onTouchKey('ArrowRight', false)}
-              onPointerLeave={() => onTouchKey('ArrowRight', false)}
-              onPointerCancel={() => onTouchKey('ArrowRight', false)}
-              className="flex h-12 w-12 items-center justify-center border border-slate-700 bg-[#090f1c]/90 text-slate-200 font-bold"
-            >
-              ▶
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => onTouchKey('Space', true)}
-              onPointerUp={() => onTouchKey('Space', false)}
-              onPointerLeave={() => onTouchKey('Space', false)}
-              onPointerCancel={() => onTouchKey('Space', false)}
-              className="flex h-12 w-14 items-center justify-center border border-teal-600/70 bg-[#090f1c]/90 text-teal-200 text-xs font-semibold"
-            >
-              Nhảy
-            </button>
-          </div>
+        {(() => {
+          const qIcon = isYone
+            ? `${YONE_ASSETS}/${hud.qStacks >= 2 ? 'q3' : 'q'}.png`
+            : hud.qStacks >= 2
+            ? '/assets/aistudio/image_748dc827.png'
+            : hud.qStacks === 1
+            ? '/assets/aistudio/image_a8f04bfd.png'
+            : '/assets/aistudio/image_aae412ae.png';
+          const qLabel = isYone ? (hud.qStacks >= 2 ? 'Tử Kiếm Q3' : 'Tử Kiếm') : (hud.qStacks >= 2 ? 'Lốc Xoáy' : 'Bão Kiếm');
+          const wIcon = isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png';
+          const wLabel = isYone ? 'Trảm Hồn' : 'Tường Gió';
+          const eIcon = isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png';
+          const eLabel = isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm';
+          const rIcon = isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
+          const rLabel = isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
+          const hpTitle = potionUnlocked
+            ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
+            : 'Ô vật phẩm trống · Gặp Arelia ở Làng Cổ Ionia';
 
-          {/* Skill Hotbar */}
-          <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 bg-[#090f1c]/90 border border-slate-700/85 p-1.5">
-            {/* Q: Steel Tempest (Q1 -> Q2 -> Q3) */}
-            <SkillSlot
-              hotkey="Q"
-              label={isYone ? (hud.qStacks >= 2 ? 'Tử Kiếm Q3' : 'Tử Kiếm') : (hud.qStacks >= 2 ? 'Lốc Xoáy' : 'Bão Kiếm')}
-              cd={hud.cdQ}
-              maxCd={hud.maxCdQ}
-              highlight={hud.qStacks >= 2}
-              stacks={hud.qStacks}
-              onClick={() => onTriggerSkill('Q')}
-              iconSrc={
-                isYone
-                  ? `${YONE_ASSETS}/${hud.qStacks >= 2 ? 'q3' : 'q'}.png`
-                  : hud.qStacks >= 2
-                  ? '/assets/aistudio/image_748dc827.png'
-                  : hud.qStacks === 1
-                  ? '/assets/aistudio/image_a8f04bfd.png'
-                  : '/assets/aistudio/image_aae412ae.png'
-              }
-            />
+          if (showTouchControls) {
+            return (
+              <div className="flex w-full items-end justify-between gap-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.125rem,env(safe-area-inset-left))] pr-[max(0.125rem,env(safe-area-inset-right))]">
+                {/* Left thumb zone: joystick (drag left/right, swipe up to jump, pull down + Jump to drop) */}
+                <MobileMovePad isYone={isYone} onTouchKey={onTouchKey} />
 
-            {/* W: Wind Wall */}
-            <SkillSlot
-              hotkey="W"
-              label={isYone ? 'Trảm Hồn' : 'Tường Gió'}
-              cd={hud.cdW}
-              maxCd={hud.maxCdW}
-              onClick={() => onTriggerSkill('W')}
-              iconSrc={isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png'}
-            />
+                {/* Right thumb zone: Wild Rift radial skill arc + Jump + Attack */}
+                <WildRiftCombatCluster
+                  isYone={isYone}
+                  onTouchKey={onTouchKey}
+                  skills={[
+                    {
+                      hotkey: 'Q',
+                      label: qLabel,
+                      cd: hud.cdQ,
+                      maxCd: hud.maxCdQ,
+                      highlight: hud.qStacks >= 2,
+                      stacks: hud.qStacks,
+                      iconSrc: qIcon,
+                      size: 46,
+                      right: 133,
+                      bottom: 17,
+                      onClick: () => onTriggerSkill('Q'),
+                    },
+                    {
+                      hotkey: 'W',
+                      label: wLabel,
+                      cd: hud.cdW,
+                      maxCd: hud.maxCdW,
+                      iconSrc: wIcon,
+                      size: 46,
+                      right: 109,
+                      bottom: 69,
+                      onClick: () => onTriggerSkill('W'),
+                    },
+                    {
+                      hotkey: 'E',
+                      label: eLabel,
+                      cd: hud.cdE,
+                      maxCd: hud.maxCdE,
+                      highlight: isYone && spiritActive,
+                      disabled: isYone && recallActive,
+                      iconSrc: eIcon,
+                      size: 46,
+                      right: 63,
+                      bottom: 105,
+                      onClick: () => onTriggerSkill('E'),
+                    },
+                    {
+                      hotkey: 'R',
+                      label: rLabel,
+                      cd: hud.cdR,
+                      maxCd: hud.maxCdR,
+                      highlight: hud.rReadyAirborne,
+                      iconSrc: rIcon,
+                      size: 48,
+                      right: 4,
+                      bottom: 110,
+                      onClick: () => onTriggerSkill('R'),
+                    },
+                    {
+                      hotkey: '1',
+                      label: 'Bình máu',
+                      cd: potionUnlocked ? hud.hpPotionCooldown : 0,
+                      maxCd: hud.maxPotionCooldown,
+                      quantity: potionUnlocked ? hud.hpPotions : undefined,
+                      disabled: !potionUnlocked,
+                      titleText: hpTitle,
+                      iconSrc: potionUnlocked ? PORO_POTION_ICON_SRC : undefined,
+                      size: 44,
+                      right: 166,
+                      bottom: 82,
+                      onClick: () => onTriggerSkill('HP'),
+                    },
+                  ]}
+                />
+              </div>
+            );
+          }
 
-            {/* E: Sweeping Blade */}
-            <SkillSlot
-              hotkey="E"
-              label={isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm'}
-              cd={hud.cdE}
-              maxCd={hud.maxCdE}
-              highlight={isYone && spiritActive}
-              disabled={isYone && recallActive}
-              onClick={() => onTriggerSkill('E')}
-              iconSrc={isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png'}
-            />
-
-            {/* R: Last Breath */}
-            <SkillSlot
-              hotkey="R"
-              label={isYone ? 'Đoạt Mệnh' : 'Trăn Trối'}
-              cd={hud.cdR}
-              maxCd={hud.maxCdR}
-              highlight={hud.rReadyAirborne}
-              onClick={() => onTriggerSkill('R')}
-              iconSrc={isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC}
-            />
-
-            <div className="h-8 w-px bg-slate-700 sm:mx-1 sm:h-10" />
-
-            <SkillSlot
-              hotkey="1"
-              label=""
-              cd={potionUnlocked ? hud.hpPotionCooldown : 0}
-              maxCd={hud.maxPotionCooldown}
-              quantity={potionUnlocked ? hud.hpPotions : undefined}
-              disabled={!potionUnlocked}
-              titleText={potionUnlocked
-                ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
-                : 'Ô vật phẩm trống · Gặp Arelia ở Làng Cổ Ionia'}
-              onClick={() => onTriggerSkill('HP')}
-              iconSrc={potionUnlocked ? PORO_POTION_ICON_SRC : undefined}
-            />
-          </div>
-        </div>
+          return (
+            <div className="flex w-full items-end justify-center">
+              <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 bg-[#090f1c]/90 border border-slate-700/85 p-1 sm:p-1.5 backdrop-blur-sm">
+                <SkillSlot
+                  hotkey="Q"
+                  label={qLabel}
+                  cd={hud.cdQ}
+                  maxCd={hud.maxCdQ}
+                  highlight={hud.qStacks >= 2}
+                  stacks={hud.qStacks}
+                  onClick={() => onTriggerSkill('Q')}
+                  iconSrc={qIcon}
+                />
+                <SkillSlot
+                  hotkey="W"
+                  label={wLabel}
+                  cd={hud.cdW}
+                  maxCd={hud.maxCdW}
+                  onClick={() => onTriggerSkill('W')}
+                  iconSrc={wIcon}
+                />
+                <SkillSlot
+                  hotkey="E"
+                  label={eLabel}
+                  cd={hud.cdE}
+                  maxCd={hud.maxCdE}
+                  highlight={isYone && spiritActive}
+                  disabled={isYone && recallActive}
+                  onClick={() => onTriggerSkill('E')}
+                  iconSrc={eIcon}
+                />
+                <SkillSlot
+                  hotkey="R"
+                  label={rLabel}
+                  cd={hud.cdR}
+                  maxCd={hud.maxCdR}
+                  highlight={hud.rReadyAirborne}
+                  onClick={() => onTriggerSkill('R')}
+                  iconSrc={rIcon}
+                />
+                <div className="h-8 w-px bg-slate-700 sm:mx-1 sm:h-10" />
+                <SkillSlot
+                  hotkey="1"
+                  label=""
+                  cd={potionUnlocked ? hud.hpPotionCooldown : 0}
+                  maxCd={hud.maxPotionCooldown}
+                  quantity={potionUnlocked ? hud.hpPotions : undefined}
+                  disabled={!potionUnlocked}
+                  titleText={hpTitle}
+                  onClick={() => onTriggerSkill('HP')}
+                  iconSrc={potionUnlocked ? PORO_POTION_ICON_SRC : undefined}
+                />
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
@@ -589,9 +635,10 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
     <button
       type="button"
       onClick={onClick}
+      onContextMenu={(e) => e.preventDefault()}
       disabled={disabled}
       title={titleText ?? label}
-      className={`relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 flex-col items-center justify-end overflow-hidden border transition-colors cursor-pointer disabled:cursor-default ${
+      className={`relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 touch-manipulation select-none flex-col items-center justify-end overflow-hidden border transition-all duration-100 cursor-pointer active:scale-95 disabled:cursor-default disabled:active:scale-100 ${
         highlight
           ? 'border-teal-300 shadow-[0_0_12px_rgba(94,234,212,0.45)]'
           : 'border-slate-700 hover:border-teal-500/70'

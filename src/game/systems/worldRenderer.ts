@@ -96,6 +96,27 @@ export function drawAmbientMotes(
 
 export function drawPlatform(ctx: CanvasRenderingContext2D, plat: Platform): void {
   const style = plat.style || 'stone';
+  if (style === 'bridge') {
+    const { x, y, w, h } = plat;
+    ctx.fillStyle = '#38291e';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#ab7850';
+    ctx.fillRect(x, y, w, 5);
+    ctx.fillStyle = '#211914';
+    for (let dx = 32; dx < w; dx += 32) ctx.fillRect(x + dx, y + 5, 2, h - 5);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#776453';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 30);
+    ctx.lineTo(x + w, y - 30);
+    ctx.stroke();
+    ctx.fillStyle = '#635447';
+    for (let dx = 14; dx < w; dx += 160) {
+      ctx.fillRect(x + dx, y - 39, 6, 39 + h);
+      ctx.fillRect(x + dx, y + h, 10, 105);
+    }
+    return;
+  }
 
   if (plat.oneWay) {
     ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
@@ -127,8 +148,8 @@ export function drawPlatform(ctx: CanvasRenderingContext2D, plat: Platform): voi
   }
 }
 
-export function drawPortal(ctx: CanvasRenderingContext2D, portal: Portal, time: number, questIndex: number): void {
-  const locked = portal.requiredQuestIndex !== undefined && questIndex < portal.requiredQuestIndex;
+export function drawPortal(ctx: CanvasRenderingContext2D, portal: Portal, time: number, lockReason?: string): void {
+  const locked = Boolean(lockReason);
   const cx = portal.x;
   const cy = portal.y - 54;
 
@@ -162,7 +183,7 @@ export function drawPortal(ctx: CanvasRenderingContext2D, portal: Portal, time: 
   ctx.save();
   ctx.font = '600 12px "Beaufort for LoL", Georgia, serif';
   ctx.textAlign = 'center';
-  const labelText = locked ? `${portal.label} (Khóa)` : portal.label;
+  const labelText = locked ? `${portal.label} · ${lockReason}` : portal.label;
   ctx.fillStyle = 'rgba(7, 11, 20, 0.78)';
   const tw = ctx.measureText(labelText).width + 16;
   ctx.fillRect(cx - tw / 2, cy - 68, tw, 22);

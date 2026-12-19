@@ -9,6 +9,7 @@ import {
   ENEMY_TEMPLATES,
   Q3_MIN_COOLDOWN,
   REGIONS,
+  DUELIST_R_COOLDOWN,
   SWEEPING_BLADE,
   YASUO_TORNADO,
   getChampionQCooldown,
@@ -43,7 +44,7 @@ export function startDevMode(ctx: GameEngineContext): void {
     hpPotions: 99,
     firstPotionGranted: true,
     currentRegion: 'ionia_village',
-    unlockedRegions: ['wasteland_prologue', 'ionia_village', 'ionia_forest', 'noxus_bastion', 'shurima_ruins'],
+    unlockedRegions: ['wasteland_prologue', 'ionia_bridge', 'ionia_village', 'ionia_forest', 'noxus_bastion', 'shurima_ruins'],
   };
   ctx.recalcPlayerStats(true);
   ctx.loadRegion('ionia_village', { x: 640, y: 700 });
@@ -90,7 +91,7 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   const p = ctx.player;
   const cooldowns = champion === 'yone'
     ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, ctx.save.level) }
-    : { Q: getChampionQCooldown(champion, ctx.save.level), W: 8.5, E: SWEEPING_BLADE.missCooldown, R: 13 };
+    : { Q: getChampionQCooldown(champion, ctx.save.level), W: 8.5, E: SWEEPING_BLADE.missCooldown, R: DUELIST_R_COOLDOWN };
   p.maxCdQ = Math.max(cooldowns.Q, Q3_MIN_COOLDOWN);
   p.maxCdW = cooldowns.W;
   p.maxCdE = cooldowns.E;

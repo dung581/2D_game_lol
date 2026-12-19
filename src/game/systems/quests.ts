@@ -1,9 +1,11 @@
 import { soundFX } from '../audio';
-import type { EnemyEntity, RegionId } from '../types';
+import type { EnemyEntity, Portal, RegionId } from '../types';
 import {
   PORO_POTION_BASE_HEAL_PERCENT,
   QUESTS,
   REGIONS,
+  REGION_EXP_MULTIPLIER,
+  getForwardLevelRequirement,
   getNextPoroPotionUpgrade,
   getPoroPotionCapacity,
 } from '../worldData';
@@ -75,8 +77,31 @@ export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message:
   return { ok: true, message: `Bình máu hồi ${next.healPercent}% HP trong 6 giây${bonus}!` };
 }
 
+export function getPortalLockReason(ctx: GameEngineContext, portal: Portal): string | undefined {
+  const minimum = ctx.dev.isDevMode ? undefined
+    : getForwardLevelRequirement(ctx.save.currentRegion, portal.targetRegion, ctx.save.level);
+  if (minimum !== undefined) return `Cần cấp ${minimum} (hiện cấp ${ctx.save.level})`;
+  if (portal.requiredQuestIndex !== undefined && ctx.save.questIndex < portal.requiredQuestIndex) {
+    return 'Chưa hoàn thành nhiệm vụ';
+  }
+  if (!ctx.dev.isDevMode && portal.targetRegion === 'ionia_forest' && !ctx.save.firstPotionGranted) {
+    return 'Hãy gặp Arelia để nhận Bình máu Poro';
+  }
+  return undefined;
+}
+
 export function travelToRegion(ctx: GameEngineContext, regionId: RegionId): boolean {
   if (blockYoneSpiritTravel(ctx) || !ctx.save.unlockedRegions.includes(regionId)) return false;
+  const current = ctx.save.currentRegion;
+  if (!ctx.dev.isDevMode && (current === 'wasteland_prologue' || current === 'ionia_bridge') && current !== regionId) {
+    ctx.showBanner('Đi theo lối ra và qua Cầu Gió để tới Làng Ionia.');
+    return false;
+  }
+  const minimum = ctx.dev.isDevMode ? undefined : getForwardLevelRequirement(current, regionId, ctx.save.level);
+  if (minimum !== undefined) {
+    ctx.showBanner(`Cần cấp ${minimum} để tới ${REGIONS[regionId].name}.`);
+    return false;
+  }
   if (!ctx.dev.isDevMode && regionId === 'ionia_forest' && !ctx.save.firstPotionGranted) {
     ctx.showBanner('Hãy gặp Arelia ở Làng Cổ Ionia trước khi vào Rừng Linh Hồn.');
     return false;
@@ -114,12 +139,9 @@ export function tryInteract(ctx: GameEngineContext): void {
   for (const portal of region.portals) {
     if (Math.hypot(portal.x - px, portal.y - py) <= 95) {
       if (blockYoneSpiritTravel(ctx)) return;
-      if (!ctx.dev.isDevMode && portal.targetRegion === 'ionia_forest' && !ctx.save.firstPotionGranted) {
-        ctx.showBanner('Hãy gặp Arelia nhận Bình máu Poro trước khi vào Rừng Linh Hồn.');
-        return;
-      }
-      if (portal.requiredQuestIndex !== undefined && ctx.save.questIndex < portal.requiredQuestIndex) {
-        ctx.showBanner(`Cần hoàn thành nhiệm vụ trước để vào ${portal.label}`);
+      const lockReason = getPortalLockReason(ctx, portal);
+      if (lockReason) {
+        ctx.showBanner(`${portal.label} · ${lockReason}`);
         return;
       }
       soundFX.playPortal();
@@ -150,10 +172,10 @@ export function getNearbyInteraction(
   for (const portal of region.portals) {
     if (Math.hypot(portal.x - px, portal.y - py) <= 95) {
       if (ctx.yone.spirit) return { prompt: YONE_SPIRIT_TRAVEL_HINT, npcId: null };
-      const locked = portal.requiredQuestIndex !== undefined && ctx.save.questIndex < portal.requiredQuestIndex;
+      const lockReason = getPortalLockReason(ctx, portal);
       return {
-        prompt: locked
-          ? `Cổng ${portal.label} đang khóa (Hoàn thành nhiệm vụ trước)`
+        prompt: lockReason
+          ? `${portal.label} · ${lockReason}`
           : `[F] Vào cổng tới ${portal.label}`,
         npcId: null,
       };
@@ -184,13 +206,10 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
   if (!q) return;
 
   ctx.save.gold += q.rewardGold;
-  grantExp(ctx, q.rewardExp);
+  grantExp(ctx, q.rewardExp * (REGION_EXP_MULTIPLIER[ctx.save.currentRegion] ?? 1));
 
   if (q.unlocksRegion && !ctx.save.unlockedRegions.includes(q.unlocksRegion)) {
     ctx.save.unlockedRegions.push(q.unlocksRegion);
-  }
-  if (q.id === 'q_tutorial_wasteland' && !ctx.save.unlockedRegions.includes('ionia_forest')) {
-    ctx.save.unlockedRegions.push('ionia_forest');
   }
 
   ctx.save.questIndex += 1;
@@ -198,9 +217,16 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
   soundFX.playLevelUp();
 
   if (q.id === 'q_tutorial_wasteland') {
-    ctx.showBanner('Đã quét sạch kẻ truy sát! Hãy vào Cổng Gió phía đông tới Làng Cổ Ionia');
+    ctx.showBanner('Đã dọn lối! Hãy dùng cổng trên đỉnh đèo để ra Cầu Gió Ionia.');
   } else {
-    const unlockedMsg = q.unlocksRegion ? ` · Mở khóa ${REGIONS[q.unlocksRegion].name}!` : '';
+    const needsLevel = q.unlocksRegion
+      ? getForwardLevelRequirement(ctx.save.currentRegion, q.unlocksRegion, ctx.save.level)
+      : undefined;
+    const unlockedMsg = q.unlocksRegion
+      ? needsLevel === undefined
+        ? ` · Mở khóa ${REGIONS[q.unlocksRegion].name}!`
+        : ` · Còn cần cấp ${needsLevel} để vào ${REGIONS[q.unlocksRegion].name}`
+      : '';
     ctx.showBanner(`Hoàn thành: ${q.title} (+${q.rewardGold} Vàng)${unlockedMsg}`);
   }
 
@@ -231,7 +257,7 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
   }
 
   ctx.save.totalKills += 1;
-  grantExp(ctx, e.expReward);
+  grantExp(ctx, e.expReward * (REGION_EXP_MULTIPLIER[region.id] ?? 1));
 
   const coinCount = e.isBoss ? 8 : 3;
   const goldPerCoin = Math.max(1, Math.round(e.goldReward / coinCount));

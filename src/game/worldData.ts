@@ -1,4 +1,4 @@
-import { ChampionKind, EnemyKind, QuestDef, RegionDef, RegionId } from './types';
+import { ChampionKind, EnemyKind, EnemySpawn, Platform, QuestDef, RegionDef, RegionId } from './types';
 
 export const CRITICAL_HIT_ICON_SRC = '/assets/aistudio/criticon.png';
 export const PORO_POTION_ICON_SRC = '/assets/icon/poro_health_potion.png';
@@ -24,6 +24,7 @@ export const CHAMPION_PASSIVES = {
 };
 export const YASUO_PASSIVE_COOLDOWN = 11;
 export const Q3_MIN_COOLDOWN = 1.25;
+export const DUELIST_R_COOLDOWN = 14;
 
 export const CHAMPION_BASE_STATS = {
   hp: 500,
@@ -31,9 +32,9 @@ export const CHAMPION_BASE_STATS = {
   armor: 20,
   magicResist: 20,
   hpPerLevel: 60,
-  attackPerLevel: 5,
-  armorPerLevel: 2,
-  magicResistPerLevel: 2,
+  attackPerLevel: 3,
+  armorPerLevel: 1,
+  magicResistPerLevel: 1,
   /** Basic attack interval: 900 ms at level 1, reduced by 5 ms each level. */
   attackIntervalMs: 900,
   attackIntervalPerLevelMs: 5,
@@ -65,7 +66,8 @@ export const CHAMPION_PORTRAITS = {
   yone: '/assets/yone/portrait.png',
 };
 export const DEV_CHAMPION_LEVEL = 30;
-export const YASUO_TORNADO = { speed: 640, life: 0.65 };
+export const YASUO_TORNADO_RECOVERY = 0.25;
+export const YASUO_TORNADO = { speed: 576, life: 0.65 };
 export const LAST_BREATH = { range: 285, groupRadius: 115, duration: 0.96 };
 
 export const SWEEPING_BLADE = {
@@ -78,13 +80,12 @@ export const QUESTS: QuestDef[] = [
   {
     id: 'q_tutorial_wasteland',
     title: 'Thoát Khỏi Đèo Hoang',
-    description: 'Thử chiêu thức và tiêu diệt 3 kẻ truy sát nơi hoang mạc để mở đường tới Làng Cổ Ionia.',
+    description: 'Leo khỏi vực và hạ 3 kẻ truy sát trên đỉnh đèo để mở đường ra cầu Ionia.',
     regionHint: 'Đèo Gió Hoang Vắng',
     targetEnemyKind: 'wasteland_stalker',
     targetCount: 3,
     rewardGold: 90,
     rewardExp: 80,
-    unlocksRegion: 'ionia_village',
   },
   {
     id: 'q_ionia_spirits',
@@ -373,47 +374,78 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   },
 };
 
-export const REGIONS: Record<RegionId, RegionDef> = {
+const BASE_REGIONS: Record<RegionId, RegionDef> = {
   wasteland_prologue: {
     id: 'wasteland_prologue',
     name: 'Đèo Gió Hoang Vắng',
-    subtitle: 'Khúc Mở Đầu · Luyện Kiếm',
+    subtitle: 'Màn 1 · Leo Khỏi Vực',
     bgImage: '/src/assets/images/region_shurima_bg_1797381567048.webp',
-    width: 2300,
-    height: 900,
-    groundY: 700,
+    width: 3067,
+    height: 1420,
+    groundY: 520,
     ambientColor: '#94a3b8',
     skyTop: '#0b0c12',
     skyBottom: '#1c1921',
     particleType: 'sand',
-    spawnX: 160,
+    resetOnFall: true,
+    spawnX: 130,
+    spawnY: 1120,
+    platforms: [
+      { x: 0, y: 1120, w: 360, h: 300, style: 'stone' },
+      { x: 320, y: 1020, w: 270, h: 280, style: 'stone' },
+      { x: 540, y: 920, w: 270, h: 250, style: 'sandstone' },
+      { x: 760, y: 820, w: 270, h: 220, style: 'stone' },
+      { x: 980, y: 720, w: 270, h: 190, style: 'sandstone' },
+      { x: 1200, y: 620, w: 315, h: 166, style: 'stone' },
+      { x: 1460, y: 520, w: 1607, h: 180, style: 'stone' },
+    ],
+    portals: [{
+      id: 'prologue_to_bridge', x: 2937, y: 520, targetRegion: 'ionia_bridge',
+      targetX: 150, targetY: 620, label: 'Cầu Gió Ionia', requiredQuestIndex: 1,
+    }],
+    npcs: [],
+    spawns: [
+      { kind: 'wasteland_stalker', x: 1760, y: 520, patrolMinX: 1650, patrolMaxX: 1890, respawnSec: 24 },
+      { kind: 'wasteland_stalker', x: 2180, y: 520, patrolMinX: 2060, patrolMaxX: 2310, respawnSec: 24 },
+      { kind: 'wasteland_stalker', x: 2590, y: 520, patrolMinX: 2470, patrolMaxX: 2710, respawnSec: 24 },
+    ],
+  },
+
+  ionia_bridge: {
+    id: 'ionia_bridge',
+    name: 'Cầu Gió Ionia',
+    subtitle: 'Màn 2 · Qua Cầu, Tập Đánh',
+    bgImage: '/src/assets/images/region_ionia_bg_1797381566781.webp',
+    width: 1840,
+    height: 960,
+    groundY: 620,
+    ambientColor: '#67e8f9',
+    skyTop: '#102632',
+    skyBottom: '#193a43',
+    particleType: 'sakura',
+    resetOnFall: true,
+    spawnX: 150,
     spawnY: 620,
     platforms: [
-      { x: 0, y: 700, w: 2300, h: 240, style: 'stone' },
-      { x: 380, y: 565, w: 260, h: 22, oneWay: true, style: 'stone' },
-      { x: 780, y: 460, w: 280, h: 22, oneWay: true, style: 'sandstone' },
-      { x: 1200, y: 560, w: 280, h: 22, oneWay: true, style: 'stone' },
-      { x: 1600, y: 455, w: 260, h: 22, oneWay: true, style: 'sandstone' },
+      { x: 0, y: 620, w: 264, h: 320, style: 'stone' },
+      { x: 248, y: 620, w: 1344, h: 24, style: 'bridge' },
+      { x: 1576, y: 620, w: 264, h: 320, style: 'moss' },
     ],
     portals: [
-      {
-        id: 'prologue_to_village',
-        x: 2170,
-        y: 700,
-        targetRegion: 'ionia_village',
-        targetX: 260,
-        targetY: 620,
-        label: 'Làng Cổ Ionia',
-        requiredQuestIndex: 1,
-      },
+      { id: 'bridge_to_prologue', x: 48, y: 620, targetRegion: 'wasteland_prologue',
+        targetX: 2760, targetY: 520, label: 'Đỉnh Đèo Gió' },
+      { id: 'bridge_to_village', x: 1750, y: 620, targetRegion: 'ionia_village',
+        targetX: 260, targetY: 620, label: 'Làng Cổ Ionia', requiredQuestIndex: 1 },
     ],
     npcs: [],
     spawns: [
-      { kind: 'wasteland_stalker', x: 560, y: 700, patrolMinX: 430, patrolMaxX: 720, respawnSec: 8 },
-      { kind: 'wasteland_scout', x: 920, y: 460, patrolMinX: 800, patrolMaxX: 1030, respawnSec: 9 },
-      { kind: 'wasteland_stalker', x: 1180, y: 700, patrolMinX: 980, patrolMaxX: 1380, respawnSec: 8 },
-      { kind: 'wasteland_stalker', x: 1580, y: 700, patrolMinX: 1420, patrolMaxX: 1820, respawnSec: 8 },
-      { kind: 'wasteland_scout', x: 1730, y: 455, patrolMinX: 1620, patrolMaxX: 1840, respawnSec: 9 },
+      // Three pairs along the deck; keep the landing and village gate clear.
+      { kind: 'wasteland_stalker', x: 365, y: 620, patrolMinX: 330, patrolMaxX: 410, respawnSec: 30 },
+      { kind: 'wasteland_stalker', x: 495, y: 620, patrolMinX: 455, patrolMaxX: 540, respawnSec: 30 },
+      { kind: 'wasteland_stalker', x: 755, y: 620, patrolMinX: 710, patrolMaxX: 805, respawnSec: 30 },
+      { kind: 'wasteland_scout', x: 905, y: 620, patrolMinX: 860, patrolMaxX: 950, respawnSec: 36 },
+      { kind: 'wasteland_stalker', x: 1180, y: 620, patrolMinX: 1125, patrolMaxX: 1235, respawnSec: 30 },
+      { kind: 'wasteland_scout', x: 1365, y: 620, patrolMinX: 1315, patrolMaxX: 1420, respawnSec: 36 },
     ],
   },
 
@@ -440,6 +472,8 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       { x: 1420, y: 440, w: 260, h: 22, oneWay: true, style: 'wood' },
     ],
     portals: [
+      { id: 'village_to_bridge', x: 75, y: 700, targetRegion: 'ionia_bridge',
+        targetX: 1660, targetY: 620, label: 'Cầu Gió Ionia' },
       {
         id: 'to_ionia_forest',
         x: 1760,
@@ -519,14 +553,14 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     ],
     npcs: [],
     spawns: [
-      { kind: 'spirit_wisp', x: 520, y: 700, patrolMinX: 380, patrolMaxX: 760, respawnSec: 6 },
-      { kind: 'spirit_wisp', x: 820, y: 430, patrolMinX: 690, patrolMaxX: 940, respawnSec: 6 },
-      { kind: 'shadow_archer', x: 1180, y: 540, patrolMinX: 1060, patrolMaxX: 1330, respawnSec: 7 },
-      { kind: 'spirit_wisp', x: 1360, y: 700, patrolMinX: 1150, patrolMaxX: 1640, respawnSec: 6 },
-      { kind: 'shadow_archer', x: 1580, y: 420, patrolMinX: 1470, patrolMaxX: 1700, respawnSec: 7 },
-      { kind: 'spirit_wisp', x: 1960, y: 550, patrolMinX: 1850, patrolMaxX: 2140, respawnSec: 6 },
-      { kind: 'shadow_archer', x: 2140, y: 700, patrolMinX: 1920, patrolMaxX: 2380, respawnSec: 7 },
-      { kind: 'boss_azakana', x: 2580, y: 700, patrolMinX: 2320, patrolMaxX: 2800, respawnSec: 18 },
+      { kind: 'spirit_wisp', x: 520, y: 700, patrolMinX: 380, patrolMaxX: 760, respawnSec: 35 },
+      { kind: 'spirit_wisp', x: 820, y: 430, patrolMinX: 690, patrolMaxX: 940, respawnSec: 35 },
+      { kind: 'shadow_archer', x: 1180, y: 540, patrolMinX: 1060, patrolMaxX: 1330, respawnSec: 42 },
+      { kind: 'spirit_wisp', x: 1360, y: 700, patrolMinX: 1150, patrolMaxX: 1640, respawnSec: 35 },
+      { kind: 'shadow_archer', x: 1580, y: 420, patrolMinX: 1470, patrolMaxX: 1700, respawnSec: 42 },
+      { kind: 'spirit_wisp', x: 1960, y: 550, patrolMinX: 1850, patrolMaxX: 2140, respawnSec: 35 },
+      { kind: 'shadow_archer', x: 2140, y: 700, patrolMinX: 1920, patrolMaxX: 2380, respawnSec: 42 },
+      { kind: 'boss_azakana', x: 2580, y: 700, patrolMinX: 2320, patrolMaxX: 2800, respawnSec: 90 },
     ],
   },
 
@@ -576,14 +610,15 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     ],
     npcs: [],
     spawns: [
-      { kind: 'noxus_trooper', x: 520, y: 700, patrolMinX: 380, patrolMaxX: 780, respawnSec: 6 },
-      { kind: 'noxus_cannoneer', x: 890, y: 440, patrolMinX: 770, patrolMaxX: 1020, respawnSec: 7 },
-      { kind: 'noxus_trooper', x: 1260, y: 550, patrolMinX: 1150, patrolMaxX: 1440, respawnSec: 6 },
-      { kind: 'noxus_trooper', x: 1480, y: 700, patrolMinX: 1240, patrolMaxX: 1760, respawnSec: 6 },
-      { kind: 'noxus_cannoneer', x: 1690, y: 420, patrolMinX: 1570, patrolMaxX: 1820, respawnSec: 7 },
-      { kind: 'noxus_trooper', x: 2060, y: 550, patrolMinX: 1950, patrolMaxX: 2240, respawnSec: 6 },
-      { kind: 'noxus_cannoneer', x: 2200, y: 700, patrolMinX: 1980, patrolMaxX: 2400, respawnSec: 7 },
-      { kind: 'boss_darius', x: 2680, y: 700, patrolMinX: 2400, patrolMaxX: 2880, respawnSec: 20 },
+      { kind: 'noxus_trooper', x: 520, y: 700, patrolMinX: 380, patrolMaxX: 780, respawnSec: 45 },
+      { kind: 'noxus_cannoneer', x: 890, y: 440, patrolMinX: 770, patrolMaxX: 1020, respawnSec: 55 },
+      { kind: 'noxus_trooper', x: 1260, y: 550, patrolMinX: 1150, patrolMaxX: 1440, respawnSec: 45 },
+      { kind: 'noxus_trooper', x: 1480, y: 700, patrolMinX: 1240, patrolMaxX: 1760, respawnSec: 45 },
+      { kind: 'noxus_cannoneer', x: 1690, y: 420, patrolMinX: 1570, patrolMaxX: 1820, respawnSec: 55 },
+      { kind: 'noxus_trooper', x: 2060, y: 550, patrolMinX: 1950, patrolMaxX: 2240, respawnSec: 45 },
+      { kind: 'noxus_cannoneer', x: 2200, y: 700, patrolMinX: 1980, patrolMaxX: 2400, respawnSec: 55 },
+      { kind: 'noxus_trooper', x: 2360, y: 700, patrolMinX: 2300, patrolMaxX: 2460, respawnSec: 45 },
+      { kind: 'boss_darius', x: 2680, y: 700, patrolMinX: 2400, patrolMaxX: 2880, respawnSec: 120 },
     ],
   },
 
@@ -623,22 +658,115 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     ],
     npcs: [],
     spawns: [
-      { kind: 'sand_sentinel', x: 540, y: 700, patrolMinX: 380, patrolMaxX: 780, respawnSec: 6 },
-      { kind: 'sun_mage', x: 880, y: 430, patrolMinX: 750, patrolMaxX: 1010, respawnSec: 7 },
-      { kind: 'sand_sentinel', x: 1280, y: 540, patrolMinX: 1140, patrolMaxX: 1430, respawnSec: 6 },
-      { kind: 'sand_sentinel', x: 1540, y: 700, patrolMinX: 1320, patrolMaxX: 1800, respawnSec: 6 },
-      { kind: 'sun_mage', x: 1700, y: 410, patrolMinX: 1570, patrolMaxX: 1820, respawnSec: 7 },
-      { kind: 'sand_sentinel', x: 2100, y: 540, patrolMinX: 1970, patrolMaxX: 2260, respawnSec: 6 },
-      { kind: 'sun_mage', x: 2280, y: 700, patrolMinX: 2050, patrolMaxX: 2460, respawnSec: 7 },
-      { kind: 'boss_azir', x: 2760, y: 700, patrolMinX: 2460, patrolMaxX: 3000, respawnSec: 22 },
+      { kind: 'sand_sentinel', x: 540, y: 700, patrolMinX: 380, patrolMaxX: 780, respawnSec: 50 },
+      { kind: 'sun_mage', x: 880, y: 430, patrolMinX: 750, patrolMaxX: 1010, respawnSec: 60 },
+      { kind: 'sand_sentinel', x: 1280, y: 540, patrolMinX: 1140, patrolMaxX: 1430, respawnSec: 50 },
+      { kind: 'sand_sentinel', x: 1540, y: 700, patrolMinX: 1320, patrolMaxX: 1800, respawnSec: 50 },
+      { kind: 'sun_mage', x: 1700, y: 410, patrolMinX: 1570, patrolMaxX: 1820, respawnSec: 60 },
+      { kind: 'sand_sentinel', x: 2100, y: 540, patrolMinX: 1970, patrolMaxX: 2260, respawnSec: 50 },
+      { kind: 'sun_mage', x: 2280, y: 700, patrolMinX: 2050, patrolMaxX: 2460, respawnSec: 60 },
+      { kind: 'boss_azir', x: 2760, y: 700, patrolMinX: 2460, patrolMaxX: 3000, respawnSec: 150 },
     ],
   },
 };
 
+// Insert a traversal section between existing platforms rather than scaling
+// the whole map (which would change established jump and combat distances).
+const ROUTE_EXTENSIONS: Partial<Record<RegionId, {
+  at: number;
+  platform: NonNullable<Platform['style']>;
+  enemy?: Pick<EnemySpawn, 'kind' | 'respawnSec'>;
+}>> = {
+  ionia_village: { at: 990, platform: 'wood' },
+  ionia_forest: { at: 1740, platform: 'wood', enemy: { kind: 'spirit_wisp', respawnSec: 35 } },
+  noxus_bastion: { at: 1870, platform: 'iron', enemy: { kind: 'noxus_trooper', respawnSec: 45 } },
+  shurima_ruins: { at: 1870, platform: 'sandstone', enemy: { kind: 'sand_sentinel', respawnSec: 50 } },
+};
+
+function addedRouteWidth(id: RegionId): number {
+  return Math.round(BASE_REGIONS[id].width / 3);
+}
+
+function extendRouteX(id: RegionId, x: number): number {
+  const extension = ROUTE_EXTENSIONS[id];
+  return extension && x >= extension.at ? x + addedRouteWidth(id) : x;
+}
+
+function extendRegionRoute(base: RegionDef): RegionDef {
+  const extra = addedRouteWidth(base.id);
+  const extension = ROUTE_EXTENSIONS[base.id];
+  if (!extension) return base;
+  const { at, platform, enemy } = extension;
+  const moveX = (x: number) => extendRouteX(base.id, x);
+  const count = extra >= 900 ? 3 : 2;
+  const step = extra / count;
+  const rises = [110, 205, 125];
+  const footholds: Platform[] = Array.from({ length: count }, (_, index) => ({
+    x: at + Math.round((index + 0.12) * step),
+    y: base.groundY - rises[index],
+    w: Math.round(step * 0.72),
+    h: 22,
+    oneWay: true,
+    style: platform,
+  }));
+  const spawns = base.spawns.map((spawn) => {
+    const offset = moveX(spawn.x) - spawn.x;
+    return {
+      ...spawn,
+      x: spawn.x + offset,
+      patrolMinX: spawn.patrolMinX + offset,
+      patrolMaxX: spawn.patrolMaxX + offset,
+    };
+  });
+  if (enemy) {
+    const x = at + Math.round(extra * 0.52);
+    spawns.push({ ...enemy, x, y: base.groundY, patrolMinX: x - 100, patrolMaxX: x + 100 });
+  }
+  return {
+    ...base,
+    width: base.width + extra,
+    spawnX: moveX(base.spawnX),
+    platforms: [
+      ...base.platforms.map((p) => p.x < at && p.x + p.w > at ? { ...p, w: p.w + extra } : { ...p, x: moveX(p.x) }),
+      ...footholds,
+    ],
+    portals: base.portals.map((p) => ({ ...p, x: moveX(p.x), targetX: extendRouteX(p.targetRegion, p.targetX) })),
+    npcs: base.npcs.map((npc) => ({ ...npc, x: moveX(npc.x) })),
+    spawns,
+  };
+}
+
+export const REGIONS = Object.fromEntries(
+  Object.values(BASE_REGIONS).map((region) => [region.id, extendRegionRoute(region)])
+) as Record<RegionId, RegionDef>;
+
 export const REGION_ORDER: RegionId[] = [
   'wasteland_prologue',
+  'ionia_bridge',
   'ionia_village',
   'ionia_forest',
   'noxus_bastion',
   'shurima_ruins',
 ];
+
+export const REGION_MIN_LEVEL: Record<RegionId, number> = {
+  wasteland_prologue: 1,
+  ionia_bridge: 2,
+  ionia_village: 3,
+  ionia_forest: 3,
+  noxus_bastion: 10,
+  shurima_ruins: 20,
+};
+
+// Only forward progression is gated. Returning to an earlier map is always allowed by level.
+export function getForwardLevelRequirement(current: RegionId, target: RegionId, level: number): number | undefined {
+  const minimum = REGION_MIN_LEVEL[target];
+  return REGION_ORDER.indexOf(target) > REGION_ORDER.indexOf(current) && level < minimum ? minimum : undefined;
+}
+
+// Rewards scale by campaign area; the saved EXP curve and opening rewards stay intact.
+export const REGION_EXP_MULTIPLIER: Partial<Record<RegionId, number>> = {
+  ionia_forest: 8,
+  noxus_bastion: 32,
+  shurima_ruins: 64,
+};

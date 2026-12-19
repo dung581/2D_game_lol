@@ -99,6 +99,8 @@
     background-color: #070b14;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
   }
 
   button,

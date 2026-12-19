@@ -1,11 +1,17 @@
 import { soundFX } from '../audio';
-import type { ChampionKind, DamageKind, DevDamageLogEntry, EnemyEntity } from '../types';
+import type { ChampionKind, DamageKind, DevDamageLogEntry, EnemyEntity, PhysicalMagicDamageSplit } from '../types';
 import {
   CHAMPION_BASE_STATS,
   Q3_MIN_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
 import type { GameEngineContext } from './context';
+
+export const CRITICAL_DAMAGE_MULTIPLIER = 1.3;
+
+export function getChampionCritChance(level: number): number {
+  return Math.min(1, 0.05 + (Math.max(1, level) - 1) * 0.0025);
+}
 
 export const Q3_KNOCKUP_SPEED = 320;
 export const Q3_STUN_DURATION = 0.75;
@@ -49,6 +55,9 @@ export interface OutgoingDamageInput {
   hitType: 'basic' | 'skill' | 'echo';
   kind?: DamageKind;
   armorPenActive: boolean;
+  attackerLevel?: number;
+  allowRandomCrit?: boolean;
+  splitPhysicalMagic?: boolean;
   randomValue?: number;
   bot?: {
     champion: ChampionKind;
@@ -64,6 +73,7 @@ export interface OutgoingDamageInput {
 export interface OutgoingDamageResult {
   finalDamage: number;
   isCrit: boolean;
+  damageSplit?: PhysicalMagicDamageSplit;
   passiveTriggered: boolean;
   passiveShield: number;
   shieldAbsorbed: number;
@@ -77,17 +87,22 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
     hitType,
     kind = 'physical',
     armorPenActive,
-    randomValue = Math.random(),
+    attackerLevel = 1,
+    allowRandomCrit = true,
+    splitPhysicalMagic = false,
+    randomValue,
     bot,
     bypassShield = false,
   } = input;
 
-  const critChance = armorPenActive ? 0.5 : 0.25;
-  const isCrit = forceCrit || (hitType !== 'echo' && randomValue < critChance);
-  let incoming = Math.round(rawDamage * (isCrit ? 1.55 : 1) * (armorPenActive ? 1.2 : 1));
+  const critChance = armorPenActive ? 0.5 : getChampionCritChance(attackerLevel);
+  const critRoll = allowRandomCrit ? (randomValue ?? Math.random()) : 1;
+  const isCrit = forceCrit || (allowRandomCrit && hitType !== 'echo' && critRoll < critChance);
+  let incoming = Math.round(rawDamage * (isCrit ? CRITICAL_DAMAGE_MULTIPLIER : 1) * (armorPenActive ? 1.2 : 1));
 
   if (bot) {
-    const magicHit = kind === 'magic';
+    // Mixed R keeps the same one-hit magic mitigation budget as the old R.
+    const magicHit = kind === 'magic' || splitPhysicalMagic;
     const botResistance = (magicHit ? CHAMPION_BASE_STATS.magicResist : CHAMPION_BASE_STATS.armor) +
       Math.max(0, bot.level - 1) * (magicHit ? CHAMPION_BASE_STATS.magicResistPerLevel : CHAMPION_BASE_STATS.armorPerLevel);
     incoming = Math.max(1, Math.round(incoming - botResistance * 0.55));
@@ -99,10 +114,15 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
   const passiveTriggered = passiveShield > 0;
   const shieldAbsorbed = bypassShield ? 0 : Math.min(incoming, passiveShield || (bot?.shield ?? 0));
   const finalDamage = incoming - shieldAbsorbed;
+  // Split only after resistance, rounding and the single shield resolution.
+  const damageSplit = splitPhysicalMagic
+    ? { physical: Math.ceil(finalDamage / 2), magic: Math.floor(finalDamage / 2) }
+    : undefined;
 
   return {
     finalDamage,
     isCrit,
+    ...(damageSplit ? { damageSplit } : {}),
     passiveTriggered,
     passiveShield,
     shieldAbsorbed,
@@ -253,10 +273,11 @@ export function spawnDamageText(
   y: number,
   amount: number,
   kind: DamageKind,
-  taken = false
+  taken = false,
+  critical = kind === 'crit'
 ): void {
   const scale = Math.min(1.95, 0.78 + Math.sqrt(amount) * 0.065);
-  spawnFloatingText(ctx, x, y, `${taken ? '-' : ''}${amount}`, DAMAGE_COLORS[kind], scale, kind === 'crit', 'damage');
+  spawnFloatingText(ctx, x, y, `${taken ? '-' : ''}${amount}`, DAMAGE_COLORS[kind], scale, critical, 'damage');
 }
 
 export function knockupEnemy(ctx: GameEngineContext, e: EnemyEntity): void {
@@ -299,7 +320,9 @@ export function damageEnemy(
   hitType: 'basic' | 'skill' | 'echo' = 'skill',
   kind: DamageKind = 'physical',
   onDeath?: (enemy: EnemyEntity) => void,
-  bypassShield = false
+  bypassShield = false,
+  { allowRandomCrit = true, splitPhysicalMagic = false }:
+    { allowRandomCrit?: boolean; splitPhysicalMagic?: boolean } = {}
 ): void {
   const result = computeOutgoingDamage({
     rawDamage,
@@ -307,6 +330,9 @@ export function damageEnemy(
     hitType,
     kind,
     armorPenActive: ctx.player.armorPenTimer > 0,
+    attackerLevel: ctx.save.level,
+    allowRandomCrit,
+    splitPhysicalMagic,
     bot: e.bot ? { ...e.bot, maxHp: e.maxHp } : undefined,
     bypassShield,
   });
@@ -342,7 +368,11 @@ export function damageEnemy(
       hitType: hitType === 'basic' ? 'basic' : 'skill',
       rawDamage: Math.round(rawDamage),
       finalDamage: dmg,
-      note: result.note,
+      ...(result.damageSplit ? { damageSplit: result.damageSplit } : {}),
+      note: result.damageSplit
+        ? `${result.isCrit ? 'Chí mạng' : 'Thường'} · ${result.damageSplit.physical} vật lý + ${result.damageSplit.magic} phép` +
+          (result.shieldAbsorbed > 0 ? ` · ${result.note}` : '')
+        : result.note,
     });
   }
 
@@ -350,7 +380,14 @@ export function damageEnemy(
   soundFX.playHit(heavyImpact || result.isCrit);
 
   if (dmg > 0) {
-    spawnDamageText(ctx, e.x + e.w / 2 + (Math.random() - 0.5) * 20, e.y - 6, dmg, result.isCrit ? 'crit' : kind);
+    const x = e.x + e.w / 2 + (Math.random() - 0.5) * 20;
+    if (result.damageSplit) {
+      const { physical, magic } = result.damageSplit;
+      spawnDamageText(ctx, magic > 0 ? x - 22 : x, e.y - 6, physical, 'physical', false, result.isCrit);
+      if (magic > 0) spawnDamageText(ctx, x + 22, e.y - 16, magic, 'magic', false, result.isCrit);
+    } else {
+      spawnDamageText(ctx, x, e.y - 6, dmg, result.isCrit && kind !== 'magic' ? 'crit' : kind, false, result.isCrit);
+    }
   }
   spawnBurst(ctx, e.x + e.w / 2, e.y + e.h * 0.45, result.isCrit ? '#5eead4' : '#e2e8f0', result.isCrit ? 10 : 6, 150);
 
@@ -384,7 +421,8 @@ export function damagePlayer(
   hitType: 'basic' | 'skill' = 'basic',
   sourceName = 'Kẻ địch',
   mode: 'normal' | 'echo' | 'execute' = 'normal',
-  kind: DamageKind = 'physical'
+  kind: DamageKind = 'physical',
+  critical = kind === 'crit'
 ): number | null {
   const p = ctx.player;
   const champ = ctx.getChampion();
@@ -428,7 +466,7 @@ export function damagePlayer(
       hitType,
       rawDamage: Math.round(rawAtk),
       finalDamage: remaining,
-      note: `${result.note} (Sau giáp: ${result.mitigated})`,
+      note: `${critical && kind === 'magic' ? 'Chí mạng phép · ' : ''}${result.note} (Sau giáp: ${result.mitigated})`,
     });
   }
 
@@ -439,7 +477,7 @@ export function damagePlayer(
     if (!unstoppable) p.invulnTimer = 0.55;
     soundFX.playHurt();
     addShake(ctx, 6, 0.18);
-    spawnDamageText(ctx, p.x + p.w / 2, p.y - 10, remaining, kind, true);
+    spawnDamageText(ctx, p.x + p.w / 2, p.y - 10, remaining, kind, true, critical);
     spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#ef4444', 8, 130);
   }
 

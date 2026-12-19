@@ -54,6 +54,7 @@ import {
 } from './systems/projectiles';
 import {
   buyPotion,
+  getPortalLockReason,
   respawnInVillage,
   travelToRegion,
   tryInteract,
@@ -79,6 +80,7 @@ export class YasuoGameEngine {
   private rafId: number | null = null;
   private lastTimestamp = 0;
   private hudSyncTimer = 0;
+  private readonly offscreenRespawns = new Map<RegionId, GameEngineContext['respawnTimers']>();
 
   private heldKeys = new Set<string>();
   private justPressedKeys = new Set<string>();
@@ -121,6 +123,7 @@ export class YasuoGameEngine {
         shield: 0,
         shieldTimer: 0,
         nextSlashRight: false,
+        q3Recovery: 0,
       },
       player: createInitialPlayerState(),
       duelKnockup: 0,
@@ -344,7 +347,7 @@ export class YasuoGameEngine {
     }
     this.setGameState('PLAYING');
     if (this.state.save.currentRegion === 'wasteland_prologue' && this.state.save.questIndex === 0) {
-      this.state.showBanner('Đèo Gió Hoang Vắng · Hạ 3 kẻ truy sát để mở đường về Ionia');
+      this.state.showBanner('Màn 1 · Leo khỏi vực để tìm đường tới Cầu Gió Ionia');
     } else {
       this.state.showBanner(REGIONS[this.state.save.currentRegion].name);
     }
@@ -357,6 +360,8 @@ export class YasuoGameEngine {
     this.state.dev.panelOpen = false;
     this.state.dev.timeScale = 1;
     this.state.dev.yasuoAnimOverride = 'auto';
+    this.offscreenRespawns.clear();
+    this.state.respawnTimers = [];
     this.state.save = createInitialSave();
     clearYoneCombat(this.state);
     this.state.player.passiveCd = 0;
@@ -366,10 +371,13 @@ export class YasuoGameEngine {
     this.recalcPlayerStats(true);
     this.loadRegion('wasteland_prologue');
     this.setGameState('PLAYING');
-    this.state.showBanner('Đèo Gió Hoang Vắng · Hạ 3 kẻ truy sát để mở đường về Ionia');
+    this.state.showBanner('Màn 1 · Leo khỏi vực để tìm đường tới Cầu Gió Ionia');
   }
 
-  public startDevMode(): void { startDevMode(this.state); }
+  public startDevMode(): void {
+    this.stashCurrentRespawns();
+    startDevMode(this.state);
+  }
   public selectDevUnit(unit: DevUnitKind): void { selectDevUnit(this.state, unit); }
   public spawnDevSelectedEnemy(): void { spawnDevSelectedEnemy(this.state); }
   public clearDevEnemies(): void { clearDevEnemies(this.state); }
@@ -403,8 +411,25 @@ export class YasuoGameEngine {
     }
   }
 
+  private stashCurrentRespawns(): void {
+    if (!this.state.dev.isDevMode && this.state.respawnTimers.length > 0) {
+      this.offscreenRespawns.set(this.state.save.currentRegion, this.state.respawnTimers);
+    }
+  }
+
+  private tickOffscreenRespawns(dt: number): void {
+    if (this.state.dev.isDevMode) return;
+    for (const [regionId, timers] of this.offscreenRespawns) {
+      for (const timer of timers) timer.timer -= dt;
+      const pending = timers.filter((timer) => timer.timer > 0);
+      if (pending.length > 0) this.offscreenRespawns.set(regionId, pending);
+      else this.offscreenRespawns.delete(regionId);
+    }
+  }
+
   public loadRegion(regionId: RegionId, spawnOverride?: { x: number; y: number }): void {
     const region = REGIONS[regionId];
+    this.stashCurrentRespawns();
     this.state.save.currentRegion = regionId;
     if (!this.state.save.unlockedRegions.includes(regionId)) {
       this.state.save.unlockedRegions.push(regionId);
@@ -434,7 +459,8 @@ export class YasuoGameEngine {
     }));
 
     this.state.enemies = [];
-    this.state.respawnTimers = [];
+    this.state.respawnTimers = this.state.dev.isDevMode ? [] : (this.offscreenRespawns.get(regionId) ?? []);
+    if (!this.state.dev.isDevMode) this.offscreenRespawns.delete(regionId);
     this.state.projectiles = [];
     this.state.tornadoes = [];
     this.state.windWalls = [];
@@ -443,7 +469,9 @@ export class YasuoGameEngine {
     this.state.particles = [];
     this.state.floatingTexts = [];
 
+    const waitingSpawns = new Set(this.state.respawnTimers.map((timer) => timer.spawnIndex));
     region.spawns.forEach((sp, index) => {
+      if (waitingSpawns.has(index)) return;
       spawnEnemyFromTemplate(this.state, index, sp.kind, sp.x, sp.y, sp.patrolMinX, sp.patrolMaxX);
     });
 
@@ -542,9 +570,21 @@ export class YasuoGameEngine {
     this.handleInputs(dt);
     if (this.state.getChampion() === 'yone') updateYoneCombat(this.state, dt);
     updatePlayerPhysics(this.state, dt);
+    const region = REGIONS[this.state.save.currentRegion];
+    if (region.resetOnFall && p.y > region.height + 12) {
+      // Retry traversal without a death penalty or resetting the quest.
+      p.x = region.spawnX;
+      p.y = region.spawnY - p.h;
+      p.vx = p.vy = p.dashingTimer = 0;
+      p.onGround = true;
+      p.jumpsLeft = 1;
+      this.state.jumpBufferTimer = 0;
+      this.state.showBanner('Thử lại từ đầu đoạn đường.');
+    }
     updateUltSequence(this.state, dt);
     updateEnemies(this.state, dt);
     updateRespawns(this.state, dt);
+    this.tickOffscreenRespawns(dt);
     updateTornadoes(this.state, dt);
     updateWindWalls(this.state, dt);
     updateProjectiles(this.state, dt);
@@ -685,7 +725,7 @@ export class YasuoGameEngine {
     if (this.justPressedKeys.has('KeyW')) this.triggerSkillFromUi('W');
     if (this.justPressedKeys.has('KeyE')) this.triggerSkillFromUi('E');
     if (this.justPressedKeys.has('KeyR')) this.triggerSkillFromUi('R');
-    if (this.justPressedKeys.has('KeyA')) {
+    if (this.heldKeys.has('KeyA') || this.justPressedKeys.has('KeyA')) {
       if (this.state.getChampion() === 'yone') tryBasicAttackYone(this.state);
       else tryBasicAttackYasuo(this.state);
     }
@@ -755,7 +795,7 @@ export class YasuoGameEngine {
       drops: this.state.drops,
       particles: this.state.particles,
       floatingTexts: this.state.floatingTexts,
-      questIndex: this.state.save.questIndex,
+      portalLockReason: (portal) => getPortalLockReason(this.state, portal),
       ambientMotes: this.ambientMotes,
     };
 

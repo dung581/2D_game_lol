@@ -1,7 +1,7 @@
 import { soundFX } from '../audio';
 import { tornadoTouchesBody } from './attackGeometry';
 import { REGIONS } from '../worldData';
-import { damageEnemy, damagePlayer, knockupDuelPlayer, knockupEnemy, pushDevLog, spawnBurst, spawnFloatingText } from './combat';
+import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance, damageEnemy, damagePlayer, knockupDuelPlayer, knockupEnemy, pushDevLog, spawnBurst, spawnFloatingText } from './combat';
 import type { GameEngineContext } from './context';
 import { GRAVITY } from './physics';
 import { handleEnemyDeath } from './quests';
@@ -29,7 +29,11 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
     if (tor.owner) {
       const p = ctx.player;
       if (tornadoTouchesBody(p, previousX, tor.x, tor.y, tor.radius)) {
-        const dealt = damagePlayer(ctx, tor.damage * 1.55, 'skill', `${tor.owner.name} (Q3 Lốc)`, 'normal', 'crit');
+        const critical = Math.random() < getChampionCritChance(tor.owner.bot?.level ?? ctx.save.level);
+        const dealt = damagePlayer(
+          ctx, tor.damage * (critical ? CRITICAL_DAMAGE_MULTIPLIER : 1),
+          'skill', `${tor.owner.name} (Q3 Lốc)`, 'normal', critical ? 'crit' : 'physical'
+        );
         if (dealt !== null) knockupDuelPlayer(ctx);
         ctx.tornadoes.splice(i, 1);
       } else if (tor.life <= 0) {
