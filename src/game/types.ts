@@ -98,6 +98,11 @@ export interface QuestDef {
 
 export interface PlayerSaveData {
   level: number;
+  attackDamage: number;
+  armor: number;
+  magicResist: number;
+  attackSpeed: number;
+  moveSpeed: number;
   exp: number;
   expToNext: number;
   gold: number;

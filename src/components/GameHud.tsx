@@ -13,6 +13,7 @@ interface GameHudProps {
   onToggleMute: () => void;
   onPause: () => void;
   onOpenMap: () => void;
+  onOpenStats: () => void;
   onOpenBag: () => void;
   onOpenQuestLog: () => void;
   onTriggerSkill: (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'INTERACT') => void;
@@ -25,6 +26,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleMute,
   onPause,
   onOpenMap,
+  onOpenStats,
   onOpenBag,
   onOpenQuestLog,
   onTriggerSkill,
@@ -48,9 +50,9 @@ export const GameHud: React.FC<GameHudProps> = ({
           <div className="flex shrink-0 flex-col items-center gap-0.5">
             <button
               type="button"
-              onClick={onOpenBag}
-              title={`Mở túi đồ · EXP ${Math.floor(expPct)}%`}
-              aria-label={`Mở túi đồ, EXP ${Math.floor(expPct)}%`}
+              onClick={onOpenStats}
+              title={`Xem chỉ số · EXP ${Math.floor(expPct)}%`}
+              aria-label={`Xem chỉ số player, EXP ${Math.floor(expPct)}%`}
               className="pointer-events-auto h-10 w-10 rounded-full p-[2px] transition-transform hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:h-12 sm:w-12"
               style={{
                 background: `conic-gradient(from 180deg, ${isYone ? '#fb7185' : '#2dd4bf'} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,

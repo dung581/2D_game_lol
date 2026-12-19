@@ -15,6 +15,7 @@
 - Giảm độ đục nền bảng nhiệm vụ, làm phần tiêu đề và nhiệm vụ hiện tại nhẹ hơn để player thấy địa hình phía sau.
 - Khi nâng cấp Bình máu Poro tại Arelia, hiển thị hộp thoại riêng cho kết quả thành công hoặc thất bại, kèm thông báo và nút xác nhận.
 - Hiển thị tên phía trên thanh máu của quái thường để nhận diện từng loại unit trong giao tranh.
+- Bấm avatar player để mở bảng chỉ số hiện tại: máu, nội lực, công kích, giáp, kháng phép, tốc độ đánh và tốc độ di chuyển; tốc chạy và công phản ánh buff đang có.
 - Bot tướng trong Dev cũng bắt đầu với 2 Bình máu Poro hồi 8% để thống nhất mức cơ bản mới.
 - Chuyển toàn bộ font giao diện, tiêu đề và chữ trong canvas sang bộ Beaufort for LoL lưu local; hỗ trợ đầy đủ ký tự tiếng Việt và bỏ Google Fonts cũ.
 - Lưu icon Bình máu Poro trong `public/assets/icon/` và dùng file local cho HUD, status và cửa hàng.

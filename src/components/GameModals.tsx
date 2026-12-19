@@ -25,7 +25,8 @@ export type ActiveModalType =
   | 'NPC_MERCHANT'
   | 'WORLD_MAP'
   | 'BAG_UPGRADE'
-  | 'QUEST_LOG';
+  | 'QUEST_LOG'
+  | 'PLAYER_STATS';
 
 interface GameModalsProps {
   gameState: GameScreenState;
@@ -263,6 +264,37 @@ export const GameModals: React.FC<GameModalsProps> = ({
             Bạn đã hoàn thành toàn bộ nhiệm vụ cốt truyện Runeterra!
           </div>
         )}
+      </ModalShell>
+    );
+  }
+
+  if (activeModal === 'PLAYER_STATS') {
+    const stats = [
+      ['Công kích', hud.attackDamage.toLocaleString('vi-VN')],
+      ['Giáp', hud.armor.toLocaleString('vi-VN')],
+      ['Kháng phép', hud.magicResist.toLocaleString('vi-VN')],
+      ['Tốc độ đánh', `${hud.attackSpeed.toFixed(2)} đòn/giây`],
+      ['Tốc độ di chuyển', `${Math.round(hud.moveSpeed)} đơn vị/giây`],
+      ['Nội lực', `${hud.mp}/${hud.maxMp}`],
+    ];
+    return (
+      <ModalShell title={`Chỉ Số · ${hud.champion === 'yone' ? 'Yone' : 'Yasuo'} · Lv.${hud.level}`} onClose={onCloseModal}>
+        <div className="mb-4 border border-rose-500/30 bg-rose-950/20 p-3">
+          <div className="flex justify-between text-xs font-semibold text-slate-200">
+            <span>Máu</span><span className="font-mono-num">{hud.hp}/{hud.maxHp}</span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden bg-slate-800">
+            <div className="h-full bg-rose-500 transition-[width]" style={{ width: `${Math.min(100, hud.hp / Math.max(1, hud.maxHp) * 100)}%` }} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {stats.map(([label, value]) => (
+            <div key={label} className="border border-slate-700/80 bg-slate-900/70 p-3">
+              <div className="text-[11px] text-slate-400">{label}</div>
+              <div className="mt-1 text-sm font-bold text-slate-100 font-mono-num">{value}</div>
+            </div>
+          ))}
+        </div>
       </ModalShell>
     );
   }

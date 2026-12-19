@@ -16,6 +16,11 @@ const DEFAULT_HUD: HudSnapshot = {
   passiveCd: 0,
   passiveMaxCd: YASUO_PASSIVE_COOLDOWN,
   level: 1,
+  attackDamage: 60,
+  armor: 20,
+  magicResist: 20,
+  attackSpeed: 1.11,
+  moveSpeed: 320,
   exp: 0,
   expToNext: 100,
   gold: 120,
@@ -232,6 +237,7 @@ export default function App() {
           onToggleMute={handleToggleMute}
           onPause={handlePause}
           onOpenMap={() => setActiveModal((prev) => (prev === 'WORLD_MAP' ? null : 'WORLD_MAP'))}
+          onOpenStats={() => setActiveModal((prev) => (prev === 'PLAYER_STATS' ? null : 'PLAYER_STATS'))}
           onOpenBag={() => setActiveModal((prev) => (prev === 'BAG_UPGRADE' ? null : 'BAG_UPGRADE'))}
           onOpenQuestLog={() => setActiveModal((prev) => (prev === 'QUEST_LOG' ? null : 'QUEST_LOG'))}
           onTriggerSkill={handleTriggerSkill}

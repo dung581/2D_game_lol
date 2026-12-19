@@ -1,6 +1,7 @@
 import { canCastR, getLastBreathTargets } from '../champions/yasuo';
 import type { HudSnapshot } from '../types';
-import { REGIONS, getPoroPotionCapacity } from '../worldData';
+import { CHAMPION_BASE_STATS, REGIONS, getChampionBasicAttackTime, getPoroPotionCapacity } from '../worldData';
+import { computeChampionStats } from './combat';
 import { YONE_EXECUTE_HP_RATIO, YONE_SPIRIT_DURATION, isYoneExecuteReady } from '../yone';
 import type { GameEngineContext } from './context';
 import { getNearbyInteraction } from './quests';
@@ -21,6 +22,8 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     .sort((a, b) => Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px))[0];
 
   const nearby = getNearbyInteraction(ctx);
+  const champion = ctx.getChampion();
+  const computedStats = computeChampionStats(ctx.save.level, champion);
 
   return {
     hp: Math.ceil(p.hp),
@@ -29,6 +32,11 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     passiveMaxCd: p.passiveMaxCd,
     yasuoShieldWindow: ctx.getChampion() === 'yasuo' ? ctx.yone.shieldTimer : 0,
     level: ctx.save.level,
+    attackDamage: computedStats.attack,
+    armor: computedStats.armor,
+    magicResist: computedStats.magicResist,
+    attackSpeed: 1 / getChampionBasicAttackTime(champion, ctx.save.level),
+    moveSpeed: CHAMPION_BASE_STATS.moveSpeed,
     exp: ctx.save.exp,
     expToNext: ctx.save.expToNext,
     gold: ctx.save.gold,
@@ -90,7 +98,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
       : null,
     bannerMessage: ctx.bannerMessage,
     tutorialFlags: { ...ctx.tutorialFlags },
-    champion: ctx.getChampion(),
+    champion,
     yoneShield: ctx.yone.shield,
     yoneSpiritTimer: ctx.yone.spirit?.remaining ?? null,
     yoneRecallTimer: ctx.yone.action?.kind === 'eBack' ? ctx.yone.action.duration - ctx.yone.action.elapsed : null,
