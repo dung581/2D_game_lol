@@ -346,6 +346,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               onPointerDown={() => onTouchKey('ArrowLeft', true)}
               onPointerUp={() => onTouchKey('ArrowLeft', false)}
               onPointerLeave={() => onTouchKey('ArrowLeft', false)}
+              onPointerCancel={() => onTouchKey('ArrowLeft', false)}
               className="flex h-12 w-12 items-center justify-center border border-slate-700 bg-[#090f1c]/90 text-slate-200 font-bold"
             >
               ◀
@@ -355,6 +356,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               onPointerDown={() => onTouchKey('ArrowRight', true)}
               onPointerUp={() => onTouchKey('ArrowRight', false)}
               onPointerLeave={() => onTouchKey('ArrowRight', false)}
+              onPointerCancel={() => onTouchKey('ArrowRight', false)}
               className="flex h-12 w-12 items-center justify-center border border-slate-700 bg-[#090f1c]/90 text-slate-200 font-bold"
             >
               ▶
@@ -364,6 +366,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               onPointerDown={() => onTouchKey('Space', true)}
               onPointerUp={() => onTouchKey('Space', false)}
               onPointerLeave={() => onTouchKey('Space', false)}
+              onPointerCancel={() => onTouchKey('Space', false)}
               className="flex h-12 w-14 items-center justify-center border border-teal-600/70 bg-[#090f1c]/90 text-teal-200 text-xs font-semibold"
             >
               Nhảy

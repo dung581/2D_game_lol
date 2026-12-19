@@ -41,6 +41,7 @@ export function startDevMode(ctx: GameEngineContext): void {
     level: DEV_CHAMPION_LEVEL,
     gold: 9999,
     hpPotions: 99,
+    firstPotionGranted: true,
     currentRegion: 'ionia_village',
     unlockedRegions: ['wasteland_prologue', 'ionia_village', 'ionia_forest', 'noxus_bastion', 'shurima_ruins'],
   };

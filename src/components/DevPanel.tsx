@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Crosshair, Flame, LogOut, RotateCcw, Shield, Sparkles, Swords, Trash2 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { YasuoAnimName } from '../game/sprites';
 import { CombatSkill, DevUnitKind, EnemyKind, HudSnapshot, RegionId } from '../game/types';
 import { CHAMPION_PORTRAITS, DEV_CHAMPION_LEVEL, ENEMY_TEMPLATES } from '../game/worldData';
@@ -89,6 +89,10 @@ export const DevPanel: React.FC<DevPanelProps> = ({
   onExitDevMode,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    onPanelVisibilityChange(!collapsed);
+  }, [collapsed]);
 
   const selected = hud.devSelectedUnit;
   const selectedEnemyTemplate = selected === 'yasuo' || selected === 'yone' ? null : ENEMY_TEMPLATES[selected];

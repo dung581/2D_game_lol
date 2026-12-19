@@ -275,7 +275,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       ['Kháng phép', hud.magicResist.toLocaleString('vi-VN')],
       ['Tốc độ đánh', `${hud.attackSpeed.toFixed(2)} đòn/giây`],
       ['Tốc độ di chuyển', `${Math.round(hud.moveSpeed)} đơn vị/giây`],
-      ['Nội lực', `${hud.mp}/${hud.maxMp}`],
+      ['Cấp độ', `Lv.${hud.level}`],
     ];
     return (
       <ModalShell title={`Chỉ Số · ${hud.champion === 'yone' ? 'Yone' : 'Yasuo'} · Lv.${hud.level}`} onClose={onCloseModal}>
@@ -463,7 +463,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                     'bg-slate-600/80'
                   }`} />
                 </button>
-                <div role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-44 -translate-x-1/2 border border-amber-600/70 bg-[#0b1220]/95 px-3 py-2 text-center opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                <div role="tooltip" className={`pointer-events-none absolute left-1/2 z-30 w-44 -translate-x-1/2 border border-amber-600/70 bg-[#0b1220]/95 px-3 py-2 text-center opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${WORLD_MAP_POINTS[id].y < 35 ? 'top-full mt-2' : 'bottom-full mb-2'}`}>
                   <div className="font-display text-sm font-bold text-amber-100">{region.name}</div>
                   <div className="text-[11px] text-slate-300">{region.subtitle}</div>
                   <div className={`mt-1 text-[11px] ${current ? 'text-amber-300' : unlocked && !travelBlocked && !storyBlocked ? 'text-teal-300' : 'text-slate-400'}`}>{status}</div>

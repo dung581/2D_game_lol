@@ -46,7 +46,8 @@ export function loadSaveData(): PlayerSaveData | null {
       firstPotionGranted: typeof parsed.firstPotionGranted === 'boolean'
         ? parsed.firstPotionGranted
         : (typeof parsed.questIndex === 'number' && parsed.questIndex > 0) ||
-          (typeof parsed.hpPotions === 'number' && parsed.hpPotions > 0),
+          (typeof parsed.totalKills === 'number' && parsed.totalKills > 0) ||
+          (Array.isArray(parsed.unlockedRegions) && parsed.unlockedRegions.includes('ionia_forest')),
       hpPotionHealPercent: healPercent,
       hpPotions: typeof parsed.hpPotions === 'number' && Number.isFinite(parsed.hpPotions)
         ? Math.max(0, Math.min(getPoroPotionCapacity(healPercent), Math.floor(parsed.hpPotions)))
