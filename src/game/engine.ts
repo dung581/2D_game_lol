@@ -675,6 +675,12 @@ export class YasuoGameEngine {
       this.justPressedKeys.has('Space') ||
       this.justPressedKeys.has('ArrowUp');
 
+    if (this.justPressedKeys.has('MobileDrop') && p.onGround) {
+      p.dropThroughTimer = 0.24;
+      p.onGround = false;
+      p.y += 4;
+    }
+
     if (jumpPressed) {
       if (down && p.onGround) {
         p.dropThroughTimer = 0.24;

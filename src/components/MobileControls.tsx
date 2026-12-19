@@ -1,4 +1,4 @@
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Share, Swords, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Share, Swords, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const TOUCH_MEDIA_QUERY = '(max-width: 767px), (pointer: coarse)';
@@ -195,21 +195,47 @@ interface DirState {
 
 export const MobileMovePad: React.FC<MovePadProps> = ({ isYone, onTouchKey }) => {
   const padRef = useRef<HTMLDivElement | null>(null);
+  const knobRef = useRef<HTMLDivElement | null>(null);
   const pointerIdRef = useRef<number | null>(null);
   const heldRef = useRef<DirState>({ left: false, right: false, up: false, down: false });
+  const dropTimerRef = useRef<number | null>(null);
 
-  const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [dirs, setDirs] = useState<DirState>({ left: false, right: false, up: false, down: false });
   const [active, setActive] = useState(false);
+
+  const setKnobTransform = useCallback((x: number, y: number) => {
+    if (knobRef.current) {
+      knobRef.current.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    }
+  }, []);
+
+  const clearDropTimer = useCallback(() => {
+    if (dropTimerRef.current !== null) {
+      window.clearTimeout(dropTimerRef.current);
+      dropTimerRef.current = null;
+    }
+    onTouchKey('MobileDrop', false);
+  }, [onTouchKey]);
 
   const syncDirs = useCallback(
     (next: DirState) => {
       const prev = heldRef.current;
       if (prev.left !== next.left) onTouchKey('ArrowLeft', next.left);
       if (prev.right !== next.right) onTouchKey('ArrowRight', next.right);
-      // Use ArrowUp for joystick swipe-up so it never conflicts with the Jump button (Space)
       if (prev.up !== next.up) onTouchKey('ArrowUp', next.up);
-      if (prev.down !== next.down) onTouchKey('ArrowDown', next.down);
+      if (prev.down !== next.down) {
+        onTouchKey('ArrowDown', next.down);
+        if (next.down) {
+          onTouchKey('MobileDrop', true);
+          if (dropTimerRef.current !== null) window.clearTimeout(dropTimerRef.current);
+          dropTimerRef.current = window.setTimeout(() => {
+            onTouchKey('MobileDrop', false);
+            dropTimerRef.current = null;
+          }, 60);
+        } else {
+          clearDropTimer();
+        }
+      }
       if (
         prev.left !== next.left ||
         prev.right !== next.right ||
@@ -220,15 +246,16 @@ export const MobileMovePad: React.FC<MovePadProps> = ({ isYone, onTouchKey }) =>
         setDirs(next);
       }
     },
-    [onTouchKey]
+    [clearDropTimer, onTouchKey]
   );
 
   const releaseAll = useCallback(() => {
     pointerIdRef.current = null;
     setActive(false);
-    setKnobOffset({ x: 0, y: 0 });
+    setKnobTransform(0, 0);
+    clearDropTimer();
     syncDirs({ left: false, right: false, up: false, down: false });
-  }, [syncDirs]);
+  }, [clearDropTimer, setKnobTransform, syncDirs]);
 
   const applyPointer = useCallback(
     (clientX: number, clientY: number) => {
@@ -245,23 +272,27 @@ export const MobileMovePad: React.FC<MovePadProps> = ({ isYone, onTouchKey }) =>
       const dist = Math.hypot(rawDx, rawDy);
       const scale = dist > maxTravel && dist > 0 ? maxTravel / dist : 1;
 
-      setKnobOffset({ x: rawDx * scale, y: rawDy * scale });
+      // Update knob position directly on DOM node to avoid React re-renders during drag
+      setKnobTransform(rawDx * scale, rawDy * scale);
 
       const hDeadzone = radius * 0.16;
-      // Hysteresis prevents accidental repeated jump triggers when drifting near the top edge
-      const upEnter = radius * 0.54;
-      const upExit = radius * 0.4;
+      const upEnter = radius * 0.5;
+      const upExit = radius * 0.36;
       const nextUp = heldRef.current.up ? rawDy < -upExit : rawDy < -upEnter;
-      const vDownDeadzone = radius * 0.5;
+
+      const downEnter = radius * 0.58;
+      const downExit = radius * 0.42;
+      const downCone = Math.abs(rawDx) < Math.abs(rawDy) * 1.15;
+      const nextDown = !nextUp && (heldRef.current.down ? rawDy > downExit : rawDy > downEnter && downCone);
 
       syncDirs({
         left: rawDx < -hDeadzone,
         right: rawDx > hDeadzone,
         up: nextUp,
-        down: !nextUp && rawDy > vDownDeadzone,
+        down: nextDown,
       });
     },
-    [syncDirs]
+    [setKnobTransform, syncDirs]
   );
 
   useEffect(() => {
@@ -280,6 +311,7 @@ export const MobileMovePad: React.FC<MovePadProps> = ({ isYone, onTouchKey }) =>
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (pointerIdRef.current !== null) return;
     e.preventDefault();
+    e.stopPropagation();
     pointerIdRef.current = e.pointerId;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     setActive(true);
@@ -288,6 +320,7 @@ export const MobileMovePad: React.FC<MovePadProps> = ({ isYone, onTouchKey }) =>
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (pointerIdRef.current !== e.pointerId) return;
+    e.preventDefault();
     applyPointer(e.clientX, e.clientY);
   };
 
@@ -305,71 +338,76 @@ export const MobileMovePad: React.FC<MovePadProps> = ({ isYone, onTouchKey }) =>
 
   return (
     <div
-      ref={padRef}
-      role="application"
-      aria-label="Cần di chuyển: kéo trái hoặc phải để chạy, vuốt lên để nhảy, kéo xuống kết hợp Nhảy để xuống bục"
-      title="Trái/Phải: di chuyển · Vuốt lên: nhảy · Kéo xuống + Nhảy: xuống bục"
+      className="pointer-events-auto -m-2 p-2 touch-none select-none"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
       onLostPointerCapture={handlePointerEnd}
       onContextMenu={(e) => e.preventDefault()}
-      className={`pointer-events-auto relative flex h-[108px] w-[108px] sm:h-[124px] sm:w-[124px] shrink-0 touch-none select-none items-center justify-center rounded-full border bg-[#090f1c]/70 backdrop-blur-sm transition-colors duration-150 ${
-        active ? `${activeBorder} ${activeGlow}` : 'border-slate-500/60'
-      }`}
     >
-      {/* Subtle cross rail cue */}
-      <div aria-hidden="true" className="pointer-events-none h-px w-[64%] bg-slate-600/45" />
-      <div aria-hidden="true" className="pointer-events-none absolute h-[58%] w-px bg-slate-600/35" />
-
-      {/* Directional chevrons */}
-      <ChevronUp
-        aria-hidden="true"
-        className={`pointer-events-none absolute top-1.5 h-4 w-4 sm:top-2 sm:h-5 sm:w-5 transition-all duration-100 ${
-          dirs.up ? `${activeAccentText} scale-115 opacity-100` : 'text-teal-200/55 opacity-75'
-        }`}
-      />
-      <ChevronLeft
-        aria-hidden="true"
-        className={`pointer-events-none absolute left-1.5 h-5 w-5 sm:left-2 sm:h-6 sm:w-6 transition-all duration-100 ${
-          dirs.left ? `${activeAccentText} scale-110 opacity-100` : 'text-slate-300/65 opacity-80'
-        }`}
-      />
-      <ChevronRight
-        aria-hidden="true"
-        className={`pointer-events-none absolute right-1.5 h-5 w-5 sm:right-2 sm:h-6 sm:w-6 transition-all duration-100 ${
-          dirs.right ? `${activeAccentText} scale-110 opacity-100` : 'text-slate-300/65 opacity-80'
-        }`}
-      />
-      <ChevronDown
-        aria-hidden="true"
-        className={`pointer-events-none absolute bottom-1.5 h-4 w-4 sm:bottom-2 sm:h-5 sm:w-5 transition-all duration-100 ${
-          dirs.down ? 'text-amber-300 scale-115 opacity-100' : 'text-slate-400/55 opacity-75'
-        }`}
-      />
-
-      {/* Sliding thumb knob */}
       <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute h-10 w-10 sm:h-12 sm:w-12 rounded-full border-2 shadow-lg flex items-center justify-center ${
-          active
-            ? `${activeKnobBorder} transition-none`
-            : 'border-slate-400/70 bg-slate-900/90 transition-transform duration-150 ease-out'
+        ref={padRef}
+        role="application"
+        aria-label="Cần di chuyển: kéo trái hoặc phải để chạy, vuốt lên để nhảy, kéo xuống để tụt bậc"
+        title="Trái/Phải: di chuyển · Vuốt lên: nhảy · Kéo xuống: xuống bục"
+        className={`relative flex h-[112px] w-[112px] sm:h-[126px] sm:w-[126px] shrink-0 touch-none select-none items-center justify-center rounded-full border bg-[#090f1c]/72 transition-colors duration-100 ${
+          active ? `${activeBorder} ${activeGlow}` : 'border-slate-500/60'
         }`}
-        style={{ transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)` }}
       >
-        <div
-          className={`h-3.5 w-3.5 rounded-full border transition-colors ${
-            dirs.down
-              ? 'border-amber-200 bg-amber-300/60'
-              : active
-              ? isYone
-                ? 'border-rose-200 bg-rose-300/60'
-                : 'border-teal-200 bg-teal-300/60'
-              : 'border-slate-500/70 bg-slate-700/60'
+        {/* Subtle cross rail cue */}
+        <div aria-hidden="true" className="pointer-events-none h-px w-[64%] bg-slate-600/45" />
+        <div aria-hidden="true" className="pointer-events-none absolute h-[58%] w-px bg-slate-600/35" />
+
+        {/* Directional chevrons */}
+        <ChevronUp
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-1.5 h-4 w-4 sm:top-2 sm:h-5 sm:w-5 transition-transform duration-75 ${
+            dirs.up ? `${activeAccentText} scale-125 opacity-100` : 'text-teal-200/55 opacity-75'
           }`}
         />
+        <ChevronLeft
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-1.5 h-5 w-5 sm:left-2 sm:h-6 sm:w-6 transition-transform duration-75 ${
+            dirs.left ? `${activeAccentText} scale-115 opacity-100` : 'text-slate-300/65 opacity-80'
+          }`}
+        />
+        <ChevronRight
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-1.5 h-5 w-5 sm:right-2 sm:h-6 sm:w-6 transition-transform duration-75 ${
+            dirs.right ? `${activeAccentText} scale-115 opacity-100` : 'text-slate-300/65 opacity-80'
+          }`}
+        />
+        <ChevronDown
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-1.5 h-4 w-4 sm:bottom-2 sm:h-5 sm:w-5 transition-transform duration-75 ${
+            dirs.down ? 'text-amber-300 scale-125 opacity-100' : 'text-slate-400/55 opacity-75'
+          }`}
+        />
+
+        {/* Sliding thumb knob (moved directly via DOM ref for zero-lag drag) */}
+        <div
+          ref={knobRef}
+          aria-hidden="true"
+          className={`pointer-events-none absolute h-11 w-11 sm:h-12 sm:w-12 rounded-full border-2 shadow-lg flex items-center justify-center will-change-transform ${
+            active
+              ? `${activeKnobBorder} transition-none`
+              : 'border-slate-400/70 bg-slate-900/90 transition-transform duration-150 ease-out'
+          }`}
+          style={{ transform: 'translate3d(0px, 0px, 0px)' }}
+        >
+          <div
+            className={`h-3.5 w-3.5 rounded-full border transition-colors ${
+              dirs.down
+                ? 'border-amber-200 bg-amber-300/60'
+                : active
+                ? isYone
+                  ? 'border-rose-200 bg-rose-300/60'
+                  : 'border-teal-200 bg-teal-300/60'
+                : 'border-slate-500/70 bg-slate-700/60'
+            }`}
+          />
+        </div>
       </div>
     </div>
   );
@@ -434,6 +472,7 @@ const HoldActionButton: React.FC<HoldButtonProps> = ({
       onPointerDown={(e) => {
         if (pointerIdRef.current !== null) return;
         e.preventDefault();
+        e.stopPropagation();
         pointerIdRef.current = e.pointerId;
         e.currentTarget.setPointerCapture?.(e.pointerId);
         setPressed(true);
@@ -449,8 +488,8 @@ const HoldActionButton: React.FC<HoldButtonProps> = ({
         if (pointerIdRef.current === e.pointerId) release();
       }}
       onContextMenu={(e) => e.preventDefault()}
-      className={`pointer-events-auto flex shrink-0 touch-none select-none flex-col items-center justify-center rounded-full border backdrop-blur-sm transition-transform duration-100 cursor-pointer ${className} ${
-        pressed ? `scale-95 ${pressedClass}` : idleClass
+      className={`pointer-events-auto flex shrink-0 touch-none select-none flex-col items-center justify-center rounded-full border transition-transform duration-75 cursor-pointer ${className} ${
+        pressed ? `scale-92 ${pressedClass}` : idleClass
       }`}
     >
       {icon}
@@ -461,7 +500,7 @@ const HoldActionButton: React.FC<HoldButtonProps> = ({
   );
 };
 
-interface RadialSkillConfig {
+export interface RadialSkillConfig {
   hotkey: string;
   label: string;
   cd: number;
@@ -478,6 +517,119 @@ interface RadialSkillConfig {
   onClick: () => void;
 }
 
+const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) => {
+  const pointerIdRef = useRef<number | null>(null);
+  const [pressed, setPressed] = useState(false);
+
+  const onCd = skill.cd > 0;
+  const angle = onCd && skill.maxCd > 0 ? Math.min(1, skill.cd / skill.maxCd) * 360 : 0;
+
+  const release = useCallback(() => {
+    pointerIdRef.current = null;
+    setPressed(false);
+  }, []);
+
+  return (
+    <div
+      className="absolute"
+      style={{ right: skill.right, bottom: skill.bottom, width: skill.size, height: skill.size }}
+    >
+      <button
+        type="button"
+        // Fire immediately on pointerdown so skills work reliably during multi-touch joystick drag on iOS/Android
+        onPointerDown={(e) => {
+          if (skill.disabled) return;
+          e.preventDefault();
+          e.stopPropagation();
+          pointerIdRef.current = e.pointerId;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          setPressed(true);
+          skill.onClick();
+        }}
+        onPointerUp={(e) => {
+          if (pointerIdRef.current === e.pointerId) release();
+        }}
+        onPointerCancel={(e) => {
+          if (pointerIdRef.current === e.pointerId) release();
+        }}
+        onLostPointerCapture={(e) => {
+          if (pointerIdRef.current === e.pointerId) release();
+        }}
+        onClick={(e) => {
+          // Only handle keyboard activation (Enter/Space); touch/mouse already fired on pointerdown
+          if (e.detail === 0 && !skill.disabled) {
+            skill.onClick();
+          }
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+        disabled={skill.disabled}
+        title={skill.titleText ?? skill.label}
+        aria-label={skill.titleText ?? `${skill.label} (${skill.hotkey})`}
+        className={`pointer-events-auto relative flex h-full w-full touch-none select-none items-center justify-center overflow-hidden rounded-full border-2 bg-[#090f1c]/92 transition-transform duration-75 cursor-pointer disabled:cursor-default disabled:opacity-60 ${
+          pressed ? 'scale-90 brightness-125' : ''
+        } ${
+          skill.highlight
+            ? 'border-teal-300 shadow-[0_0_16px_rgba(94,234,212,0.5)]'
+            : 'border-slate-500/80 shadow-[0_4px_12px_rgba(2,6,23,0.45)]'
+        }`}
+      >
+        {skill.iconSrc ? (
+          <img
+            src={skill.iconSrc}
+            alt=""
+            draggable={false}
+            referrerPolicy="no-referrer"
+            className="pointer-events-none h-full w-full object-cover brightness-95"
+          />
+        ) : (
+          <span className="pointer-events-none text-[10px] font-bold text-slate-400">{skill.hotkey}</span>
+        )}
+
+        {onCd && skill.maxCd > 0 && (
+          <>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background: `conic-gradient(from 0deg, transparent 0deg ${360 - angle}deg, rgba(2,6,23,0.86) ${360 - angle}deg 360deg)`,
+              }}
+            />
+            <span className="pointer-events-none relative z-10 text-xs font-bold text-white drop-shadow font-mono-num">
+              {skill.cd >= 10 ? Math.ceil(skill.cd) : Math.max(0.1, skill.cd).toFixed(1)}
+            </span>
+          </>
+        )}
+      </button>
+
+      {/* Tiny key tag */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-1 -left-1 z-20 flex h-4 min-w-4 items-center justify-center rounded-full border border-slate-600/80 bg-[#070b14]/95 px-1 text-[9px] font-bold leading-none text-slate-100 font-mono-num"
+      >
+        {skill.hotkey}
+      </span>
+
+      {/* Q stacks or potion count badge */}
+      {skill.stacks !== undefined && skill.stacks > 0 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-1 -right-1 z-20 rounded-full border border-teal-500/70 bg-[#070b14]/95 px-1 text-[9px] font-bold leading-tight text-teal-300 font-mono-num"
+        >
+          {skill.stacks}/2
+        </span>
+      )}
+      {skill.quantity !== undefined && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 flex h-4 min-w-4 items-center justify-center rounded-full border border-amber-500/70 bg-[#070b14]/95 px-1 text-[9px] font-bold leading-none text-amber-200 font-mono-num"
+        >
+          {skill.quantity}
+        </span>
+      )}
+    </div>
+  );
+};
+
 interface WildRiftCombatClusterProps {
   isYone: boolean;
   skills: [RadialSkillConfig, RadialSkillConfig, RadialSkillConfig, RadialSkillConfig, RadialSkillConfig];
@@ -490,100 +642,11 @@ export const WildRiftCombatCluster: React.FC<WildRiftCombatClusterProps> = ({
   onTouchKey,
 }) => {
   return (
-    <div className="relative h-[160px] w-[212px] shrink-0 select-none">
-      {/* Radial skills (Q, W, E, R) + HP potion (1) positioned like Wild Rift */}
-      {skills.map((skill) => {
-        const onCd = skill.cd > 0;
-        const angle = onCd && skill.maxCd > 0 ? Math.min(1, skill.cd / skill.maxCd) * 360 : 0;
-
-        return (
-          <div
-            key={skill.hotkey}
-            className="absolute"
-            style={{ right: skill.right, bottom: skill.bottom, width: skill.size, height: skill.size }}
-          >
-            <button
-              type="button"
-              onClick={skill.onClick}
-              onContextMenu={(e) => e.preventDefault()}
-              disabled={skill.disabled}
-              title={skill.titleText ?? skill.label}
-              aria-label={skill.titleText ?? `${skill.label} (${skill.hotkey})`}
-              className={`pointer-events-auto relative flex h-full w-full touch-manipulation select-none items-center justify-center overflow-hidden rounded-full border-2 bg-[#090f1c]/90 backdrop-blur-sm transition-transform duration-100 cursor-pointer active:scale-92 disabled:cursor-default disabled:opacity-65 disabled:active:scale-100 ${
-                skill.highlight
-                  ? 'border-teal-300 shadow-[0_0_16px_rgba(94,234,212,0.5)]'
-                  : 'border-slate-500/80 shadow-[0_4px_12px_rgba(2,6,23,0.45)]'
-              }`}
-            >
-              {skill.iconSrc ? (
-                <img
-                  src={skill.iconSrc}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover brightness-95"
-                />
-              ) : (
-                <span className="text-[10px] font-bold text-slate-400">{skill.hotkey}</span>
-              )}
-
-              {onCd && skill.maxCd > 0 && (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0"
-                    style={{
-                      background: `conic-gradient(from 0deg, transparent 0deg ${360 - angle}deg, rgba(2,6,23,0.86) ${360 - angle}deg 360deg)`,
-                    }}
-                  />
-                  <span className="relative z-10 text-xs font-bold text-white drop-shadow font-mono-num">
-                    {skill.cd >= 10 ? Math.ceil(skill.cd) : Math.max(0.1, skill.cd).toFixed(1)}
-                  </span>
-                </>
-              )}
-            </button>
-
-            {/* Tiny key tag */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-1 -left-1 z-20 flex h-4 min-w-4 items-center justify-center rounded-full border border-slate-600/80 bg-[#070b14]/95 px-1 text-[9px] font-bold leading-none text-slate-100 font-mono-num"
-            >
-              {skill.hotkey}
-            </span>
-
-            {/* Q stacks or potion count badge */}
-            {skill.stacks !== undefined && skill.stacks > 0 && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-1 -right-1 z-20 rounded-full border border-teal-500/70 bg-[#070b14]/95 px-1 text-[9px] font-bold leading-tight text-teal-300 font-mono-num"
-              >
-                {skill.stacks}/2
-              </span>
-            )}
-            {skill.quantity !== undefined && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-1 -right-1 z-20 flex h-4 min-w-4 items-center justify-center rounded-full border border-amber-500/70 bg-[#070b14]/95 px-1 text-[9px] font-bold leading-none text-amber-200 font-mono-num"
-              >
-                {skill.quantity}
-              </span>
-            )}
-          </div>
-        );
-      })}
-
-      {/* Jump button right beside Basic Attack */}
-      <HoldActionButton
-        keyCode="Space"
-        label="Nhảy"
-        ariaLabel="Nhảy (Space)"
-        title="Nhảy · Bấm 2 lần để nhảy kép"
-        icon={<ArrowUp className="h-5 w-5 text-teal-200" />}
-        className="absolute h-[50px] w-[50px]"
-        style={{ right: 73, bottom: 0 }}
-        idleClass="border-teal-500/75 bg-[#090f1c]/82 text-teal-100"
-        pressedClass="border-teal-200 bg-teal-900/85 text-white shadow-[0_0_16px_rgba(45,212,191,0.35)]"
-        onTouchKey={onTouchKey}
-      />
+    <div className="relative h-[166px] w-[208px] shrink-0 select-none touch-none">
+      {/* Radial skills (Q, W, E, R) + HP potion (1) positioned tightly around Attack like Wild Rift */}
+      {skills.map((skill) => (
+        <RadialSkillButton key={skill.hotkey} skill={skill} />
+      ))}
 
       {/* Primary Basic Attack button anchored bottom-right */}
       <HoldActionButton
@@ -591,18 +654,18 @@ export const WildRiftCombatCluster: React.FC<WildRiftCombatClusterProps> = ({
         label="Đánh"
         ariaLabel="Đánh thường (A)"
         title="Đánh thường · Chạm hoặc giữ để đánh liên tiếp"
-        icon={<Swords className={`h-6 w-6 ${isYone ? 'text-rose-300' : 'text-amber-300'}`} />}
-        className="absolute h-[64px] w-[64px]"
+        icon={<Swords className={`h-7 w-7 ${isYone ? 'text-rose-300' : 'text-amber-300'}`} />}
+        className="absolute h-[70px] w-[70px]"
         style={{ right: 0, bottom: 0 }}
         idleClass={
           isYone
-            ? 'border-2 border-rose-400/90 bg-[#090f1c]/85 text-rose-100 shadow-[0_4px_18px_rgba(244,63,94,0.28)]'
-            : 'border-2 border-amber-400/90 bg-[#090f1c]/85 text-amber-100 shadow-[0_4px_18px_rgba(245,158,11,0.28)]'
+            ? 'border-2 border-rose-400/90 bg-[#090f1c]/88 text-rose-100 shadow-[0_4px_18px_rgba(244,63,94,0.28)]'
+            : 'border-2 border-amber-400/90 bg-[#090f1c]/88 text-amber-100 shadow-[0_4px_18px_rgba(245,158,11,0.28)]'
         }
         pressedClass={
           isYone
-            ? 'border-2 border-rose-200 bg-rose-900/88 text-white shadow-[0_0_22px_rgba(251,113,133,0.48)]'
-            : 'border-2 border-amber-200 bg-amber-900/88 text-white shadow-[0_0_22px_rgba(251,191,36,0.45)]'
+            ? 'border-2 border-rose-200 bg-rose-900/90 text-white shadow-[0_0_22px_rgba(251,113,133,0.48)]'
+            : 'border-2 border-amber-200 bg-amber-900/90 text-white shadow-[0_0_22px_rgba(251,191,36,0.45)]'
         }
         onTouchKey={onTouchKey}
       />
