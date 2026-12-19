@@ -1,4 +1,4 @@
-import { Backpack, ChevronDown, Eye, Map as MapIcon, Maximize2, Minimize2, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
+import { Backpack, ChevronDown, Eye, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
@@ -6,7 +6,7 @@ import {
   SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN,
 } from '../game/worldData';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
-import { MobileMovePad, useMobileFullscreen, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
+import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -42,7 +42,6 @@ export const GameHud: React.FC<GameHudProps> = ({
   const activeBoss = hud.activeBoss;
   const [questsOpen, setQuestsOpen] = useState(true);
   const showTouchControls = useShowTouchControls();
-  const { supported: fsSupported, isFullscreen, toggleFullscreen } = useMobileFullscreen();
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 md:p-5">
@@ -212,17 +211,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             <Backpack className="h-4 w-4" />
             <span className="hidden md:inline">Túi Đồ</span>
           </button>
-          {showTouchControls && fsSupported && (
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Bật toàn màn hình'}
-              className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 shrink-0 cursor-pointer sm:h-11 sm:w-11"
-            >
-              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            </button>
-          )}
+          {showTouchControls && <MobileFullscreenButton />}
           <button
             type="button"
             onClick={onToggleMute}

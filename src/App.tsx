@@ -210,7 +210,7 @@ export default function App() {
   }, []);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#070b14]">
+    <main className="relative h-dvh w-screen overflow-hidden bg-[#070b14]">
       {/* Isolated 60fps Game Viewport */}
       <canvas
         ref={canvasRef}

@@ -2,6 +2,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import React from 'react';
 import { PlayerSaveData } from '../game/types';
 import { REGIONS } from '../game/worldData';
+import { MobileFullscreenButton, useShowTouchControls } from './MobileControls';
 
 interface TitleScreenProps {
   existingSave: PlayerSaveData | null;
@@ -22,9 +23,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 }) => {
   const hasProgress = existingSave && (existingSave.level > 1 || existingSave.totalKills > 0 || existingSave.questIndex > 0);
   const regionName = existingSave ? (REGIONS[existingSave.currentRegion]?.name || 'Đèo Gió Hoang Vắng') : 'Đèo Gió Hoang Vắng';
+  const showTouchControls = useShowTouchControls();
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#070b14] text-slate-100">
+    <div className="relative h-dvh w-screen overflow-hidden bg-[#070b14] text-slate-100">
       {/* Key Art Backdrop */}
       <img
         src="/src/assets/images/title_key_art_1797381566553.webp"
@@ -48,18 +50,26 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         }}
       />
 
-      {/* Top-right Sound Toggle */}
-      <button
-        type="button"
-        onClick={onToggleMute}
-        aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-        className="absolute top-6 right-6 z-20 flex h-11 w-11 items-center justify-center border border-slate-700/80 bg-[#0b1220]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
-      >
-        {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-      </button>
+      {/* Top-right Fullscreen & Sound Controls */}
+      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-20 flex items-center gap-2 sm:top-6 sm:right-6">
+        {showTouchControls && (
+          <MobileFullscreenButton
+            className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#0b1220]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer sm:h-11 sm:w-11"
+            iconClassName="h-5 w-5"
+          />
+        )}
+        <button
+          type="button"
+          onClick={onToggleMute}
+          aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#0b1220]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer sm:h-11 sm:w-11"
+        >
+          {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+        </button>
+      </div>
 
       {/* Left-third Title Lockup & Primary CTA */}
-      <div className="relative z-10 flex h-full flex-col justify-between px-8 py-10 md:px-16 md:py-14">
+      <div className="relative z-10 flex h-full flex-col justify-between px-[max(1.25rem,env(safe-area-inset-left))] py-4 sm:px-8 sm:py-6 md:px-16 md:py-14">
         <div className="flex items-center gap-3 text-xs tracking-wider text-teal-300/90">
           <span>Ionia</span>
           <span aria-hidden="true">·</span>
@@ -72,7 +82,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           {/* Bespoke Inline SVG Title Lockup */}
           <svg
             viewBox="0 0 540 165"
-            className="mb-4 w-full max-w-[460px] overflow-visible"
+            className="mb-2 w-full max-w-[260px] overflow-visible sm:mb-3 sm:max-w-[320px] [@media(max-height:480px)]:mb-2 [@media(max-height:480px)]:max-w-[240px] md:mb-4 md:max-w-[460px]"
             role="img"
             aria-label="Yasuo: Hành Trình Runeterra"
           >
@@ -113,12 +123,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </text>
           </svg>
 
-          <p className="mb-6 max-w-md text-sm leading-relaxed text-slate-300 md:text-base">
+          <p className="mb-4 max-w-md text-xs leading-relaxed text-slate-300 [@media(max-height:480px)]:hidden sm:text-sm md:mb-6 md:text-base">
             Nhập vai kiếm sĩ gió phiêu lưu qua các vùng đất Runeterra theo phong cách hành động 2D cổ điển. Tích Bão Kiếm, dựng Tường Gió và tung Trăn Trối.
           </p>
 
           {hasProgress && existingSave && (
-            <div className="mb-6 flex items-center gap-3 text-sm text-amber-300/95 font-mono-num">
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-amber-300/95 font-mono-num sm:gap-3 sm:text-sm md:mb-6">
               <span>Cấp {existingSave.level}</span>
               <span aria-hidden="true" className="text-slate-500">·</span>
               <span>{regionName}</span>
@@ -130,11 +140,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 md:gap-4">
             <button
               type="button"
               onClick={onStartContinue}
-              className="h-12 px-7 bg-teal-500 text-slate-950 font-semibold text-sm tracking-wide transition-colors duration-150 hover:bg-teal-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 px-5 bg-teal-500 text-slate-950 font-semibold text-xs tracking-wide transition-colors duration-150 hover:bg-teal-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-6 sm:text-sm md:h-12 md:px-7"
             >
               {hasProgress ? 'Tiếp Tục Hành Trình' : 'Bắt Đầu Hành Trình'}
             </button>
@@ -143,7 +153,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <button
                 type="button"
                 onClick={onNewGame}
-                className="h-12 px-6 border border-slate-600 bg-[#0b1220]/85 text-slate-200 font-medium text-sm transition-colors duration-150 hover:border-slate-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-10 px-4 border border-slate-600 bg-[#0b1220]/85 text-slate-200 font-medium text-xs transition-colors duration-150 hover:border-slate-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-5 sm:text-sm md:h-12 md:px-6"
               >
                 Chơi Mới
               </button>
@@ -152,7 +162,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <button
               type="button"
               onClick={onStartDevMode}
-              className="h-12 px-5 border border-amber-400/50 bg-[#0b1220]/85 text-amber-300 font-medium text-sm transition-colors duration-150 hover:border-amber-300 hover:bg-amber-950/40 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 px-4 border border-amber-400/50 bg-[#0b1220]/85 text-amber-300 font-medium text-xs transition-colors duration-150 hover:border-amber-300 hover:bg-amber-950/40 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-5 sm:text-sm md:h-12"
             >
               Chế Độ Dev
             </button>
@@ -160,7 +170,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         {/* Single flat control-hint line */}
-        <div className="text-xs tracking-wide text-slate-400 font-mono-num">
+        <div className="hidden text-xs tracking-wide text-slate-400 font-mono-num md:block [@media(max-height:480px)]:hidden">
           Mũi tên Di chuyển · Space/↑ Nhảy · A Đánh thường · Q/W/E/R Kỹ năng · 1/2/3 Vật phẩm · F Tương tác · Esc Tạm dừng
         </div>
       </div>

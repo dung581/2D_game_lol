@@ -1,0 +1,10 @@
+{
+  "name": "Yasuo: Hành Trình Runeterra",
+  "short_name": "Yasuo",
+  "description": "Game hành động nhập vai 2D phong cách Ninja School 3, hóa thân thành Yasuo khám phá Ionia, Noxus và Shurima.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070b14",
+  "theme_color": "#070b14"
+}

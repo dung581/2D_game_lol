@@ -1,4 +1,4 @@
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Swords } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Share, Swords, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const TOUCH_MEDIA_QUERY = '(max-width: 767px), (pointer: coarse)';
@@ -22,25 +22,27 @@ export function useShowTouchControls(): boolean {
 }
 
 export function useMobileFullscreen() {
-  const [supported, setSupported] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+  const [isIos, setIsIos] = useState(false);
+  const [showHint, setShowHint] = useState(false);
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const docEl = document.documentElement as HTMLElement & {
-      webkitRequestFullscreen?: () => Promise<void> | void;
-    };
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const doc = document as Document & {
       webkitFullscreenElement?: Element | null;
-      webkitFullscreenEnabled?: boolean;
-      webkitExitFullscreen?: () => Promise<void> | void;
     };
+    const nav = navigator as Navigator & { standalone?: boolean };
+    const ua = nav.userAgent || '';
+    const iosDetected =
+      /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    setIsIos(iosDetected);
 
-    const canFs =
-      Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled) ||
-      typeof docEl.requestFullscreen === 'function' ||
-      typeof docEl.webkitRequestFullscreen === 'function';
-    setSupported(canFs);
+    const standaloneDetected =
+      Boolean(window.matchMedia?.('(display-mode: fullscreen)').matches) ||
+      Boolean(window.matchMedia?.('(display-mode: standalone)').matches) ||
+      Boolean(nav.standalone);
+    setIsStandalone(standaloneDetected);
 
     const syncState = () => {
       setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
@@ -60,6 +62,8 @@ export function useMobileFullscreen() {
       webkitRequestFullscreen?: () => Promise<void> | void;
     };
     const doc = document as Document & {
+      fullscreenEnabled?: boolean;
+      webkitFullscreenEnabled?: boolean;
       webkitFullscreenElement?: Element | null;
       webkitExitFullscreen?: () => Promise<void> | void;
     };
@@ -67,14 +71,115 @@ export function useMobileFullscreen() {
     if (doc.fullscreenElement || doc.webkitFullscreenElement) {
       const exit = doc.exitFullscreen?.bind(doc) ?? doc.webkitExitFullscreen?.bind(doc);
       Promise.resolve(exit?.()).catch(() => {});
-    } else {
-      const req = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
-      Promise.resolve(req?.()).catch(() => {});
+      return;
     }
+
+    const req = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
+    if (!req || doc.fullscreenEnabled === false) {
+      setShowHint(true);
+      return;
+    }
+
+    Promise.resolve(req()).catch(() => {
+      setShowHint(true);
+    });
   }, []);
 
-  return { supported, isFullscreen, toggleFullscreen };
+  return {
+    isFullscreen,
+    isStandalone,
+    isIos,
+    showHint,
+    closeHint: () => setShowHint(false),
+    toggleFullscreen,
+  };
 }
+
+interface MobileFullscreenButtonProps {
+  className?: string;
+  iconClassName?: string;
+}
+
+export const MobileFullscreenButton: React.FC<MobileFullscreenButtonProps> = ({
+  className = 'flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 shrink-0 cursor-pointer sm:h-11 sm:w-11',
+  iconClassName = 'h-4 w-4',
+}) => {
+  const { isFullscreen, isStandalone, isIos, showHint, closeHint, toggleFullscreen } = useMobileFullscreen();
+
+  if (isStandalone) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={toggleFullscreen}
+        title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+        aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Bật toàn màn hình'}
+        className={className}
+      >
+        {isFullscreen ? <Minimize2 className={iconClassName} /> : <Maximize2 className={iconClassName} />}
+      </button>
+
+      {showHint && (
+        <div
+          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          onClick={closeHint}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hướng dẫn bật toàn màn hình"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm border border-teal-500/50 bg-[#090f1c]/95 p-4 text-left text-slate-100 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-sm font-bold text-teal-300">
+                {isIos ? 'Toàn màn hình trên iPhone' : 'Không thể bật toàn màn hình'}
+              </h2>
+              <button
+                type="button"
+                onClick={closeHint}
+                aria-label="Đóng"
+                className="flex h-7 w-7 shrink-0 items-center justify-center border border-slate-700 text-slate-300 hover:border-teal-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {isIos ? (
+              <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-200">
+                <p>
+                  Trình duyệt trên iPhone không cho phép ẩn thanh địa chỉ trực tiếp. Để chơi toàn màn hình 100%:
+                </p>
+                <p className="flex items-center gap-1.5 text-amber-200">
+                  <span>1. Bấm nút</span>
+                  <Share className="h-3.5 w-3.5 shrink-0" />
+                  <strong>Chia sẻ</strong>
+                  <span>ở góc trên/dưới trình duyệt.</span>
+                </p>
+                <p className="text-amber-200">
+                  2. Chọn <strong>Thêm vào MH chính</strong> rồi mở game từ màn hình chính.
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-200">
+                Trình duyệt hiện tại đang chặn chế độ toàn màn hình. Bạn có thể mở trang trực tiếp trong tab mới hoặc chọn <strong>Thêm vào MH chính</strong> để chơi toàn màn hình.
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={closeHint}
+              className="mt-3.5 h-9 w-full bg-teal-500 text-xs font-semibold text-slate-950 hover:bg-teal-400 cursor-pointer"
+            >
+              Đã hiểu
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
 
 interface MovePadProps {
   isYone: boolean;
