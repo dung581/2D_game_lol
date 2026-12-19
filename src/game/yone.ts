@@ -4,7 +4,7 @@ export const YONE_ASSETS = '/assets/yone';
 export const YONE_SPIRIT_DURATION = 4;
 export const YONE_COOLDOWNS = { Q: 0.8, W: 7, E: 10, R: 13 };
 export const YONE_Q3_DASH = { distance: 182, start: 0.06, end: 0.32 };
-export const YONE_R_DASH = { distance: 318, endAt: 0.79 };
+export const YONE_R_DASH = { distance: 356, endAt: 0.79 };
 export const YONE_R_PULL_DURATION = 0.34;
 export const YONE_SPIRIT_TRAVEL_HINT = 'Nhập Xác trước khi chuyển vùng';
 export const YONE_RECALL_WINDUP = 0.18;
@@ -27,13 +27,13 @@ export interface YoneMove {
 export const YONE_MOVES = {
   slashLeft: { duration: 0.36, strike: { at: 0.16, reach: 84, height: 46, multiplier: 0.72, label: 'Chém trái' } },
   slashRight: { duration: 0.36, strike: { at: 0.16, reach: 84, height: 46, multiplier: 0.72, label: 'Chém phải' } },
-  qLeft: { duration: 0.36, strike: { at: 0.16, reach: 172, height: 37, multiplier: 0.95, label: 'Q1 Tử Kiếm' } },
-  qRight: { duration: 0.36, strike: { at: 0.16, reach: 172, height: 37, multiplier: 0.95, label: 'Q2 Tử Kiếm' } },
-  q3: { duration: 0.46, strike: { at: 0.17, reach: 225, height: 54, multiplier: 1.35, label: 'Q3 Tử Kiếm' } },
+  qLeft: { duration: 0.36, strike: { at: 0.16, reach: 172, height: 37, multiplier: 1.00, label: 'Q1 Tử Kiếm' } },
+  qRight: { duration: 0.36, strike: { at: 0.16, reach: 172, height: 37, multiplier: 1.00, label: 'Q2 Tử Kiếm' } },
+  q3: { duration: 0.46, strike: { at: 0.17, reach: 225, height: 54, multiplier: 1.45, label: 'Q3 Tử Kiếm' } },
   w: { duration: 0.46, strike: { at: 0.20, reach: 153, height: 72, multiplier: 1.05, label: 'W Trảm Hồn' } },
   eStart: { duration: 0.24 },
   eBack: { duration: YONE_RECALL_MAX_DURATION },
-  r: { duration: 1.12, strike: { at: 0.55, reach: 352, height: 66, multiplier: 1.85, label: 'R Đoạt Mệnh' } },
+  r: { duration: 1.12, strike: { at: 0.55, reach: 390, height: 86, multiplier: 2.45, label: 'R Đoạt Mệnh' } },
 } satisfies Record<string, YoneMove>;
 
 export const YONE_R_PHASES = [

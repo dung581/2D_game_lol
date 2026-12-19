@@ -255,6 +255,7 @@ export interface HudSnapshot {
   maxHp: number;
   passiveCd: number;
   passiveMaxCd: number;
+  yasuoShieldWindow?: number;
   level: number;
   exp: number;
   expToNext: number;

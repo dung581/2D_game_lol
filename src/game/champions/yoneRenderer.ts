@@ -63,7 +63,7 @@ export function drawYoneRGround(
   region: RegionDef
 ): void {
   const startX = action.x + p.w / 2;
-  const endX = action.endX + p.w / 2;
+  const endX = Math.max(0, Math.min(region.width, startX + action.facing * YONE_MOVES.r.strike.reach));
   const left = Math.min(startX, endX);
   const right = Math.max(startX, endX);
   const foot = action.y + p.h;

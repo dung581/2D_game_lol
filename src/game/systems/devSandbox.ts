@@ -313,6 +313,7 @@ export function resetDevPlayerState(ctx: GameEngineContext): void {
   ctx.player.cdE = 0;
   ctx.player.cdR = 0;
   ctx.player.passiveCd = 0;
+  ctx.yone.shield = ctx.yone.shieldTimer = 0;
   ctx.player.q3ReadyFadeTimer = 0;
   ctx.player.invulnTimer = 0;
   ctx.player.basicAttackCooldown = 0;
