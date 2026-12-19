@@ -40,13 +40,16 @@ export const GameHud: React.FC<GameHudProps> = ({
   const expPct = Math.max(0, Math.min(100, (hud.exp / Math.max(1, hud.expToNext)) * 100));
   const statusTimer = hud.yoneRecallTimer ?? hud.yoneSpiritTimer;
   const activeBoss = hud.activeBoss;
-  const [questsOpen, setQuestsOpen] = useState(true);
   const showTouchControls = useShowTouchControls();
+  const [questsOpen, setQuestsOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return !window.matchMedia('(max-width: 767px), (pointer: coarse), (max-height: 520px)').matches;
+  });
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 md:p-5">
-      {/* Top Row: Player Stats | Boss | Action Icons and Quests */}
-      <div className="flex items-start justify-between gap-2 sm:gap-3">
+    <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+      {/* Top Row: Player Stats | Boss | Action Icons and Quests (independently anchored so tall quests never push bottom controls off-screen) */}
+      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] z-20 flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Champion Portrait & Meters */}
         <div className="flex shrink-0 items-center gap-2 bg-[#090f1c]/88 border border-slate-700/80 p-2">
           <div className="flex shrink-0 flex-col items-center gap-0.5">
@@ -259,7 +262,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 const remainingQuests = QUESTS.slice(hud.questIndex);
                 const showAreliaQuest = hud.unlockedRegions.includes('ionia_village') && !hud.firstPotionGranted;
                 return (
-                  <ol className="max-h-64 space-y-0.5 overflow-y-auto border-t border-slate-700/70 p-1.5">
+                  <ol className="max-h-36 space-y-0.5 overflow-y-auto border-t border-slate-700/70 p-1.5 sm:max-h-64 [@media(max-height:480px)]:max-h-28">
                     {remainingQuests.map((quest, offset) => {
                       const active = offset === 0;
                       return (
@@ -303,15 +306,15 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* Transient Zone / Quest Banner */}
       {hud.bannerMessage && (
-        <div className="mx-auto bg-[#090f1c]/90 border border-teal-500/50 px-6 py-2 text-center font-display text-base font-bold tracking-wider text-teal-200">
+        <div className="fixed top-20 left-1/2 z-20 -translate-x-1/2 bg-[#090f1c]/90 border border-teal-500/50 px-5 py-1.5 text-center font-display text-sm font-bold tracking-wider text-teal-200 whitespace-nowrap sm:top-24 sm:px-6 sm:py-2 sm:text-base">
           {hud.bannerMessage}
         </div>
       )}
 
-      {/* Bottom Row: Interact Prompt + Ninja School 3 Skill Hotbar + Touch D-pad on mobile */}
-      <div className="flex flex-col items-center gap-2.5">
+      {/* Bottom Anchored Controls & Prompts (never pushed off-screen by top HUD height) */}
+      <div className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] z-20 flex flex-col items-center gap-2">
         {hud.openingHint && !hud.nearbyPrompt && (
-          <div className="max-w-md border border-teal-700/75 bg-[#090f1c]/95 px-3 py-2 text-center text-xs leading-snug text-slate-100" aria-live="polite">
+          <div className="max-w-xs border border-teal-700/75 bg-[#090f1c]/92 px-3 py-1.5 text-center text-[11px] leading-snug text-slate-100 sm:max-w-md sm:py-2 sm:text-xs sm:[@media(max-height:480px)]:mb-0 sm:[@media(max-height:480px)]:pointer-events-none sm:[@media(max-height:480px)]:fixed sm:[@media(max-height:480px)]:bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:[@media(max-height:480px)]:left-1/2 sm:[@media(max-height:480px)]:-translate-x-1/2 sm:[@media(max-height:480px)]:max-w-[min(320px,calc(100vw-380px))]" aria-live="polite">
             {hud.openingHint}
           </div>
         )}
@@ -346,7 +349,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
           if (showTouchControls) {
             return (
-              <div className="flex w-full items-end justify-between gap-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.125rem,env(safe-area-inset-left))] pr-[max(0.125rem,env(safe-area-inset-right))]">
+              <div className="flex w-full items-end justify-between gap-2">
                 {/* Left thumb zone: joystick (drag left/right, swipe up to jump, pull down + Jump to drop) */}
                 <MobileMovePad isYone={isYone} onTouchKey={onTouchKey} />
 
