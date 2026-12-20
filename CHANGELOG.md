@@ -1,5 +1,11 @@
 # Nhật ký cập nhật
 
+## 20/12/2026
+
+### Atakhan tại Cầu Gió
+
+- Bỏ mức 340 HP cố định ghi đè chỉ số boss khi Atakhan xuất hiện tại Cầu Gió. Máu được tính theo cấp player lúc xuất hiện, đạt 1.330 HP ở cấp 3 và 1.960 HP ở cấp 10. Atakhan vẫn rút lui khi còn tối đa 100 HP.
+
 ## 19/12/2026
 
 ### Cân bằng tướng và giao tranh

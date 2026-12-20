@@ -27,6 +27,13 @@ test('elite and boss levels are higher and their offense grows without replacing
   assert.equal(getCampaignEnemyStats('shurima_ruins', 'boss_azir', 16).level, 22);
 });
 
+test('bridge Atakhan HP grows with the player level', () => {
+  const firstVisit = getCampaignEnemyStats('ionia_bridge', 'boss_azakana', 3);
+  const laterVisit = getCampaignEnemyStats('ionia_bridge', 'boss_azakana', 10);
+  assert.ok(firstVisit.hp > 1200);
+  assert.ok(laterVisit.hp > firstVisit.hp);
+});
+
 test('dummy and champion bot templates do not use campaign scaling', () => {
   for (const kind of ['dummy', 'yasuo_bot', 'yone_bot'] as const) {
     const base = ENEMY_TEMPLATES[kind];

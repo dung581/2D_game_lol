@@ -117,6 +117,8 @@ test('new game starts at level 1, climbs the ravine with single jumps, then cros
     assert.ok(encounter);
     assert.equal(encounter.opened, false);
     const atakhan = encounter.enemy;
+    assert.ok(atakhan.maxHp > 1200, 'bridge Atakhan must retain boss HP instead of the old 340 HP override');
+    assert.equal(atakhan.hp, atakhan.maxHp);
     damageEnemy(state, atakhan, 999, false, false);
     assert.equal(atakhan.hp, atakhan.maxHp, 'Atakhan cannot take damage during the intro');
     for (let tick = 0; tick < Math.ceil((BRIDGE_ATTACK_AT + .04) / dt); tick++) engine.update(dt);
@@ -127,7 +129,9 @@ test('new game starts at level 1, climbs the ravine with single jumps, then cros
     assert.ok(encounter.guardUntil > state.time, 'Shen guards the opening strike');
     for (let tick = 0; tick < 25; tick++) engine.update(dt);
     assert.ok(atakhan.hp < atakhan.maxHp, 'Irelia assists after the opening strike');
-    damageEnemy(state, atakhan, 999, false, false, 'Test', 'skill', 'physical', (m) => handleEnemyDeath(state, m));
+    damageEnemy(state, atakhan, 340, false, false, 'Test', 'skill', 'physical', (m) => handleEnemyDeath(state, m));
+    assert.equal(atakhan.dead, false, 'a burst that ended the old encounter must not finish the boss after allied assistance');
+    damageEnemy(state, atakhan, atakhan.maxHp * 2, false, false, 'Test', 'skill', 'physical', (m) => handleEnemyDeath(state, m));
     assert.ok(atakhan.dead);
     assert.equal(state.save.bossesDefeated.includes('boss_azakana'), false);
     for (let tick = 0; tick < Math.ceil((ATAKHAN_OUTRO_SEC + .1) / dt); tick++) engine.update(dt);

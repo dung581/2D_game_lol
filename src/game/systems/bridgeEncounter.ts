@@ -57,7 +57,8 @@ export function updateBridgeEncounter(ctx: GameEngineContext) {
   if (!fight && bridgeWaveRemaining(ctx.save) === 0 && px >= BRIDGE_FIGHT_X && ctx.save.level >= 3 && p.y + p.h > floor - 172) {
     spawnEnemyFromTemplate(ctx, -1, ATAKHAN_LEGACY_KIND, 1540 + WIND_BRIDGE_EAST_SHIFT, floor, ARENA_LEFT, 1635 + WIND_BRIDGE_EAST_SHIFT);
     const enemy = ctx.enemies.at(-1)!;
-    Object.assign(enemy, { hp: 340, maxHp: 340, atk: 32, level: 3, attackCooldown: .95, expReward: 0, goldReward: 0,
+    // Keep the HP snapshot assigned by campaign boss scaling.
+    Object.assign(enemy, { atk: 32, level: 3, attackCooldown: .95, expReward: 0, goldReward: 0,
       bridgeSkirmish: true });
     ctx.bridgeAssist = { enemy, startAt: ctx.time, ireliaAt: -Infinity, shenAt: -Infinity, karmaAt: -Infinity, nextKarmaAt: Infinity, slowUntil: 0,
       nextIreliaAt: ctx.time + 1.1, nextShenAt: ctx.time + .65, guardUntil: 0, guardHp: 0, contributed: false, opened: false, introX: px };
