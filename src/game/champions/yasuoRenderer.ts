@@ -417,7 +417,7 @@ export function drawLastBreathTrail(
 export function drawLastBreathMarker(ctx: CanvasRenderingContext2D, target: EnemyEntity, time: number): void {
   const size = 22;
     const controlled = !target.dead &&
-    ((target.stunTimer ?? 0) > 0 || target.stunnedUntilLanding || target.airborneTimer > 0);
+    (target.stunnedUntilLanding || target.airborneTimer > 0);
   const x = target.x + (target.w - size) / 2 + (controlled ? 64 : 0);
   const y = target.y - 62 + Math.sin(time * 7 + target.uid) * 2;
   const icon = getCachedImage(LAST_BREATH_ICON_SRC);

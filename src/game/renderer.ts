@@ -1,5 +1,6 @@
 import { drawKarmaBlast, type KarmaBlast } from './champions/karmaMantraBlast';
 import { drawRangedBasicTarget, isTargetInView, selectRangedBasicTarget } from './systems/rangedBasicTarget';
+import { drawTargetReticle, eraseTargetReticleHistory } from './systems/targetReticle';
 import {
   drawLastBreathMarker,
   drawLastBreathTrail,
@@ -189,6 +190,7 @@ export function renderGameWorld(
     isTargetInView(e, { x: world.cameraX, y: world.cameraY, width: viewW, height: viewH }));
   const rangedTarget = (world.champion === 'karma' || world.meleeTargetingEnabled || world.rangedBasicTargetUid !== undefined) ? selectRangedBasicTarget(world.champion, world.player, onscreenTargets, world.rangedBasicTargetUid,
     world.rangedBasicTargetUid === undefined ? undefined : Infinity, true) : undefined;
+  if (!rangedTarget) eraseTargetReticleHistory(ctx);
   for (const enemy of world.enemies) {
     if (enemy.dead) {
       drawAtakhanRetreat(ctx, enemy, time, region.width, world.cameraX, viewW);
@@ -198,7 +200,9 @@ export function renderGameWorld(
     const offset = world.windBridge ? windBridgeBodyOffset(world.windBridge, enemy) : 0;
     if (offset) { ctx.save(); ctx.translate(0, offset); }
     drawEnemy(ctx, enemy, time, isYoneExecuteReady(enemy, world.yone?.spirit));
-    if (enemy === rangedTarget) drawRangedBasicTarget(ctx, enemy);
+    if (enemy === rangedTarget && !drawTargetReticle(ctx, enemy, time, enemy.uid === world.rangedBasicTargetUid)) {
+      drawRangedBasicTarget(ctx, enemy);
+    }
     if (offset) ctx.restore();
   }
 
