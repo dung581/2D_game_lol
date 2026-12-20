@@ -2,6 +2,9 @@
 
 ## 20/12/2026
 
+Bổ sung theo commit [`411bc3c`](https://github.com/khanh2142/2D_game_lol/commit/411bc3c) trên `main`.
+
+
 ### Atakhan tại Cầu Gió
 
 - Bỏ mức 340 HP cố định ghi đè chỉ số boss khi Atakhan xuất hiện tại Cầu Gió. Máu được tính theo cấp player lúc xuất hiện, đạt 1.330 HP ở cấp 3 và 1.960 HP ở cấp 10. Atakhan vẫn rút lui khi còn tối đa 100 HP.
@@ -17,13 +20,13 @@
 ### Tướng Ionia (Karma, Irelia, Shen) và Phòng Dev
 
 - Mở khóa chơi thử **Karma**, **Irelia** và **Shen** trong phòng Dev với bộ đánh thường, kỹ năng Q/W/E/R, hiệu ứng, hồi chiêu, bảng chuyển tướng và các nút thử nghiệm riêng:
-  - **Karma**: đạn đánh thường tầm xa, R (Kinh Mantra) cường hóa Q (nổ lan), W (trói chân, hồi máu khi cường hóa) và E (tạo khiên + tăng tốc).
+  - **Karma**: đạn đánh thường tầm xa, R (Kinh Mantra) cường hóa Q, W hoặc E; xem bộ kỹ năng cuối ngày ở mục Karma và Shen bên dưới.
   - **Shen**: Q cường hóa 3 đòn đánh thường kế tiếp, W tạo vùng chặn đạn và đòn đánh thường, E lướt hất tung và R tạo khiên lớn kèm sát thương diện rộng.
   - **Irelia**: E đánh dấu và làm choáng mục tiêu, Q lướt hồi máu và đặt lại hồi chiêu khi trúng mục tiêu có dấu ấn, R phóng 5 lưỡi kiếm xuyên thấu để lại dấu ấn.
 - Cập nhật avatar và icon chân dung/nội tại/kỹ năng cho 3 tướng theo bộ ảnh người dùng cung cấp (thứ tự: `Karma`, `Irelia`, `Shen`).
 - Căn chỉnh lại điểm chạm chân của **Karma** sát mặt đất (khắc phục lỗi đứng cao hơn Yasuo).
-- Hoàn thiện trọn bộ 6 sprite sheet trong suốt 6 khung hình cho **Karma** (`idle`, `run`, `jump`, `attack`, `skill`, `hit`), đồng thời xóa 4 sheet 8 khung cũ (`idle`, `attack`, `skill`, `hit`). Hoạt ảnh nhảy chọn khung hình theo vận tốc dọc khi rời mặt đất; các khung cắt `attack` và `skill` giữ trọn hiệu ứng cầu/tia phép và neo cố định theo thân.
-- Bổ sung bộ test `tests/devAlliesPlayable.test.ts` kiểm tra chuyển tướng Dev, bộ kỹ năng Karma/Shen/Irelia và cấu hình sprite sheet của Karma (93/93 test đạt).
+- Hoàn thiện trọn bộ 6 sprite sheet trong suốt 6 khung hình cho **Karma** (`idle`, `run`, `jump`, `attack`, `skill`, `hit`), đồng thời xóa 4 sheet 8 khung cũ (`idle`, `attack`, `skill`, `hit`). Hoạt ảnh nhảy chọn khung hình theo vận tốc dọc; hiệu ứng gắn với đòn đánh và chiêu được game hiển thị riêng.
+- Bổ sung bộ test `tests/devAlliesPlayable.test.ts` kiểm tra chuyển tướng Dev, bộ kỹ năng Karma/Shen/Irelia và cấu hình sprite sheet của Karma.
 
 ### Địa hình, Cầu Gió và sửa lỗi
 
@@ -36,6 +39,28 @@
 
 - Bỏ nút nhảy cạnh nút tấn công trên giao diện cảm ứng.
 - Cải thiện thao tác joystick trên mobile để có thể vừa di chuyển vừa bấm kỹ năng mượt mà hơn.
+
+### Giao tranh và chọn mục tiêu
+- Đòn đánh thường của tướng đánh xa dùng đạn bám mục tiêu và vẫn bị Tường Gió chặn. Karma tự chọn kẻ địch gần nhất trong tầm, không cần quay mặt sẵn; Tab đổi mục tiêu, dấu vàng chỉ đúng địch đang khóa.
+- Khóa mục tiêu cận chiến mặc định tắt. Khi bật, Tab chỉ chọn địch đang hiện trên màn hình; bấm A hoặc bấm vào địch để tự áp sát. Tướng chỉ nhảy hoặc xuống bậc khi có điểm đáp an toàn; bấm di chuyển hoặc dùng chiêu sẽ hủy lệnh áp sát. Chiêu hướng về mục tiêu đã khóa mà không tăng tầm.
+- Tách **Sức mạnh phép thuật** khỏi **Công kích**. Bảng mở từ avatar có icon cho cấp, công kích, sức mạnh phép thuật, giáp, kháng phép, tốc đánh và tốc chạy.
+
+### Karma và Shen
+- **Karma:** Tụ Hỏa giảm 0,75 giây hồi R khi Q hoặc W thường trúng, tối đa một lần mỗi lần tung. Q cường hóa phát nổ lần hai sau 0,75 giây tại điểm chạm; W cường hóa nối nhiều địch và trói những mục tiêu còn nối đủ thời gian; E cường hóa tạo khiên cho Karma và đồng minh trong vùng.
+- **Karma:** R bị khóa sau khi kích hoạt và chỉ bắt đầu hồi khi tung thành công Q, W hoặc E cường hóa. Thanh trạng thái chỉ hiện icon R; mô tả chiêu tách bản thường và **Cường hóa**. Thay bộ icon kỹ năng và bỏ lớp chưởng vẽ sẵn bị chồng lên đòn trong sprite.
+- **Shen:** Thay bộ sáu animation, chỉnh chân chạy luân phiên, dáng kết ấn, khăn và tà áo bay về sau; làm mượt pha nhảy và tiếp đất. Ba hiệu ứng xoay của Q bị thân nhân vật che khi đi ra sau lưng. Thêm bộ icon nội tại và Q/W/E/R.
+
+### Yasuo, Yone và âm thanh
+- **Yone:** R có vệt đỏ mở dần theo đường thẳng kể cả khi tung từ trên cao. Cánh đào lộ theo vệt rồi bung lên khi chém. Thoại R phát sau thời gian niệm; hiệu ứng trúng gồm tiếng va chạm và tiếng gió theo sau, chỉ phát khi thực sự trúng.
+- **Yone:** E có thoại lúc xuất hồn và lúc trở về; bóng có tóc và tà áo lay nhẹ khi đứng yên. Thêm dải đỏ và cánh đào xoay dọc dây hồn. Bổ sung âm thanh di chuyển, đánh thường và các sự kiện chiến đấu liên quan.
+- **Yasuo:** Thêm thoại và âm thanh chiến đấu, gồm tiếng Q chọc/trúng, các nhịp của R, W dựng tường/chặn đạn và E lướt. Gió nền W chỉ phát khi tường còn hiện trong khung nhìn và dừng lúc tạm dừng. Các tệp gốc tải được và các mẫu thay thế đều lưu trong game, không phát trực tiếp từ Wiki.
+- Icon loa ở màn hình chính và trong trận mở bảng **Âm thanh**, với thanh Tổng, Hiệu ứng và Giọng tướng cùng nút tắt tiếng. SFX mặc định 5%, giọng 20%; giữ các mức người chơi đã lưu.
+
+### Dev Mode, Ionia và sửa lỗi
+- Tách **Player** và **Bot** thành hai bảng chọn bằng avatar; bot dùng được cùng danh sách năm tướng chơi được, còn unit chưa có ảnh hiện tên. Chỉ bot trong Dev uống bình khi dưới 80% máu, nếu còn bình và chưa có hiệu ứng hồi đang chạy.
+- Boss dùng chung đường xuống bậc an toàn trong Dev. Bù nhìn cố định của làng Ionia không còn bị xóa khi vào khu tập, đổi hoặc dọn quái test; trận đấu riêng với bot vẫn chỉ có đối thủ đã chọn.
+- Atakhan không còn tụt khỏi bậc khi bị đánh, choáng hoặc trúng R Yone. Hoa đào và bướm ở Ionia bám tọa độ trong làng, không nhảy theo camera.
+- Phím **P** mở cửa hàng khi đứng gần NPC bán đồ; **F** vẫn trò chuyện. Bỏ nút chơi lại từ đầu khỏi menu Tạm dừng.
 
 ## 19/12/2026
 
