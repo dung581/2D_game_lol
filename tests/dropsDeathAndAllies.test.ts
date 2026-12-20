@@ -442,3 +442,37 @@ test('title continue preserves a living Story player and respawns early defeats 
     assert.equal(state.player.x, REGIONS.wasteland_prologue.spawnX);
   });
 });
+
+test('Karma’s +1 Poro upgrades preserve Dev stock without affecting Story upgrades or saves', () => {
+  withEngine((engine, state) => {
+    engine.startDevMode();
+    const karma = REGIONS.ionia_village.npcs.find(npc => npc.id === 'merchant_arelia')!;
+    state.player.x = karma.x - state.player.w / 2;
+    state.player.y = karma.y - state.player.h;
+    assert.equal(engine.canOpenAreliaShop(), true);
+    assert.equal(state.save.hpPotions, 99);
+
+    state.save.gold = 100_000;
+    for (const [previousTier, count] of [[9, 100], [14, 101], [19, 102]]) {
+      state.save.hpPotionHealPercent = previousTier;
+      assert.equal(engine.upgradeHpPotion().ok, true);
+      assert.equal(state.save.hpPotions, count);
+      assert.equal(state.save.hpPotionHealPercent, previousTier + 1);
+    }
+
+    engine.setGameState('TITLE_MENU');
+    engine.startOrContinueGame();
+    assert.equal(state.dev.isDevMode, false);
+    assert.equal(state.save.hpPotions, 0, 'Dev upgrades do not persist into Story');
+    engine.loadRegion('ionia_village');
+    state.save.firstPotionGranted = true;
+    state.save.gold = 100_000;
+    for (const [previousTier, count] of [[9, 3], [14, 4], [19, 5]]) {
+      state.save.hpPotionHealPercent = previousTier;
+      state.save.hpPotions = count - 1;
+      assert.equal(engine.upgradeHpPotion().ok, true);
+      assert.equal(state.save.hpPotions, count);
+      assert.equal(engine.buyPotion('hp').ok, false, 'Story cannot buy over capacity');
+    }
+  });
+});

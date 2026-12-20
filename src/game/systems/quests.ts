@@ -73,7 +73,10 @@ export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message:
   ctx.save.gold -= next.cost;
   ctx.save.hpPotionHealPercent = next.healPercent;
   if (next.addsPotion) {
-    ctx.save.hpPotions = Math.min(getPoroPotionCapacity(next.healPercent), ctx.save.hpPotions + 1);
+    const upgradedCount = ctx.save.hpPotions + 1;
+    ctx.save.hpPotions = ctx.dev.isDevMode
+      ? upgradedCount
+      : Math.min(getPoroPotionCapacity(next.healPercent), upgradedCount);
   }
   soundFX.playLevelUp();
   ctx.persistSave();
