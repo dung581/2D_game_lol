@@ -26,9 +26,11 @@ export function getCampaignEnemyStats(region: RegionId, kind: EnemyKind, playerL
   }
 
   const extra = level - anchorLevel;
+  const tutorial = region === 'wasteland_prologue';
+  const atk = tutorial && kind === 'wasteland_stalker' ? 46 : tutorial && kind === 'shadow_archer' ? 52 : base.atk;
   return {
     level,
-    hp: base.hp + extra * (opening ? 18 : isElite ? 38 : 32),
-    atk: base.atk + extra * (opening ? 1 : isElite ? 3 : 2),
+    hp: (tutorial && kind === 'shadow_archer' ? 300 : base.hp) + extra * (opening ? 18 : isElite ? 38 : 32),
+    atk: atk + extra * (opening ? 1 : isElite ? 3 : 2),
   };
 }

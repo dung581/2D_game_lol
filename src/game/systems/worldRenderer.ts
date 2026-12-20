@@ -11,6 +11,7 @@ import type {
 } from '../types';
 import { CRITICAL_HIT_ICON_SRC, IONIA_POTION_MERCHANT_SRC } from '../worldData';
 import { getCachedImage } from './imageCache';
+import { CAMPAIGN_SCENES } from './campaignScenery';
 
 const DROP_COIN_SRC = '/assets/icons/drop_coin.svg';
 const HEALING_SPRITE_SHEET_SRC = '/assets/effects/poro-heal-sheet.webp';
@@ -28,26 +29,45 @@ export function drawSkyAndBackdrop(
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, viewW, viewH);
 
-  const bgImg = getCachedImage(region.bgImage);
+  const ravine = region.id === 'wasteland_prologue';
+  const windBridge = region.id === 'ionia_bridge';
+  const scene = CAMPAIGN_SCENES[region.id];
+  const panoramic = ravine || windBridge || !!scene;
+  const bgImg = getCachedImage(region.bgImage) ?? (panoramic
+    ? getCachedImage(scene?.fallback ?? '/src/assets/images/region_ionia_bg_1797381566781.webp')
+    : null);
   if (bgImg) {
     const imgAspect = bgImg.width / bgImg.height;
     const drawH = Math.max(viewH * 1.05, 760);
     const drawW = drawH * imgAspect;
     const parallaxX = -(cameraX * 0.28) % drawW;
     ctx.save();
-    ctx.globalAlpha = 0.52;
-    if (region.id === 'wasteland_prologue') {
-      ctx.filter = 'saturate(0.38) brightness(0.72) contrast(1.08)';
-    }
-    for (let x = parallaxX - drawW; x < viewW + drawW; x += drawW) {
-      ctx.drawImage(bgImg, x, viewH - drawH, drawW, drawH);
+    ctx.globalAlpha = scene?.alpha ?? (windBridge ? 0.87 : ravine ? 0.76 : 0.52);
+    if (panoramic) {
+      // Mirror adjacent panorama tiles so the ridgelines meet at either edge.
+      const offset = Math.max(0, drawW - viewW) * (scene?.framing ?? (windBridge ? 0.28 : 0.4)) + cameraX * (scene?.rate ?? (windBridge ? 0.30 : 0.22));
+      const firstTile = Math.floor(offset / drawW);
+      for (let tile = firstTile, x = firstTile * drawW - offset; x < viewW; tile++, x += drawW) {
+        if (tile % 2 === 0) ctx.drawImage(bgImg, x, viewH - drawH, drawW, drawH);
+        else {
+          ctx.save();
+          ctx.translate(x + drawW, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(bgImg, 0, viewH - drawH, drawW, drawH);
+          ctx.restore();
+        }
+      }
+    } else {
+      for (let x = parallaxX - drawW; x < viewW + drawW; x += drawW) {
+        ctx.drawImage(bgImg, x, viewH - drawH, drawW, drawH);
+      }
     }
     ctx.restore();
 
     const scrim = ctx.createLinearGradient(0, 0, 0, viewH);
-    scrim.addColorStop(0, 'rgba(7, 11, 20, 0.25)');
-    scrim.addColorStop(0.65, 'rgba(7, 11, 20, 0.35)');
-    scrim.addColorStop(1, 'rgba(7, 11, 20, 0.72)');
+    scrim.addColorStop(0, panoramic ? 'rgba(9, 29, 40, 0.06)' : 'rgba(7, 11, 20, 0.25)');
+    scrim.addColorStop(0.65, panoramic ? 'rgba(9, 29, 40, 0.18)' : 'rgba(7, 11, 20, 0.35)');
+    scrim.addColorStop(1, panoramic ? 'rgba(12, 33, 45, 0.49)' : 'rgba(7, 11, 20, 0.72)');
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 0, viewW, viewH);
   }

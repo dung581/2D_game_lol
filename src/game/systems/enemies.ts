@@ -73,7 +73,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
   const py = ctx.player.y + ctx.player.h / 2;
 
   for (const e of ctx.enemies) {
-    if (e.dead) continue;
+    if (e.dead || (e.bridgeSkirmish && !ctx.bridgeAssist?.opened)) continue;
     const tmpl = ENEMY_TEMPLATES[e.kind];
 
     if (e.onGround && e.bot) e.bot.jumpCount = 0;
@@ -94,6 +94,8 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       continue;
     }
 
+    if (!ctx.dev.isDevMode && e.kind === 'boss_yone' &&
+        Math.hypot(px - (e.x + e.w / 2), py - (e.y + e.h / 2)) < 460) e.bossEngaged = true;
     if (e.bot && updateChampionBot(ctx, e, e.bot, dt)) continue;
 
     e.vy = Math.min(920, e.vy + GRAVITY * dt);
@@ -101,6 +103,14 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     const ex = e.x + e.w / 2;
     const ey = e.y + e.h / 2;
     const distToPlayer = Math.hypot(px - ex, py - ey);
+    const start = region.id === 'wasteland_prologue' && !ctx.dev.isDevMode
+      ? region.spawns[e.spawnIndex] : undefined;
+    const onHomeLedge = !!start && e.onGround && Math.abs(e.y + e.h - start.y) < 2;
+    const guardedLedge = !!start && start.y !== region.groundY;
+    // A target outside the ledge's walking lane is not a chase target.
+    const canChase = guardedLedge
+      ? onHomeLedge && px >= e.patrolMinX && px <= e.patrolMaxX && Math.abs(ey - py) < 55
+      : !start || Math.abs(ey - py) < 74;
 
     const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding;
     if (!e.bot && !e.isDummy && !stunned) {
@@ -122,7 +132,8 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       } else if (ctx.dev.isDevMode && !ctx.dev.enemyAiActive) {
         e.facing = px >= ex ? 1 : -1;
         e.vx = 0;
-      } else if (distToPlayer <= 480) {
+      } else if (distToPlayer <= 480 && canChase) {
+        if (e.isBoss && !ctx.dev.isDevMode) e.bossEngaged = true;
         e.facing = px >= ex ? 1 : -1;
         if (distToPlayer <= tmpl.attackRange && e.attackCooldown <= 0) {
           e.aiState = 'windup';
@@ -147,8 +158,18 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       e.vx *= 0.94;
     }
 
-    e.x += e.vx * dt;
+    const slow = e.bridgeSkirmish && (ctx.bridgeAssist?.slowUntil ?? 0) > ctx.time ? .62 : 1;
+    e.x += e.vx * dt * slow;
     e.x = Math.max(20, Math.min(region.width - e.w - 20, e.x));
+    if (!stunned && onHomeLedge) {
+      const center = e.x + e.w / 2;
+      const safe = Math.max(e.patrolMinX, Math.min(e.patrolMaxX, center));
+      if (center !== safe) {
+        e.x = safe - e.w / 2;
+        e.vx = 0;
+        if (guardedLedge) e.facing = center < safe ? 1 : -1;
+      }
+    }
 
     const prevFootY = e.y + e.h;
     e.y += e.vy * dt;
@@ -202,6 +223,8 @@ export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void
         glowColor: ENEMY_TEMPLATES[e.kind].accentColor,
         fromPlayer: false,
         life: 2.6,
+        homing: e.kind === 'shadow_archer' && !ctx.dev.isDevMode && ctx.save.currentRegion === 'wasteland_prologue'
+          ? { target: { kind: 'player' }, turnRate: 11 } : undefined,
         style,
         isSkill: isSkillProj,
         sourceName: e.name,
@@ -211,7 +234,8 @@ export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void
   }
 
   if (e.attackType === 'leap') {
-    e.vy = -340;
+    // On the bridge the same sweeping strike is a grounded lunge, not a jump.
+    if (!e.bridgeSkirmish) e.vy = -340;
     e.vx = e.facing * 320;
     if (e.kind === 'boss_azakana') {
       ctx.projectiles.push({

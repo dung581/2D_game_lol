@@ -1,10 +1,11 @@
 import { soundFX } from '../audio';
-import type { ChampionKind, DamageKind, DevDamageLogEntry, EnemyEntity, PhysicalMagicDamageSplit } from '../types';
+import type { ChampionKind, DamageKind, DevDamageLogEntry, EnemyEntity, PlayerSaveData, PhysicalMagicDamageSplit } from '../types';
 import {
   CHAMPION_BASE_STATS,
   Q3_MIN_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
+import { ioniaGearBonus } from './ioniaGear';
 import type { GameEngineContext } from './context';
 
 export const CRITICAL_DAMAGE_MULTIPLIER = 1.3;
@@ -29,14 +30,15 @@ export interface ChampionComputedStats {
   maxCdQ: number;
 }
 
-export function computeChampionStats(level: number, champion: ChampionKind): ChampionComputedStats {
+export function computeChampionStats(level: number, champion: ChampionKind, gear?: PlayerSaveData['ioniaGear']): ChampionComputedStats {
   const safeLevel = Math.max(1, level);
   const delta = safeLevel - 1;
+  const bonus = ioniaGearBonus(gear);
   return {
     maxHp: Math.round(CHAMPION_BASE_STATS.hp + delta * CHAMPION_BASE_STATS.hpPerLevel),
-    attack: Math.round(CHAMPION_BASE_STATS.attack + delta * CHAMPION_BASE_STATS.attackPerLevel),
-    armor: CHAMPION_BASE_STATS.armor + delta * CHAMPION_BASE_STATS.armorPerLevel,
-    magicResist: CHAMPION_BASE_STATS.magicResist + delta * CHAMPION_BASE_STATS.magicResistPerLevel,
+    attack: Math.round(CHAMPION_BASE_STATS.attack + delta * CHAMPION_BASE_STATS.attackPerLevel) + bonus.attack,
+    armor: CHAMPION_BASE_STATS.armor + delta * CHAMPION_BASE_STATS.armorPerLevel + bonus.defense,
+    magicResist: CHAMPION_BASE_STATS.magicResist + delta * CHAMPION_BASE_STATS.magicResistPerLevel + bonus.defense,
     maxCdQ: Math.max(Q3_MIN_COOLDOWN, getChampionQCooldown(champion, safeLevel)),
   };
 }
@@ -324,6 +326,7 @@ export function damageEnemy(
   { allowRandomCrit = true, splitPhysicalMagic = false }:
     { allowRandomCrit?: boolean; splitPhysicalMagic?: boolean } = {}
 ): void {
+  if (e.bridgeSkirmish && !ctx.bridgeAssist?.opened) return;
   const result = computeOutgoingDamage({
     rawDamage,
     forceCrit,
@@ -352,6 +355,7 @@ export function damageEnemy(
 
   if (e.bot) e.bot.shield -= result.shieldAbsorbed;
   const dmg = result.finalDamage;
+  if (e.isBoss && !ctx.dev.isDevMode && (dmg > 0 || result.shieldAbsorbed > 0)) e.bossEngaged = true;
   if (!e.isDummy && (dmg > 0 || result.shieldAbsorbed > 0)) ctx.hudVitalDirty = true;
   if (ctx.yone.spirit) {
     const dealt = e.isDummy ? dmg : Math.min(dmg, e.hp);
@@ -404,13 +408,14 @@ export function damageEnemy(
     return;
   }
 
+  if (e.bridgeSkirmish && dmg > 0 && ctx.bridgeAssist) ctx.bridgeAssist.contributed = true;
   e.hp -= dmg;
   if (heavyImpact) {
     ctx.hitstopTimer = Math.max(ctx.hitstopTimer, 0.042);
     addShake(ctx, 5.5, 0.15);
   }
 
-  if (e.hp <= 0 && onDeath) {
+  if ((e.hp <= 0 || (e.bridgeSkirmish && e.hp <= 100)) && onDeath) {
     onDeath(e);
   }
 }
@@ -429,13 +434,21 @@ export function damagePlayer(
   const unstoppable = champ === 'yone' && (ctx.yone.action?.kind === 'r' || ctx.yone.action?.kind === 'eBack');
   if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable) || ctx.gameState !== 'PLAYING') return null;
 
+  const assist = ctx.bridgeAssist;
+  if (assist && !assist.enemy.dead && sourceName === assist.enemy.name && ctx.time < assist.guardUntil && assist.guardHp > 0) {
+    const blocked = Math.min(rawAtk, assist.guardHp);
+    assist.guardHp -= blocked;
+    rawAtk -= blocked;
+    spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, 'SHEN · CHẶN ĐÒN', '#93c5fd', .7);
+    if (rawAtk <= 0) return 0;
+  }
   const resistanceKind = kind === 'crit' ? 'physical' : kind;
   const result = computeIncomingDamage({
     rawAtk,
     hitType,
     mode,
     kind,
-    defense: computePlayerDefense(ctx.save.level, resistanceKind),
+    defense: computePlayerDefense(ctx.save.level, resistanceKind) + ioniaGearBonus(ctx.save.ioniaGear).defense,
     champion: champ,
     passiveCd: p.passiveCd,
     yoneShield: ctx.yone.shield,

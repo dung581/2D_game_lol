@@ -13,8 +13,12 @@ import {
   drawYoneSpiritMarks,
   yoneBotPose,
 } from './champions/yoneRenderer';
+import type { BridgeAssist } from './systems/bridgeEncounter';
+import { drawBridgeAllies, drawVillageShopkeeper } from './systems/ioniaAlliesRenderer';
+import { drawAtakhanRetreat, drawAtakhanTrace } from './systems/atakhanRenderer';
 import { drawEnemy } from './systems/enemyRenderer';
 import { getCachedImage } from './systems/imageCache';
+import { drawIoniaRavineMist, drawIoniaRavinePlatform } from './systems/ioniaRavineRenderer';
 import {
   drawAmbientMotes,
   drawDrop,
@@ -28,6 +32,10 @@ import {
   drawSkyAndBackdrop,
   drawSlashArc,
 } from './systems/worldRenderer';
+import { drawNoxusLavaSparks, drawShurimaSandGust } from './systems/regionAirEffects';
+import { drawIoniaVillageLife } from './systems/ioniaVillageLife';
+import { CAMPAIGN_SCENES, drawCampaignGround, drawCampaignHaze, drawCampaignSetDressing } from './systems/campaignScenery';
+import { drawWindBridgeDeck, windBridgeBodyOffset, windBridgeDip, type WindBridge } from './systems/windBridge';
 import type { YasuoAnimName } from './sprites';
 import type {
   AttackAnimKind,
@@ -82,6 +90,9 @@ export interface RenderWorldState {
   cameraY: number;
   shakeX: number;
   shakeY: number;
+  windBridge?: WindBridge;
+  bridgeAssist?: BridgeAssist;
+  atakhanTrace?: { x: number; y: number } | null;
   player: RenderPlayerState;
   yone?: { action: YoneAction | null; spirit: YoneSpirit | null; shield: number };
   enemies: EnemyEntity[];
@@ -106,14 +117,30 @@ export function renderGameWorld(
   const { region, time } = world;
 
   drawSkyAndBackdrop(ctx, viewW, viewH, region, world.cameraX);
-  drawAmbientMotes(ctx, viewW, viewH, region, world.cameraX, time, world.ambientMotes);
+  const isIoniaRavine = region.id === 'wasteland_prologue';
+  if (isIoniaRavine) drawIoniaRavineMist(ctx, viewW, viewH, world.cameraY);
+  drawCampaignHaze(ctx, region.id, viewW, viewH);
+  const airView = { width: viewW, height: viewH, cameraX: world.cameraX, groundScreenY: region.groundY - world.cameraY, time };
+  if (region.id === 'noxus_bastion') drawNoxusLavaSparks(ctx, airView);
+
+  if (region.id === 'shurima_ruins') {
+    drawShurimaSandGust(ctx, airView);
+  } else if (region.id === 'ionia_village') {
+    drawIoniaVillageLife(ctx, viewW, viewH, world.cameraX, world.cameraY, region.groundY, time);
+  } else {
+    drawAmbientMotes(ctx, viewW, viewH, region, world.cameraX, time, world.ambientMotes);
+  }
 
   ctx.save();
   ctx.translate(-Math.round(world.cameraX - world.shakeX), -Math.round(world.cameraY - world.shakeY));
 
+  drawCampaignSetDressing(ctx, region, world.cameraX, viewW, time);
   for (const plat of region.platforms) {
     if (plat.x + plat.w < world.cameraX - 80 || plat.x > world.cameraX + viewW + 80) continue;
-    drawPlatform(ctx, plat);
+    if (world.windBridge?.deck === plat) drawWindBridgeDeck(ctx, world.windBridge, world.cameraX, viewW);
+    else if (isIoniaRavine || region.id === 'ionia_bridge') drawIoniaRavinePlatform(ctx, plat, world.cameraX, viewW, isIoniaRavine);
+    else if (CAMPAIGN_SCENES[region.id]) drawCampaignGround(ctx, plat, region.id, world.cameraX, viewW);
+    else drawPlatform(ctx, plat);
   }
 
   const yoneAction = world.yone?.action;
@@ -126,12 +153,15 @@ export function renderGameWorld(
     if (action && action.elapsed < YONE_R_DASH.endAt) drawYoneRGround(ctx, enemy, action, region);
   }
 
+  if (world.atakhanTrace) drawAtakhanTrace(ctx, world.atakhanTrace, time);
+
   for (const portal of region.portals) {
     drawPortal(ctx, portal, time, world.portalLockReason(portal));
   }
 
   for (const npc of region.npcs) {
-    drawNpc(ctx, npc, time, world.player.x + world.player.w / 2);
+    const playerX = world.player.x + world.player.w / 2;
+    if (region.id !== 'ionia_village' || !drawVillageShopkeeper(ctx, npc, playerX)) drawNpc(ctx, npc, time, playerX);
   }
 
   for (const drop of world.drops) {
@@ -143,9 +173,15 @@ export function renderGameWorld(
   }
 
   for (const enemy of world.enemies) {
-    if (enemy.dead) continue;
+    if (enemy.dead) {
+      drawAtakhanRetreat(ctx, enemy, time, region.width, world.cameraX, viewW);
+      continue;
+    }
     if (enemy.x + enemy.w < world.cameraX - 120 || enemy.x - enemy.w > world.cameraX + viewW + 120) continue;
+    const offset = world.windBridge ? windBridgeBodyOffset(world.windBridge, enemy) : 0;
+    if (offset) { ctx.save(); ctx.translate(0, offset); }
     drawEnemy(ctx, enemy, time, isYoneExecuteReady(enemy, world.yone?.spirit));
+    if (offset) ctx.restore();
   }
 
   for (const wall of world.windWalls) {
@@ -172,6 +208,14 @@ export function renderGameWorld(
     ctx.restore();
   }
 
+  if (world.bridgeAssist) {
+    const bridge = world.windBridge;
+    drawBridgeAllies(ctx, world.bridgeAssist, time, world.cameraX, viewW, world.player, region.groundY,
+      bridge ? (x) => windBridgeDip(bridge, x) : undefined);
+  }
+
+  const playerDeckOffset = world.windBridge ? windBridgeBodyOffset(world.windBridge, world.player) : 0;
+  if (playerDeckOffset) { ctx.save(); ctx.translate(0, playerDeckOffset); }
   if (world.player.hpPotionRegenTimer > 0) {
     drawHealingEffect(
       ctx,
@@ -188,6 +232,8 @@ export function renderGameWorld(
   } else {
     drawYasuo(ctx, world.player, time);
   }
+
+  if (playerDeckOffset) ctx.restore();
 
   for (const tor of world.tornadoes) {
     drawTornado(ctx, tor, time);

@@ -1,3 +1,4 @@
+import type { ProjectileHoming } from './systems/homingProjectile';
 import { YasuoAnimName } from './sprites';
 import type { ChampionBotState } from './championBot';
 
@@ -18,6 +19,7 @@ export type EnemyKind =
   | 'spirit_wisp'
   | 'shadow_archer'
   | 'boss_azakana'
+  | 'boss_yone'
   | 'noxus_trooper'
   | 'noxus_cannoneer'
   | 'boss_darius'
@@ -45,8 +47,10 @@ export interface Portal {
   requiredQuestIndex?: number;
 }
 
+export type NpcId = 'elder_souma' | 'merchant_arelia' | 'merchant_irelia' | 'merchant_shen';
+
 export interface NpcDef {
-  id: 'elder_souma' | 'merchant_arelia';
+  id: NpcId;
   name: string;
   title: string;
   x: number;
@@ -111,6 +115,9 @@ export interface PlayerSaveData {
   questKills: number;
   totalKills: number;
   bossesDefeated: EnemyKind[];
+  bridgeAtakhanCleared?: boolean;
+  bridgeWaveKills?: number[];
+  ioniaGear?: { blade?: boolean; guard?: boolean };
 }
 
 export interface EnemyEntity {
@@ -118,6 +125,8 @@ export interface EnemyEntity {
   spawnIndex: number;
   kind: EnemyKind;
   name: string;
+  /** Transient per-spawn campaign encounter flag. */
+  bossEngaged?: boolean;
   /** Campaign level, snapshotted when this enemy spawns. */
   level?: number;
   isBoss: boolean;
@@ -151,9 +160,12 @@ export interface EnemyEntity {
   attackType: 'melee' | 'ranged' | 'leap' | 'summon';
   markedByETimer: number;
   dead: boolean;
+  retreatTime?: number;
+  bridgeSkirmish?: boolean;
 }
 
 export interface Projectile {
+  homing?: ProjectileHoming;
   x: number;
   y: number;
   vx: number;
@@ -299,8 +311,11 @@ export interface HudSnapshot {
   totalKills: number;
   bossesDefeated: EnemyKind[];
   nearbyPrompt: string | null;
+  bossTravelLockReason?: string;
   openingHint?: string;
-  nearbyNpcId: 'elder_souma' | 'merchant_arelia' | null;
+  atakhanTracePending?: boolean;
+  nearbyNpcId: NpcId | null;
+  ioniaGear?: PlayerSaveData['ioniaGear'];
   activeBoss: {
     uid: number;
     name: string;

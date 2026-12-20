@@ -1,0 +1,139 @@
+import type { EnemyEntity } from '../types';
+import { ATAKHAN_SPEECH_SEC, ATAKHAN_LIFT_SEC, ATAKHAN_OUTRO_SEC } from './atakhanStory';
+import { getCachedImage } from './imageCache';
+
+const STRIPS = '/assets/bosses/atakhan';
+const CELL_W = 272;
+const CELL_H = 256;
+const BASELINE = 246;
+const ATAKHAN_LAST_WORDS = 'Khrâ… vesh’na… thûm.';
+
+function drawingFrame(e: EnemyEntity, time: number): { name: string; count: number; frame: number } {
+  if (e.dead) return { name: 'retreat', count: 1, frame: 0 };
+  if (e.aiState === 'windup') return { name: 'attack', count: 2, frame: 0 };
+  if (e.aiState === 'recover' && e.aiTimer > .14) return { name: 'attack', count: 2, frame: 1 };
+  if (e.hitFlashTimer > 0) return { name: 'hit', count: 1, frame: 0 };
+  if (Math.abs(e.vx) > 10) return { name: 'walk', count: 2, frame: Math.floor(time * 6.5) % 2 };
+  return { name: 'idle', count: 2, frame: Math.floor(time * 2.6) % 2 };
+}
+
+/** Called in boss-local coordinates (flips with entity facing, foot origin at 0,0). */
+export function drawAtakhanSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number): boolean {
+  const pose = drawingFrame(e, time);
+  const chosen = getCachedImage(`${STRIPS}/${pose.name}.webp`);
+  const sheet = chosen ?? (e.dead ? null : getCachedImage(`${STRIPS}/idle.webp`));
+  if (!sheet) return false;
+  const scale = e.h * 1.37 / CELL_H;
+  const frame = chosen ? pose.frame : 0;
+  ctx.save();
+  if (e.bridgeSkirmish && e.onGround && !e.dead) {
+    const heat = ctx.createRadialGradient(0, 0, 2, 0, 0, 33);
+    heat.addColorStop(0, 'rgba(233,105,43,.45)');
+    heat.addColorStop(.55, 'rgba(131,49,37,.31)');
+    heat.addColorStop(1, 'rgba(59,24,33,0)');
+    ctx.save();
+    ctx.scale(1, .21);
+    ctx.fillStyle = heat;
+    ctx.fillRect(-33, -33, 66, 66);
+    ctx.restore();
+  }
+  if (!e.dead && e.hitFlashTimer > 0 && e.aiState !== 'windup') {
+    ctx.filter = 'brightness(1.3)';
+  }
+  ctx.drawImage(sheet, frame * CELL_W, 0, CELL_W, CELL_H, -CELL_W * scale / 2, -BASELINE * scale, CELL_W * scale, CELL_H * scale);
+  ctx.restore();
+  return true;
+}
+
+export function drawAtakhanRetreat(
+  ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number, regionWidth: number, cameraX: number, viewWidth: number,
+) {
+  if (e.retreatTime === undefined) return;
+  const elapsed = Math.max(0, time - e.retreatTime);
+  if (elapsed >= ATAKHAN_OUTRO_SEC) return;
+  const x = e.x + e.w / 2;
+  const floor = e.y + e.h;
+  const lift = Math.max(0, Math.min(1, (elapsed - ATAKHAN_SPEECH_SEC) / ATAKHAN_LIFT_SEC));
+
+  if (lift < 1) {
+    ctx.save();
+    ctx.globalAlpha *= 1 - lift;
+    ctx.translate(x + 13 * lift, floor - 57 * lift);
+    ctx.scale(e.facing * (1 - lift * .5), 1 - lift * .55);
+    drawAtakhanSprite(ctx, e, time);
+    ctx.restore();
+  }
+
+  if (elapsed < ATAKHAN_SPEECH_SEC) {
+    const w = Math.min(179, Math.max(120, viewWidth - 22));
+    const bubbleX = Math.max(cameraX + w / 2 + 8, Math.min(cameraX + viewWidth - w / 2 - 8, x));
+    const bubbleY = e.y - 20;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, elapsed * 15, (ATAKHAN_SPEECH_SEC - elapsed) * 12);
+    ctx.fillStyle = '#211626';
+    ctx.strokeStyle = '#c187a9';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bubbleX - w / 2, bubbleY - 28, w, 29, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(bubbleX - 8, bubbleY);
+    ctx.lineTo(bubbleX, bubbleY + 8);
+    ctx.lineTo(bubbleX + 7, bubbleY);
+    ctx.fill();
+    ctx.fillStyle = '#ffe6f1';
+    ctx.font = 'italic 600 13px "Beaufort for LoL", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ATAKHAN_LAST_WORDS, bubbleX, bubbleY - 13, w - 14);
+    ctx.restore();
+    return;
+  }
+
+  const fly = Math.max(0, Math.min(1, (elapsed - ATAKHAN_SPEECH_SEC - ATAKHAN_LIFT_SEC * .62)
+    / (ATAKHAN_OUTRO_SEC - ATAKHAN_SPEECH_SEC - ATAKHAN_LIFT_SEC * .62)));
+  if (lift <= .12) return;
+  const endX = Math.max(regionWidth + 84, x + 350);
+  const pos = (t: number) => ({
+    x: x + 13 + (endX - x) * t ** 1.55,
+    y: floor - 101 - 155 * t - 32 * Math.sin(Math.PI * t),
+  });
+  ctx.save();
+  for (let i = 9; i >= 0; i--) {
+    const t = Math.max(0, fly - i * .025);
+    const p = pos(t);
+    const r = 7 + i * 1.8;
+    ctx.globalAlpha = Math.min(1, (lift - .1) * 2.8) * (1 - i / 11) * (1 - fly * .48);
+    const haze = ctx.createRadialGradient(p.x, p.y, .8, p.x, p.y, r);
+    haze.addColorStop(0, i === 0 ? '#ffe2e4' : '#a22f57');
+    haze.addColorStop(.30, i === 0 ? '#e75c82' : '#652047');
+    haze.addColorStop(1, 'rgba(60, 20, 52, 0)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+  }
+  ctx.restore();
+}
+
+export function drawAtakhanTrace(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, time: number) {
+  const y = at.y - 18 + Math.sin(time * 3.2) * 2.8;
+  ctx.save();
+  ctx.translate(at.x, y);
+  const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 32);
+  glow.addColorStop(0, 'rgba(213,77,134,.55)');
+  glow.addColorStop(1, 'rgba(213,77,134,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-32, -32, 64, 64);
+  ctx.fillStyle = '#321b31';
+  ctx.strokeStyle = '#e7afcb';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(0, -12);
+  ctx.lineTo(9, -1);
+  ctx.lineTo(0, 10);
+  ctx.lineTo(-9, -1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}

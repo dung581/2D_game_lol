@@ -52,7 +52,7 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
   if (dashDt > 0) {
     const sweptLeft = Math.min(prevX, p.x);
     const sweptRight = Math.max(prevX, p.x) + p.w;
-    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion()).attack;
+    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear).attack;
     for (const e of ctx.enemies) {
       if (e.dead || e.markedByETimer > 0) continue;
       if (

@@ -1,6 +1,8 @@
 import { drawChampionBot } from '../champions/botRenderer';
 import type { EnemyEntity } from '../types';
 import { ENEMY_TEMPLATES, SWEEPING_BLADE } from '../worldData';
+import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
+import { drawAtakhanSprite } from './atakhanRenderer';
 import { getCachedImage } from './imageCache';
 import { drawHealingEffect } from './worldRenderer';
 
@@ -55,7 +57,7 @@ function drawTrainingDummy(ctx: CanvasRenderingContext2D, e: EnemyEntity): boole
   return false;
 }
 
-function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: number): void {
+function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: number, time: number): void {
   const tmpl = ENEMY_TEMPLATES[e.kind];
   const cx = e.x + e.w / 2;
   const footY = e.y + e.h;
@@ -80,6 +82,11 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: numbe
   const lungeOffset = e.aiState === 'windup' ? -5 : strikeSwing ? 10 : 0;
   ctx.translate(cx + e.facing * lungeOffset, footY + bob + (e.isDummy ? 6 : 0));
   ctx.scale(e.facing, 1);
+
+  if (e.kind === ATAKHAN_LEGACY_KIND && drawAtakhanSprite(ctx, e, time)) {
+    ctx.restore();
+    return;
+  }
 
   if (e.isDummy) {
     if (!drawTrainingDummy(ctx, e)) {
@@ -184,7 +191,7 @@ export function drawEnemy(
   if (e.bot) {
     drawChampionBot(ctx, e, e.bot, time);
   } else {
-    drawEnemyBody(ctx, e, bob);
+    drawEnemyBody(ctx, e, bob, time);
   }
 
   if (!e.isBoss || yoneExecuteReady) {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { NpcDialogue, type NpcDialogueMode } from './components/NpcDialogue';
 import { DevPanel } from './components/DevPanel';
 import { GameHud } from './components/GameHud';
 import { ActiveModalType, GameModals } from './components/GameModals';
@@ -90,7 +91,17 @@ export default function App() {
   const [gameState, setGameState] = useState<GameScreenState>('TITLE_MENU');
   const [hud, setHud] = useState<HudSnapshot>(DEFAULT_HUD);
   const [activeModal, setActiveModal] = useState<ActiveModalType>(null);
-  const [areliaFirstGift, setAreliaFirstGift] = useState(false);
+  const introOpen = useRef(false);
+  const [introAnchor, setIntroAnchor] = useState<{ x: number; y: number; name: string; line: string; mode: NpcDialogueMode } | null>(null);
+  const closeIntro = useCallback(() => {
+    introOpen.current = false;
+    setIntroAnchor(null);
+  }, []);
+  const openNpcMenu = useCallback((mode: NpcDialogueMode) => {
+    closeIntro();
+    if (mode !== 'merchant') setActiveModal(mode === 'elder' ? 'NPC_ELDER' : 'NPC_MERCHANT');
+  }, [closeIntro]);
+  const claimIntroGift = useCallback(() => engineRef.current?.finishAreliaIntro() ?? false, []);
   const [muted, setMuted] = useState<boolean>(false);
   const [existingSave, setExistingSave] = useState<PlayerSaveData | null>(() => loadSaveData());
 
@@ -102,6 +113,7 @@ export default function App() {
       onHudUpdate: (snapshot) => setHud(snapshot),
       onGameStateChange: (nextState) => {
         setGameState(nextState);
+        if (nextState !== 'PLAYING') closeIntro();
         if (nextState === 'TITLE_MENU') {
           setExistingSave(loadSaveData());
           setActiveModal(null);
@@ -109,14 +121,24 @@ export default function App() {
           setActiveModal(null);
         }
       },
-      onOpenNpc: (npcId, firstPotionGift) => {
-        setAreliaFirstGift(firstPotionGift);
-        setActiveModal(npcId === 'elder_souma' ? 'NPC_ELDER' : 'NPC_MERCHANT');
+      onOpenNpc: (npcId, needsIntro) => {
+        if (introOpen.current) return;
+        const npc = engine.getNpcDialogue(npcId);
+        if (!npc) return;
+        const mode = npcId === 'elder_souma' ? 'elder' : needsIntro ? 'intro' : 'merchant';
+        const line = mode === 'merchant' && npcId === 'merchant_arelia'
+          ? 'Bình Poro còn dùng tốt chứ? Ta có thể giúp ngươi nâng cấp nó.'
+          : npc.line;
+        introOpen.current = true;
+        engine.setInputPaused(true);
+        setIntroAnchor({ ...npc, mode, line });
       },
       onToggleMap: () => {
+        if (introOpen.current) return;
         setActiveModal((prev) => (prev === 'WORLD_MAP' ? null : 'WORLD_MAP'));
       },
       onToggleBag: () => {
+        if (introOpen.current) return;
         setActiveModal((prev) => (prev === 'BAG_UPGRADE' ? null : 'BAG_UPGRADE'));
       },
     });
@@ -128,10 +150,10 @@ export default function App() {
       engine.destroy();
       engineRef.current = null;
     };
-  }, []);
+  }, [closeIntro]);
 
   useEffect(() => {
-    engineRef.current?.setInputPaused(activeModal !== null);
+    engineRef.current?.setInputPaused(activeModal !== null || introAnchor !== null);
     if (!activeModal) return;
 
     const onEsc = (e: KeyboardEvent) => {
@@ -141,7 +163,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [activeModal]);
+  }, [activeModal, introAnchor]);
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = soundFX.toggleMute();
@@ -239,6 +261,12 @@ export default function App() {
           onOpenMap={() => setActiveModal((prev) => (prev === 'WORLD_MAP' ? null : 'WORLD_MAP'))}
           onOpenStats={() => setActiveModal((prev) => (prev === 'PLAYER_STATS' ? null : 'PLAYER_STATS'))}
           onOpenBag={() => setActiveModal((prev) => (prev === 'BAG_UPGRADE' ? null : 'BAG_UPGRADE'))}
+          onOpenNearbyShop={() => {
+            if (introOpen.current) return;
+            if (engineRef.current?.canOpenShenShop()) setActiveModal('NPC_SHEN');
+            else if (engineRef.current?.canOpenIreliaShop()) setActiveModal('NPC_IRELIA');
+            else if (engineRef.current?.canOpenAreliaShop()) setActiveModal('NPC_MERCHANT');
+          }}
           onOpenQuestLog={() => setActiveModal((prev) => (prev === 'QUEST_LOG' ? null : 'QUEST_LOG'))}
           onTriggerSkill={handleTriggerSkill}
           onTouchKey={handleTouchKey}
@@ -263,10 +291,16 @@ export default function App() {
         />
       )}
 
+      {introAnchor && gameState === 'PLAYING' && (
+        <NpcDialogue
+          anchor={introAnchor} mode={introAnchor.mode} speaker={introAnchor.name} line={introAnchor.line}
+          onClaim={claimIntroGift} onClose={closeIntro} onMenu={() => openNpcMenu(introAnchor.mode)}
+        />
+      )}
+
       <GameModals
         gameState={gameState}
         activeModal={activeModal}
-        areliaFirstGift={areliaFirstGift}
         hud={hud}
         onCloseModal={() => setActiveModal(null)}
         onResume={handleResume}
@@ -274,6 +308,7 @@ export default function App() {
         onRespawn={handleRespawn}
         onReturnTitle={handleReturnTitle}
         onBuyPotion={handleBuyPotion}
+        onBuyIoniaGear={(key) => engineRef.current?.buyIoniaGear(key) ?? { ok: false, message: 'Không mở được cửa hàng.' }}
         onUpgradeHpPotion={handleUpgradeHpPotion}
         onTravelRegion={handleTravelRegion}
       />

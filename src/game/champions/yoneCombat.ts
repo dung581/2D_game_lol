@@ -242,7 +242,7 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
   const lineAttack = action.kind === 'q3' || action.kind === 'r';
   const x = (lineAttack ? action.x : p.x) + p.w / 2;
   const y = (lineAttack ? action.y : p.y) + p.h / 2;
-  const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion()).attack;
+  const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear).attack;
   const damage = baseDmg * strike.multiplier;
   const hitType = action.kind === 'slashLeft' || action.kind === 'slashRight' ? 'basic' : 'skill';
   let hits = 0;

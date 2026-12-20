@@ -1,3 +1,4 @@
+import { resolveHomingTarget, steerHomingProjectile } from './homingProjectile';
 import { soundFX } from '../audio';
 import { tornadoTouchesBody } from './attackGeometry';
 import { REGIONS } from '../worldData';
@@ -81,6 +82,10 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
   for (let i = ctx.projectiles.length - 1; i >= 0; i--) {
     const proj = ctx.projectiles[i];
     proj.life -= dt;
+    if (proj.homing) {
+      const target = resolveHomingTarget(proj.homing.target, p, ctx.enemies);
+      if (target) steerHomingProjectile(proj, target, proj.homing.turnRate, dt);
+    }
     proj.x += proj.vx * dt;
     proj.y += proj.vy * dt;
 

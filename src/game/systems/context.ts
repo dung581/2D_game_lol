@@ -10,6 +10,7 @@ import type {
   GameScreenState,
   Particle,
   PlayerSaveData,
+  NpcId,
   Projectile,
   RegionId,
   SlashArcEffect,
@@ -17,6 +18,7 @@ import type {
   WindWallEntity,
 } from '../types';
 import { DUELIST_R_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from '../worldData';
+import type { BridgeAssist } from './bridgeEncounter';
 import type { YoneAction, YoneSpirit } from '../yone';
 
 export interface PlayerCombatState {
@@ -113,13 +115,14 @@ export interface YoneCombatState {
 export interface GameEngineCallbacks {
   onHudUpdate: (hud: import('../types').HudSnapshot) => void;
   onGameStateChange: (state: GameScreenState) => void;
-  onOpenNpc: (npcId: 'elder_souma' | 'merchant_arelia', firstPotionGift: boolean) => void;
+  onOpenNpc: (npcId: NpcId, needsIntro: boolean) => void;
   onToggleMap: () => void;
   onToggleBag: () => void;
 }
 
 export interface GameEngineContext {
   time: number;
+  bridgeAssist?: BridgeAssist;
   gameState: GameScreenState;
   save: PlayerSaveData;
   dev: DevSandboxState;

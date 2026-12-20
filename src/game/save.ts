@@ -1,5 +1,5 @@
 import { PlayerSaveData } from './types';
-import { PORO_POTION_BASE_HEAL_PERCENT, PORO_POTION_MAX_HEAL_PERCENT, getPoroPotionCapacity } from './worldData';
+import { PORO_POTION_BASE_HEAL_PERCENT, PORO_POTION_MAX_HEAL_PERCENT, REGIONS, getPoroPotionCapacity } from './worldData';
 
 const SAVE_KEY = 'yasuo_runeterra_save_v1';
 
@@ -40,9 +40,10 @@ export function loadSaveData(): PlayerSaveData | null {
     const healPercent = typeof parsed.hpPotionHealPercent === 'number' && Number.isFinite(parsed.hpPotionHealPercent)
       ? Math.max(PORO_POTION_BASE_HEAL_PERCENT, Math.min(PORO_POTION_MAX_HEAL_PERCENT, Math.floor(parsed.hpPotionHealPercent)))
       : PORO_POTION_BASE_HEAL_PERCENT;
+    const { bridgeWaveKills, ...stored } = parsed;
     return {
       ...base,
-      ...parsed,
+      ...stored,
       firstPotionGranted: typeof parsed.firstPotionGranted === 'boolean'
         ? parsed.firstPotionGranted
         : (typeof parsed.questIndex === 'number' && parsed.questIndex > 0) ||
@@ -56,6 +57,9 @@ export function loadSaveData(): PlayerSaveData | null {
         ? parsed.unlockedRegions
         : base.unlockedRegions,
       bossesDefeated: Array.isArray(parsed.bossesDefeated) ? parsed.bossesDefeated : [],
+      ...(Array.isArray(bridgeWaveKills) ? {
+        bridgeWaveKills: [...new Set(bridgeWaveKills.filter((i) => Number.isInteger(i) && i >= 0 && i < REGIONS.ionia_bridge.spawns.length))],
+      } : {}),
     };
   } catch {
     return null;

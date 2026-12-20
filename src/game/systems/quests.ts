@@ -1,5 +1,5 @@
 import { soundFX } from '../audio';
-import type { EnemyEntity, Portal, RegionId } from '../types';
+import type { EnemyEntity, Portal, RegionId, NpcId } from '../types';
 import {
   PORO_POTION_BASE_HEAL_PERCENT,
   QUESTS,
@@ -10,6 +10,9 @@ import {
   getPoroPotionCapacity,
 } from '../worldData';
 import { grantFirstPoroPotions } from '../save';
+import { IONIA_GEAR, type IoniaGear } from './ioniaGear';
+import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
+import { ATAKHAN_LEGACY_KIND, ATAKHAN_QUEST, ATAKHAN_TRACE_HINT, getAtakhanTracePosition, hasPendingAtakhanTrace, isAtakhanOutroPlaying, unlockNoxusFromAtakhan } from './atakhanStory';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../yone';
 import { addShake, spawnBurst, spawnFloatingText } from './combat';
 import type { GameEngineContext } from './context';
@@ -36,7 +39,7 @@ export function useHpPotion(ctx: GameEngineContext): void {
 
 export function buyPotion(ctx: GameEngineContext, type: 'hp'): { ok: boolean; message: string } {
   if (type !== 'hp' || !ctx.save.firstPotionGranted) {
-    return { ok: false, message: 'Hãy gặp Arelia ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
+    return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
   }
   if (ctx.save.hpPotions >= getPoroPotionCapacity(ctx.save.hpPotionHealPercent)) {
     return { ok: false, message: 'Đã mang đủ Bình máu Poro.' };
@@ -58,7 +61,7 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'): { ok: boolean; me
 
 export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message: string } {
   if (ctx.save.currentRegion !== 'ionia_village' || !ctx.save.firstPotionGranted) {
-    return { ok: false, message: 'Hãy gặp Arelia ở Làng Cổ Ionia trước.' };
+    return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia trước.' };
   }
   const next = getNextPoroPotionUpgrade(ctx.save.hpPotionHealPercent);
   if (!next) return { ok: false, message: 'Bình máu Poro đã đạt mức tối đa.' };
@@ -77,15 +80,65 @@ export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message:
   return { ok: true, message: `Bình máu hồi ${next.healPercent}% HP trong 6 giây${bonus}!` };
 }
 
+export function getBossTravelLockReason(ctx: GameEngineContext): string | undefined {
+  if (ctx.dev.isDevMode) return undefined;
+  const boss = ctx.enemies.find((enemy) => enemy.isBoss && enemy.bossEngaged && !enemy.dead);
+  return boss ? `Đang giao chiến với ${boss.name}. Hạ boss để chuyển vùng.` : undefined;
+}
+
+export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: boolean; message: string } {
+  const item = IONIA_GEAR[key];
+  if (ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village'
+    || getNearbyInteraction(ctx).npcId !== item.merchant) return { ok: false, message: 'Đứng cạnh đúng cửa hàng để mua.' };
+  if (ctx.save.ioniaGear?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
+  if (ctx.save.gold < item.cost) return { ok: false, message: 'Không đủ vàng.' };
+  ctx.save.gold -= item.cost;
+  ctx.save.ioniaGear = { ...ctx.save.ioniaGear, [key]: true };
+  soundFX.playCoin();
+  ctx.persistSave();
+  ctx.emitHud();
+  return { ok: true, message: `Đã trang bị ${item.title}.` };
+}
+
+export function canOpenIreliaShop(ctx: GameEngineContext): boolean {
+  return ctx.gameState === 'PLAYING' && getNearbyInteraction(ctx).npcId === 'merchant_irelia';
+}
+
+export function canOpenShenShop(ctx: GameEngineContext): boolean {
+  return ctx.gameState === 'PLAYING' && getNearbyInteraction(ctx).npcId === 'merchant_shen';
+}
+
+export function canOpenAreliaShop(ctx: GameEngineContext): boolean {
+  if (ctx.gameState !== 'PLAYING' || (!ctx.save.firstPotionGranted && !ctx.dev.isDevMode)) return false;
+  return getNearbyInteraction(ctx).npcId === 'merchant_arelia';
+}
+
+export function finishAreliaIntro(ctx: GameEngineContext): boolean {
+  if (ctx.dev.isDevMode || ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village') return false;
+  if (!grantFirstPoroPotions(ctx.save)) return false;
+  soundFX.playPotion();
+  ctx.showBanner('Karma đã tặng bạn 2 Bình máu Poro!');
+  ctx.persistSave();
+  ctx.emitHud();
+  return true;
+}
+
 export function getPortalLockReason(ctx: GameEngineContext, portal: Portal): string | undefined {
+  const bossLock = getBossTravelLockReason(ctx);
+  if (bossLock) return bossLock;
   const minimum = ctx.dev.isDevMode ? undefined
     : getForwardLevelRequirement(ctx.save.currentRegion, portal.targetRegion, ctx.save.level);
   if (minimum !== undefined) return `Cần cấp ${minimum} (hiện cấp ${ctx.save.level})`;
   if (portal.requiredQuestIndex !== undefined && ctx.save.questIndex < portal.requiredQuestIndex) {
     return 'Chưa hoàn thành nhiệm vụ';
   }
+  if (!ctx.dev.isDevMode && portal.targetRegion === 'ionia_village' && ctx.save.currentRegion === 'ionia_bridge' && !bridgeCleared(ctx.save)) {
+    const left = bridgeWaveRemaining(ctx.save);
+    if (left > 0) return `Dọn quái trên cầu (còn ${left})`;
+    return isAtakhanOutroPlaying(ctx) ? 'Atakhan đang rút lui' : 'Cùng đồng minh đẩy lùi Atakhan';
+  }
   if (!ctx.dev.isDevMode && portal.targetRegion === 'ionia_forest' && !ctx.save.firstPotionGranted) {
-    return 'Hãy gặp Arelia để nhận Bình máu Poro';
+    return 'Hãy gặp Karma để nhận Bình máu Poro';
   }
   return undefined;
 }
@@ -93,6 +146,11 @@ export function getPortalLockReason(ctx: GameEngineContext, portal: Portal): str
 export function travelToRegion(ctx: GameEngineContext, regionId: RegionId): boolean {
   if (blockYoneSpiritTravel(ctx) || !ctx.save.unlockedRegions.includes(regionId)) return false;
   const current = ctx.save.currentRegion;
+  const bossLock = getBossTravelLockReason(ctx);
+  if (bossLock) {
+    ctx.showBanner(bossLock);
+    return false;
+  }
   if (!ctx.dev.isDevMode && (current === 'wasteland_prologue' || current === 'ionia_bridge') && current !== regionId) {
     ctx.showBanner('Đi theo lối ra và qua Cầu Gió để tới Làng Ionia.');
     return false;
@@ -103,14 +161,14 @@ export function travelToRegion(ctx: GameEngineContext, regionId: RegionId): bool
     return false;
   }
   if (!ctx.dev.isDevMode && regionId === 'ionia_forest' && !ctx.save.firstPotionGranted) {
-    ctx.showBanner('Hãy gặp Arelia ở Làng Cổ Ionia trước khi vào Rừng Linh Hồn.');
+    ctx.showBanner('Hãy gặp Karma ở Làng Cổ Ionia trước khi vào Rừng Linh Hồn.');
     return false;
   }
   soundFX.playPortal();
   ctx.loadRegion(regionId);
   ctx.showBanner(
     regionId === 'ionia_village' && !ctx.save.firstPotionGranted
-      ? 'Làng Cổ Ionia · Gặp Arelia để nhận Bình máu Poro đầu tiên'
+      ? 'Làng Cổ Ionia · Gặp Karma để nhận Bình máu Poro đầu tiên'
       : REGIONS[regionId].name
   );
   return true;
@@ -120,18 +178,17 @@ export function tryInteract(ctx: GameEngineContext): void {
   const region = REGIONS[ctx.save.currentRegion];
   const px = ctx.player.x + ctx.player.w / 2;
   const py = ctx.player.y + ctx.player.h;
+  const trace = getAtakhanTracePosition(region, ctx.save, ctx.dev.isDevMode);
+  if (trace && !isAtakhanOutroPlaying(ctx) && Math.hypot(trace.x - px, trace.y - py) <= 95) {
+    unlockNoxusFromAtakhan(ctx);
+    return;
+  }
 
   for (const npc of region.npcs) {
     if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
       soundFX.playUiClick();
-      const firstPotionGift = npc.id === 'merchant_arelia' && grantFirstPoroPotions(ctx.save);
-      if (firstPotionGift) {
-        soundFX.playPotion();
-        ctx.showBanner('Arelia đã tặng bạn 2 Bình máu Poro!');
-        ctx.persistSave();
-        ctx.emitHud();
-      }
-      ctx.callbacks.onOpenNpc(npc.id, firstPotionGift);
+      const needsIntro = npc.id === 'merchant_arelia' && !ctx.dev.isDevMode && !ctx.save.firstPotionGranted;
+      ctx.callbacks.onOpenNpc(npc.id, needsIntro);
       return;
     }
   }
@@ -148,7 +205,7 @@ export function tryInteract(ctx: GameEngineContext): void {
       ctx.loadRegion(portal.targetRegion, { x: portal.targetX, y: portal.targetY });
       ctx.showBanner(
         portal.targetRegion === 'ionia_village' && !ctx.save.firstPotionGranted
-          ? 'Làng Cổ Ionia · Gặp Arelia để nhận Bình máu Poro đầu tiên'
+          ? 'Làng Cổ Ionia · Gặp Karma để nhận Bình máu Poro đầu tiên'
           : REGIONS[portal.targetRegion].name
       );
       return;
@@ -158,10 +215,14 @@ export function tryInteract(ctx: GameEngineContext): void {
 
 export function getNearbyInteraction(
   ctx: GameEngineContext
-): { prompt: string | null; npcId: 'elder_souma' | 'merchant_arelia' | null } {
+): { prompt: string | null; npcId: NpcId | null } {
   const region = REGIONS[ctx.save.currentRegion];
   const px = ctx.player.x + ctx.player.w / 2;
   const py = ctx.player.y + ctx.player.h;
+  const trace = getAtakhanTracePosition(region, ctx.save, ctx.dev.isDevMode);
+  if (trace && !isAtakhanOutroPlaying(ctx) && Math.hypot(trace.x - px, trace.y - py) <= 95) {
+    return { prompt: '[F] Điều tra dấu Hoa Hồng Đen', npcId: null };
+  }
 
   for (const npc of region.npcs) {
     if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
@@ -216,7 +277,9 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
   ctx.save.questKills = 0;
   soundFX.playLevelUp();
 
-  if (q.id === 'q_tutorial_wasteland') {
+  if (q.id === ATAKHAN_QUEST) {
+    ctx.showBanner('Yone: Ta đã thấy bóng đen đi về Noxus. Hãy theo dấu nó.');
+  } else if (q.id === 'q_tutorial_wasteland') {
     ctx.showBanner('Đã dọn lối! Hãy dùng cổng trên đỉnh đèo để ra Cầu Gió Ionia.');
   } else {
     const needsLevel = q.unlocksRegion
@@ -230,6 +293,13 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
     ctx.showBanner(`Hoàn thành: ${q.title} (+${q.rewardGold} Vàng)${unlockedMsg}`);
   }
 
+  // The player may defeat Atakhan before the five spirits; that win must still count later.
+  if (q.id === 'q_ionia_spirits' && ctx.save.bossesDefeated.includes('boss_yone')
+      && QUESTS[ctx.save.questIndex]?.id === ATAKHAN_QUEST) {
+    completeCurrentQuest(ctx);
+    return;
+  }
+
   if (ctx.save.questIndex >= QUESTS.length && !ctx.victoryShownOnce) {
     ctx.victoryShownOnce = true;
     ctx.persistSave();
@@ -241,7 +311,15 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
 }
 
 export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
+  if (e.dead) return;
   e.dead = true;
+  if (e.kind === ATAKHAN_LEGACY_KIND) e.retreatTime = ctx.time;
+  if (e.bridgeSkirmish) {
+    e.vx = e.vy = 0;
+    ctx.showBanner('Atakhan rút lui khỏi Cầu Gió…');
+    ctx.emitHud();
+    return;
+  }
 
   if (ctx.dev.isDevMode) {
     spawnBurst(ctx, e.x + e.w / 2, e.y + e.h / 2, e.isBoss ? '#fbbf24' : '#5eead4', e.isBoss ? 24 : 12, 210);
@@ -252,8 +330,13 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
 
   const region = REGIONS[ctx.save.currentRegion];
   const spawnDef = region.spawns[e.spawnIndex];
-  if (spawnDef) {
-    ctx.respawnTimers.push({ spawnIndex: e.spawnIndex, timer: spawnDef.respawnSec });
+  if (spawnDef && e.kind !== ATAKHAN_LEGACY_KIND && e.kind !== 'boss_yone') {
+    if (region.id === 'ionia_bridge' && !bridgeCleared(ctx.save)) {
+      const killed = ctx.save.bridgeWaveKills ??= [];
+      if (!killed.includes(e.spawnIndex)) killed.push(e.spawnIndex);
+    } else {
+      ctx.respawnTimers.push({ spawnIndex: e.spawnIndex, timer: spawnDef.respawnSec });
+    }
   }
 
   ctx.save.totalKills += 1;

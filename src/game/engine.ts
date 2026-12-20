@@ -1,3 +1,4 @@
+import { bridgeCleared } from './systems/bridgeWave';
 import { soundFX } from './audio';
 import {
   canCastR,
@@ -54,6 +55,11 @@ import {
 } from './systems/projectiles';
 import {
   buyPotion,
+  canOpenAreliaShop,
+  canOpenShenShop,
+  canOpenIreliaShop,
+  buyIoniaGear,
+  finishAreliaIntro,
   getPortalLockReason,
   respawnInVillage,
   travelToRegion,
@@ -61,8 +67,12 @@ import {
   upgradeHpPotion,
   useHpPotion,
 } from './systems/quests';
+import { ATAKHAN_LEGACY_KIND, getAtakhanTracePosition, isAtakhanOutroPlaying, updateAtakhanOutro } from './systems/atakhanStory';
+import { updateBridgeEncounter } from './systems/bridgeEncounter';
+import { createWindBridge, updateWindBridge, type WindBridge } from './systems/windBridge';
 import {
   CombatSkill,
+  NpcId,
   DevUnitKind,
   GameScreenState,
   PlayerSaveData,
@@ -85,6 +95,7 @@ export class YasuoGameEngine {
   private heldKeys = new Set<string>();
   private justPressedKeys = new Set<string>();
   private inputPaused = false;
+  private windBridge?: WindBridge;
   private ambientMotes: Array<{ x: number; y: number; size: number; speedX: number; speedY: number; phase: number }> = [];
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
@@ -240,6 +251,31 @@ export class YasuoGameEngine {
     this.heldKeys.clear();
     this.justPressedKeys.clear();
   };
+
+  public canOpenAreliaShop(): boolean {
+    return !this.inputPaused && canOpenAreliaShop(this.state);
+  }
+
+  public finishAreliaIntro(): boolean {
+    return finishAreliaIntro(this.state);
+  }
+
+  public canOpenIreliaShop() { return !this.inputPaused && canOpenIreliaShop(this.state); }
+
+  public canOpenShenShop() { return !this.inputPaused && canOpenShenShop(this.state); }
+
+  public buyIoniaGear(key: 'blade' | 'guard') { return buyIoniaGear(this.state, key); }
+
+  public getNpcDialogue(npcId: NpcId) {
+    const npc = REGIONS[this.state.save.currentRegion].npcs.find((npc) => npc.id === npcId);
+    if (!npc) return null;
+    return {
+      name: npc.name,
+      line: npc.dialog,
+      x: npc.x - this.state.cameraX,
+      y: npc.y - this.state.cameraY - 114,
+    };
+  }
 
   public setInputPaused(paused: boolean): void {
     this.inputPaused = paused;
@@ -430,6 +466,9 @@ export class YasuoGameEngine {
   public loadRegion(regionId: RegionId, spawnOverride?: { x: number; y: number }): void {
     const region = REGIONS[regionId];
     this.stashCurrentRespawns();
+    this.state.bridgeAssist = undefined;
+    const deck = regionId === 'ionia_bridge' ? region.platforms.find((p) => p.style === 'bridge') : undefined;
+    this.windBridge = deck ? createWindBridge(deck) : undefined;
     this.state.save.currentRegion = regionId;
     if (!this.state.save.unlockedRegions.includes(regionId)) {
       this.state.save.unlockedRegions.push(regionId);
@@ -472,6 +511,9 @@ export class YasuoGameEngine {
     const waitingSpawns = new Set(this.state.respawnTimers.map((timer) => timer.spawnIndex));
     region.spawns.forEach((sp, index) => {
       if (waitingSpawns.has(index)) return;
+      if (!this.state.dev.isDevMode && regionId === 'ionia_bridge' && !bridgeCleared(this.state.save)
+          && this.state.save.bridgeWaveKills?.includes(index)) return;
+      if (!this.state.dev.isDevMode && (sp.kind === 'boss_yone' || sp.kind === ATAKHAN_LEGACY_KIND) && this.state.save.bossesDefeated.includes(sp.kind)) return;
       spawnEnemyFromTemplate(this.state, index, sp.kind, sp.x, sp.y, sp.patrolMinX, sp.patrolMaxX);
     });
 
@@ -479,7 +521,7 @@ export class YasuoGameEngine {
   }
 
   public triggerSkillFromUi(skill: CombatSkill | 'HP' | 'INTERACT'): void {
-    if (this.state.gameState !== 'PLAYING') return;
+    if (this.state.gameState !== 'PLAYING' || (this.state.bridgeAssist && !this.state.bridgeAssist.opened)) return;
     if ((this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding) &&
       (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
       return;
@@ -569,7 +611,9 @@ export class YasuoGameEngine {
     this.updateCooldowns(dt);
     this.handleInputs(dt);
     if (this.state.getChampion() === 'yone') updateYoneCombat(this.state, dt);
+    const approachSpeed = this.windBridge && !p.onGround ? Math.max(0, p.vy) : 0;
     updatePlayerPhysics(this.state, dt);
+    if (this.windBridge) updateWindBridge(this.windBridge, p, dt, p.onGround ? approachSpeed : 0);
     const region = REGIONS[this.state.save.currentRegion];
     if (region.resetOnFall && p.y > region.height + 12) {
       // Retry traversal without a death penalty or resetting the quest.
@@ -582,7 +626,9 @@ export class YasuoGameEngine {
       this.state.showBanner('Thử lại từ đầu đoạn đường.');
     }
     updateUltSequence(this.state, dt);
+    updateBridgeEncounter(this.state);
     updateEnemies(this.state, dt);
+    updateAtakhanOutro(this.state);
     updateRespawns(this.state, dt);
     this.tickOffscreenRespawns(dt);
     updateTornadoes(this.state, dt);
@@ -663,7 +709,7 @@ export class YasuoGameEngine {
 
   private handleInputs(dt: number): void {
     const p = this.state.player;
-    if (p.ultTimer > 0 || this.state.yone.action?.kind === 'eBack' || this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding) {
+    if ((this.state.bridgeAssist && !this.state.bridgeAssist.opened) || p.ultTimer > 0 || this.state.yone.action?.kind === 'eBack' || this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding) {
       return;
     }
 
@@ -760,6 +806,9 @@ export class YasuoGameEngine {
       cameraY: this.state.cameraY,
       shakeX,
       shakeY,
+      windBridge: this.windBridge,
+      bridgeAssist: this.state.bridgeAssist,
+      atakhanTrace: isAtakhanOutroPlaying(this.state) ? null : getAtakhanTracePosition(region, this.state.save, this.state.dev.isDevMode),
       player: {
         x: p.x,
         y: p.y,

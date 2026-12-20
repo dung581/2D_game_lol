@@ -17,6 +17,7 @@ interface GameHudProps {
   onOpenStats: () => void;
   onOpenBag: () => void;
   onOpenQuestLog: () => void;
+  onOpenNearbyShop: () => void;
   onTriggerSkill: (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'INTERACT') => void;
   onTouchKey: (code: string, down: boolean) => void;
 }
@@ -30,6 +31,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onOpenStats,
   onOpenBag,
   onOpenQuestLog,
+  onOpenNearbyShop,
   onTriggerSkill,
   onTouchKey,
 }) => {
@@ -263,8 +265,14 @@ export const GameHud: React.FC<GameHudProps> = ({
                 const showAreliaQuest = hud.unlockedRegions.includes('ionia_village') && !hud.firstPotionGranted;
                 return (
                   <ol className="max-h-36 space-y-0.5 overflow-y-auto border-t border-slate-700/70 p-1.5 sm:max-h-64 [@media(max-height:480px)]:max-h-28">
+                    {hud.atakhanTracePending && (
+                      <li className="bg-amber-950/25 px-1.5 py-1.5 text-[11px] text-amber-200">
+                        ◆ Dấu vết của Atakhan
+                        <p className="mt-1 text-[10px] text-slate-300">Theo dấu về phía đông Rừng Linh Hồn.</p>
+                      </li>
+                    )}
                     {remainingQuests.map((quest, offset) => {
-                      const active = offset === 0;
+                      const active = offset === 0 && !hud.atakhanTracePending;
                       return (
                         <li key={quest.id} className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${active ? 'bg-amber-950/25 text-amber-200' : 'text-slate-300/80'}`}>
                           <span className="w-3 shrink-0 text-center">{active ? '◆' : '○'}</span>
@@ -286,7 +294,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       <li className="flex gap-2 bg-teal-950/30 px-1.5 py-1.5 text-[11px] text-teal-200">
                         <span className="w-3 shrink-0 text-center">◆</span>
                         <div className="min-w-0 flex-1">
-                          <div className="font-semibold leading-tight">Gặp Arelia nhận 2 Bình máu Poro</div>
+                          <div className="font-semibold leading-tight">Gặp Karma nhận 2 Bình máu Poro</div>
                           <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">Nói chuyện với Arelia ở Làng Cổ Ionia.</p>
                         </div>
                       </li>
@@ -319,13 +327,24 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         )}
         {hud.nearbyPrompt && (
-          <button
-            type="button"
-            onClick={() => onTriggerSkill('INTERACT')}
-            className="pointer-events-auto bg-[#090f1c]/95 border border-amber-400/80 px-4 py-2 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 cursor-pointer"
-          >
-            {hud.nearbyPrompt}
-          </button>
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => onTriggerSkill('INTERACT')}
+              className="pointer-events-auto min-h-11 border border-amber-400/80 bg-[#090f1c]/95 px-4 py-2 text-center text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 cursor-pointer"
+            >
+              {hud.nearbyNpcId === 'merchant_arelia' ? '[F] Trò chuyện' : hud.nearbyPrompt}
+            </button>
+            {(hud.nearbyNpcId === 'merchant_shen' || hud.nearbyNpcId === 'merchant_irelia' || (hud.nearbyNpcId === 'merchant_arelia' && (hud.firstPotionGranted || hud.isDevMode))) && (
+              <button
+                type="button"
+                onClick={onOpenNearbyShop}
+                className="pointer-events-auto min-h-11 rounded-lg border border-amber-500/80 bg-amber-950/90 px-4 py-2 text-xs font-bold text-amber-100 shadow-lg sm:text-sm"
+              >
+                Cửa hàng
+              </button>
+            )}
+          </div>
         )}
 
         {(() => {
@@ -345,7 +364,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           const rLabel = isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
           const hpTitle = potionUnlocked
             ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
-            : 'Ô vật phẩm trống · Gặp Arelia ở Làng Cổ Ionia';
+            : 'Ô vật phẩm trống · Gặp Karma ở Làng Cổ Ionia';
 
           if (showTouchControls) {
             return (

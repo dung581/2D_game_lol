@@ -102,7 +102,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   }
 
   e.facing = facing;
-  if (!ctx.dev.enemyAiActive) {
+  if ((ctx.dev.isDevMode && !ctx.dev.enemyAiActive) || (!ctx.dev.isDevMode && distance > 540)) {
     e.vx = 0;
     return false;
   }

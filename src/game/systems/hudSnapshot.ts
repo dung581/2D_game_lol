@@ -1,10 +1,12 @@
+import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import { canCastR, getLastBreathTargets } from '../champions/yasuo';
 import type { HudSnapshot } from '../types';
 import { CHAMPION_BASE_STATS, REGIONS, REGION_MIN_LEVEL, getChampionBasicAttackTime, getPoroPotionCapacity } from '../worldData';
 import { computeChampionStats } from './combat';
 import { YONE_EXECUTE_HP_RATIO, YONE_SPIRIT_DURATION, isYoneExecuteReady } from '../yone';
 import type { GameEngineContext } from './context';
-import { getNearbyInteraction } from './quests';
+import { ATAKHAN_TRACE_HINT, ATAKHAN_TRACE_RECOVERY_HINT, hasPendingAtakhanTrace, isAtakhanOutroPlaying } from './atakhanStory';
+import { getBossTravelLockReason, getNearbyInteraction } from './quests';
 
 export function getOpeningHint(ctx: GameEngineContext): string | undefined {
   if (ctx.dev.isDevMode) return undefined;
@@ -12,14 +14,23 @@ export function getOpeningHint(ctx: GameEngineContext): string | undefined {
   const p = ctx.player;
   if (id === 'ionia_bridge') {
     const villageLevel = REGION_MIN_LEVEL.ionia_village;
+    if (bridgeCleared(ctx.save)) return 'Màn 2 · Đi về phía đông để vào Làng Ionia.';
+    const left = bridgeWaveRemaining(ctx.save);
+    if (left > 0) return `Màn 2 · Dọn quái trên cầu lấy vàng và EXP. Còn ${left} con trước khi gặp Atakhan.`;
     return ctx.save.level < villageLevel
-      ? `Màn 2 · Hạ quái trên cầu lấy vàng và EXP. Đạt cấp ${villageLevel} để vào Làng Ionia (hiện cấp ${ctx.save.level}).`
-      : 'Màn 2 · Đã đủ cấp vào Làng Ionia. Đi về bên phải hoặc ở lại farm thêm.';
+      ? `Màn 2 · Đã dọn sạch cầu. Đạt cấp ${villageLevel} để đi tiếp.`
+      : 'Màn 2 · Đã dọn sạch cầu. Đi về phía đông gặp Irelia, Shen và Karma.';
   }
+  if (id === 'ionia_forest' && hasPendingAtakhanTrace(ctx.save)) return isAtakhanOutroPlaying(ctx) ? ATAKHAN_TRACE_HINT : ATAKHAN_TRACE_RECOVERY_HINT;
   if (id !== 'wasteland_prologue') return undefined;
   if (p.y + p.h > 535) {
     if (!ctx.tutorialFlags.moved) return 'Màn 1 · Dùng mũi tên hoặc nút ◀ ▶ để tiến đến chân vách.';
-    return 'Giữ tiến và bấm Space / Nhảy để leo từng bậc đá. Có thể nhảy lần hai khi đến đỉnh cú nhảy.';
+    return ctx.save.questIndex === 0
+      ? `Giữ tiến và bấm Space / Nhảy để leo. Hạ kẻ truy sát dọc đường: ${ctx.save.questKills}/3.`
+      : 'Giữ tiến và bấm Space / Nhảy. Leo lên đỉnh để sang Cầu Gió.';
+  }
+  if (!ctx.tutorialFlags.windWall && ctx.enemies.some((e) => !e.dead && e.kind === 'shadow_archer')) {
+    return 'Hai xạ thủ bắn tên bám đuổi. Bấm W / Tường Gió để chặn tên.';
   }
   if (ctx.save.questIndex === 0) {
     return `Đánh thường bằng A hoặc nút Đánh. Dùng Q hai lần trúng địch để tích lốc. Hạ kẻ truy sát: ${ctx.save.questKills}/3.`;
@@ -44,7 +55,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
 
   const nearby = getNearbyInteraction(ctx);
   const champion = ctx.getChampion();
-  const computedStats = computeChampionStats(ctx.save.level, champion);
+  const computedStats = computeChampionStats(ctx.save.level, champion, ctx.save.ioniaGear);
 
   return {
     hp: Math.ceil(p.hp),
@@ -89,8 +100,11 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     totalKills: ctx.save.totalKills,
     bossesDefeated: [...ctx.save.bossesDefeated],
     nearbyPrompt: nearby.prompt,
+    bossTravelLockReason: getBossTravelLockReason(ctx),
+    atakhanTracePending: !ctx.dev.isDevMode && hasPendingAtakhanTrace(ctx.save),
     openingHint: getOpeningHint(ctx),
     nearbyNpcId: nearby.npcId,
+    ioniaGear: ctx.save.ioniaGear,
     activeBoss: activeBossEntity
       ? {
           uid: activeBossEntity.uid,

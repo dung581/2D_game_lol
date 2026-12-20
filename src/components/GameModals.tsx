@@ -1,3 +1,4 @@
+import { IONIA_GEAR, type IoniaGear } from '../game/systems/ioniaGear';
 import { X } from 'lucide-react';
 import React, { useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
@@ -27,6 +28,8 @@ export type ActiveModalType =
   | null
   | 'NPC_ELDER'
   | 'NPC_MERCHANT'
+  | 'NPC_SHEN'
+  | 'NPC_IRELIA'
   | 'WORLD_MAP'
   | 'BAG_UPGRADE'
   | 'QUEST_LOG'
@@ -35,7 +38,7 @@ export type ActiveModalType =
 interface GameModalsProps {
   gameState: GameScreenState;
   activeModal: ActiveModalType;
-  areliaFirstGift: boolean;
+  onBuyIoniaGear: (key: IoniaGear) => { ok: boolean; message: string };
   hud: HudSnapshot;
   onCloseModal: () => void;
   onResume: () => void;
@@ -50,7 +53,7 @@ interface GameModalsProps {
 export const GameModals: React.FC<GameModalsProps> = ({
   gameState,
   activeModal,
-  areliaFirstGift,
+  onBuyIoniaGear,
   hud,
   onCloseModal,
   onResume,
@@ -239,7 +242,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-slate-100">
-                Nhiệm vụ phụ · Gặp Arelia nhận 2 Bình máu Poro
+                Nhiệm vụ phụ · Gặp Karma nhận 2 Bình máu Poro
               </span>
               <span
                 className={`text-xs font-mono-num whitespace-nowrap ${
@@ -322,15 +325,19 @@ export const GameModals: React.FC<GameModalsProps> = ({
     );
   }
 
-  if (activeModal === 'NPC_MERCHANT' || activeModal === 'BAG_UPGRADE') {
+  if (activeModal === 'NPC_MERCHANT' || activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA' || activeModal === 'BAG_UPGRADE') {
+    const merchant = activeModal !== 'BAG_UPGRADE';
+    const weaponMerchant = activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA';
+    const gearKey = activeModal === 'NPC_SHEN' ? 'guard' : 'blade';
+    const gear = IONIA_GEAR[gearKey];
     const nextPotionUpgrade = getNextPoroPotionUpgrade(hud.hpPotionHealPercent);
     const canUpgradePotion = Boolean(nextPotionUpgrade && hud.gold >= nextPotionUpgrade.cost);
 
     return (
       <ModalShell
-        title={activeModal === 'NPC_MERCHANT' ? 'Arelia · Bình máu Poro' : 'Túi Đồ & Vật Phẩm'}
+        title={activeModal === 'NPC_MERCHANT' ? 'Karma · Bình máu Poro' : activeModal === 'NPC_SHEN' ? 'Shen · Vũ khí phòng thủ' : activeModal === 'NPC_IRELIA' ? 'Irelia · Vũ khí tấn công' : 'Túi Đồ & Vật Phẩm'}
         onClose={onCloseModal}
-        merchant={activeModal === 'NPC_MERCHANT'}
+        merchant={merchant}
       >
         <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3 text-sm font-mono-num">
           <span className="text-slate-300">Tài sản hiện có</span>
@@ -343,24 +350,27 @@ export const GameModals: React.FC<GameModalsProps> = ({
           </div>
         )}
 
+        {weaponMerchant && (
+          <section className="mb-3 border border-sky-700/60 bg-sky-950/40 p-3 text-sm text-sky-100">
+            <div className="font-bold">{gear.title}</div>
+            <p className="mt-1 text-xs">{gearKey === 'blade' ? '+12 Công' : '+10 Giáp · +10 Kháng phép'}</p>
+            <button className="mt-2 min-h-9 rounded bg-sky-600 px-3 text-xs font-bold disabled:opacity-40" type="button"
+              disabled={!!hud.ioniaGear?.[gearKey] || hud.gold < gear.cost}
+              onClick={() => showFeedback(onBuyIoniaGear(gearKey).message)}>
+              {hud.ioniaGear?.[gearKey] ? 'Đã trang bị' : `Mua · ${gear.cost} vàng`}
+            </button>
+          </section>
+        )}
         <div className={activeModal === 'NPC_MERCHANT' ? 'mx-auto max-w-xl' : ''}>
         {activeModal === 'NPC_MERCHANT' && (
           <div className="space-y-3">
           <div className="flex items-center gap-2 border border-teal-700/50 bg-teal-950/30 p-2">
-            <img src={IONIA_POTION_MERCHANT_SRC} alt="Arelia" className="h-20 w-16 shrink-0 object-contain" />
+            <img src="/assets/ionia-allies/karma-portrait.webp" alt="Karma" className="h-20 w-16 shrink-0 object-contain" />
             <div>
-              <div className="font-display text-sm font-bold text-teal-200">Arelia</div>
+              <div className="font-display text-sm font-bold text-teal-200">Karma</div>
               <p className="mt-1 text-xs leading-relaxed text-slate-200">
-                {areliaFirstGift
-                  ? 'Ngươi đã vượt qua Đèo Gió. Cầm lấy Bình máu Poro này trước khi tiến vào Rừng Linh Hồn!'
-                  : 'Hãy mang Bình máu Poro này theo. Ta có thể giúp ngươi nâng cấp nó khi cần.'}
+                Hãy mang Bình máu Poro theo. Ta có thể giúp ngươi nâng cấp nó khi cần.
               </p>
-              {areliaFirstGift && (
-                <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-                  <img src={PORO_POTION_ICON_SRC} alt="" className="h-4 w-4 object-contain" />
-                  Đã nhận 2 Bình máu Poro
-                </div>
-              )}
             </div>
           </div>
           <section className="border border-amber-600/50 bg-amber-950/20 p-3">
@@ -407,7 +417,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
               onClick={() => showFeedback(onBuyPotion('hp').message)}
               className="mt-3 h-9 w-full bg-slate-800 text-xs font-semibold text-amber-300 transition-colors hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {!hud.firstPotionGranted ? 'Gặp Arelia trước' : hud.hpPotions >= hud.hpPotionCapacity ? 'Đã đủ bình' : 'Mua (35 Vàng)'}
+              {!hud.firstPotionGranted ? 'Gặp Karma trước' : hud.hpPotions >= hud.hpPotionCapacity ? 'Đã đủ bình' : 'Mua (35 Vàng)'}
             </button>
           </div>
         )}
@@ -443,10 +453,11 @@ export const GameModals: React.FC<GameModalsProps> = ({
   }
 
   if (activeModal === 'WORLD_MAP') {
-    const travelBlocked = hud.yoneSpiritTimer !== null;
+    const travelLockReason = hud.bossTravelLockReason ?? (hud.yoneSpiritTimer !== null ? YONE_SPIRIT_TRAVEL_HINT : undefined);
+    const travelBlocked = travelLockReason !== undefined;
     return (
       <ModalShell title="Bản Đồ Runeterra" onClose={onCloseModal} wide>
-        {travelBlocked && <p className="mb-3 text-xs text-rose-300">{YONE_SPIRIT_TRAVEL_HINT}</p>}
+        {travelLockReason && <p className="mb-3 text-xs text-rose-300" role="status">{travelLockReason}</p>}
         <div className="relative overflow-hidden border-4 border-[#6b442a] bg-[#132027]">
           <img src="/assets/maps/runeterra-overview.webp" alt="Địa hình Runeterra với Ionia, Noxus và Shurima" className="block w-full" />
           {REGION_ORDER.map((id) => {
@@ -466,7 +477,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   : onOpeningRoute
                     ? 'Đi bộ qua Cầu Gió trước'
                     : needsPotion
-                      ? 'Gặp Arelia ở Làng Cổ Ionia trước'
+                      ? 'Gặp Karma ở Làng Cổ Ionia trước'
                       : travelBlocked ? 'Không thể dịch chuyển lúc này' : 'Nhấn để dịch chuyển';
             return (
               <div
@@ -487,7 +498,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 >
                   <span className={`h-2.5 w-2.5 rounded-full border border-white/90 sm:h-3 sm:w-3 ${
                     current ? 'bg-amber-400 shadow-[0_0_8px_2px_rgba(250,204,21,.7)]' :
-                    unlocked && !blocked ? 'bg-teal-400 shadow-[0_0_5px_1px_rgba(45,212,191,.65)]' :
+                    unlocked && !blocked && !travelBlocked ? 'bg-teal-400 shadow-[0_0_5px_1px_rgba(45,212,191,.65)]' :
                     'bg-slate-600/80'
                   }`} />
                 </button>

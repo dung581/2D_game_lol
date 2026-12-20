@@ -5,7 +5,7 @@ import { ENEMY_TEMPLATES } from '../src/game/worldData';
 
 test('normal enemies respect both the map floor and player level, with gentle tutorial growth', () => {
   const atStart = getCampaignEnemyStats('wasteland_prologue', 'wasteland_stalker', 1);
-  assert.deepEqual(atStart, { level: 1, hp: 340, atk: 36 });
+  assert.deepEqual(atStart, { level: 1, hp: 340, atk: 46 });
   const onBridge = getCampaignEnemyStats('ionia_bridge', 'wasteland_stalker', 1);
   assert.deepEqual(onBridge, { level: 2, hp: 358, atk: 37 });
 
