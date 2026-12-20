@@ -15,7 +15,7 @@ import {
 } from './champions/yoneRenderer';
 import type { BridgeAssist } from './systems/bridgeEncounter';
 import { drawBridgeAllies, drawVillageShopkeeper } from './systems/ioniaAlliesRenderer';
-import { drawAtakhanRetreat, drawAtakhanTrace } from './systems/atakhanRenderer';
+import { drawAtakhanAttack, drawAtakhanRetreat, drawAtakhanTrace } from './systems/atakhanRenderer';
 import { drawEnemy } from './systems/enemyRenderer';
 import { getCachedImage } from './systems/imageCache';
 import { drawIoniaRavineMist, drawIoniaRavinePlatform } from './systems/ioniaRavineRenderer';
@@ -154,6 +154,7 @@ export function renderGameWorld(
   }
 
   if (world.atakhanTrace) drawAtakhanTrace(ctx, world.atakhanTrace, time);
+  for (const enemy of world.enemies) drawAtakhanAttack(ctx, enemy);
 
   for (const portal of region.portals) {
     drawPortal(ctx, portal, time, world.portalLockReason(portal));

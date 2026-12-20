@@ -120,7 +120,22 @@ export interface PlayerSaveData {
   ioniaGear?: { blade?: boolean; guard?: boolean };
 }
 
+export interface AtakhanAction {
+  kind: 'cleave' | 'volley' | 'rupture';
+  elapsed: number;
+  windup: number;
+  facing: 1 | -1;
+  originX: number;
+  originY: number;
+  angle: number;
+  zones: Array<{ x: number; y: number; w: number; h: number }>;
+  enraged: boolean;
+  resolved: boolean;
+}
+
 export interface EnemyEntity {
+  atakhanAction?: AtakhanAction;
+  atakhanMoveIndex?: number;
   uid: number;
   spawnIndex: number;
   kind: EnemyKind;

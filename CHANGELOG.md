@@ -5,6 +5,11 @@
 ### Atakhan tại Cầu Gió
 
 - Bỏ mức 340 HP cố định ghi đè chỉ số boss khi Atakhan xuất hiện tại Cầu Gió. Máu được tính theo cấp player lúc xuất hiện, đạt 1.330 HP ở cấp 3 và 1.960 HP ở cấp 10. Atakhan vẫn rút lui khi còn tối đa 100 HP.
+- Thêm ba chiêu cho Atakhan. Vuốt Hủy Diệt được ưu tiên khi player áp sát, báo trước 0,7 giây rồi quét phía trước. Ở xa, boss luân phiên Hắc Cầu và Gai Huyết Sắc.
+- Hắc Cầu báo trước 0,85 giây rồi bắn ba đạn đuổi, giới hạn tốc độ đổi hướng ở 1,6 radian/giây và tồn tại 2,2 giây. Đạn bị Tường Gió chặn. Đạn trong đòn mở đầu Cầu Gió cũng đuổi theo player.
+- Gai Huyết Sắc khóa vùng mặt đất dưới player khi bắt đầu niệm, báo trước 1,05 giây rồi gây sát thương một lần. Player có thể chạy khỏi vùng đỏ hoặc nhảy vượt gai.
+- Khi máu còn tối đa 50%, Hắc Cầu bắn năm đạn, Gai Huyết Sắc tạo ba vùng có khe né và boss giảm thời gian chờ giữa các đòn. Mỗi chiêu vẫn có 0,65 giây hồi động tác để phản công.
+- Vẽ vùng nguy hiểm, hướng bắn và tên chiêu trên màn chơi. Khống chế hủy chiêu đang lấy đà, bảng Dev mở chặn boss tung chiêu mới. Các đòn mới dùng chung luồng nhận sát thương và vẫn được Shen hỗ trợ đỡ đòn.
 
 ## 19/12/2026
 

@@ -1,6 +1,74 @@
 import type { EnemyEntity } from '../types';
 import { ATAKHAN_SPEECH_SEC, ATAKHAN_LIFT_SEC, ATAKHAN_OUTRO_SEC } from './atakhanStory';
 import { getCachedImage } from './imageCache';
+import { ATAKHAN_SKILLS } from './atakhanCombat';
+
+/** World-space telegraphs use the same locked rectangles as damage checks. */
+export function drawAtakhanAttack(ctx: CanvasRenderingContext2D, e: EnemyEntity): void {
+  const a = e.atakhanAction;
+  if (e.dead || !a) return;
+  const progress = Math.min(1, a.elapsed / a.windup);
+  const fade = a.resolved ? Math.max(0, 1 - (a.elapsed - a.windup) / .65) : 1;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.strokeStyle = a.enraged ? '#fb7185' : '#fda4af';
+  ctx.fillStyle = a.enraged ? 'rgba(190,18,60,.3)' : 'rgba(244,63,94,.18)';
+  ctx.lineWidth = 2;
+  if (a.kind === 'volley') {
+    const y = a.originY - e.h / 2;
+    const count = a.enraged ? 5 : 3;
+    ctx.setLineDash([5, 6]);
+    for (let i = 0; i < count; i++) {
+      const angle = a.angle + (i - (count - 1) / 2) * .25;
+      ctx.beginPath();
+      ctx.moveTo(a.originX, y);
+      ctx.lineTo(a.originX + Math.cos(angle) * 180, y + Math.sin(angle) * 180);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(a.originX, y, 8 + 15 * progress, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  for (const z of a.zones) {
+    ctx.fillRect(z.x, z.y, z.w, z.h);
+    ctx.strokeRect(z.x, z.y, z.w, z.h);
+    ctx.fillStyle = '#fb7185';
+    ctx.fillRect(z.x, z.y + z.h - 3, z.w * progress, 3);
+    if (a.resolved && a.kind === 'rupture') {
+      for (let i = 0; i < 5; i++) {
+        const x = z.x + z.w * (i + .5) / 5;
+        ctx.beginPath();
+        ctx.moveTo(x - 8, z.y + z.h);
+        ctx.lineTo(x + 4, z.y + (i % 2) * 18);
+        ctx.lineTo(x + 9, z.y + z.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (a.resolved && a.kind === 'cleave') {
+      ctx.strokeStyle = '#ffe4e6';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(a.originX + a.facing * 15, z.y + 10 + i * 15);
+        ctx.quadraticCurveTo(a.originX + a.facing * 150, z.y + 15 + i * 14,
+          a.originX + a.facing * 160, z.y + 70 + i * 10);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(190,18,60,.22)';
+  }
+  ctx.textAlign = 'center';
+  ctx.font = '700 11px "Beaufort for LoL", Georgia, serif';
+  const label = (a.enraged ? 'CUỒNG NỘ · ' : '') + ATAKHAN_SKILLS[a.kind].name;
+  const w = ctx.measureText(label).width + 14;
+  ctx.fillStyle = 'rgba(7,11,20,.85)';
+  ctx.fillRect(a.originX - w / 2, a.originY - e.h - 59, w, 18);
+  ctx.fillStyle = '#fecdd3';
+  ctx.fillText(label, a.originX, a.originY - e.h - 46);
+  ctx.restore();
+}
 
 const STRIPS = '/assets/bosses/atakhan';
 const CELL_W = 272;

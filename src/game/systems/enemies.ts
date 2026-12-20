@@ -6,6 +6,7 @@ import { damagePlayer } from './combat';
 import { getCampaignEnemyStats } from './encounterBalance';
 import type { GameEngineContext } from './context';
 import { GRAVITY } from './physics';
+import { cancelAtakhanAttack, updateAtakhanCombat } from './atakhanCombat';
 
 export function spawnEnemyFromTemplate(
   ctx: GameEngineContext,
@@ -87,6 +88,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     e.airborneTimer = Math.max(0, e.airborneTimer - dt);
 
     if (e.suspendedTimer > 0) {
+      cancelAtakhanAttack(e);
       e.suspendedTimer -= dt;
       if (e.bot) e.bot.action = null;
       e.vx = 0;
@@ -114,7 +116,9 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
 
     const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding;
     if (!e.bot && !e.isDummy && !stunned) {
-      if (e.aiState === 'windup') {
+      if (e.kind === 'boss_azakana') {
+        updateAtakhanCombat(ctx, e, dt);
+      } else if (e.aiState === 'windup') {
         e.vx = 0;
         e.aiTimer -= dt;
         if (e.aiTimer <= 0) {
@@ -155,6 +159,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
         }
       }
     } else if (!e.bot && stunned) {
+      cancelAtakhanAttack(e);
       e.vx *= 0.94;
     }
 
@@ -250,6 +255,7 @@ export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void
         fromPlayer: false,
         life: 2.0,
         style: 'orb',
+        homing: { target: { kind: 'player' }, turnRate: 1.6 },
         isSkill: true,
         sourceName: e.name,
       });
