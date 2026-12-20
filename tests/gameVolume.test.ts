@@ -26,10 +26,10 @@ test('game volume starts at 55%, persists custom values and accepts zero', () =>
   }
 });
 
-test('pause has an immediately available game-volume control', () => {
-  const html = renderToStaticMarkup(createElement(GameModals, { gameState: 'PAUSED', activeModal: null } as ComponentProps<typeof GameModals>));
+test('speaker dialog displays the default game-volume control', () => {
+  const html = renderToStaticMarkup(createElement(GameModals, { gameState: 'PAUSED', activeModal: 'AUDIO' } as ComponentProps<typeof GameModals>));
   assert.match(html, /type="range" aria-label="Âm lượng game"[^>]*value="55"/);
-  const custom = renderToStaticMarkup(createElement(GameModals, { gameState: 'PAUSED', activeModal: null, volume: .21 } as ComponentProps<typeof GameModals>));
+  const custom = renderToStaticMarkup(createElement(GameModals, { gameState: 'PAUSED', activeModal: 'AUDIO', volume: .21 } as ComponentProps<typeof GameModals>));
   assert.match(custom, /value="21"/);
 });
 
@@ -66,7 +66,7 @@ test('SFX and voice sliders have independent defaults and saved values', () => {
     assert.equal(engine.getChannelVolume('sfx'), 0);
     assert.equal(engine.getChannelVolume('voice'), .62);
     const html = renderToStaticMarkup(createElement(GameModals, {
-      gameState: 'PAUSED', activeModal: null,
+      gameState: 'PAUSED', activeModal: 'AUDIO',
       channelVolumes: { sfx: engine.getChannelVolume('sfx'), voice: engine.getChannelVolume('voice') },
     } as ComponentProps<typeof GameModals>));
     assert.match(html, /aria-label="Hiệu ứng \(SFX\)"[^>]*value="0"/);

@@ -12,3 +12,18 @@ test('pause menu only offers resume and main menu; restart is absent', () => {
   assert.match(markup, /Về Màn Hình Chính/);
   assert.doesNotMatch(markup, /Chơi Lại/i);
 });
+
+test('pause settings keep melee targeting but audio settings only exist in the speaker dialog', () => {
+  const paused = renderToStaticMarkup(createElement(GameModals, {
+    gameState: 'PAUSED', activeModal: null,
+  } as ComponentProps<typeof GameModals>));
+  assert.match(paused, /Khóa mục tiêu cận chiến/);
+  assert.doesNotMatch(paused, /Âm lượng game|Hiệu ứng \(SFX\)|Giọng tướng|Tắt tiếng tất cả/);
+  const audio = renderToStaticMarkup(createElement(GameModals, {
+    gameState: 'PLAYING', activeModal: 'AUDIO',
+  } as ComponentProps<typeof GameModals>));
+  assert.match(audio, /game-audio-dialog/);
+  for (const label of ['Âm lượng game', 'Hiệu ứng (SFX)', 'Giọng tướng', 'Tắt tiếng tất cả']) {
+    assert.ok(audio.includes(label), label);
+  }
+});

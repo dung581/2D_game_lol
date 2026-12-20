@@ -156,10 +156,6 @@ export const GameModals: React.FC<GameModalsProps> = ({
         </p>
         <details className="mb-4 border border-slate-800">
           <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-slate-200">Cài đặt</summary>
-          <fieldset className="space-y-2 border-t border-slate-800 px-3 pb-3 pt-2">
-            <legend className="px-1 text-xs font-semibold text-slate-300">Âm thanh</legend>
-            <AudioMixer {...audioMixer} />
-          </fieldset>
           <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
             <input type="checkbox" role="switch" aria-label="Khóa mục tiêu cận chiến" checked={meleeTargeting}
               onChange={(event) => onMeleeTargeting?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
