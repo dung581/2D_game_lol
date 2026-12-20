@@ -28,6 +28,17 @@ Bổ sung theo commit [`411bc3c`](https://github.com/khanh2142/2D_game_lol/commi
 - Hoàn thiện trọn bộ 6 sprite sheet trong suốt 6 khung hình cho **Karma** (`idle`, `run`, `jump`, `attack`, `skill`, `hit`), đồng thời xóa 4 sheet 8 khung cũ (`idle`, `attack`, `skill`, `hit`). Hoạt ảnh nhảy chọn khung hình theo vận tốc dọc; hiệu ứng gắn với đòn đánh và chiêu được game hiển thị riêng.
 - Bổ sung bộ test `tests/devAlliesPlayable.test.ts` kiểm tra chuyển tướng Dev, bộ kỹ năng Karma/Shen/Irelia và cấu hình sprite sheet của Karma.
 
+### Âm thanh trên trình duyệt mobile
+
+- Mở khóa Web Audio ngay ở thao tác chạm/nhấn đầu tiên để Safari và Chrome mobile không chặn SFX phát từ game loop.
+- Nạp trước các SFX chiến đấu phổ biến của tướng đang chọn và các clip R của Yone. Khi clip chưa tải kịp, dùng SFX Web Audio tức thời thay vì để tiếng đến trễ hoặc mất nhịp với animation.
+- Bỏ qua thoại chưa được buffer để không phát muộn sau hành động; hiệu ứng chém, lướt, trúng đòn, tường gió và khiên có âm thanh tổng hợp dự phòng khi trình duyệt không hỗ trợ OGG hoặc clip chưa sẵn sàng.
+
+### Kiểm tra QA và test Windows
+
+- Đối chiếu lại 7 lỗi trong `review.md`: các mục cài đặt, đồng bộ bảng Dev, cờ nhận bình ở Dev, tooltip bản đồ, migrate save, hủy input cảm ứng và script Windows đều đã có bản sửa trong `main` và được ghi trong mục ngày 19/12.
+- Sửa lệnh test cho Node 26 trên Windows: `tsx` không còn gọi API truy vấn user bị lỗi `uv_os_get_passwd`; bộ test chạy qua Node test runner và giữ 166/166 test đạt.
+
 ### Địa hình, Cầu Gió và sửa lỗi
 
 - Sửa lỗi chung để toàn bộ quái, boss (bao gồm Atakhan) và bot tướng nhận biết mép địa hình, tự dừng trước bờ vực thay vì lao xuống khi truy đuổi người chơi; đồng thời khôi phục lên bệ hợp lệ nếu bị hất rơi khỏi nền.

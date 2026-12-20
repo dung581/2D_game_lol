@@ -105,6 +105,7 @@ export function selectDevUnit(ctx: GameEngineContext, unit: DevUnitKind): void {
 
 export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind): void {
   if (ctx.dev.champion === champion) return;
+  soundFX.preloadChampionGameAudio(champion);
   ctx.dev.champion = champion;
   ctx.dev.yasuoAnimOverride = 'auto';
   clearYoneCombat(ctx);

@@ -5,6 +5,7 @@ import { chooseYoneEVoice, YONE_E_LINES, type YoneEVoiceLine, type YoneEVoicePha
 
 import { YASUO_GAME_AUDIO, yasuoVoiceChance, type YasuoGameCue } from './yasuoGameAudio';
 import { YONE_GAME_AUDIO, yoneVoiceChance, type YoneGameCue } from './yoneGameAudio';
+import type { ChampionKind } from './types';
 
 type YoneRPart = 'charge' | 'dash' | 'hit';
 // Preserve relative levels within synthesized effects, using the loudest source as unity.
@@ -32,6 +33,39 @@ export class SoundFXEngine {
   private master: GainNode | null = null;
   private buses: Partial<Record<AudioChannel, GainNode>> = {};
   private routedClips = new WeakSet<HTMLAudioElement>();
+  private preloadedChampions = new Set<'yone' | 'yasuo'>();
+
+  /** Call directly from the first real user gesture so iOS Safari can start Web Audio. */
+  public unlockFromUserGesture(): void {
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {});
+    this.preloadYoneR();
+    this.preloadChampionGameAudio('yasuo');
+  }
+
+  /** Warm the short gameplay effects before combat begins; do not wait for the first hit. */
+  public preloadChampionGameAudio(champion: ChampionKind): void {
+    if (champion !== 'yasuo' && champion !== 'yone') return;
+    if (this.preloadedChampions.has(champion) || typeof Audio === 'undefined') return;
+    this.preloadedChampions.add(champion);
+    const cues = champion === 'yasuo'
+      ? ['basicCast', 'basicFlesh', 'basicStone', 'basicMetal', 'critHit', 'qCast', 'qHit', 'q3Cast', 'q3Hit', 'eqCast', 'eqHit', 'wCast', 'wBlock', 'eCast', 'eHit', 'rCast', 'rHit', 'rLand', 'shieldOn', 'shieldOff', 'death', 'respawn'] as const
+      : ['basicCast', 'basicSpiritCast', 'basicHit', 'basicWood', 'basicMetal', 'basicStone', 'basicFlesh', 'qCast', 'qHit', 'q3Cast', 'q3Hit', 'wCast', 'wHit', 'wShield', 'wShieldEnd', 'eCast', 'eActivate', 'eWarn', 'eSheath', 'eReturn', 'eEnd', 'eMark', 'ePop', 'death', 'respawn'] as const;
+    const table = champion === 'yasuo' ? YASUO_GAME_AUDIO : YONE_GAME_AUDIO;
+    for (const cue of cues) {
+      const count = table[cue as keyof typeof table];
+      for (let i = 0; i < count; i++) {
+        const key = `${champion}:sfx:${cue}-${i}`;
+        if (this.championGameClips.has(key)) continue;
+        const audio = new Audio(`/assets/${champion}/game-audio/${cue}-${i}.ogg`);
+        if (!audio.canPlayType('audio/ogg; codecs="vorbis"')) continue;
+        audio.preload = 'auto';
+        this.routeClip(audio, 'sfx');
+        this.championGameClips.set(key, { audio, channel: 'sfx' });
+        audio.load?.();
+      }
+    }
+  }
 
   public getVolume(): number { return this.gameVolume; }
 
@@ -121,7 +155,7 @@ export class SoundFXEngine {
         this.syncVolume();
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx && this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -234,6 +268,7 @@ export class SoundFXEngine {
       audio.preload = 'auto';
       this.yoneRClips[part] = audio;
       this.routeClip(audio, 'sfx', YONE_R_SFX_TRIM);
+      audio.load?.();
     }
     for (const line of YONE_R_VOICE_LINES) {
       const existing = this.yoneRVoices[line];
@@ -243,6 +278,7 @@ export class SoundFXEngine {
       voice.preload = 'auto';
       this.yoneRVoices[line] = voice;
       this.routeClip(voice, 'voice');
+      voice.load?.();
     }
     for (const line of [...YONE_E_LINES.cast, ...YONE_E_LINES.recall]) {
       const existing = this.yoneEVoices[line];
@@ -252,6 +288,7 @@ export class SoundFXEngine {
       voice.preload = 'auto';
       this.yoneEVoices[line] = voice;
       this.routeClip(voice, 'voice');
+      voice.load?.();
     }
     this.syncVolume();
   }
@@ -265,16 +302,30 @@ export class SoundFXEngine {
     if (cached && !cached.audio.error) return cached.audio;
     const audio = new Audio(`/assets/${champion}/game-audio/${asset}.ogg`);
     if (!audio.canPlayType('audio/ogg; codecs=vorbis')) return;
+    audio.preload = 'auto';
     this.routeClip(audio, channel);
     this.championGameClips.set(key, { audio, channel });
+    audio.load?.();
     return audio;
   }
 
   public playYoneGameSfx(cue: YoneGameCue): boolean {
     const clip = this.getChampionGameClip('yone', cue, YONE_GAME_AUDIO[cue], 'sfx');
-    if (!clip) return false;
-    try { clip.currentTime = 0; void clip.play().catch(() => {}); return true; }
-    catch { return false; }
+    if (!clip || clip.readyState < 3) { this.fallbackYoneSfx(cue); return true; }
+    try { clip.currentTime = 0; void clip.play().catch(() => this.fallbackYoneSfx(cue)); return true; }
+    catch { this.fallbackYoneSfx(cue); return true; }
+  }
+
+  private fallbackYoneSfx(cue: YoneGameCue): void {
+    if (cue === 'q3Cast') this.playTornado();
+    else if (cue === 'q3Ready' || cue === 'eWarn') this.playTone(540, 920, 0.12, 'sine', 0.08);
+    else if (cue === 'qCast' || cue === 'basicCast' || cue === 'basicSpiritCast') this.playSlash(cue === 'basicSpiritCast');
+    else if (cue === 'qHit' || cue === 'q3Hit' || cue.startsWith('basic')) this.playHit(cue === 'q3Hit');
+    else if (cue === 'wCast' || cue === 'wShield') this.playWindWall();
+    else if (cue === 'wHit' || cue === 'wShieldEnd' || cue === 'eMark' || cue === 'ePop' || cue === 'eSheath') this.playBlockProjectile();
+    else if (cue === 'eCast' || cue === 'eReturn' || cue === 'eActivate' || cue === 'eEnd') this.playDash();
+    else if (cue === 'death') this.playHurt();
+    else if (cue === 'respawn') this.playPotion();
   }
 
   public playYoneGameVoice(cue: YoneGameCue, priority = false): boolean {
@@ -282,16 +333,28 @@ export class SoundFXEngine {
     if (!priority && this.activeChampionVoice && !this.activeChampionVoice.paused && !this.activeChampionVoice.ended) return false;
     if (Math.random() >= yoneVoiceChance(cue)) return false;
     const clip = this.getChampionGameClip('yone', cue, YONE_GAME_AUDIO[cue], 'voice');
-    if (!clip) return false;
+    if (!clip || clip.readyState < 3) return false;
     this.playChampionVoiceClip(clip);
     return true;
   }
 
   public playYasuoSfx(cue: YasuoGameCue): boolean {
     const clip = this.getChampionGameClip('yasuo', cue, YASUO_GAME_AUDIO[cue], 'sfx');
-    if (!clip) return false;
-    try { clip.currentTime = 0; void clip.play().catch(() => {}); return true; }
-    catch { return false; }
+    if (!clip || clip.readyState < 3) { this.fallbackYasuoSfx(cue); return true; }
+    try { clip.currentTime = 0; void clip.play().catch(() => this.fallbackYasuoSfx(cue)); return true; }
+    catch { this.fallbackYasuoSfx(cue); return true; }
+  }
+
+  private fallbackYasuoSfx(cue: YasuoGameCue): void {
+    if (cue === 'q3Cast') this.playTornado();
+    else if (cue === 'qCast' || cue === 'eqCast' || cue === 'basicCast') this.playSlash(cue === 'eqCast');
+    else if (cue.endsWith('Hit') || cue.startsWith('basic') || cue === 'rLand' || cue === 'critHit') this.playHit(cue === 'critHit' || cue === 'rLand');
+    else if (cue === 'wCast' || cue === 'wLoop') this.playWindWall();
+    else if (cue === 'wBlock' || cue === 'shieldOn' || cue === 'shieldOff' || cue === 'qReady') this.playBlockProjectile();
+    else if (cue === 'eCast') this.playDash();
+    else if (cue === 'rCast') this.playLastBreath();
+    else if (cue === 'death') this.playHurt();
+    else if (cue === 'respawn') this.playPotion();
   }
 
   public setYasuoWindWallActive(active: boolean): void {
@@ -328,7 +391,7 @@ export class SoundFXEngine {
     if (!priority && this.activeChampionVoice && !this.activeChampionVoice.paused && !this.activeChampionVoice.ended) return false;
     if (Math.random() >= yasuoVoiceChance(cue)) return false;
     const clip = this.getChampionGameClip('yasuo', cue, YASUO_GAME_AUDIO[cue], 'voice');
-    if (!clip) return false;
+    if (!clip || clip.readyState < 3) return false;
     this.playChampionVoiceClip(clip);
     return true;
   }
@@ -353,6 +416,9 @@ export class SoundFXEngine {
   }
 
   private playChampionVoiceClip(voice: HTMLAudioElement): void {
+    // Drop a voice cue if it is not buffered yet. Playing it later is worse
+    // than skipping it because it would no longer match the animation.
+    if (voice.readyState < 3) return;
     this.activeChampionVoice?.pause();
     this.activeChampionVoice = voice;
     try {
@@ -370,7 +436,7 @@ export class SoundFXEngine {
       if (part === 'charge') this.playLastBreath();
       else if (part === 'dash') this.playSlash(true);
     };
-    if (!audio || audio.error) { fallback(); return; }
+    if (!audio || audio.error || audio.readyState < 3) { fallback(); return; }
     try {
       audio.currentTime = 0;
       void audio.play().catch(fallback);

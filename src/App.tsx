@@ -136,6 +136,20 @@ export default function App() {
   const [existingSave, setExistingSave] = useState<PlayerSaveData | null>(() => loadSaveData());
 
   useEffect(() => {
+    // Safari/iOS only allows audio playback after a real user gesture. Unlock it
+    // before the game loop tries to emit combat sounds from its animation frame.
+    const unlockAudio = () => soundFX.unlockFromUserGesture();
+    window.addEventListener('pointerdown', unlockAudio, { capture: true, once: true });
+    window.addEventListener('touchstart', unlockAudio, { capture: true, once: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { capture: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio, true);
+      window.removeEventListener('touchstart', unlockAudio, true);
+      window.removeEventListener('keydown', unlockAudio, true);
+    };
+  }, []);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
