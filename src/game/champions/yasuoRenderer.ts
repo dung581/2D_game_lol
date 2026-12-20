@@ -1,3 +1,4 @@
+import { enemyControlStatus } from '../systems/stunBirds';
 import { yasuoSprites, YasuoAnimName } from '../sprites';
 import type { EnemyEntity, TornadoProjectile, WindWallEntity } from '../types';
 import type { RenderPlayerState } from '../renderer';
@@ -233,7 +234,9 @@ export function drawYasuoSpriteFrame(
 
   const cx = x + w / 2;
   const footY = y + h;
-  const uniformScale = yasuoSprites.getUniformScale(anim, 84);
+  // All body poses use the approved idle size, with sheet-specific normalization.
+  // The ground pivot and the separate wind effects remain unchanged.
+  const uniformScale = yasuoSprites.getUniformScale(anim, 90);
   const drawW = frame.w * uniformScale;
   const drawH = frame.h * uniformScale;
 
@@ -413,7 +416,7 @@ export function drawLastBreathTrail(
 
 export function drawLastBreathMarker(ctx: CanvasRenderingContext2D, target: EnemyEntity, time: number): void {
   const size = 22;
-  const x = target.x + (target.w - size) / 2;
+  const x = target.x + (target.w - size) / 2 + (enemyControlStatus(target) ? 64 : 0);
   const y = target.y - 62 + Math.sin(time * 7 + target.uid) * 2;
   const icon = getCachedImage(LAST_BREATH_ICON_SRC);
 

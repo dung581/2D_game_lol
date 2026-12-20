@@ -2,18 +2,39 @@
 
 [← Tất cả tướng](README.md) · [Changelog chung](../CHANGELOG.md)
 
-## 20/12/2026
+## 20/12/2026 · Đã có trên main
+
+Nguồn: [3f263d5](https://github.com/khanh2142/2D_game_lol/commit/3f263d5), [4e0037e](https://github.com/khanh2142/2D_game_lol/commit/4e0037e), [411bc3c](https://github.com/khanh2142/2D_game_lol/commit/411bc3c), [a231efa](https://github.com/khanh2142/2D_game_lol/commit/a231efa).
 
 | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- |
-| 🔵 **Cập nhật** | **Dev** | Thêm Karma chơi được và làm bot, với đòn đánh xa, bộ Q/W/E/R và sprite riêng. |
-| 🔴 **Nerf** | **Chống chịu** | Giáp và kháng phép thấp hơn nhóm cận chiến, mỗi chỉ số ở cấp 30 là 38 thay vì 49. |
-| 🔴 **Nerf** | **R** | Mantra không giữ vô hạn; hết 7 giây hoặc tung Q/W/E cường hóa thành công thì bắt đầu hồi R trong 10 giây. Thanh trạng thái hiện thời gian giữ còn lại. |
-| 🔵 **Cập nhật** | **Nội tại/Q** | Tụ Hỏa giảm 0,75 giây hồi R khi Q hoặc W thường gây sát thương, tối đa một lần mỗi lần tung. Q cường hóa nổ thêm một lần sau 0,75 giây. |
-| 🔴 **Nerf** | **W thường** | Bỏ sát thương dồn lúc vừa nối. Gây ba nhịp nhỏ, rồi mới nổ nếu giữ dây đủ 1,75 giây. Tổng sát thương thấp hơn trước; choáng giảm **1,5 → 0,75 giây**. |
-| 🔵 **Cập nhật** | **W** | Vòng quanh Karma chỉ đúng tầm đứt dây; nếu địch ra ngoài vòng thì không nổ, không choáng và không tự nối lại. |
-| 🟢 **Buff** | **W cường hóa** | Giữ khả năng nối nhiều mục tiêu, chuyển từ trói chân sang choáng 1,5 giây nếu giữ dây đủ thời gian. |
-| 🔴 **Nerf** | **E** | E thường tạo khiên 10% máu tối đa. E cường hóa tạo khiên 15%. Cả hai kéo dài 2,25 giây và không còn tăng tốc. |
-| 🟢 **Buff** | **E cường hóa** | Ngoài khiên, hồi 6% máu tối đa cho Karma và đồng đội gần. |
-| 🛠️ **Sửa lỗi** | **Bình Poro** | Nâng cấp ở chỗ Karma trong Dev không làm thay đổi số bình trong Campaign. |
-| 🔵 **Cập nhật** | **Campaign** | Bám theo Atakhan khi boss bị kéo ra giữa cầu, hỗ trợ từ xa bằng Q và bảo vệ đồng đội bằng E. |
+| 🔵 **Cập nhật** | **Campaign** | Tham gia trận Atakhan tại Cầu Gió, có hội thoại mở trận và các nhịp hỗ trợ. |
+| 🔵 **Cập nhật** | **Dev** | Thêm Karma chơi được và làm bot: đòn đánh xa, bộ Q/W/E/R, icon và sprite riêng. Căn chân xuống mặt đất. |
+| 🔵 **Cập nhật** | **Chỉ số phép** | Sát thương phép dùng Sức mạnh phép thuật riêng, không còn lấy chung Công kích cho mọi chiêu. |
+| 🔵 **Cập nhật** | **Đánh thường và chọn mục tiêu** | Đạn bám mục tiêu, bị Tường Gió chặn; tự chọn mục tiêu gần hoặc ưu tiên mục tiêu đang khóa khi bấm Tab. |
+| 🔵 **Cập nhật** | **Nội tại Tụ Hỏa** | Q/W thường trúng giảm 0,75 giây hồi Mantra, tối đa một lần mỗi lần tung; đánh thường, E và chiêu cường hóa không tính. |
+| 🔵 **Cập nhật** | **Q Nội Hỏa** | Cầu bám mục tiêu, nổ lan khi chạm. R+Q nổ lớn hơn, có lần nổ thứ hai sau 0,75 giây tại vị trí chạm; địch có thể né khỏi vùng. |
+| 🔵 **Cập nhật** | **W Chuyên Tâm** | Mốc main: W thường dồn sát thương ngay và giữ chân 0,8 giây. R+W nối nhiều mục tiêu, đợi 0,75 giây rồi giữ chân 1,25 giây nếu còn nối. |
+| 🔵 **Cập nhật** | **E Linh Giáp** | Mốc main: khiên thường 18% trong 2,5 giây; R+E 30% trong 3,2 giây, mở rộng cho đồng minh gần. Bản main vẫn có tăng tốc. |
+| 🔵 **Cập nhật** | **R Kinh Mantra** | Khóa R cho đến khi tung thành công Q/W/E cường hóa. Thiếu mục tiêu không mất lượt cường hóa. Ở mốc main này chưa có giới hạn giữ 7 giây. |
+| 🛠️ **Sửa lỗi** | **Bình Poro** | Nâng cấp trong Dev không làm tụt số bình Dev hoặc ghi sang Campaign. |
+
+## 20/12/2026 · Có bản vá, chưa thấy trên main
+
+| Loại | Mục | Thay đổi |
+| :--- | :--- | :--- |
+| 🔴 **Nerf** | **Giáp/kháng phép** | Mỗi chỉ số cấp 30 giảm **49 → 38**; giữ pháp sư tay dài mỏng hơn nhóm cận chiến. |
+| 🔴 **Nerf** | **R Kinh Mantra** | Giữ Mantra tối đa 7 giây, còn lượt thì thấy đếm ngược; tung chiêu hợp lệ hoặc hết hạn mới bắt đầu hồi R 10 giây. |
+| 🔴 **Nerf** | **W sát thương** | Tách sát thương dồn thành ba nhịp ở 0,45 / 0,90 / 1,35 giây. Chỉ nổ nếu giữ đến 1,75 giây; tổng hệ số phép **1,10 → 0,85**. |
+| 🔵 **Cập nhật** | **W dây và vòng tầm** | Vòng tròn bám Karma, đúng bán kính 360 px. Ra ngoài tầm thì hủy, không nổ, không choáng, không tự nối lại. |
+| 🔵 **Cập nhật** | **W choáng** | Bản đầu của W có thời gian giữ dây mới dùng choáng 1,5 giây; bản chốt giảm W thường còn **0,75 giây**, R+W chuyển từ trói sang choáng **1,5 giây**. |
+| 🔴 **Nerf** | **E thường** | Khiên **18% → 10%** máu tối đa; thời lượng **2,5 → 2,25 giây**; bỏ tăng tốc. |
+| 🔴 **Nerf** | **E cường hóa** | Khiên **30% → 15%** máu tối đa; thời lượng **3,2 → 2,25 giây**; bỏ tăng tốc, giữ phạm vi đồng đội. |
+| 🟢 **Buff** | **E cường hóa hồi máu** | Thêm 6% máu tối đa cho từng người trong vùng, tính cả Karma; không hồi vượt máu tối đa. |
+| 🔵 **Cập nhật** | **Campaign** | Bản vá đổi từ hỗ trợ theo nhịp sang chủ động bám Atakhan, dùng Q làm chậm và E bảo vệ. |
+
+## 20/12/2026 · Chỉ thử local
+
+| Loại | Mục | Thay đổi |
+| :--- | :--- | :--- |
+| 🟣 **Thử nghiệm** | **Thoại và SFX riêng** | Đã có gói local cho đòn đánh, kỹ năng, thoại và chuyển động; không tính là bộ âm thanh đã phát hành. |
