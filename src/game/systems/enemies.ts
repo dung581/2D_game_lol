@@ -7,6 +7,13 @@ import { getCampaignEnemyStats } from './encounterBalance';
 import type { GameEngineContext } from './context';
 import { GRAVITY } from './physics';
 import { cancelAtakhanAttack, updateAtakhanCombat } from './atakhanCombat';
+import {
+  canStepInDirection,
+  clampLeftXToSpan,
+  findSafeRecoveryPosition,
+  getSafeLeapSpeed,
+  getWalkableSpanAt,
+} from './terrainAwareness';
 
 export function spawnEnemyFromTemplate(
   ctx: GameEngineContext,
@@ -104,6 +111,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
 
     const ex = e.x + e.w / 2;
     const ey = e.y + e.h / 2;
+    const groundedSpan = e.onGround ? getWalkableSpanAt(region, ex, e.y + e.h, e.w) : null;
     const distToPlayer = Math.hypot(px - ex, py - ey);
     const start = region.id === 'wasteland_prologue' && !ctx.dev.isDevMode
       ? region.spawns[e.spawnIndex] : undefined;
@@ -144,18 +152,23 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
           e.aiTimer = e.telegraphDuration;
           e.vx = 0;
         } else if (distToPlayer > tmpl.attackRange * 0.72) {
-          e.vx = e.facing * tmpl.speed;
+          const canAdvance = !groundedSpan || canStepInDirection(region, ex, e.y + e.h, e.w, e.facing, 4);
+          e.vx = canAdvance ? e.facing * tmpl.speed : 0;
         } else {
           e.vx = 0;
         }
       } else {
+        const patrolMin = groundedSpan ? Math.max(e.patrolMinX, groundedSpan.minCenter) : e.patrolMinX;
+        const patrolMax = groundedSpan ? Math.min(e.patrolMaxX, groundedSpan.maxCenter) : e.patrolMaxX;
+        const safeMin = patrolMin <= patrolMax ? patrolMin : (groundedSpan ? groundedSpan.minCenter : e.patrolMinX);
+        const safeMax = patrolMin <= patrolMax ? patrolMax : (groundedSpan ? groundedSpan.maxCenter : e.patrolMaxX);
         if (e.vx === 0) e.vx = (e.facing || 1) * tmpl.speed * 0.55;
-        if (e.x + e.w / 2 <= e.patrolMinX) {
+        if (ex <= safeMin) {
           e.facing = 1;
-          e.vx = tmpl.speed * 0.55;
-        } else if (e.x + e.w / 2 >= e.patrolMaxX) {
+          e.vx = safeMin < safeMax ? tmpl.speed * 0.55 : 0;
+        } else if (ex >= safeMax) {
           e.facing = -1;
-          e.vx = -tmpl.speed * 0.55;
+          e.vx = safeMin < safeMax ? -tmpl.speed * 0.55 : 0;
         }
       }
     } else if (!e.bot && stunned) {
@@ -166,6 +179,13 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     const slow = e.bridgeSkirmish && (ctx.bridgeAssist?.slowUntil ?? 0) > ctx.time ? .62 : 1;
     e.x += e.vx * dt * slow;
     e.x = Math.max(20, Math.min(region.width - e.w - 20, e.x));
+    if (!stunned && groundedSpan) {
+      const clampedX = clampLeftXToSpan(e.x, e.w, groundedSpan);
+      if (clampedX !== e.x) {
+        e.x = clampedX;
+        e.vx = 0;
+      }
+    }
     if (!stunned && onHomeLedge) {
       const center = e.x + e.w / 2;
       const safe = Math.max(e.patrolMinX, Math.min(e.patrolMaxX, center));
@@ -192,6 +212,21 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
         if (e.bot) e.bot.jumpCount = 0;
         break;
       }
+    }
+
+    // Safety net: if knockback ever pushes a living enemy/boss off into the abyss, restore it on a safe platform.
+    if (!e.dead && !e.isDummy && e.y > region.height + 80) {
+      const safePos = findSafeRecoveryPosition(region, e);
+      cancelAtakhanAttack(e);
+      if (e.bot) e.bot.action = null;
+      e.x = safePos.x;
+      e.y = safePos.y;
+      e.vx = 0;
+      e.vy = 0;
+      e.onGround = true;
+      e.airborneTimer = 0;
+      e.stunnedUntilLanding = false;
+      e.aiState = 'patrol';
     }
   }
 }
@@ -239,9 +274,11 @@ export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void
   }
 
   if (e.attackType === 'leap') {
+    const region = REGIONS[ctx.save.currentRegion];
+    const safeSpeed = getSafeLeapSpeed(region, e, 320);
     // On the bridge the same sweeping strike is a grounded lunge, not a jump.
     if (!e.bridgeSkirmish) e.vy = -340;
-    e.vx = e.facing * 320;
+    e.vx = e.facing * safeSpeed;
     if (e.kind === 'boss_azakana') {
       ctx.projectiles.push({
         x: ex + e.facing * 24,

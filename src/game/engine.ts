@@ -16,10 +16,18 @@ import {
   tryCastYoneSkill,
   updateYoneCombat,
 } from './champions/yoneCombat';
+import {
+  createInitialAllyChampionState,
+  isPlayableIonianAlly,
+  resetAllyChampionState,
+  tryBasicAttackAllyChampion,
+  tryCastAllyChampionSkill,
+  updateAllyChampionCombat,
+} from './champions/ioniaAlliesCombat';
 import { renderGameWorld, RenderWorldState } from './renderer';
 import { createInitialSave, loadSaveData, writeSaveData } from './save';
 import { YasuoAnimName, yasuoSprites } from './sprites';
-import { computeChampionStats, spawnBurst, spawnFloatingText, tickChampionShield } from './systems/combat';
+import { computeChampionStats, resetPlayerCombatState, spawnBurst, spawnFloatingText, tickChampionShield } from './systems/combat';
 import { createInitialPlayerState, GameEngineCallbacks, GameEngineContext } from './systems/context';
 import {
   clearDevEnemies,
@@ -69,7 +77,7 @@ import {
 } from './systems/quests';
 import { ATAKHAN_LEGACY_KIND, getAtakhanTracePosition, isAtakhanOutroPlaying, updateAtakhanOutro } from './systems/atakhanStory';
 import { updateBridgeEncounter } from './systems/bridgeEncounter';
-import { createWindBridge, updateWindBridge, type WindBridge } from './systems/windBridge';
+import { createWindBridge, updateWindBridgeLoads, type BridgeLoad, type WindBridge } from './systems/windBridge';
 import {
   CombatSkill,
   NpcId,
@@ -136,6 +144,7 @@ export class YasuoGameEngine {
         nextSlashRight: false,
         q3Recovery: 0,
       },
+      allyChampion: createInitialAllyChampionState(),
       player: createInitialPlayerState(),
       duelKnockup: 0,
       duelStunnedUntilLanding: false,
@@ -478,6 +487,7 @@ export class YasuoGameEngine {
       ? { shield: this.state.yone.shield, shieldTimer: this.state.yone.shieldTimer }
       : undefined;
     clearYoneCombat(this.state);
+    resetAllyChampionState(this.state.allyChampion);
     if (yasuoDefense) Object.assign(this.state.yone, yasuoDefense);
     this.state.duelKnockup = 0;
     this.state.duelStunnedUntilLanding = false;
@@ -526,8 +536,13 @@ export class YasuoGameEngine {
       (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
       return;
     }
-    if (this.state.getChampion() === 'yone' && (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
+    const champ = this.state.getChampion();
+    if (champ === 'yone' && (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
       tryCastYoneSkill(this.state, skill);
+      return;
+    }
+    if (isPlayableIonianAlly(champ) && (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
+      tryCastAllyChampionSkill(this.state, skill);
       return;
     }
     if (skill === 'Q') tryCastQ(this.state);
@@ -596,6 +611,7 @@ export class YasuoGameEngine {
 
     const p = this.state.player;
     if (p.hp <= 0) {
+      if (p.defeatTimer === 0) resetPlayerCombatState(this.state, { keepVy: true, keepDefeatTimer: true });
       p.defeatTimer += dt;
       p.vx = 0;
       updatePlayerPhysics(this.state, dt);
@@ -611,9 +627,9 @@ export class YasuoGameEngine {
     this.updateCooldowns(dt);
     this.handleInputs(dt);
     if (this.state.getChampion() === 'yone') updateYoneCombat(this.state, dt);
+    else if (isPlayableIonianAlly(this.state.getChampion())) updateAllyChampionCombat(this.state, dt);
     const approachSpeed = this.windBridge && !p.onGround ? Math.max(0, p.vy) : 0;
     updatePlayerPhysics(this.state, dt);
-    if (this.windBridge) updateWindBridge(this.windBridge, p, dt, p.onGround ? approachSpeed : 0);
     const region = REGIONS[this.state.save.currentRegion];
     if (region.resetOnFall && p.y > region.height + 12) {
       // Retry traversal without a death penalty or resetting the quest.
@@ -626,8 +642,42 @@ export class YasuoGameEngine {
       this.state.showBanner('Thử lại từ đầu đoạn đường.');
     }
     updateUltSequence(this.state, dt);
-    updateBridgeEncounter(this.state);
+    updateBridgeEncounter(this.state, dt);
+    const enemyFallSpeeds = this.windBridge
+      ? new Map(
+          this.state.enemies
+            .filter((e) => !e.dead && !e.onGround)
+            .map((e) => [e.uid, Math.max(0, e.vy)])
+        )
+      : undefined;
     updateEnemies(this.state, dt);
+    if (this.windBridge) {
+      const loads: BridgeLoad[] = [
+        { body: p, landingSpeed: p.onGround ? approachSpeed : 0, weightScale: 1 },
+      ];
+      for (const e of this.state.enemies) {
+        if (e.dead) continue;
+        const fallSpeed = enemyFallSpeeds?.get(e.uid) ?? 0;
+        loads.push({
+          body: e,
+          landingSpeed: e.onGround ? fallSpeed : 0,
+          weightScale: e.isBoss ? 1.85 : 0.9,
+        });
+      }
+      const allies = this.state.bridgeAssist?.allies;
+      if (allies) {
+        for (const id of ['irelia', 'shen', 'karma'] as const) {
+          const ally = allies[id];
+          if (ally.defeated || ally.hp <= 0) continue;
+          loads.push({
+            body: { x: ally.x - ally.w / 2, y: ally.y, w: ally.w, h: ally.h, onGround: true },
+            landingSpeed: 0,
+            weightScale: 0.85,
+          });
+        }
+      }
+      updateWindBridgeLoads(this.windBridge, loads, dt);
+    }
     updateAtakhanOutro(this.state);
     updateRespawns(this.state, dt);
     this.tickOffscreenRespawns(dt);
@@ -744,7 +794,8 @@ export class YasuoGameEngine {
       if (moveDir !== 0) {
         this.state.tutorialFlags.moved = true;
         p.facing = moveDir as 1 | -1;
-        p.vx = moveDir * MOVE_SPEED;
+        const speedBoost = this.state.allyChampion.moveBoostTimer > 0 ? 1.28 : 1;
+        p.vx = moveDir * MOVE_SPEED * speedBoost;
       } else {
         p.vx *= Math.pow(0.001, dt);
         if (Math.abs(p.vx) < 8) p.vx = 0;
@@ -778,7 +829,9 @@ export class YasuoGameEngine {
     if (this.justPressedKeys.has('KeyE')) this.triggerSkillFromUi('E');
     if (this.justPressedKeys.has('KeyR')) this.triggerSkillFromUi('R');
     if (this.heldKeys.has('KeyA') || this.justPressedKeys.has('KeyA')) {
-      if (this.state.getChampion() === 'yone') tryBasicAttackYone(this.state);
+      const champ = this.state.getChampion();
+      if (champ === 'yone') tryBasicAttackYone(this.state);
+      else if (isPlayableIonianAlly(champ)) tryBasicAttackAllyChampion(this.state);
       else tryBasicAttackYasuo(this.state);
     }
     if (this.justPressedKeys.has('Digit1')) useHpPotion(this.state);
@@ -839,10 +892,13 @@ export class YasuoGameEngine {
         devYasuoAnimOverride: this.state.dev.isDevMode ? this.state.dev.yasuoAnimOverride : 'auto',
       },
       enemies: this.state.enemies,
+      champion: this.state.getChampion(),
+      allyChampion: this.state.allyChampion,
+      shield: this.state.yone.shield,
       yone: this.state.getChampion() === 'yone'
         ? { action: this.state.yone.action, spirit: this.state.yone.spirit, shield: this.state.yone.shield }
         : undefined,
-      rTargets: canCastR(this.state) ? getLastBreathTargets(this.state) : [],
+      rTargets: this.state.getChampion() === 'yasuo' && canCastR(this.state) ? getLastBreathTargets(this.state) : [],
       projectiles: this.state.projectiles,
       tornadoes: this.state.tornadoes,
       windWalls: this.state.windWalls,

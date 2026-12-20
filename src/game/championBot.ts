@@ -46,6 +46,9 @@ export const BOT_MOVES: Record<ChampionKind, Partial<Record<BotMoveId, BotMove>>
       dash: { distance: YONE_R_DASH.distance, start: YONE_MOVES.r.strike.at, end: YONE_R_DASH.endAt } },
     recall: { duration: YONE_MOVES.eBack.duration, at: YONE_MOVES.eBack.duration, reach: 0, power: 0 },
   },
+  karma: {},
+  shen: {},
+  irelia: {},
 };
 
 export interface BotAction {

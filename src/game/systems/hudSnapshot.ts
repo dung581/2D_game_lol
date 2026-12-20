@@ -44,7 +44,8 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
   const px = p.x + p.w / 2;
   const py = p.y + p.h / 2;
 
-  const rReadyAirborne = canCastR(ctx) && getLastBreathTargets(ctx).length > 0;
+  const champion = ctx.getChampion();
+  const rReadyAirborne = champion === 'yasuo' && canCastR(ctx) && getLastBreathTargets(ctx).length > 0;
 
   const nearbyHudTargets = ctx.enemies.filter(
     (e) => !e.dead && (e.isBoss || e.bot || e.isDummy) &&
@@ -54,7 +55,6 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     .sort((a, b) => Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px))[0];
 
   const nearby = getNearbyInteraction(ctx);
-  const champion = ctx.getChampion();
   const computedStats = computeChampionStats(ctx.save.level, champion, ctx.save.ioniaGear);
 
   return {
@@ -138,6 +138,13 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     yoneShield: ctx.yone.shield,
     yoneSpiritTimer: ctx.yone.spirit?.remaining ?? null,
     yoneRecallTimer: ctx.yone.action?.kind === 'eBack' ? ctx.yone.action.duration - ctx.yone.action.elapsed : null,
+    allyChampion: {
+      karmaMantra: ctx.allyChampion.karmaMantra,
+      shenEmpowerStacks: ctx.allyChampion.shenEmpowerStacks,
+      shenDomeTimer: ctx.allyChampion.shenDomeTimer,
+      moveBoostTimer: ctx.allyChampion.moveBoostTimer,
+      actionTimer: ctx.allyChampion.actionTimer,
+    },
     isDevMode: ctx.dev.isDevMode,
     devDuel: ctx.dev.isDevMode && ctx.enemies.some((enemy) => enemy.bot),
     duelPlayerExecuteReady: p.hp <= p.maxHp * YONE_EXECUTE_HP_RATIO &&

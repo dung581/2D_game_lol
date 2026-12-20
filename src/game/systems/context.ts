@@ -20,6 +20,7 @@ import type {
 import { DUELIST_R_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from '../worldData';
 import type { BridgeAssist } from './bridgeEncounter';
 import type { YoneAction, YoneSpirit } from '../yone';
+import type { AllyChampionState } from '../champions/ioniaAlliesCombat';
 
 export interface PlayerCombatState {
   x: number;
@@ -127,6 +128,7 @@ export interface GameEngineContext {
   save: PlayerSaveData;
   dev: DevSandboxState;
   yone: YoneCombatState;
+  allyChampion: AllyChampionState;
   player: PlayerCombatState;
   duelKnockup: number;
   duelStunnedUntilLanding: boolean;

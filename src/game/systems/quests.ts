@@ -14,7 +14,8 @@ import { IONIA_GEAR, type IoniaGear } from './ioniaGear';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import { ATAKHAN_LEGACY_KIND, ATAKHAN_QUEST, ATAKHAN_TRACE_HINT, getAtakhanTracePosition, hasPendingAtakhanTrace, isAtakhanOutroPlaying, unlockNoxusFromAtakhan } from './atakhanStory';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../yone';
-import { addShake, spawnBurst, spawnFloatingText } from './combat';
+import { addShake, resetPlayerCombatState, spawnBurst, spawnFloatingText } from './combat';
+import { getWalkableSpanAt } from './terrainAwareness';
 import type { GameEngineContext } from './context';
 
 export function blockYoneSpiritTravel(ctx: GameEngineContext): boolean {
@@ -344,15 +345,35 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
 
   const coinCount = e.isBoss ? 8 : 3;
   const goldPerCoin = Math.max(1, Math.round(e.goldReward / coinCount));
+  const dropCenterX = e.x + e.w / 2;
+  const enemyFootY = e.y + e.h;
+  const span = getWalkableSpanAt(region, dropCenterX, enemyFootY, 16);
+  const belowPlats = region.platforms.filter(
+    (plat) => dropCenterX >= plat.x && dropCenterX <= plat.x + plat.w && plat.y >= enemyFootY - 12
+  );
+  const supportFloor = span
+    ? span.y
+    : belowPlats.length > 0
+      ? Math.min(...belowPlats.map((plat) => plat.y))
+      : undefined;
+  const dropMinX = span ? Math.max(16, span.minX + 14) : 16;
+  const dropMaxX = span ? Math.min(region.width - 16, span.maxX - 14) : region.width - 16;
+  const clampedStartX = Math.max(dropMinX, Math.min(dropMaxX, dropCenterX));
+  const startY = supportFloor !== undefined
+    ? Math.min(supportFloor - 14, e.y + e.h * 0.5)
+    : e.y + e.h * 0.5;
   for (let i = 0; i < coinCount; i++) {
     ctx.drops.push({
-      x: e.x + e.w / 2,
-      y: e.y + e.h * 0.5,
-      vx: (Math.random() - 0.5) * 210,
+      x: clampedStartX,
+      y: startY,
+      vx: (Math.random() - 0.5) * (span && !span.isFullWidth ? 150 : 210),
       vy: -220 - Math.random() * 140,
       kind: 'gold',
       amount: goldPerCoin,
       life: 16,
+      floorY: supportFloor,
+      minX: span ? dropMinX : undefined,
+      maxX: span ? dropMaxX : undefined,
     });
   }
 
@@ -390,6 +411,7 @@ export function respawnInVillage(ctx: GameEngineContext, onStartDevDuel: (kind: 
     return;
   }
   soundFX.playPortal();
+  resetPlayerCombatState(ctx);
   ctx.recalcPlayerStats(true);
   const targetRegion: RegionId = ctx.save.unlockedRegions.includes('ionia_village')
     ? 'ionia_village'

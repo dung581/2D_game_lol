@@ -18,9 +18,24 @@ export function getNextPoroPotionUpgrade(healPercent: number): { healPercent: nu
   const milestoneCost = (nextPercent >= 15 ? 2000 : 0) + (nextPercent >= 20 ? 2000 : 0);
   return { healPercent: nextPercent, cost: (nextPercent - 8) * 1000 + milestoneCost, addsPotion };
 }
-export const CHAMPION_PASSIVES = {
+export const CHAMPION_NAMES: Record<ChampionKind, string> = {
+  yasuo: 'Yasuo',
+  yone: 'Yone',
+  karma: 'Karma',
+  shen: 'Shen',
+  irelia: 'Irelia',
+};
+
+export function isChampionKind(value: string): value is ChampionKind {
+  return value === 'yasuo' || value === 'yone' || value === 'karma' || value === 'shen' || value === 'irelia';
+}
+
+export const CHAMPION_PASSIVES: Record<ChampionKind, { icon: string; label: string }> = {
   yasuo: { icon: '/assets/aistudio/yasuo-passive.png', label: 'Đạo Của Lãng Khách' },
   yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },
+  karma: { icon: '/assets/aistudio/image_3bef3627.png', label: 'Tụ Hỏa' },
+  shen: { icon: '/assets/aistudio/image_b3857438.png', label: 'Kiếm Hồn' },
+  irelia: { icon: '/assets/aistudio/image_a3e267bf.png', label: 'Tinh Thần Ionia' },
 };
 export const YASUO_PASSIVE_COOLDOWN = 11;
 export const Q3_MIN_COOLDOWN = 1.25;
@@ -56,14 +71,22 @@ export function getChampionAttackSpeedScale(champion: ChampionKind, level: numbe
 }
 
 export function getChampionQCooldown(champion: ChampionKind, level: number): number {
-  const baseCooldown = champion === 'yone' ? 0.8 : 0.65;
+  const baseCooldown =
+    champion === 'yone' ? 0.8
+    : champion === 'karma' ? 3.2
+    : champion === 'shen' ? 4.2
+    : champion === 'irelia' ? 3.8
+    : 0.65;
   return baseCooldown / getChampionAttackSpeedScale(champion, level);
 }
 
 export const LAST_BREATH_ICON_SRC = '/assets/aistudio/image_0fc5ddfc.png';
-export const CHAMPION_PORTRAITS = {
+export const CHAMPION_PORTRAITS: Record<ChampionKind, string> = {
   yasuo: '/assets/aistudio/yasuo-hud-portrait.png',
   yone: '/assets/yone/portrait.png',
+  karma: '/assets/aistudio/image_3bef3627.png',
+  shen: '/assets/aistudio/image_b3857438.png',
+  irelia: '/assets/aistudio/image_a3e267bf.png',
 };
 export const DEV_CHAMPION_LEVEL = 30;
 export const YASUO_TORNADO_RECOVERY = 0.25;

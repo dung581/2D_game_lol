@@ -10,6 +10,32 @@
 - Gai Huyết Sắc khóa vùng mặt đất dưới player khi bắt đầu niệm, báo trước 1,05 giây rồi gây sát thương một lần. Player có thể chạy khỏi vùng đỏ hoặc nhảy vượt gai.
 - Khi máu còn tối đa 50%, Hắc Cầu bắn năm đạn, Gai Huyết Sắc tạo ba vùng có khe né và boss giảm thời gian chờ giữa các đòn. Mỗi chiêu vẫn có 0,65 giây hồi động tác để phản công.
 - Vẽ vùng nguy hiểm, hướng bắn và tên chiêu trên màn chơi. Khống chế hủy chiêu đang lấy đà, bảng Dev mở chặn boss tung chiêu mới. Các đòn mới dùng chung luồng nhận sát thương và vẫn được Shen hỗ trợ đỡ đòn.
+- Bổ sung thanh máu cho 3 NPC hỗ trợ (`Irelia`, `Shen`, `Karma`) trong trận Atakhan; Atakhan ưu tiên mục tiêu ở gần và có thể tấn công trực tiếp cả NPC hỗ trợ lẫn người chơi.
+- Khi người chơi rời khỏi cầu hoặc ngoài tầm giao chiến của Atakhan, NPC hỗ trợ tạm ngừng đánh boss. Nếu toàn bộ NPC hỗ trợ bị hạ, Atakhan chủ động truy đuổi người chơi thay vì đứng yên.
+- Cân bằng lại sát thương và nhịp ra đòn của Atakhan cùng chỉ số máu hỗ trợ (`Irelia` 520 HP, `Shen` 680 HP, `Karma` 440 HP) để trận đánh có độ khó và căng thẳng hơn.
+
+### Tướng Ionia (Karma, Irelia, Shen) và Phòng Dev
+
+- Mở khóa chơi thử **Karma**, **Irelia** và **Shen** trong phòng Dev với bộ đánh thường, kỹ năng Q/W/E/R, hiệu ứng, hồi chiêu, bảng chuyển tướng và các nút thử nghiệm riêng:
+  - **Karma**: đạn đánh thường tầm xa, R (Kinh Mantra) cường hóa Q (nổ lan), W (trói chân, hồi máu khi cường hóa) và E (tạo khiên + tăng tốc).
+  - **Shen**: Q cường hóa 3 đòn đánh thường kế tiếp, W tạo vùng chặn đạn và đòn đánh thường, E lướt hất tung và R tạo khiên lớn kèm sát thương diện rộng.
+  - **Irelia**: E đánh dấu và làm choáng mục tiêu, Q lướt hồi máu và đặt lại hồi chiêu khi trúng mục tiêu có dấu ấn, R phóng 5 lưỡi kiếm xuyên thấu để lại dấu ấn.
+- Cập nhật avatar và icon chân dung/nội tại/kỹ năng cho 3 tướng theo bộ ảnh người dùng cung cấp (thứ tự: `Karma`, `Irelia`, `Shen`).
+- Căn chỉnh lại điểm chạm chân của **Karma** sát mặt đất (khắc phục lỗi đứng cao hơn Yasuo).
+- Hoàn thiện trọn bộ 6 sprite sheet trong suốt 6 khung hình cho **Karma** (`idle`, `run`, `jump`, `attack`, `skill`, `hit`), đồng thời xóa 4 sheet 8 khung cũ (`idle`, `attack`, `skill`, `hit`). Hoạt ảnh nhảy chọn khung hình theo vận tốc dọc khi rời mặt đất; các khung cắt `attack` và `skill` giữ trọn hiệu ứng cầu/tia phép và neo cố định theo thân.
+- Bổ sung bộ test `tests/devAlliesPlayable.test.ts` kiểm tra chuyển tướng Dev, bộ kỹ năng Karma/Shen/Irelia và cấu hình sprite sheet của Karma (93/93 test đạt).
+
+### Địa hình, Cầu Gió và sửa lỗi
+
+- Sửa lỗi chung để toàn bộ quái, boss (bao gồm Atakhan) và bot tướng nhận biết mép địa hình, tự dừng trước bờ vực thay vì lao xuống khi truy đuổi người chơi; đồng thời khôi phục lên bệ hợp lệ nếu bị hất rơi khỏi nền.
+- Áp dụng hiệu ứng lún Cầu Gió cho cả quái, boss và NPC hỗ trợ khi đi trên cầu giống người chơi.
+- Sửa lỗi vật phẩm rơi sai vị trí ở khu vực có vực sâu để vật phẩm bám đúng mặt nền/bệ hợp lệ.
+- Reset toàn bộ trạng thái kỹ năng và vật phẩm tạm thời khi người chơi chết.
+
+### Điều khiển mobile
+
+- Bỏ nút nhảy cạnh nút tấn công trên giao diện cảm ứng.
+- Cải thiện thao tác joystick trên mobile để có thể vừa di chuyển vừa bấm kỹ năng mượt mà hơn.
 
 ## 19/12/2026
 

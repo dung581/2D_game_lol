@@ -1,26 +1,152 @@
 import type { NpcDef } from '../types';
-import { BRIDGE_LINES, BRIDGE_LINE_SEC, BRIDGE_RUN_IN_SEC, BRIDGE_WINDUP_AT, type BridgeAssist } from './bridgeEncounter';
+import {
+  BRIDGE_LINES,
+  BRIDGE_LINE_SEC,
+  BRIDGE_RUN_IN_SEC,
+  BRIDGE_WINDUP_AT,
+  getBridgeAllyX,
+  type BridgeAllyId,
+  type BridgeAllyState,
+  type BridgeAssist,
+} from './bridgeEncounter';
 import { getCachedImage } from './imageCache';
 
 export type IonianAlly = 'irelia' | 'shen' | 'karma';
+export type KarmaAnimKind = 'idle' | 'move' | 'jump' | 'attack' | 'skill' | 'hit';
 const ROOT = '/assets/ionia-allies';
+
+export const KARMA_SHEETS: Record<KarmaAnimKind, { src: string; bodyHeight: number; fps: number }> = {
+  idle: { src: '/assets/aistudio/karma_idle_spritesheet_transparent_00ab8da4.png', bodyHeight: 395, fps: 6.5 },
+  move: { src: '/assets/aistudio/karma_run_spritesheet_transparent_1746f35f.png', bodyHeight: 363, fps: 10 },
+  jump: { src: '/assets/aistudio/karma_jump_spritesheet_transparent_0403ac9b.png', bodyHeight: 405, fps: 10 },
+  attack: { src: '/assets/aistudio/karma_attack_spritesheet_transparent_4bb017da.png', bodyHeight: 388, fps: 12 },
+  skill: { src: '/assets/aistudio/karma_skill_spritesheet_transparent_5ab1dbeb.png', bodyHeight: 393, fps: 11 },
+  hit: { src: '/assets/aistudio/karma_hit_spritesheet_transparent_cabf2e9b.png', bodyHeight: 383, fps: 12 },
+};
+
+export interface KarmaFrame {
+  readonly sx: number;
+  readonly sw: number;
+  readonly anchorX: number;
+  readonly footY: number;
+}
+
+// Cropped from transparent sheet columns to align planted feet and avoid neighboring frame bleed.
+export const KARMA_IDLE_FRAMES: readonly KarmaFrame[] = [
+  { sx: 42, sw: 245, anchorX: 130, footY: 416 },
+  { sx: 375, sw: 247, anchorX: 131, footY: 413 },
+  { sx: 704, sw: 247, anchorX: 131, footY: 418 },
+  { sx: 1051, sw: 245, anchorX: 130, footY: 418 },
+  { sx: 1377, sw: 243, anchorX: 131, footY: 421 },
+  { sx: 1707, sw: 245, anchorX: 131, footY: 416 },
+];
+
+export const KARMA_MOVE_FRAMES: readonly KarmaFrame[] = [
+  { sx: 43, sw: 334, anchorX: 189, footY: 385 },
+  { sx: 465, sw: 330, anchorX: 188, footY: 385 },
+  { sx: 884, sw: 332, anchorX: 191, footY: 385 },
+  { sx: 1302, sw: 328, anchorX: 188, footY: 385 },
+  { sx: 1719, sw: 328, anchorX: 191, footY: 385 },
+  { sx: 2147, sw: 324, anchorX: 184, footY: 385 },
+];
+
+export const KARMA_JUMP_FRAMES: readonly KarmaFrame[] = [
+  { sx: 61, sw: 298, anchorX: 152, footY: 488 },
+  { sx: 481, sw: 297, anchorX: 158, footY: 440 },
+  { sx: 909, sw: 281, anchorX: 153, footY: 432 },
+  { sx: 1333, sw: 274, anchorX: 150, footY: 465 },
+  { sx: 1754, sw: 272, anchorX: 148, footY: 504 },
+  { sx: 2160, sw: 299, anchorX: 150, footY: 491 },
+];
+
+export const KARMA_ATTACK_FRAMES: readonly KarmaFrame[] = [
+  { sx: 0, sw: 245, anchorX: 142, footY: 407 },
+  { sx: 288, sw: 320, anchorX: 169, footY: 407 },
+  { sx: 614, sw: 384, anchorX: 159, footY: 409 },
+  { sx: 998, sw: 437, anchorX: 156, footY: 411 },
+  { sx: 1436, sw: 250, anchorX: 152, footY: 411 },
+  { sx: 1784, sw: 246, anchorX: 129, footY: 410 },
+];
+
+export const KARMA_SKILL_FRAMES: readonly KarmaFrame[] = [
+  { sx: 0, sw: 282, anchorX: 158, footY: 410 },
+  { sx: 284, sw: 351, anchorX: 162, footY: 411 },
+  { sx: 635, sw: 331, anchorX: 138, footY: 412 },
+  { sx: 966, sw: 485, anchorX: 140, footY: 411 },
+  { sx: 1451, sw: 284, anchorX: 149, footY: 411 },
+  { sx: 1785, sw: 245, anchorX: 128, footY: 410 },
+];
+
+export const KARMA_HIT_FRAMES: readonly KarmaFrame[] = [
+  { sx: 44, sw: 300, anchorX: 165, footY: 407 },
+  { sx: 402, sw: 309, anchorX: 152, footY: 407 },
+  { sx: 771, sw: 263, anchorX: 125, footY: 401 },
+  { sx: 1108, sw: 264, anchorX: 140, footY: 411 },
+  { sx: 1456, sw: 233, anchorX: 129, footY: 408 },
+  { sx: 1784, sw: 246, anchorX: 130, footY: 410 },
+];
+
+export const KARMA_FRAMES: Record<KarmaAnimKind, readonly KarmaFrame[]> = {
+  idle: KARMA_IDLE_FRAMES,
+  move: KARMA_MOVE_FRAMES,
+  jump: KARMA_JUMP_FRAMES,
+  attack: KARMA_ATTACK_FRAMES,
+  skill: KARMA_SKILL_FRAMES,
+  hit: KARMA_HIT_FRAMES,
+};
+
+export function getKarmaJumpProgressFromVy(vy: number): number {
+  if (vy < -320) return 0.2;   // frame 1: rising
+  if (vy < 120) return 0.38;   // frame 2: apex float
+  if (vy < 360) return 0.56;   // frame 3: early fall
+  return 0.72;                 // frame 4: descending
+}
+
+export function getKarmaIdleFrameIndex(time: number): number {
+  const count = KARMA_IDLE_FRAMES.length;
+  return ((Math.floor(Math.max(0, time) * KARMA_SHEETS.idle.fps) % count) + count) % count;
+}
+
+export function getKarmaFrameIndex(kind: KarmaAnimKind, time: number, progress?: number): number {
+  const count = KARMA_FRAMES[kind].length;
+  if (progress !== undefined) {
+    return Math.min(count - 1, Math.max(0, Math.floor(Math.max(0, Math.min(0.999, progress)) * count)));
+  }
+  return ((Math.floor(Math.max(0, time) * KARMA_SHEETS[kind].fps) % count) + count) % count;
+}
 
 export function drawIonianModel(
   ctx: CanvasRenderingContext2D, ally: IonianAlly, x: number, floor: number, size: number,
-  facing: number, active: boolean, bob = 0, running = false,
+  facing: number, active: boolean, bob = 0, running = false, time = 0,
+  karmaAnim?: { kind: KarmaAnimKind; progress?: number },
 ) {
-  const strip = getCachedImage(`${ROOT}/${ally}.webp`);
+  const resolvedKarmaKind: KarmaAnimKind = karmaAnim?.kind ?? (running ? 'move' : active ? 'skill' : 'idle');
+  const karmaSheetDef = ally === 'karma' ? KARMA_SHEETS[resolvedKarmaKind] : null;
+  const karmaSheet = karmaSheetDef ? getCachedImage(karmaSheetDef.src) : null;
+  const strip = karmaSheet ? null : getCachedImage(`${ROOT}/${ally}.webp`);
   const color = ally === 'irelia' ? '#82cef0' : ally === 'karma' ? '#aaf6be' : '#6f87d4';
+  const groundOffset = ally === 'karma' ? 3 : 0;
   ctx.save();
   ctx.translate(x, floor);
   ctx.fillStyle = 'rgba(13,15,20,.40)';
-  ctx.beginPath(); ctx.ellipse(0, .6, size * .27, size * .027, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, groundOffset ? 1.5 : .6, size * .27, size * (groundOffset ? .04 : .027), 0, 0, Math.PI * 2); ctx.fill();
   ctx.translate(0, bob);
   ctx.scale(facing, 1);
-  if (strip) {
+  if (karmaSheet && karmaSheetDef) {
+    const frames = KARMA_FRAMES[resolvedKarmaKind];
+    const frame = frames[getKarmaFrameIndex(resolvedKarmaKind, time, karmaAnim?.progress)];
+    const scale = size / karmaSheetDef.bodyHeight;
+    const drawW = frame.sw * scale;
+    const drawH = karmaSheet.naturalHeight * scale;
+    ctx.drawImage(
+      karmaSheet,
+      frame.sx, 0, frame.sw, karmaSheet.naturalHeight,
+      -frame.anchorX * scale, -frame.footY * scale + groundOffset, drawW, drawH,
+    );
+  } else if (strip) {
     const cell = strip.naturalWidth / 3;
     // The packed feet are at row 239 of 244, not at the bottom of the cell.
-    const footY = (239 / 244) * size;
+    const footY = (239 / 244) * size - groundOffset;
     ctx.drawImage(strip, (running ? 1 : active ? 2 : 0) * cell, 0, cell, strip.naturalHeight,
       -size * .59, -footY, size * 1.18, size);
   } else {
@@ -28,6 +154,82 @@ export function drawIonianModel(
     ctx.beginPath(); ctx.arc(0, -size * .8, 12, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+}
+
+function drawAllyHealthBar(
+  ctx: CanvasRenderingContext2D,
+  ally: BridgeAllyState,
+  x: number,
+  floor: number,
+  size: number,
+) {
+  const ratio = Math.max(0, Math.min(1, ally.hp / Math.max(1, ally.maxHp)));
+  const barW = 54;
+  const barH = 6;
+  const topY = floor - size - 14;
+  const baseColor = ally.id === 'irelia' ? '#38bdf8' : ally.id === 'shen' ? '#818cf8' : '#4ade80';
+  const fillColor = ally.hitFlashTimer > 0 ? '#ffffff' : ratio < 0.35 ? '#f87171' : baseColor;
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.strokeText(ally.name, x, topY - 4);
+  ctx.fillStyle = ally.hitFlashTimer > 0 ? '#fecaca' : '#f1f5f9';
+  ctx.fillText(ally.name, x, topY - 4);
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.beginPath();
+  ctx.roundRect(x - barW / 2, topY, barW, barH, 3);
+  ctx.fill();
+
+  if (ratio > 0) {
+    ctx.fillStyle = fillColor;
+    ctx.beginPath();
+    ctx.roundRect(x - barW / 2 + 1, topY + 1, Math.max(0, (barW - 2) * ratio), barH - 2, 2);
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = ally.hitFlashTimer > 0 ? 'rgba(254, 202, 202, 0.95)' : 'rgba(255, 255, 255, 0.32)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x - barW / 2, topY, barW, barH, 3);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawAllyUnit(
+  ctx: CanvasRenderingContext2D,
+  id: BridgeAllyId,
+  ally: BridgeAllyState | undefined,
+  x: number,
+  floor: number,
+  size: number,
+  active: boolean,
+  running: boolean,
+  showBar: boolean,
+  time: number,
+  karmaAnim?: { kind: KarmaAnimKind; progress?: number },
+) {
+  const defeated = Boolean(ally && (ally.defeated || ally.hp <= 0));
+  const hitFlash = Boolean(ally && ally.hitFlashTimer > 0);
+  ctx.save();
+  if (defeated) {
+    ctx.globalAlpha = 0.32;
+    drawIonianModel(ctx, id, x, floor + 4, size, 1, false, 0, false, time, karmaAnim);
+    ctx.restore();
+    return;
+  }
+  if (hitFlash) {
+    ctx.filter = 'brightness(1.55)';
+  }
+  drawIonianModel(ctx, id, x, floor, size, 1, active, 0, running, time, karmaAnim);
+  ctx.restore();
+
+  if (showBar && ally) {
+    drawAllyHealthBar(ctx, ally, x, floor, size);
+  }
 }
 
 function speech(ctx: CanvasRenderingContext2D, x: number, y: number, speaker: string, line: string, cameraX: number, vw: number) {
@@ -43,10 +245,10 @@ function speech(ctx: CanvasRenderingContext2D, x: number, y: number, speaker: st
   ctx.restore();
 }
 
-export function drawVillageShopkeeper(ctx: CanvasRenderingContext2D, npc: NpcDef, playerX: number) {
+export function drawVillageShopkeeper(ctx: CanvasRenderingContext2D, npc: NpcDef, playerX: number, time = 0) {
   if (npc.id === 'elder_souma') return false;
   const ally = npc.id === 'merchant_shen' ? 'shen' : npc.id === 'merchant_irelia' ? 'irelia' : 'karma';
-  drawIonianModel(ctx, ally, npc.x, npc.y, 94, playerX >= npc.x ? 1 : -1, false);
+  drawIonianModel(ctx, ally, npc.x, npc.y, 94, playerX >= npc.x ? 1 : -1, false, 0, false, time);
   ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 13px Georgia'; ctx.fillStyle = '#aeeadf'; ctx.fillText(npc.name, npc.x, npc.y - 102); ctx.restore();
   return true;
 }
@@ -59,19 +261,30 @@ export function drawBridgeAllies(
   if (fight.enemy.retreatTime !== undefined && time - fight.enemy.retreatTime > 2.7) return;
   const elapsed = time - fight.startAt;
   const run = Math.min(1, Math.max(0, elapsed / BRIDGE_RUN_IN_SEC));
-  const from = (1 - run) ** 1.3;
   const atk = Math.max(0, 1 - (time - fight.ireliaAt) / .38);
   const shield = time < fight.guardUntil && fight.guardHp > 0;
   const karmaCast = Math.max(0, 1 - (time - fight.karmaAt) / .52);
-  const kx = fight.introX - 256 - from * 325;
-  const ix = fight.introX - 77 - from * 275 + 25 * atk;
-  const sx = fight.introX - 162 - from * 315;
+  const kx = getBridgeAllyX(fight, 'karma', time);
+  const ix = getBridgeAllyX(fight, 'irelia', time);
+  const sx = getBridgeAllyX(fight, 'shen', time);
   const iFloor = floor + deckOffset(ix), sFloor = floor + deckOffset(sx), kFloor = floor + deckOffset(kx);
-  drawIonianModel(ctx, 'irelia', ix, iFloor, 86, 1, atk > 0, 0, run < 1);
-  drawIonianModel(ctx, 'shen', sx, sFloor, 88, 1, shield, 0, run < 1);
-  drawIonianModel(ctx, 'karma', kx, kFloor, 91, 1, karmaCast > 0, 0, run < 1);
+  const showBars = fight.opened && fight.enemy.retreatTime === undefined;
+  const allies = fight.allies;
+
+  const karmaAnim: { kind: KarmaAnimKind; progress?: number } =
+    allies?.karma.hitFlashTimer && allies.karma.hitFlashTimer > 0
+      ? { kind: 'hit' }
+      : karmaCast > 0
+      ? { kind: 'skill', progress: 1 - karmaCast }
+      : run < 1
+      ? { kind: 'move' }
+      : { kind: 'idle' };
+  drawAllyUnit(ctx, 'irelia', allies?.irelia, ix, iFloor, 86, atk > 0, run < 1, showBars, time);
+  drawAllyUnit(ctx, 'shen', allies?.shen, sx, sFloor, 88, shield, run < 1, showBars, time);
+  drawAllyUnit(ctx, 'karma', allies?.karma, kx, kFloor, 91, karmaCast > 0, run < 1, showBars, time, karmaAnim);
+
   ctx.save();
-  if (karmaCast > 0) {
+  if (karmaCast > 0 && (!allies || !allies.karma.defeated)) {
     const t = 1 - karmaCast;
     const end = fight.enemy.x + fight.enemy.w / 2;
     const px = kx + (end - kx) * Math.min(1, t * 1.63);
@@ -83,7 +296,7 @@ export function drawBridgeAllies(
     ctx.fillStyle = glow;
     ctx.fillRect(px - radius - 8, py - radius - 8, 2 * (radius + 8), 2 * (radius + 8));
   }
-  if (atk > 0) {
+  if (atk > 0 && (!allies || !allies.irelia.defeated)) {
     ctx.globalAlpha = atk;
     const end = fight.enemy.x + fight.enemy.w / 2;
     for (let i = 0; i < 3; i++) {
@@ -107,5 +320,166 @@ export function drawBridgeAllies(
     speech(ctx, x, floor - 105, dialog.speaker, dialog.text, cameraX, viewWidth);
   } else if (!fight.opened && elapsed >= BRIDGE_WINDUP_AT) {
     speech(ctx, fight.enemy.x + fight.enemy.w / 2, fight.enemy.y - 20, 'Atakhan', 'Khrrâ…!', cameraX, viewWidth);
+  }
+}
+
+export function drawPlayableIonianChampion(
+  ctx: CanvasRenderingContext2D,
+  ally: IonianAlly,
+  player: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    vx: number;
+    vy?: number;
+    facing: 1 | -1;
+    onGround: boolean;
+    hitFlashTimer: number;
+    defeatTimer: number;
+  },
+  allyState: {
+    actionTimer: number;
+    actionDuration: number;
+    actionKind: 'none' | 'basic' | 'q' | 'w' | 'e' | 'r';
+    hurtAnimTimer: number;
+    karmaMantra: boolean;
+    shenEmpowerStacks: number;
+    shenDomeTimer: number;
+    moveBoostTimer: number;
+    beamEffect: { x1: number; y1: number; x2: number; y2: number; color: string; life: number; maxLife: number } | null;
+    ringEffect: { x: number; y: number; radius: number; maxRadius: number; color: string; life: number; maxLife: number } | null;
+  },
+  shield: number,
+  time: number,
+) {
+  const cx = player.x + player.w / 2;
+  const floor = player.y + player.h;
+  const running = player.onGround && Math.abs(player.vx) > 22;
+  const active = allyState.actionTimer > 0;
+  const size = ally === 'karma' ? 91 : ally === 'shen' ? 90 : 88;
+  const bob = ally === 'karma' ? 0 : running ? Math.sin(time * 16) * 2.5 : 0;
+  const actionProgress = allyState.actionDuration > 0
+    ? 1 - Math.max(0, Math.min(1, allyState.actionTimer / allyState.actionDuration))
+    : 0;
+  const karmaAnim: { kind: KarmaAnimKind; progress?: number } | undefined = ally !== 'karma'
+    ? undefined
+    : (player.hitFlashTimer > 0 || allyState.hurtAnimTimer > 0)
+    ? { kind: 'hit', progress: allyState.hurtAnimTimer > 0 ? 1 - Math.min(1, allyState.hurtAnimTimer / 0.48) : undefined }
+    : active && allyState.actionKind === 'basic'
+    ? { kind: 'attack', progress: actionProgress }
+    : active
+    ? { kind: 'skill', progress: actionProgress }
+    : !player.onGround
+    ? { kind: 'jump', progress: getKarmaJumpProgressFromVy(player.vy ?? 0) }
+    : running
+    ? { kind: 'move' }
+    : { kind: 'idle' };
+
+  // Expanding shockwave ring effect (Karma R/E, Shen Q/R)
+  if (allyState.ringEffect) {
+    const r = allyState.ringEffect;
+    const t = 1 - Math.max(0, r.life / r.maxLife);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - t) * 0.85;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = 5 * (1 - t) + 1.5;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.radius + (r.maxRadius - r.radius) * t, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Tether / convergence beam (Karma W, Irelia E)
+  if (allyState.beamEffect) {
+    const b = allyState.beamEffect;
+    const alpha = Math.max(0, b.life / b.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 7 * alpha;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(b.x1, b.y1);
+    ctx.lineTo(b.x2, b.y2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5 * alpha;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Karma Mantra aura
+  if (ally === 'karma' && allyState.karmaMantra) {
+    ctx.save();
+    ctx.translate(cx, player.y + player.h * 0.45);
+    ctx.rotate(time * 3.4);
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Karma speed boost trail
+  if (allyState.moveBoostTimer > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.4;
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, player.y + player.h * 0.5, 28, 38, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  if (player.defeatTimer > 0) ctx.globalAlpha = Math.max(0.2, 1 - player.defeatTimer);
+  if (player.hitFlashTimer > 0) ctx.filter = 'brightness(1.55)';
+  drawIonianModel(ctx, ally, cx, floor, size, player.facing, active, bob, running, time, karmaAnim);
+  ctx.restore();
+
+  // Shen empowered Q floating spirit blade pips
+  if (ally === 'shen' && allyState.shenEmpowerStacks > 0) {
+    ctx.save();
+    for (let i = 0; i < allyState.shenEmpowerStacks; i++) {
+      const ang = time * 4 + (i * Math.PI * 2) / allyState.shenEmpowerStacks;
+      const ox = cx + Math.cos(ang) * 34;
+      const oy = player.y + 18 + Math.sin(ang) * 10;
+      ctx.fillStyle = '#a5b4fc';
+      ctx.beginPath();
+      ctx.arc(ox, oy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Shen Spirit's Refuge dome
+  if (ally === 'shen' && allyState.shenDomeTimer > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.35 + Math.sin(time * 8) * 0.08;
+    ctx.fillStyle = 'rgba(99, 102, 241, 0.22)';
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, player.y + player.h * 0.45, 76, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Generic shield outline
+  if (shield > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.65;
+    ctx.strokeStyle = ally === 'karma' ? '#6ee7b7' : ally === 'shen' ? '#93c5fd' : '#7dd3fc';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, player.y + player.h * 0.48, 32, 44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 }

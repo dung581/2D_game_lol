@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import React, { useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
+  CHAMPION_NAMES,
   IONIA_POTION_MERCHANT_SRC,
   PORO_POTION_ICON_SRC,
   QUESTS,
@@ -107,7 +108,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   if (gameState === 'GAME_OVER') {
     return (
-      <ModalShell title={hud.champion === 'yone' ? 'Yone Đã Gục Ngã' : 'Yasuo Đã Gục Ngã'}>
+      <ModalShell title={`${CHAMPION_NAMES[hud.champion]} Đã Gục Ngã`}>
         <p className="mb-4 text-sm text-slate-300">
           {hud.devDuel ? 'Bắt đầu lại kèo đấu với bot hiện tại.' : 'Hồi sinh tại Làng Cổ Ionia với đầy đủ trang bị và cấp độ hiện tại.'}
         </p>
@@ -286,7 +287,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       ['Cấp độ', `Lv.${hud.level}`],
     ];
     return (
-      <ModalShell title={`${hud.champion === 'yone' ? 'Yone' : 'Yasuo'} · Lv.${hud.level}`} onClose={() => { setPlayerTab('stats'); onCloseModal(); }}>
+      <ModalShell title={`${CHAMPION_NAMES[hud.champion]} · Lv.${hud.level}`} onClose={() => { setPlayerTab('stats'); onCloseModal(); }}>
         <div className="mb-4 grid grid-cols-2 gap-2" aria-label="Thông tin tướng" role="group">
           {(['stats', 'skills'] as const).map((tab) => (
             <button
@@ -365,7 +366,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
         {activeModal === 'NPC_MERCHANT' && (
           <div className="space-y-3">
           <div className="flex items-center gap-2 border border-teal-700/50 bg-teal-950/30 p-2">
-            <img src="/assets/ionia-allies/karma-portrait.webp" alt="Karma" className="h-20 w-16 shrink-0 object-contain" />
+            <img src="/assets/aistudio/image_3bef3627.png" alt="Karma" className="h-16 w-16 shrink-0 rounded object-cover" />
             <div>
               <div className="font-display text-sm font-bold text-teal-200">Karma</div>
               <p className="mt-1 text-xs leading-relaxed text-slate-200">

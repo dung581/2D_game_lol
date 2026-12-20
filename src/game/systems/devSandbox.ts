@@ -1,6 +1,12 @@
 import { soundFX } from '../audio';
 import { tryCastQ } from '../champions/yasuo';
 import { clearYoneCombat } from '../champions/yoneCombat';
+import {
+  getAllyChampionCooldowns,
+  isPlayableIonianAlly,
+  resetAllyChampionState,
+  tryCastAllyChampionSkill,
+} from '../champions/ioniaAlliesCombat';
 import { createInitialSave } from '../save';
 import type { YasuoAnimName } from '../sprites';
 import type { ChampionKind, DevUnitKind, EnemyKind, RegionId } from '../types';
@@ -13,6 +19,7 @@ import {
   SWEEPING_BLADE,
   YASUO_TORNADO,
   getChampionQCooldown,
+  isChampionKind,
 } from '../worldData';
 import { YONE_COOLDOWNS } from '../yone';
 import { computeChampionStats, knockupEnemy } from './combat';
@@ -59,7 +66,7 @@ export function selectDevUnit(ctx: GameEngineContext, unit: DevUnitKind): void {
   if (!ctx.dev.isDevMode) return;
   ctx.dev.selectedUnit = unit;
   ctx.projectiles = [];
-  if (unit === 'yasuo' || unit === 'yone') {
+  if (isChampionKind(unit)) {
     setDevChampionLevel(ctx);
     switchDevChampion(ctx, unit);
     if (ctx.enemies.filter((e) => !e.dead).length === 0) {
@@ -84,6 +91,7 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   ctx.dev.champion = champion;
   ctx.dev.yasuoAnimOverride = 'auto';
   clearYoneCombat(ctx);
+  resetAllyChampionState(ctx.allyChampion);
   ctx.windWalls = [];
   ctx.tornadoes = [];
   ctx.slashArcs = [];
@@ -91,8 +99,10 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   const p = ctx.player;
   const cooldowns = champion === 'yone'
     ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, ctx.save.level) }
+    : isPlayableIonianAlly(champion)
+    ? getAllyChampionCooldowns(champion, ctx.save.level)
     : { Q: getChampionQCooldown(champion, ctx.save.level), W: 8.5, E: SWEEPING_BLADE.missCooldown, R: DUELIST_R_COOLDOWN };
-  p.maxCdQ = Math.max(cooldowns.Q, Q3_MIN_COOLDOWN);
+  p.maxCdQ = isPlayableIonianAlly(champion) ? cooldowns.Q : Math.max(cooldowns.Q, Q3_MIN_COOLDOWN);
   p.maxCdW = cooldowns.W;
   p.maxCdE = cooldowns.E;
   p.maxCdR = cooldowns.R;
@@ -154,7 +164,7 @@ export function spawnDevEnemyAtFront(ctx: GameEngineContext, kind: EnemyKind): v
 export function spawnDevSelectedEnemy(ctx: GameEngineContext): void {
   if (!ctx.dev.isDevMode) return;
   const selected = ctx.dev.selectedUnit;
-  const kind: EnemyKind = selected === 'yasuo' || selected === 'yone' ? 'dummy' : selected;
+  const kind: EnemyKind = isChampionKind(selected) ? 'dummy' : selected;
   spawnDevEnemyAtFront(ctx, kind);
   ctx.emitHud();
 }
@@ -171,6 +181,11 @@ export function clearDevEnemies(ctx: GameEngineContext): void {
 
 export function triggerDevUnitAttack(ctx: GameEngineContext): void {
   if (!ctx.dev.isDevMode || ctx.dev.selectedUnit === 'yone') return;
+  if (isPlayableIonianAlly(ctx.dev.selectedUnit)) {
+    tryCastAllyChampionSkill(ctx, 'Q');
+    ctx.emitHud();
+    return;
+  }
   if (ctx.dev.selectedUnit === 'yasuo') {
     ctx.dev.yasuoAnimOverride = 'auto';
     tryCastQ(ctx);
@@ -286,7 +301,7 @@ export function setDevConfig(
     ctx.loadRegion(opts.regionId, { x: 640, y: REGIONS[opts.regionId].groundY });
     ctx.enemies = [];
     ctx.respawnTimers = [];
-    if (ctx.dev.selectedUnit !== 'yasuo' && ctx.dev.selectedUnit !== 'yone') {
+    if (!isChampionKind(ctx.dev.selectedUnit)) {
       spawnDevEnemyAtFront(ctx, ctx.dev.selectedUnit);
     }
   }
@@ -316,6 +331,7 @@ export function resetDevPlayerState(ctx: GameEngineContext): void {
   ctx.player.cdR = 0;
   ctx.player.passiveCd = 0;
   ctx.yone.shield = ctx.yone.shieldTimer = 0;
+  resetAllyChampionState(ctx.allyChampion);
   ctx.player.q3ReadyFadeTimer = 0;
   ctx.player.invulnTimer = 0;
   ctx.player.basicAttackCooldown = 0;

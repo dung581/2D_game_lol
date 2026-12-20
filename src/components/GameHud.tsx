@@ -2,9 +2,10 @@ import { Backpack, ChevronDown, Eye, Map as MapIcon, Pause, ScrollText, Volume2,
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
-  CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS,
+  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS,
   SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN,
 } from '../game/worldData';
+import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
@@ -36,6 +37,10 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTouchKey,
 }) => {
   const isYone = hud.champion === 'yone';
+  const allyChamp = isPlayableIonianAlly(hud.champion) ? hud.champion : null;
+  const portraitRingColor = allyChamp
+    ? ALLY_CHAMPION_SKILLS[allyChamp].accent
+    : isYone ? '#fb7185' : '#2dd4bf';
   const potionUnlocked = hud.firstPotionGranted || hud.isDevMode;
   const spiritActive = hud.yoneSpiritTimer !== null;
   const recallActive = hud.yoneRecallTimer !== null;
@@ -62,13 +67,13 @@ export const GameHud: React.FC<GameHudProps> = ({
               aria-label={`Xem chỉ số và kỹ năng, EXP ${Math.floor(expPct)}%`}
               className="pointer-events-auto h-10 w-10 rounded-full p-[2px] transition-transform hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:h-12 sm:w-12"
               style={{
-                background: `conic-gradient(from 180deg, ${isYone ? '#fb7185' : '#2dd4bf'} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
+                background: `conic-gradient(from 180deg, ${portraitRingColor} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
               }}
             >
               <div className="h-full w-full overflow-hidden rounded-full bg-slate-950">
                 <img
                   src={CHAMPION_PORTRAITS[hud.champion]}
-                  alt={isYone ? 'Yone' : 'Yasuo'}
+                  alt={CHAMPION_NAMES[hud.champion]}
                   referrerPolicy="no-referrer"
                   className="h-full w-full object-cover"
                 />
@@ -348,20 +353,30 @@ export const GameHud: React.FC<GameHudProps> = ({
         )}
 
         {(() => {
-          const qIcon = isYone
+          const allySkills = allyChamp ? ALLY_CHAMPION_SKILLS[allyChamp].skills : null;
+          const qIcon = allySkills
+            ? allySkills[0].icon
+            : isYone
             ? `${YONE_ASSETS}/${hud.qStacks >= 2 ? 'q3' : 'q'}.png`
             : hud.qStacks >= 2
             ? '/assets/aistudio/image_748dc827.png'
             : hud.qStacks === 1
             ? '/assets/aistudio/image_a8f04bfd.png'
             : '/assets/aistudio/image_aae412ae.png';
-          const qLabel = isYone ? (hud.qStacks >= 2 ? 'Tử Kiếm Q3' : 'Tử Kiếm') : (hud.qStacks >= 2 ? 'Lốc Xoáy' : 'Bão Kiếm');
-          const wIcon = isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png';
-          const wLabel = isYone ? 'Trảm Hồn' : 'Tường Gió';
-          const eIcon = isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png';
-          const eLabel = isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm';
-          const rIcon = isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
-          const rLabel = isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
+          const qLabel = allySkills
+            ? allySkills[0].label
+            : isYone ? (hud.qStacks >= 2 ? 'Tử Kiếm Q3' : 'Tử Kiếm') : (hud.qStacks >= 2 ? 'Lốc Xoáy' : 'Bão Kiếm');
+          const wIcon = allySkills ? allySkills[1].icon : isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png';
+          const wLabel = allySkills ? allySkills[1].label : isYone ? 'Trảm Hồn' : 'Tường Gió';
+          const eIcon = allySkills ? allySkills[2].icon : isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png';
+          const eLabel = allySkills ? allySkills[2].label : isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm';
+          const rIcon = allySkills ? allySkills[3].icon : isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
+          const rLabel = allySkills ? allySkills[3].label : isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
+          const mantraActive = hud.champion === 'karma' && Boolean(hud.allyChampion?.karmaMantra);
+          const qHighlight = mantraActive || hud.qStacks >= 2 || (hud.champion === 'shen' && (hud.allyChampion?.shenEmpowerStacks ?? 0) > 0);
+          const wHighlight = mantraActive || (hud.champion === 'shen' && (hud.allyChampion?.shenDomeTimer ?? 0) > 0);
+          const eHighlight = mantraActive || (isYone && spiritActive);
+          const rHighlight = mantraActive || hud.rReadyAirborne;
           const hpTitle = potionUnlocked
             ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
             : 'Ô vật phẩm trống · Gặp Karma ở Làng Cổ Ionia';
@@ -382,8 +397,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                       label: qLabel,
                       cd: hud.cdQ,
                       maxCd: hud.maxCdQ,
-                      highlight: hud.qStacks >= 2,
-                      stacks: hud.qStacks,
+                      highlight: qHighlight,
+                      stacks: hud.champion === 'shen' ? hud.allyChampion?.shenEmpowerStacks : hud.qStacks,
                       iconSrc: qIcon,
                       size: 48,
                       right: 112,
@@ -395,6 +410,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       label: wLabel,
                       cd: hud.cdW,
                       maxCd: hud.maxCdW,
+                      highlight: wHighlight,
                       iconSrc: wIcon,
                       size: 48,
                       right: 100,
@@ -406,7 +422,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       label: eLabel,
                       cd: hud.cdE,
                       maxCd: hud.maxCdE,
-                      highlight: isYone && spiritActive,
+                      highlight: eHighlight,
                       disabled: isYone && recallActive,
                       iconSrc: eIcon,
                       size: 48,
@@ -419,7 +435,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       label: rLabel,
                       cd: hud.cdR,
                       maxCd: hud.maxCdR,
-                      highlight: hud.rReadyAirborne,
+                      highlight: rHighlight,
                       iconSrc: rIcon,
                       size: 50,
                       right: 4,
@@ -454,8 +470,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                   label={qLabel}
                   cd={hud.cdQ}
                   maxCd={hud.maxCdQ}
-                  highlight={hud.qStacks >= 2}
-                  stacks={hud.qStacks}
+                  highlight={qHighlight}
+                  stacks={hud.champion === 'shen' ? hud.allyChampion?.shenEmpowerStacks : hud.qStacks}
                   onClick={() => onTriggerSkill('Q')}
                   iconSrc={qIcon}
                 />
@@ -464,6 +480,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   label={wLabel}
                   cd={hud.cdW}
                   maxCd={hud.maxCdW}
+                  highlight={wHighlight}
                   onClick={() => onTriggerSkill('W')}
                   iconSrc={wIcon}
                 />
@@ -472,7 +489,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   label={eLabel}
                   cd={hud.cdE}
                   maxCd={hud.maxCdE}
-                  highlight={isYone && spiritActive}
+                  highlight={eHighlight}
                   disabled={isYone && recallActive}
                   onClick={() => onTriggerSkill('E')}
                   iconSrc={eIcon}
@@ -482,7 +499,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   label={rLabel}
                   cd={hud.cdR}
                   maxCd={hud.maxCdR}
-                  highlight={hud.rReadyAirborne}
+                  highlight={rHighlight}
                   onClick={() => onTriggerSkill('R')}
                   iconSrc={rIcon}
                 />
@@ -595,6 +612,8 @@ function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0 }: { champion: Hu
     ? (inShieldWindow ? `Pha khiên còn ${remaining.toFixed(1)}s; sau đó mới bắt đầu hồi.`
       : remaining > 0 ? `Hồi sau ${remaining.toFixed(1)} giây.`
         : 'Nhận sát thương sẽ tạo khiên bằng 3% máu tối đa trong 1,25 giây rồi mới hồi nội tại.')
+    : isPlayableIonianAlly(champion)
+    ? ALLY_CHAMPION_SKILLS[champion].passiveDetail
     : 'Đòn đánh có tỉ lệ chí mạng tăng.';
   return (
     <StatusTooltip label={passive.label} detail={detail}>

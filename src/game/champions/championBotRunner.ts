@@ -4,6 +4,7 @@ import { tornadoOverlapsHeight, yoneRReachesBody } from '../systems/attackGeomet
 import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
 import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance, damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
+import { canStepInDirection, getWalkableSpanAt } from '../systems/terrainAwareness';
 import type { EnemyEntity } from '../types';
 import {
   ENEMY_TEMPLATES,
@@ -123,12 +124,16 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     e.onGround = false;
     return false;
   }
+  const region = REGIONS[ctx.save.currentRegion];
+  const center = e.x + e.w / 2;
+  const botSpan = e.onGround ? getWalkableSpanAt(region, center, e.y + e.h, e.w) : null;
   if (e.onGround && bot.champion === 'yone' && bot.qStacks >= 2 && bot.cooldowns.q <= 0) {
-    const region = REGIONS[ctx.save.currentRegion];
     const dash = BOT_MOVES.yone.q3!.dash!;
+    const minLeft = botSpan ? botSpan.minCenter - e.w / 2 : 20;
+    const maxLeft = botSpan ? botSpan.maxCenter - e.w / 2 : region.width - e.w - 20;
     for (const tor of ctx.tornadoes) {
       if (tor.owner) continue;
-      const direction = tornadoEscapeDashDirection(e, tor, dash, 20, region.width - e.w - 20);
+      const direction = tornadoEscapeDashDirection(e, tor, dash, minLeft, maxLeft);
       if (!direction) continue;
       e.facing = direction;
       startBotMove(ctx, e, bot, 'q3');
@@ -137,11 +142,12 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   }
   if (e.onGround && bot.champion === 'yone' && ctx.getChampion() === 'yasuo' &&
     shouldSpaceReadyTornado(distance, Math.abs(dy), p.qStacks >= 2)) {
-    e.vx = -facing * ENEMY_TEMPLATES[e.kind].speed;
+    const retreatDir: 1 | -1 = facing === 1 ? -1 : 1;
+    const canRetreat = !botSpan || canStepInDirection(region, center, e.y + e.h, e.w, retreatDir, 6);
+    e.vx = canRetreat ? retreatDir * ENEMY_TEMPLATES[e.kind].speed : 0;
     return false;
   }
   const opponentAttacking = p.attackAnimTimer > 0 || p.dashingTimer > 0 || ctx.yone.action !== null;
-  const center = e.x + e.w / 2;
   const incomingTornado = bot.champion === 'yasuo' ? ctx.tornadoes.find((tor) => {
     const gap = center - tor.x;
     return !tor.owner && gap * tor.vx > 0 && Math.abs(gap) <= 265 && tornadoOverlapsHeight(e, tor.y);
@@ -183,7 +189,13 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   if (!e.onGround && bot.jumpCooldown > 1.35) return false;
   const canTradeBasic = bot.cooldowns.q > 0.14 && bot.cooldowns.basic <= 0.20;
   const spacing = canTradeBasic ? 72 : bot.champion === 'yone' ? 110 : 96;
-  e.vx = distance > spacing ? facing * speed : distance < 55 && opponentAttacking ? -facing * speed * 0.7 : 0;
+  const desiredVx = distance > spacing ? facing * speed : distance < 55 && opponentAttacking ? -facing * speed * 0.7 : 0;
+  if (desiredVx !== 0 && botSpan) {
+    const moveDir: 1 | -1 = desiredVx > 0 ? 1 : -1;
+    e.vx = canStepInDirection(region, center, e.y + e.h, e.w, moveDir, 4) ? desiredVx : 0;
+  } else {
+    e.vx = desiredVx;
+  }
   return false;
 }
 
@@ -213,6 +225,11 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
   const facing = e.facing;
   const region = REGIONS[ctx.save.currentRegion];
   const destination = yasuoR ? p.x + p.w / 2 - e.w / 2 - facing * 44 : e.x + facing * (spec.dash?.distance ?? 0);
+  const dashSpan = !yasuoR && move !== 'recall' && e.onGround
+    ? getWalkableSpanAt(region, e.x + e.w / 2, e.y + e.h, e.w)
+    : null;
+  const minEndX = dashSpan ? dashSpan.minCenter - e.w / 2 : 20;
+  const maxEndX = dashSpan ? dashSpan.maxCenter - e.w / 2 : region.width - e.w - 20;
   bot.action = {
     move,
     spec,
@@ -220,7 +237,7 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
     rGroundedAtCast: move === 'r' && bot.champion === 'yone' ? e.onGround : undefined,
     x: e.x,
     y: e.y,
-    endX: Math.max(20, Math.min(region.width - e.w - 20, destination)),
+    endX: Math.max(minEndX, Math.min(maxEndX, destination)),
     endY: yasuoR ? p.y + p.h - e.h - 18 : e.y,
     facing,
     impacts: [],

@@ -3,6 +3,8 @@ import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/syste
 import { CHAMPION_PASSIVES, LAST_BREATH_ICON_SRC, Q3_MIN_COOLDOWN, YASUO_PASSIVE_COOLDOWN, YASUO_TORNADO_RECOVERY } from '../game/worldData';
 import { YONE_ASSETS, YONE_EXECUTE_HP_RATIO, YONE_MOVES, YONE_Q3_RECOVERY, YONE_SPIRIT_DURATION } from '../game/yone';
 
+import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
+
 const vi = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 
 export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
@@ -11,7 +13,16 @@ export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
   const damage = (ratio: number) => vi.format(Math.round(hud.attackDamage * ratio));
   const crit = vi.format(getChampionCritChance(hud.level) * 100);
   const cd = (seconds: number) => `Hồi ${vi.format(seconds)} giây`;
-  const skills = yone ? [
+  const skills = isPlayableIonianAlly(hud.champion) ? [
+    { key: 'Nội tại', name: passive.label, icon: passive.icon, note: undefined, detail: ALLY_CHAMPION_SKILLS[hud.champion].passiveDetail },
+    ...ALLY_CHAMPION_SKILLS[hud.champion].skills.map((skill) => ({
+      key: skill.key,
+      name: skill.name,
+      icon: skill.icon,
+      note: cd(skill.key === 'Q' ? hud.maxCdQ : skill.key === 'W' ? hud.maxCdW : skill.key === 'E' ? hud.maxCdE : hud.maxCdR),
+      detail: skill.detail,
+    })),
+  ] : yone ? [
     { key: 'Nội tại', name: passive.label, icon: passive.icon, detail: 'Đòn đánh thường luân phiên hai kiếm: một gây sát thương vật lý, một gây sát thương phép. Cả hai đều có thể chí mạng.' },
     { key: 'Q', name: 'Tử Kiếm', icon: `${YONE_ASSETS}/q.png`, note: `Q1–Q2: ${cd(hud.maxCdQ)} · Q3: ${cd(Q3_MIN_COOLDOWN)}`, detail: `Q1 và Q2: mỗi cú ${damage(YONE_MOVES.qLeft.strike.multiplier)} sát thương vật lý gốc, có thể chí mạng. Trúng hai lần mở Q3: lao tới, hất tung và chí mạng khi trúng; hồi động tác ${vi.format(YONE_Q3_RECOVERY)} giây.` },
     { key: 'W', name: 'Trảm Hồn', icon: `${YONE_ASSETS}/w.png`, note: cd(hud.maxCdW), detail: `Chém phía trước, gây ${damage(YONE_MOVES.w.strike.multiplier)} sát thương phép gốc. Nếu trúng, nhận khiên trong 2 giây; khiên lớn hơn khi trúng nhiều mục tiêu.` },

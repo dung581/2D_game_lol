@@ -6,6 +6,7 @@ import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance, damageEnemy, damageP
 import type { GameEngineContext } from './context';
 import { GRAVITY } from './physics';
 import { handleEnemyDeath } from './quests';
+import { damageBridgeAlly } from './bridgeEncounter';
 
 export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
   for (let i = ctx.tornadoes.length - 1; i >= 0; i--) {
@@ -83,7 +84,19 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
     const proj = ctx.projectiles[i];
     proj.life -= dt;
     if (proj.homing) {
-      const target = resolveHomingTarget(proj.homing.target, p, ctx.enemies);
+      const bridgeAllies = ctx.bridgeAssist?.allies;
+      const alliesMap = bridgeAllies
+        ? Object.fromEntries(
+            Object.entries(bridgeAllies).map(([id, ally]) => [
+              id,
+              { x: ally.x - ally.w / 2, y: ally.y, w: ally.w, h: ally.h, defeated: ally.defeated, hp: ally.hp },
+            ])
+          )
+        : undefined;
+      const target = resolveHomingTarget(proj.homing.target, p, ctx.enemies, alliesMap)
+        ?? (proj.homing.target.kind === 'ally' && p.hp > 0
+          ? resolveHomingTarget({ kind: 'player' }, p, ctx.enemies)
+          : undefined);
       if (target) steerHomingProjectile(proj, target, proj.homing.turnRate, dt);
     }
     proj.x += proj.vx * dt;
@@ -120,8 +133,64 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
       }
     }
 
+    // Shen Spirit's Refuge dome blocks enemy projectiles
+    if (!removed && !proj.fromPlayer && ctx.getChampion() === 'shen' && ctx.allyChampion.shenDomeTimer > 0) {
+      const sx = p.x + p.w / 2;
+      const sy = p.y + p.h * 0.45;
+      if (Math.hypot(proj.x - sx, proj.y - sy) <= 78 + proj.radius) {
+        removed = true;
+        soundFX.playBlockProjectile();
+        spawnBurst(ctx, proj.x, proj.y, '#93c5fd', 8, 130);
+        spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#93c5fd', 0.85);
+      }
+    }
+
+    // Player-owned projectiles hit enemies (Karma basic/Q/Mantra, Irelia R blades)
+    if (!removed && proj.fromPlayer) {
+      const kind = proj.damageKind ?? (proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical');
+      for (const e of ctx.enemies) {
+        if (e.dead || proj.hitIds?.has(e.uid)) continue;
+        if (
+          proj.x + proj.radius >= e.x &&
+          proj.x - proj.radius <= e.x + e.w &&
+          proj.y + proj.radius >= e.y &&
+          proj.y - proj.radius <= e.y + e.h
+        ) {
+          proj.hitIds?.add(e.uid);
+          if (proj.splashRadius && proj.splashRadius > 0) {
+            spawnBurst(ctx, proj.x, proj.y, proj.color, 18, 190);
+            for (const target of ctx.enemies) {
+              if (target.dead) continue;
+              const tx = target.x + target.w / 2;
+              const ty = target.y + target.h / 2;
+              if (Math.hypot(tx - proj.x, ty - proj.y) <= proj.splashRadius + Math.max(target.w, target.h) * 0.35) {
+                if (proj.markOnHit) target.markedByETimer = Math.max(target.markedByETimer, 3.0);
+                damageEnemy(
+                  ctx, target, proj.damage, false, Boolean(proj.isSkill),
+                  proj.sourceName || 'Kỹ năng', proj.isSkill ? 'skill' : 'basic', kind,
+                  (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+                );
+              }
+            }
+            removed = true;
+            break;
+          }
+          if (proj.markOnHit) e.markedByETimer = Math.max(e.markedByETimer, 3.0);
+          damageEnemy(
+            ctx, e, proj.damage, false, Boolean(proj.isSkill),
+            proj.sourceName || 'Kỹ năng', proj.isSkill ? 'skill' : 'basic', kind,
+            (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+          );
+          if (!proj.piercing) {
+            removed = true;
+            break;
+          }
+        }
+      }
+    }
+
     // Hit Player
-    if (!removed && !proj.fromPlayer) {
+    if (!removed && !proj.fromPlayer && p.hp > 0) {
       if (
         proj.x + proj.radius >= p.x &&
         proj.x - proj.radius <= p.x + p.w &&
@@ -131,6 +200,26 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
         removed = true;
         const kind = proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical';
         damagePlayer(ctx, proj.damage, proj.isSkill ? 'skill' : 'basic', proj.sourceName || 'Đạn kẻ địch', 'normal', kind);
+      }
+    }
+
+    // Hit supporting bridge allies during active Atakhan skirmish
+    if (!removed && !proj.fromPlayer && ctx.bridgeAssist?.opened && ctx.bridgeAssist.allies) {
+      for (const id of ['irelia', 'shen', 'karma'] as const) {
+        const ally = ctx.bridgeAssist.allies[id];
+        if (!ally || ally.defeated || ally.hp <= 0) continue;
+        const left = ally.x - ally.w / 2;
+        if (
+          proj.x + proj.radius >= left &&
+          proj.x - proj.radius <= left + ally.w &&
+          proj.y + proj.radius >= ally.y &&
+          proj.y - proj.radius <= ally.y + ally.h
+        ) {
+          removed = true;
+          const kind = proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical';
+          damageBridgeAlly(ctx, id, proj.damage, kind);
+          break;
+        }
       }
     }
 
@@ -149,15 +238,40 @@ export function updateDrops(ctx: GameEngineContext, dt: number): void {
   for (let i = ctx.drops.length - 1; i >= 0; i--) {
     const d = ctx.drops[i];
     d.life -= dt;
+    const prevY = d.y;
     d.vy = Math.min(720, d.vy + GRAVITY * 0.7 * dt);
     d.x += d.vx * dt;
     d.y += d.vy * dt;
     d.vx *= 0.96;
 
-    if (d.y >= region.groundY - 10) {
-      d.y = region.groundY - 10;
-      d.vy = 0;
+    const minX = d.minX ?? 16;
+    const maxX = d.maxX ?? (region.width - 16);
+    if (d.x < minX) {
+      d.x = minX;
       d.vx = 0;
+    } else if (d.x > maxX) {
+      d.x = maxX;
+      d.vx = 0;
+    }
+
+    if (d.vy >= 0) {
+      let landedY: number | undefined;
+      for (const plat of region.platforms) {
+        if (d.x >= plat.x + 6 && d.x <= plat.x + plat.w - 6 && prevY <= plat.y + 4 && d.y >= plat.y - 10) {
+          if (landedY === undefined || plat.y < landedY) landedY = plat.y;
+        }
+      }
+      if (landedY === undefined && d.floorY !== undefined && prevY <= d.floorY + 4 && d.y >= d.floorY - 10) {
+        landedY = d.floorY;
+      }
+      if (landedY === undefined && d.floorY === undefined && prevY <= region.groundY + 4 && d.y >= region.groundY - 10) {
+        landedY = region.groundY;
+      }
+      if (landedY !== undefined) {
+        d.y = landedY - 10;
+        d.vy = 0;
+        d.vx = 0;
+      }
     }
 
     if (Math.hypot(px - d.x, py - d.y) <= 42) {

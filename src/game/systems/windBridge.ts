@@ -27,26 +27,49 @@ function bodyOnDeck(deck: Platform, body: BridgeBody): boolean {
     && x > deck.x + 16 && x < deck.x + deck.w - 16;
 }
 
-export function updateWindBridge(
-  bridge: WindBridge, body: BridgeBody, dt: number, landingSpeed: number,
+export interface BridgeLoad {
+  body: BridgeBody;
+  landingSpeed?: number;
+  weightScale?: number;
+}
+
+export function updateWindBridgeLoads(
+  bridge: WindBridge, loads: readonly BridgeLoad[], dt: number,
 ): void {
   if (dt <= 0) return;
   const { deck, positions, velocities, step } = bridge;
-  const center = body.x + body.w / 2;
-  const onDeck = bodyOnDeck(deck, body);
-  // The input is fall speed from before physics clamps it to zero on landing.
-  const impulse = onDeck && landingSpeed > 40 ? 30 + Math.min(920, landingSpeed) * 0.14 : 0;
+  const activeLoads: Array<{ center: number; weightScale: number; impulse: number }> = [];
+  for (const load of loads) {
+    if (!bodyOnDeck(deck, load.body)) continue;
+    const speed = load.landingSpeed ?? 0;
+    const scale = load.weightScale ?? 1;
+    // The input is fall speed from before physics clamps it to zero on landing.
+    const impulse = speed > 40 ? (30 + Math.min(920, speed) * 0.14) * scale : 0;
+    activeLoads.push({
+      center: load.body.x + load.body.w / 2,
+      weightScale: scale,
+      impulse,
+    });
+  }
   const substeps = Math.ceil(Math.min(dt, 0.1) / (1 / 120));
   const subDt = Math.min(dt, 0.1) / substeps;
   for (let i = 1; i < positions.length - 1; i++) {
     const along = i * step;
-    const anchorFade = Math.min(1, (along - 16) / 105, (deck.w - along - 16) / 105);
-    const distance = (deck.x + along - center) / 84;
-    const weight = onDeck ? Math.max(0, anchorFade) * Math.exp(-distance * distance) : 0;
+    const anchorFade = Math.max(0, Math.min(1, (along - 16) / 105, (deck.w - along - 16) / 105));
+    let totalWeight = 0;
+    let totalImpulse = 0;
+    if (anchorFade > 0) {
+      for (const load of activeLoads) {
+        const distance = (deck.x + along - load.center) / 84;
+        const influence = anchorFade * Math.exp(-distance * distance);
+        totalWeight += influence * load.weightScale;
+        totalImpulse += influence * load.impulse;
+      }
+    }
     let pos = positions[i];
-    let speed = velocities[i] + impulse * weight;
+    let speed = velocities[i] + totalImpulse;
     for (let frame = 0; frame < substeps; frame++) {
-      speed += ((3.8 * weight - pos) * 154 - speed * 8.8) * subDt;
+      speed += ((3.8 * totalWeight - pos) * 154 - speed * 8.8) * subDt;
       pos += speed * subDt;
       if (pos > MAX_DIP) { pos = MAX_DIP; speed = Math.min(speed, 0); }
       if (pos < -2.5) { pos = -2.5; speed = Math.max(speed, 0); }
@@ -54,6 +77,12 @@ export function updateWindBridge(
     positions[i] = pos;
     velocities[i] = speed;
   }
+}
+
+export function updateWindBridge(
+  bridge: WindBridge, body: BridgeBody, dt: number, landingSpeed: number,
+): void {
+  updateWindBridgeLoads(bridge, [{ body, landingSpeed, weightScale: 1 }], dt);
 }
 
 export function windBridgeDip(bridge: WindBridge, x: number): number {

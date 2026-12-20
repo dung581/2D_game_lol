@@ -2,10 +2,12 @@ import { soundFX } from '../audio';
 import type { ChampionKind, DamageKind, DevDamageLogEntry, EnemyEntity, PlayerSaveData, PhysicalMagicDamageSplit } from '../types';
 import {
   CHAMPION_BASE_STATS,
+  CHAMPION_NAMES,
   Q3_MIN_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
 import { ioniaGearBonus } from './ioniaGear';
+import { resetAllyChampionState } from '../champions/ioniaAlliesCombat';
 import type { GameEngineContext } from './context';
 
 export const CRITICAL_DAMAGE_MULTIPLIER = 1.3;
@@ -367,7 +369,7 @@ export function damageEnemy(
     ctx.dev.lastDamageDealt = dmg;
     ctx.dev.totalDamageDealt += dmg;
     pushDevLog(ctx, {
-      sourceName: `${ctx.getChampion() === 'yone' ? 'Yone' : 'Yasuo'} (${skillLabel})`,
+      sourceName: `${CHAMPION_NAMES[ctx.getChampion()]} (${skillLabel})`,
       targetName: e.name,
       hitType: hitType === 'basic' ? 'basic' : 'skill',
       rawDamage: Math.round(rawDamage),
@@ -420,6 +422,71 @@ export function damageEnemy(
   }
 }
 
+export function resetPlayerCombatState(
+  ctx: GameEngineContext,
+  { keepVy = false, keepDefeatTimer = false }: { keepVy?: boolean; keepDefeatTimer?: boolean } = {}
+): void {
+  const p = ctx.player;
+  p.vx = 0;
+  if (!keepVy) p.vy = 0;
+  p.dashingTimer = 0;
+  p.dashVx = 0;
+  p.wAnimTimer = 0;
+  p.attackAnimTimer = 0;
+  p.basicAttackCooldown = 0;
+  p.ultTimer = 0;
+  p.ultSlashStep = 0;
+  p.ultTargets = [];
+  p.armorPenTimer = 0;
+  p.qStacks = 0;
+  p.qStackTimer = 0;
+  p.q3ReadyFadeTimer = 0;
+  p.cdQ = 0;
+  p.cdW = 0;
+  p.cdE = 0;
+  p.cdR = 0;
+  p.passiveCd = 0;
+  p.hpPotionCooldown = 0;
+  p.hpPotionRegenTimer = 0;
+  p.hpPotionRegenMaxDuration = 0;
+  p.hpPotionRegenTickTimer = 0;
+  p.hitFlashTimer = 0;
+  p.invulnTimer = 0;
+  p.dropThroughTimer = 0;
+  p.afterimages = [];
+  if (!keepDefeatTimer) p.defeatTimer = 0;
+
+  ctx.yone.action = null;
+  ctx.yone.spirit = null;
+  ctx.yone.shield = 0;
+  ctx.yone.shieldTimer = 0;
+  ctx.yone.nextSlashRight = false;
+  ctx.yone.q3Recovery = 0;
+  resetAllyChampionState(ctx.allyChampion);
+
+  ctx.duelKnockup = 0;
+  ctx.duelStunnedUntilLanding = false;
+  ctx.coyoteTimer = 0;
+  ctx.jumpBufferTimer = 0;
+
+  if (ctx.tornadoes.length > 0) {
+    ctx.tornadoes = ctx.tornadoes.filter((t) => Boolean(t.owner));
+  }
+  if (ctx.windWalls.length > 0) {
+    ctx.windWalls = ctx.windWalls.filter((w) => Boolean(w.owner));
+  }
+  if (ctx.projectiles.length > 0) {
+    ctx.projectiles = ctx.projectiles.filter((proj) => !proj.fromPlayer);
+  }
+  if (ctx.slashArcs.length > 0) {
+    ctx.slashArcs = [];
+  }
+  if (ctx.bridgeAssist) {
+    ctx.bridgeAssist.guardUntil = 0;
+    ctx.bridgeAssist.guardHp = 0;
+  }
+}
+
 export function damagePlayer(
   ctx: GameEngineContext,
   rawAtk: number,
@@ -435,6 +502,11 @@ export function damagePlayer(
   if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable) || ctx.gameState !== 'PLAYING') return null;
 
   const assist = ctx.bridgeAssist;
+  if (champ === 'shen' && ctx.allyChampion.shenDomeTimer > 0 && hitType === 'basic' && mode === 'normal') {
+    soundFX.playBlockProjectile();
+    spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, 'BẢO HỘ · CHẶN', '#93c5fd', 0.85);
+    return 0;
+  }
   if (assist && !assist.enemy.dead && sourceName === assist.enemy.name && ctx.time < assist.guardUntil && assist.guardHp > 0) {
     const blocked = Math.min(rawAtk, assist.guardHp);
     assist.guardHp -= blocked;
@@ -475,7 +547,7 @@ export function damagePlayer(
     ctx.dev.totalDamageTaken += remaining;
     pushDevLog(ctx, {
       sourceName,
-      targetName: champ === 'yone' ? 'Yone' : 'Yasuo',
+      targetName: CHAMPION_NAMES[champ],
       hitType,
       rawDamage: Math.round(rawAtk),
       finalDamage: remaining,
@@ -487,6 +559,7 @@ export function damagePlayer(
     p.hp -= remaining;
     ctx.hudVitalDirty = true;
     p.hitFlashTimer = 0.16;
+    if (champ === 'karma') ctx.allyChampion.hurtAnimTimer = 0.48;
     if (!unstoppable) p.invulnTimer = 0.55;
     soundFX.playHurt();
     addShake(ctx, 6, 0.18);
@@ -502,15 +575,7 @@ export function damagePlayer(
 
   if (p.hp <= 0) {
     p.hp = 0;
-    ctx.yone.action = null;
-    ctx.yone.spirit = null;
-    ctx.yone.shield = 0;
-    ctx.yone.shieldTimer = 0;
-    ctx.yone.nextSlashRight = false;
-    p.defeatTimer = 0;
-    p.dashingTimer = 0;
-    p.ultTimer = 0;
-    p.hitFlashTimer = 0;
+    resetPlayerCombatState(ctx, { keepVy: true });
     ctx.emitHud();
   }
   return remaining;

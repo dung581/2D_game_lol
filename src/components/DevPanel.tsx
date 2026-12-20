@@ -2,7 +2,8 @@ import { ChevronDown, ChevronUp, Crosshair, Flame, LogOut, RotateCcw, Shield, Sp
 import React, { useEffect, useState } from 'react';
 import { YasuoAnimName } from '../game/sprites';
 import { CombatSkill, DevUnitKind, EnemyKind, HudSnapshot, RegionId } from '../game/types';
-import { CHAMPION_PORTRAITS, DEV_CHAMPION_LEVEL, ENEMY_TEMPLATES } from '../game/worldData';
+import { CHAMPION_NAMES, CHAMPION_PORTRAITS, DEV_CHAMPION_LEVEL, ENEMY_TEMPLATES, isChampionKind } from '../game/worldData';
+import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
 
 interface DevPanelProps {
@@ -96,9 +97,10 @@ export const DevPanel: React.FC<DevPanelProps> = ({
   }, [collapsed]);
 
   const selected = hud.devSelectedUnit;
-  const selectedEnemyTemplate = selected === 'yasuo' || selected === 'yone' ? null : ENEMY_TEMPLATES[selected];
+  const selectedEnemyTemplate = isChampionKind(selected) ? null : ENEMY_TEMPLATES[selected];
   const isYone = hud.champion === 'yone';
-  const championName = isYone ? 'Yone' : 'Yasuo';
+  const allyChamp = isPlayableIonianAlly(hud.champion) ? hud.champion : null;
+  const championName = CHAMPION_NAMES[hud.champion];
 
   const getEnemyHitKindLabel = (kind: EnemyKind): string => {
     const tmpl = ENEMY_TEMPLATES[kind];
@@ -106,9 +108,9 @@ export const DevPanel: React.FC<DevPanelProps> = ({
     if (tmpl.botChampion === 'yone') return 'Dùng khiên W, xuất hồn áp sát và thu hồn kết liễu';
     if (tmpl.isDummy) return 'Mục tiêu tập luyện (không phải unit thường · không tấn công)';
     if (tmpl.isBoss || tmpl.attackType === 'leap' || kind === 'noxus_cannoneer' || kind === 'sun_mage') {
-      return isYone ? 'Kỹ năng' : 'Kỹ năng (có thể kích hoạt khiên Yasuo)';
+      return hud.champion === 'yasuo' ? 'Kỹ năng (có thể kích hoạt khiên Yasuo)' : 'Kỹ năng';
     }
-    return isYone ? 'Đánh thường' : 'Đánh thường (có thể kích hoạt khiên Yasuo)';
+    return hud.champion === 'yasuo' ? 'Đánh thường (có thể kích hoạt khiên Yasuo)' : 'Đánh thường';
   };
 
   if (collapsed) {
@@ -185,7 +187,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
             </span>
           </div>
           <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
-            {(['yasuo', 'yone'] as const).map((champion) => (
+            {(['yasuo', 'yone', 'karma', 'shen', 'irelia'] as const).map((champion) => (
               <button
                 key={champion}
                 type="button"
@@ -198,7 +200,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                 }`}
               >
                 <img src={CHAMPION_PORTRAITS[champion]} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />
-                <span className="truncate">{champion === 'yasuo' ? 'Yasuo' : 'Yone'} (Tướng)</span>
+                <span className="truncate">{CHAMPION_NAMES[champion]} (Tướng)</span>
               </button>
             ))}
             {ENEMY_UNIT_ORDER.map((kind) => {
@@ -339,6 +341,34 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                   ))}
                 </div>
               </div>
+            ) : allyChamp ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-slate-300">Thử kỹ năng {championName}</span>
+                  {allyChamp === 'karma' && hud.allyChampion?.karmaMantra && (
+                    <span className="border border-emerald-400/70 bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">Mantra sẵn sàng</span>
+                  )}
+                  {allyChamp === 'shen' && (hud.allyChampion?.shenEmpowerStacks ?? 0) > 0 && (
+                    <span className="border border-indigo-400/70 bg-indigo-950/70 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">Kiếm Hồn x{hud.allyChampion?.shenEmpowerStacks}</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  {ALLY_CHAMPION_SKILLS[allyChamp].skills.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => onTriggerSkill(item.key)}
+                      title={item.detail}
+                      className="border border-teal-800/80 bg-teal-950/50 px-1 py-1 text-[11px] font-semibold text-teal-200 hover:border-teal-400 cursor-pointer"
+                    >
+                      Thử {item.key}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] leading-snug text-slate-400">
+                  {ALLY_CHAMPION_SKILLS[allyChamp].passiveDetail}
+                </p>
+              </div>
             ) : (
               <div>
                 <div className="mb-1 text-[11px] font-semibold text-slate-300">Xem Animation Yasuo</div>
@@ -362,7 +392,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
             )}
 
             <div className="grid grid-cols-2 gap-1.5">
-              {isYone ? (
+              {isYone || allyChamp ? (
                 <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-200">
                   <kbd className="border border-slate-700 bg-slate-900 px-1.5 font-bold">A</kbd> Đánh thường
                 </div>

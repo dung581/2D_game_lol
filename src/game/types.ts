@@ -3,7 +3,7 @@ import { YasuoAnimName } from './sprites';
 import type { ChampionBotState } from './championBot';
 
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY';
-export type ChampionKind = 'yasuo' | 'yone';
+export type ChampionKind = 'yasuo' | 'yone' | 'karma' | 'shen' | 'irelia';
 export type CombatSkill = 'Q' | 'W' | 'E' | 'R';
 export type AttackAnimKind = 'basic' | 'q1' | 'q2' | 'q3' | 'eq' | 'w' | 'e' | 'r';
 export type DevUnitKind = ChampionKind | EnemyKind;
@@ -131,11 +131,14 @@ export interface AtakhanAction {
   zones: Array<{ x: number; y: number; w: number; h: number }>;
   enraged: boolean;
   resolved: boolean;
+  targetRef?: { kind: 'player' } | { kind: 'ally'; id: 'irelia' | 'shen' | 'karma' };
 }
 
 export interface EnemyEntity {
   atakhanAction?: AtakhanAction;
   atakhanMoveIndex?: number;
+  atakhanDodgeCd?: number;
+  atakhanEnragedNotified?: boolean;
   uid: number;
   spawnIndex: number;
   kind: EnemyKind;
@@ -194,6 +197,11 @@ export interface Projectile {
   style: 'arrow' | 'orb' | 'cannon' | 'sunbolt';
   isSkill?: boolean;
   sourceName?: string;
+  damageKind?: DamageKind;
+  splashRadius?: number;
+  piercing?: boolean;
+  hitIds?: Set<number>;
+  markOnHit?: boolean;
 }
 
 export interface TornadoProjectile {
@@ -239,6 +247,9 @@ export interface DropItem {
   kind: 'gold';
   amount: number;
   life: number;
+  floorY?: number;
+  minX?: number;
+  maxX?: number;
 }
 
 export interface Particle {
@@ -365,6 +376,13 @@ export interface HudSnapshot {
   yoneShield: number;
   yoneSpiritTimer: number | null;
   yoneRecallTimer: number | null;
+  allyChampion?: {
+    karmaMantra: boolean;
+    shenEmpowerStacks: number;
+    shenDomeTimer: number;
+    moveBoostTimer: number;
+    actionTimer: number;
+  };
   devSelectedUnit: DevUnitKind;
   devTimeScale: number;
   devGodMode: boolean;

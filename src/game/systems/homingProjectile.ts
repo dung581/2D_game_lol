@@ -1,12 +1,24 @@
-export type HomingTarget = { kind: 'player' } | { kind: 'enemy'; uid: number } | { kind: 'point'; x: number; y: number };
+export type HomingTarget =
+  | { kind: 'player' }
+  | { kind: 'enemy'; uid: number }
+  | { kind: 'ally'; id: string }
+  | { kind: 'point'; x: number; y: number };
 export type ProjectileHoming = { target: HomingTarget; turnRate: number };
 type Point = { x: number; y: number };
 type Body = Point & { w: number; h: number };
 
 export function resolveHomingTarget(
-  target: HomingTarget, player: Body, enemies: readonly (Body & { uid: number; dead: boolean })[],
+  target: HomingTarget,
+  player: Body,
+  enemies: readonly (Body & { uid: number; dead: boolean })[],
+  allies?: Readonly<Record<string, Body & { defeated?: boolean; hp?: number }>>,
 ): Point | undefined {
   if (target.kind === 'point') return target;
+  if (target.kind === 'ally') {
+    const ally = allies?.[target.id];
+    if (!ally || ally.defeated || (ally.hp !== undefined && ally.hp <= 0)) return undefined;
+    return { x: ally.x + ally.w / 2, y: ally.y + ally.h / 2 };
+  }
   const body = target.kind === 'player' ? player : enemies.find((e) => e.uid === target.uid && !e.dead);
   return body && { x: body.x + body.w / 2, y: body.y + body.h / 2 };
 }

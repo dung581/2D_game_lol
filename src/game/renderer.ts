@@ -14,7 +14,8 @@ import {
   yoneBotPose,
 } from './champions/yoneRenderer';
 import type { BridgeAssist } from './systems/bridgeEncounter';
-import { drawBridgeAllies, drawVillageShopkeeper } from './systems/ioniaAlliesRenderer';
+import { drawBridgeAllies, drawPlayableIonianChampion, drawVillageShopkeeper } from './systems/ioniaAlliesRenderer';
+import { isPlayableIonianAlly, type AllyChampionState } from './champions/ioniaAlliesCombat';
 import { drawAtakhanAttack, drawAtakhanRetreat, drawAtakhanTrace } from './systems/atakhanRenderer';
 import { drawEnemy } from './systems/enemyRenderer';
 import { getCachedImage } from './systems/imageCache';
@@ -39,6 +40,7 @@ import { drawWindBridgeDeck, windBridgeBodyOffset, windBridgeDip, type WindBridg
 import type { YasuoAnimName } from './sprites';
 import type {
   AttackAnimKind,
+  ChampionKind,
   DropItem,
   EnemyEntity,
   FloatingText,
@@ -94,7 +96,10 @@ export interface RenderWorldState {
   bridgeAssist?: BridgeAssist;
   atakhanTrace?: { x: number; y: number } | null;
   player: RenderPlayerState;
+  champion?: ChampionKind;
+  allyChampion?: AllyChampionState;
   yone?: { action: YoneAction | null; spirit: YoneSpirit | null; shield: number };
+  shield?: number;
   enemies: EnemyEntity[];
   rTargets: EnemyEntity[];
   projectiles: Projectile[];
@@ -162,7 +167,7 @@ export function renderGameWorld(
 
   for (const npc of region.npcs) {
     const playerX = world.player.x + world.player.w / 2;
-    if (region.id !== 'ionia_village' || !drawVillageShopkeeper(ctx, npc, playerX)) drawNpc(ctx, npc, time, playerX);
+    if (region.id !== 'ionia_village' || !drawVillageShopkeeper(ctx, npc, playerX, time)) drawNpc(ctx, npc, time, playerX);
   }
 
   for (const drop of world.drops) {
@@ -230,6 +235,8 @@ export function renderGameWorld(
 
   if (world.yone) {
     drawYone(ctx, world.player, world.yone, time);
+  } else if (world.champion && isPlayableIonianAlly(world.champion) && world.allyChampion) {
+    drawPlayableIonianChampion(ctx, world.champion, world.player, world.allyChampion, world.shield ?? 0, time);
   } else {
     drawYasuo(ctx, world.player, time);
   }
