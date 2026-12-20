@@ -1,3 +1,4 @@
+import { addYoneWHitEffect, preloadYoneWHitEffect } from './yoneWHitEffect';
 import { ATAKHAN_LEGACY_KIND } from '../systems/atakhanStory';
 import { getWalkableSpanAt } from '../systems/terrainAwareness';
 import { aimMeleeBasicAttack, isBasicTargetable } from '../systems/meleeTargeting';
@@ -110,6 +111,7 @@ export function tryCastYoneSkill(ctx: GameEngineContext, skill: CombatSkill): vo
       break;
     }
     case 'W':
+      preloadYoneWHitEffect();
       p.cdW = noCd ? 0 : p.maxCdW;
       beginYoneAction(ctx, 'w');
       soundFX.playYoneGameVoice('wVoice');
@@ -317,6 +319,7 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
       false,
       { splitPhysicalMagic: action.kind === 'r' }
     );
+    if (action.kind === 'w') addYoneWHitEffect(ctx.slashArcs, enemy, action.facing);
     if (lineAttack) knockupEnemy(ctx, enemy);
     if (action.kind === 'r') {
       action.impacts.push({ x: ex, y: ey });

@@ -245,7 +245,9 @@ export interface SlashArcEffect {
   life: number;
   maxLife: number;
   color: string;
-  kind: 'q_thrust' | 'q_spin' | 'e_dash' | 'r_slash';
+  kind: 'q_thrust' | 'q_spin' | 'e_dash' | 'r_slash' | 'yone_w_hit';
+  /** Optional moving target of an impact sprite (not part of combat geometry). */
+  target?: { x: number; y: number; w: number; h: number };
 }
 
 export interface DropItem {

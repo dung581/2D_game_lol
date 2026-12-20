@@ -1,3 +1,4 @@
+import { drawYoneWHitEffect } from '../champions/yoneWHitEffect';
 import type {
   DropItem,
   FloatingText,
@@ -375,6 +376,10 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, 
 }
 
 export function drawSlashArc(ctx: CanvasRenderingContext2D, arc: SlashArcEffect): void {
+  if (arc.kind === 'yone_w_hit') {
+    drawYoneWHitEffect(ctx, arc);
+    return;
+  }
   const t = arc.life / arc.maxLife;
   ctx.save();
   ctx.globalAlpha = Math.max(0, t);

@@ -1,3 +1,4 @@
+import { addYoneWHitEffect, preloadYoneWHitEffect } from './yoneWHitEffect';
 import { BOT_DODGE_COOLDOWN, BOT_DODGE_JUMP_SPEED, shouldDodgeLine, shouldDodgeTornado, shouldSpaceReadyTornado, tornadoEscapeDashDirection } from './botDodge';
 import { updateIonianBot } from './ionianBot';
 import { isPlayableIonianAlly } from './ioniaAlliesCombat';
@@ -251,6 +252,7 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
     facing,
     impacts: [],
   };
+  if (bot.champion === 'yone' && move === 'w') preloadYoneWHitEffect();
   e.vx = 0;
   if (spec.slot) bot.cooldowns[spec.slot] = spec.cooldown ?? 0;
   if (move === 'q3' || move === 'eq3') {
@@ -464,6 +466,7 @@ function resolveBotMove(
     action.rDidHit = true;
     soundFX.playYoneR('hit');
   }
+  if (bot.champion === 'yone' && move === 'w') addYoneWHitEffect(ctx.slashArcs, p, facing);
   if (bot.champion === 'yone' && move !== 'r') {
     soundFX.playYoneGameSfx(move === 'q3' ? 'q3Hit' : move === 'w' ? 'wHit' : move === 'basic' ? 'basicFlesh' : 'qHit');
   }
