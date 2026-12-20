@@ -1,3 +1,6 @@
+import { GameLoadingScreen } from './components/GameLoadingScreen';
+import { getEntryVisuals } from './game/systems/entryAssets';
+import { prepareEntryAssets, type EntryProgress } from './game/systems/entryPreparation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NpcDialogue, type NpcDialogueMode } from './components/NpcDialogue';
 import { DevPanel } from './components/DevPanel';
@@ -134,6 +137,10 @@ export default function App() {
     saveChannelVolume(channel, normalized);
   };
   const [existingSave, setExistingSave] = useState<PlayerSaveData | null>(() => loadSaveData());
+  const [loadingEntry, setLoadingEntry] = useState<(EntryProgress & { mode: 'story' | 'dev' }) | null>(null);
+  const entryRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => entryRequest.current?.abort(), []);
+
 
   useEffect(() => {
     // Safari/iOS only allows audio playback after a real user gesture. Unlock it
@@ -198,7 +205,7 @@ export default function App() {
   }, [closeIntro, handleOpenNearbyShop]);
 
   useEffect(() => {
-    engineRef.current?.setInputPaused(activeModal !== null || introAnchor !== null);
+    engineRef.current?.setInputPaused(activeModal !== null || introAnchor !== null || loadingEntry !== null);
     if (!activeModal) return;
 
     const onEsc = (e: KeyboardEvent) => {
@@ -208,7 +215,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [activeModal, introAnchor]);
+  }, [activeModal, introAnchor, loadingEntry !== null]);
 
   const handleOpenAudio = useCallback(() => setActiveModal('AUDIO'), []);
 
@@ -217,18 +224,35 @@ export default function App() {
     setMuted(nextMuted);
   }, []);
 
-  const handleStartContinue = useCallback(() => {
-    engineRef.current?.startOrContinueGame();
-  }, []);
-
-  const handleNewGame = useCallback(() => {
-    engineRef.current?.startNewGame();
-  }, []);
-
-  const handleStartDevMode = useCallback(() => {
+  const beginEntry = useCallback((kind: 'continue' | 'new' | 'dev') => {
+    if (entryRequest.current || !engineRef.current) return;
+    // Safari requires this call inside the Start/Dev click, not after a Promise.
+    soundFX.unlockFromUserGesture();
+    const controller = new AbortController();
+    entryRequest.current = controller;
+    const mode = kind === 'dev' ? 'dev' : 'story';
+    const region = kind === 'dev' ? 'ionia_village' :
+      kind === 'continue' ? loadSaveData()?.currentRegion ?? 'wasteland_prologue' : 'wasteland_prologue';
     setActiveModal(null);
-    engineRef.current?.startDevMode();
+    const jobs = [
+      ...getEntryVisuals(region, kind === 'dev'),
+      () => soundFX.prepareChampionAudio('yasuo'),
+    ];
+    void prepareEntryAssets(jobs, progress => setLoadingEntry({ ...progress, mode }), 5500, controller.signal)
+      .finally(() => {
+        if (controller.signal.aborted || entryRequest.current !== controller) return;
+        entryRequest.current = null;
+        setLoadingEntry(null);
+        const engine = engineRef.current;
+        if (kind === 'dev') engine?.startDevMode();
+        else if (kind === 'new') engine?.startNewGame();
+        else engine?.startOrContinueGame();
+      });
   }, []);
+
+  const handleStartContinue = useCallback(() => beginEntry('continue'), [beginEntry]);
+  const handleNewGame = useCallback(() => beginEntry('new'), [beginEntry]);
+  const handleStartDevMode = useCallback(() => beginEntry('dev'), [beginEntry]);
 
   const handlePause = useCallback(() => {
     setActiveModal(null);
@@ -240,10 +264,7 @@ export default function App() {
     engineRef.current?.setGameState('PLAYING');
   }, []);
 
-  const handleRestart = useCallback(() => {
-    setActiveModal(null);
-    engineRef.current?.startNewGame();
-  }, []);
+  const handleRestart = handleNewGame;
 
   const handleRespawn = useCallback(() => {
     setActiveModal(null);
@@ -286,7 +307,9 @@ export default function App() {
         className="block h-full w-full"
       />
 
-      {gameState === 'TITLE_MENU' && (
+      {loadingEntry && <GameLoadingScreen {...loadingEntry} />}
+
+      {!loadingEntry && gameState === 'TITLE_MENU' && (
         <div className="fixed inset-0 z-20">
           <TitleScreen
             existingSave={existingSave}
@@ -299,7 +322,7 @@ export default function App() {
         </div>
       )}
 
-      {gameState !== 'TITLE_MENU' && (
+      {!loadingEntry && gameState !== 'TITLE_MENU' && (
         <GameHud
           hud={hud}
           muted={muted}
@@ -315,7 +338,7 @@ export default function App() {
         />
       )}
 
-      {gameState === 'PLAYING' && hud.isDevMode && (
+      {!loadingEntry && gameState === 'PLAYING' && hud.isDevMode && (
         <DevPanel
           hud={hud}
           onSelectUnit={(unit: DevUnitKind) => engineRef.current?.selectDevUnit(unit)}

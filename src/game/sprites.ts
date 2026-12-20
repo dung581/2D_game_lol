@@ -127,6 +127,7 @@ class YasuoSpriteManager {
   private animations: Partial<Record<YasuoAnimName, SpriteFrame[]>> = {};
   private animRefMass: Partial<Record<YasuoAnimName, number>> = {};
   private loadingStarted = false;
+  private pending = new Map<YasuoAnimName, Promise<void>>();
   private standingRefHeight = 311;
   private standingRefMass = 158;
 
@@ -136,26 +137,35 @@ class YasuoSpriteManager {
 
     (Object.keys(SHEET_PATHS) as YasuoAnimName[]).forEach((anim) => {
       const cfg = SHEET_PATHS[anim];
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        const frames = this.extractFrames(img, cfg);
-        if (frames.length > 0) {
-          this.animations[anim] = frames;
-          let maxMass = 1;
-          for (const f of frames) {
-            if (f.bodyMass > maxMass) maxMass = f.bodyMass;
+      this.pending.set(anim, new Promise<void>(resolve => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            const frames = this.extractFrames(img, cfg);
+            if (frames.length === 0) return;
+            this.animations[anim] = frames;
+            const maxMass = Math.max(1, ...frames.map(frame => frame.bodyMass));
+            this.animRefMass[anim] = maxMass;
+            if (anim === 'idle') {
+              this.standingRefHeight = frames[0].h;
+              this.standingRefMass = maxMass;
+            }
+          } catch {
+            // Leave the procedural sprite fallback available on decode errors.
+          } finally {
+            resolve();
           }
-          this.animRefMass[anim] = maxMass;
-
-          if (anim === 'idle') {
-            this.standingRefHeight = frames[0].h;
-            this.standingRefMass = maxMass;
-          }
-        }
-      };
-      img.src = cfg.src;
+        };
+        img.onerror = () => resolve();
+        img.src = cfg.src;
+      }));
     });
+  }
+
+  public waitFor(anim: YasuoAnimName): Promise<void> {
+    this.ensureLoaded();
+    return this.pending.get(anim) ?? Promise.resolve();
   }
 
   public isReady(anim: YasuoAnimName): boolean {
