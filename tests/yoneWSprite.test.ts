@@ -40,3 +40,29 @@ test('the shipped W sheet is a lossless 3×2 WebP atlas', () => {
   assert.equal(1 + (size & 0x3fff), YONE_W_CELL.columns * YONE_W_CELL.width);
   assert.equal(1 + ((size >> 14) & 0x3fff), YONE_W_FRAME_COUNT / YONE_W_CELL.columns * YONE_W_CELL.height);
 });
+
+import { drawYoneWIdleRig } from '../src/game/champions/yoneWIdleRig';
+import { YONE_FRAMES } from '../src/game/yoneFrames';
+
+test('W uses the unchanged Idle cell and scale for the character, including mirrored strikes', () => {
+  const atlas = {} as CanvasImageSource;
+  const [sx, sy, w, h, center] = YONE_FRAMES.idle[0];
+  for (const frame of [0, 1, 2, 3, 4, 5]) {
+    for (const facing of [-1, 1] as const) {
+      const draws: unknown[][] = [];
+      const transforms: unknown[][] = [];
+      const ctx = {
+        save() {}, restore() {}, rotate() {}, beginPath() {}, moveTo() {}, lineTo() {},
+        closePath() {}, rect() {}, clip() {}, bezierCurveTo() {}, quadraticCurveTo() {}, fill() {},
+        createLinearGradient: () => ({ addColorStop() {} }),
+        translate: (...args: unknown[]) => transforms.push(args),
+        scale: (...args: unknown[]) => transforms.push(args),
+        drawImage: (...args: unknown[]) => draws.push(args),
+      } as unknown as CanvasRenderingContext2D;
+      drawYoneWIdleRig(ctx, atlas, frame, 100, 80, facing);
+      assert.deepEqual(transforms.slice(0, 3), [[100, 83], [facing * .57, .57], [-center, -h]]);
+      assert.equal(draws.length, frame === 0 || frame === 5 ? 1 : 3);
+      for (const draw of draws) assert.deepEqual(draw, [atlas, sx, sy, w, h, 0, 0, w, h]);
+    }
+  }
+});

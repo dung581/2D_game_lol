@@ -20,7 +20,8 @@ import {
   sampleYoneRecall,
 } from '../yone';
 import { YONE_FRAMES } from '../yoneFrames';
-import { drawYoneWSprite, getYoneWFrameIndex, YONE_W_SPRITE_SRC } from './yoneWSprite';
+import { getYoneWFrameIndex } from './yoneWSprite';
+import { drawYoneWIdleRig } from './yoneWIdleRig';
 
 export interface YoneRenderState {
   action: YoneAction | null;
@@ -293,7 +294,6 @@ export function drawYone(
   const foot = p.y + p.h;
   const action = yone.action;
   const atlas = getCachedImage(`${YONE_ASSETS}/sprites.webp`);
-  const wSheet = getCachedImage(YONE_W_SPRITE_SRC);
   loadYoneRWindTextures();
   const q3Wind = getCachedImage(YONE_Q3_WIND_SRC);
   const q3GroundWind = getCachedImage(YONE_Q3_GROUND_WIND_SRC);
@@ -421,11 +421,10 @@ export function drawYone(
     ctx.restore();
   }
   const facing = action?.facing ?? p.facing;
-  if (pose === 'w' && action?.kind === 'w' && wSheet) {
-    drawYoneWSprite(ctx, wSheet, getYoneWFrameIndex(action.elapsed, action.duration), cx, foot, facing);
+  if (pose === 'w' && action?.kind === 'w') {
+    drawYoneWIdleRig(ctx, atlas, getYoneWFrameIndex(action.elapsed, action.duration), cx, foot, facing);
   } else {
-    // Keep the model visible if the new sheet is still loading, without flashing the old horizontal sweep.
-    drawYoneFrame(ctx, atlas, pose === 'w' ? 'idle' : pose, pose === 'w' ? 0 : frame, cx, foot, facing);
+    drawYoneFrame(ctx, atlas, pose, frame, cx, foot, facing);
   }
   ctx.shadowBlur = 0;
   if (q3Ready || q3ReadyFade) {
