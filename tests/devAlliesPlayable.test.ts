@@ -1213,7 +1213,7 @@ test('player status shows the live Q3 window for Yasuo and Yone only', () => {
         const status = html.match(new RegExp(`aria-label="Q3 ${label}\\. Còn 6 giây để dùng\\."[^>]*>(.*?)</span></span>`));
         assert.ok(status, label);
         assert.ok(status[1].includes(icon));
-        assert.match(status[1], />6s$/);
+        assert.match(status[1], />6$/);
 
         state.player.qStackTimer = 0.1;
         html = renderHud(touch);
@@ -1233,5 +1233,27 @@ test('player status shows the live Q3 window for Yasuo and Yone only', () => {
     state.player.qStacks = 2;
     state.player.qStackTimer = 6;
     for (const touch of [false, true]) assert.doesNotMatch(renderHud(touch), /aria-label="Q3 /);
+  });
+});
+
+test('all timed status badges share digits-only rendering without hiding tooltip units', () => {
+  withDevEngine((_engine, state) => {
+    window.matchMedia = () => ({ matches: false }) as MediaQueryList;
+    selectDevUnit(state, 'yasuo');
+    state.player.qStacks = 2;
+    state.player.qStackTimer = 5.1;
+    const hud = {
+      ...buildHudSnapshot(state),
+      yasuoShieldWindow: .3,
+      hpPotionRegenTimer: 4.3,
+      hpPotionRegenMaxDuration: 6,
+      yoneSpiritTimer: 2.1,
+      activeBoss: null,
+    };
+    const html = renderToStaticMarkup(createElement(GameHud, { hud, muted: true } as ComponentProps<typeof GameHud>));
+    const allBadges = [...html.matchAll(/data-status-countdown=""[^>]*>([^<]*)<\/span>/g)].map(match => match[1]);
+    assert.deepEqual(allBadges, ['1', '6', '5', '3']);
+    assert.match(html, /Còn 6 giây để dùng/);
+    assert.doesNotMatch(html, />[1-9]\d*s<\/span>/);
   });
 });

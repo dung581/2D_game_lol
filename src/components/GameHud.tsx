@@ -1,4 +1,4 @@
-import { Backpack, ChevronDown, Eye, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
+import { ArrowUp, Backpack, ChevronDown, Eye, Link2, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX, Zap } from 'lucide-react';
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
@@ -44,7 +44,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   const isYone = hud.champion === 'yone';
   const q3Icon = isYone ? YONE_Q3_ICON : YASUO_Q3_ICON;
   const q3Seconds = (hud.champion === 'yasuo' || isYone) && hud.qStacks >= 2 && hud.qStackTimer > 0
-    ? Math.ceil(hud.qStackTimer)
+    ? getStatusSeconds(hud.qStackTimer)
     : 0;
   const allyChamp = isPlayableIonianAlly(hud.champion) ? hud.champion : null;
   const portraitRingColor = allyChamp
@@ -105,9 +105,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
                   <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
                     <img src={q3Icon} alt="" className="h-full w-full object-cover" />
-                    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-slate-950/90 text-center text-[10px] font-bold leading-none text-white font-mono-num">
-                      {q3Seconds}s
-                    </span>
+                    <StatusCountdownBadge remaining={hud.qStackTimer} />
                   </span>
                 </StatusTooltip>
               )}
@@ -213,8 +211,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                       label={activeBoss.crowdControl === 'airborne' ? 'Hất tung' : activeBoss.crowdControl === 'stunned' ? 'Choáng' : 'Treo trên không'}
                       detail="Kẻ địch đang bị khống chế và không thể tự hành động."
                     >
-                      <span className="border border-cyan-600/70 bg-cyan-950/80 px-1.5 py-1 text-[9px] font-bold text-cyan-200">
-                        {activeBoss.crowdControl === 'airborne' ? 'HẤT TUNG' : activeBoss.crowdControl === 'stunned' ? 'CHOÁNG' : 'TREO'}
+                      <span aria-hidden="true" className="grid h-6 w-6 place-items-center border border-cyan-600/70 bg-cyan-950/80 text-cyan-200">
+                        {activeBoss.crowdControl === 'airborne' ? <ArrowUp className="h-4 w-4" />
+                          : activeBoss.crowdControl === 'stunned' ? <Zap className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
                       </span>
                     </StatusTooltip>
                   )}
@@ -614,6 +613,21 @@ function StatusTooltip({ label, detail, children }: { label: string; detail: str
   );
 }
 
+function getStatusSeconds(remaining: number): number {
+  return Number.isFinite(remaining) && remaining > 0 ? Math.ceil(remaining) : 0;
+}
+
+/** Every visible duration in the status strip uses the same digits-only badge. */
+function StatusCountdownBadge({ remaining }: { remaining: number }) {
+  const seconds = getStatusSeconds(remaining);
+  if (seconds === 0) return null;
+  return (
+    <span aria-hidden="true" data-status-countdown="" className="pointer-events-none absolute inset-0 grid place-items-center text-[10px] font-bold leading-none text-white drop-shadow-[0_1px_2px_#020617] font-mono-num">
+      {seconds}
+    </span>
+  );
+}
+
 function TimedStatusIcon({ src, remaining, maxDuration, title, description, borderClass }: {
   src: string;
   remaining: number;
@@ -627,11 +641,7 @@ function TimedStatusIcon({ src, remaining, maxDuration, title, description, bord
       <span className={`relative block h-6 w-6 overflow-hidden border ${borderClass}`}>
         <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
         <CooldownClock cd={remaining} maxCd={maxDuration} />
-        {remaining > 0 && (
-          <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
-            {Math.ceil(remaining)}
-          </span>
-        )}
+        <StatusCountdownBadge remaining={remaining} />
       </span>
     </StatusTooltip>
   );
@@ -642,7 +652,7 @@ function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0 }: { champion: Hu
   const inShieldWindow = champion === 'yasuo' && shieldWindow > 0;
   const remaining = champion === 'yasuo' ? (inShieldWindow ? shieldWindow : cd) : 0;
   const detail = champion === 'yasuo'
-    ? (inShieldWindow ? `Pha khiên còn ${remaining.toFixed(1)}s; sau đó mới bắt đầu hồi.`
+    ? (inShieldWindow ? `Pha khiên còn ${remaining.toFixed(1)} giây; sau đó mới bắt đầu hồi.`
       : remaining > 0 ? `Hồi sau ${remaining.toFixed(1)} giây.`
         : 'Nhận sát thương sẽ tạo khiên bằng 3% máu tối đa trong 1,25 giây rồi mới hồi nội tại.')
     : isPlayableIonianAlly(champion)
@@ -653,11 +663,7 @@ function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0 }: { champion: Hu
       <span className="relative block h-6 w-6 overflow-hidden border border-slate-600">
         <img src={passive.icon} alt="" className="h-full w-full object-cover" />
         <CooldownClock cd={remaining} maxCd={inShieldWindow ? 1.25 : maxCd} />
-        {remaining > 0 && (
-          <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-[9px] font-bold text-white drop-shadow font-mono-num">
-            {Math.ceil(remaining)}
-          </span>
-        )}
+        <StatusCountdownBadge remaining={remaining} />
       </span>
     </StatusTooltip>
   );
