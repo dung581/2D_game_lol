@@ -1,3 +1,4 @@
+import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
 import { IONIA_GEAR, type IoniaGear } from '../game/systems/ioniaGear';
 import { X } from 'lucide-react';
@@ -164,6 +165,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
               <span className="block text-xs text-slate-400">Tab chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
             </span>
           </label>
+          <KeyboardControlsGuide champion={hud?.champion ?? 'yasuo'} />
         </details>
         <div className="flex flex-col gap-3">
           <button
