@@ -9,6 +9,9 @@ import { ALLY_CHAMPION_SKILLS, SHEN_Q_EMPOWER_STACKS, isPlayableIonianAlly } fro
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
+const YASUO_Q3_ICON = '/assets/aistudio/image_748dc827.png';
+const YONE_Q3_ICON = `${YONE_ASSETS}/q3.png`;
+
 interface GameHudProps {
   hud: HudSnapshot;
   muted: boolean;
@@ -39,6 +42,10 @@ export const GameHud: React.FC<GameHudProps> = ({
   const mantraActive = hud.champion === 'karma' && Boolean(hud.allyChampion?.karmaMantra);
   const mantraLock = mantraActive ? 'R đang khóa. Dùng Q, W hoặc E cường hóa để bắt đầu hồi chiêu.' : undefined;
   const isYone = hud.champion === 'yone';
+  const q3Icon = isYone ? YONE_Q3_ICON : YASUO_Q3_ICON;
+  const q3Seconds = (hud.champion === 'yasuo' || isYone) && hud.qStacks >= 2 && hud.qStackTimer > 0
+    ? Math.ceil(hud.qStackTimer)
+    : 0;
   const allyChamp = isPlayableIonianAlly(hud.champion) ? hud.champion : null;
   const portraitRingColor = allyChamp
     ? ALLY_CHAMPION_SKILLS[allyChamp].accent
@@ -94,6 +101,16 @@ export const GameHud: React.FC<GameHudProps> = ({
             <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} />
+              {q3Seconds > 0 && (
+                <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
+                  <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
+                    <img src={q3Icon} alt="" className="h-full w-full object-cover" />
+                    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-slate-950/90 text-center text-[10px] font-bold leading-none text-white font-mono-num">
+                      {q3Seconds}s
+                    </span>
+                  </span>
+                </StatusTooltip>
+              )}
               {mantraActive && (
                 <span role="status" aria-label="Cường hóa sẵn sàng" className="inline-flex h-6 w-6 shrink-0 overflow-hidden border border-emerald-400/70">
                   <img src={KARMA_ICONS.r} alt="" className="h-full w-full object-cover" />
@@ -365,10 +382,10 @@ export const GameHud: React.FC<GameHudProps> = ({
           const allySkills = allyChamp ? ALLY_CHAMPION_SKILLS[allyChamp].skills : null;
           const qIcon = allySkills
             ? allySkills[0].icon
-            : isYone
-            ? `${YONE_ASSETS}/${hud.qStacks >= 2 ? 'q3' : 'q'}.png`
             : hud.qStacks >= 2
-            ? '/assets/aistudio/image_748dc827.png'
+            ? q3Icon
+            : isYone
+            ? `${YONE_ASSETS}/q.png`
             : hud.qStacks === 1
             ? '/assets/aistudio/image_a8f04bfd.png'
             : '/assets/aistudio/image_aae412ae.png';

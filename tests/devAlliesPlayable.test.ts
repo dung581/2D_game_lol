@@ -1192,3 +1192,46 @@ test('menu advertises only potion key 1, Karma owns the potion quest, and Đèo 
     assert.ok(Math.abs(passY - bridgeY) <= 10);
   });
 });
+
+test('player status shows the live Q3 window for Yasuo and Yone only', () => {
+  withDevEngine((_engine, state) => {
+    const renderHud = (touch: boolean) => {
+      window.matchMedia = () => ({ matches: touch }) as MediaQueryList;
+      return renderToStaticMarkup(createElement(GameHud, {
+        hud: buildHudSnapshot(state), muted: true,
+      } as ComponentProps<typeof GameHud>));
+    };
+    for (const [champion, label, icon] of [
+      ['yasuo', 'Yasuo', '/assets/aistudio/image_748dc827.png'],
+      ['yone', 'Yone', '/assets/yone/q3.png'],
+    ] as const) {
+      selectDevUnit(state, champion);
+      for (const touch of [false, true]) {
+        state.player.qStacks = 2;
+        state.player.qStackTimer = 5.1;
+        let html = renderHud(touch);
+        const status = html.match(new RegExp(`aria-label="Q3 ${label}\\. Còn 6 giây để dùng\\."[^>]*>(.*?)</span></span>`));
+        assert.ok(status, label);
+        assert.ok(status[1].includes(icon));
+        assert.match(status[1], />6s$/);
+
+        state.player.qStackTimer = 0.1;
+        html = renderHud(touch);
+        assert.match(html, new RegExp(`aria-label="Q3 ${label}\\. Còn 1 giây để dùng\\."`));
+        state.player.qStackTimer = 0;
+        assert.doesNotMatch(renderHud(touch), /aria-label="Q3 /);
+        state.player.qStacks = 1;
+        state.player.qStackTimer = 6;
+        assert.doesNotMatch(renderHud(touch), /aria-label="Q3 /);
+        state.player.qStacks = 0;
+        assert.doesNotMatch(renderHud(touch), /aria-label="Q3 /);
+      }
+    }
+
+    selectDevUnit(state, 'shen');
+    state.allyChampion.shenEmpowerStacks = 3;
+    state.player.qStacks = 2;
+    state.player.qStackTimer = 6;
+    for (const touch of [false, true]) assert.doesNotMatch(renderHud(touch), /aria-label="Q3 /);
+  });
+});
