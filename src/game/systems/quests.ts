@@ -8,6 +8,7 @@ import {
   getForwardLevelRequirement,
   getNextPoroPotionUpgrade,
   getPoroPotionCapacity,
+  getStoryRespawnRegion,
 } from '../worldData';
 import { grantFirstPoroPotions } from '../save';
 import { IONIA_GEAR, type IoniaGear } from './ioniaGear';
@@ -414,9 +415,7 @@ export function respawnInVillage(ctx: GameEngineContext, onStartDevDuel: (kind: 
   soundFX.playPortal();
   resetPlayerCombatState(ctx);
   ctx.recalcPlayerStats(true);
-  const targetRegion: RegionId = ctx.save.unlockedRegions.includes('ionia_village')
-    ? 'ionia_village'
-    : 'wasteland_prologue';
+  const targetRegion = getStoryRespawnRegion(ctx.save.unlockedRegions);
   ctx.loadRegion(targetRegion);
   ctx.setGameState('PLAYING');
   ctx.showBanner(

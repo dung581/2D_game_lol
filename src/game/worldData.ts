@@ -828,6 +828,10 @@ export const REGIONS = Object.fromEntries(
   Object.values(BASE_REGIONS).map((region) => [region.id, extendRegionRoute(region)])
 ) as Record<RegionId, RegionDef>;
 
+export function getStoryRespawnRegion(unlockedRegions: readonly RegionId[]): RegionId {
+  return unlockedRegions.includes('ionia_village') ? 'ionia_village' : 'wasteland_prologue';
+}
+
 export const REGION_ORDER: RegionId[] = [
   'wasteland_prologue',
   'ionia_bridge',

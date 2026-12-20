@@ -14,6 +14,7 @@ import {
   REGION_MIN_LEVEL,
   getForwardLevelRequirement,
   getNextPoroPotionUpgrade,
+  getStoryRespawnRegion,
 } from '../game/worldData';
 import { ChampionSkillPanel } from './ChampionSkillPanel';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
@@ -185,10 +186,11 @@ export const GameModals: React.FC<GameModalsProps> = ({
   }
 
   if (gameState === 'GAME_OVER') {
+    const checkpoint = getStoryRespawnRegion(hud.unlockedRegions);
     return (
       <ModalShell title={`${CHAMPION_NAMES[hud.champion]} Đã Gục Ngã`}>
         <p className="mb-4 text-sm text-slate-300">
-          {hud.devDuel ? 'Bắt đầu lại kèo đấu với bot hiện tại.' : 'Hồi sinh tại Làng Cổ Ionia với đầy đủ trang bị và cấp độ hiện tại.'}
+          {hud.devDuel ? 'Bắt đầu lại kèo đấu với bot hiện tại.' : `Hồi sinh tại ${REGIONS[checkpoint].name}, giữ nguyên trang bị và cấp độ hiện tại.`}
         </p>
         <div className="mb-6 flex items-center gap-4 text-xs text-slate-400 font-mono-num">
           <span>Cấp {hud.level}</span>
@@ -203,7 +205,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             onClick={onRespawn}
             className="h-11 flex-1 bg-teal-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-teal-400 whitespace-nowrap cursor-pointer"
           >
-            {hud.devDuel ? 'Đấu lại' : 'Hồi Sinh Tại Làng'}
+            {hud.devDuel ? 'Đấu lại' : checkpoint === 'ionia_village' ? 'Hồi Sinh Tại Làng' : 'Hồi Sinh Tại Đèo Gió'}
           </button>
           <button
             type="button"
