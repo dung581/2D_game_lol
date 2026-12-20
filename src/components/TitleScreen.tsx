@@ -173,7 +173,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
         {/* Single flat control-hint line */}
         <div className="hidden text-xs tracking-wide text-slate-400 font-mono-num md:block [@media(max-height:480px)]:hidden">
-          Mũi tên Di chuyển · Space/↑ Nhảy · A Đánh thường · Tab Chọn mục tiêu · Q/W/E/R Kỹ năng · 1/2/3 Vật phẩm · F Tương tác · Esc Tạm dừng
+          Mũi tên Di chuyển · Space/↑ Nhảy · A Đánh thường · Tab Chọn mục tiêu · Q/W/E/R Kỹ năng · 1 Bình máu Poro · F Tương tác · Esc Tạm dừng
         </div>
       </div>
     </div>

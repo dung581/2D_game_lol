@@ -21,6 +21,8 @@ export const KARMA_MANTRA_W_RADIUS = 360;
 export const KARMA_MANTRA_W_DELAY = 0.75;
 export const KARMA_MANTRA_E_RADIUS = 240;
 
+export const SHEN_Q_EMPOWER_STACKS = 3;
+
 export type PlayableIonianAlly = 'karma' | 'shen' | 'irelia';
 
 export interface AllyChampionState {
@@ -520,7 +522,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
   if (champ === 'shen') {
     if (skill === 'Q') {
       p.cdQ = getEffectiveCd(ctx, cds.Q);
-      state.shenEmpowerStacks = 3;
+      state.shenEmpowerStacks = SHEN_Q_EMPOWER_STACKS;
       p.basicAttackCooldown = Math.min(p.basicAttackCooldown, 0.08);
       state.actionTimer = state.actionDuration = 0.36;
       state.actionKind = 'q';

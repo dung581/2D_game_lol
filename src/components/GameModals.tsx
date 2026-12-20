@@ -20,7 +20,7 @@ import { ChampionSkillPanel } from './ChampionSkillPanel';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
 
 const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
-  wasteland_prologue: { x: 36, y: 77 },
+  wasteland_prologue: { x: 51, y: 29 },
   ionia_bridge: { x: 57, y: 25 },
   ionia_village: { x: 63, y: 21 },
   ionia_forest: { x: 69, y: 24 },
@@ -264,7 +264,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
   if (activeModal === 'NPC_ELDER' || activeModal === 'QUEST_LOG') {
     const activeQuest = QUESTS[hud.questIndex];
     const isElder = activeModal === 'NPC_ELDER';
-    const areliaUnlocked = hud.unlockedRegions.includes('ionia_village');
+    const karmaUnlocked = hud.unlockedRegions.includes('ionia_village');
     return (
       <ModalShell title={isElder ? 'Sư Phụ Souma · Nhiệm Vụ' : 'Danh Sách Nhiệm Vụ'} onClose={onCloseModal}>
         <p className="mb-4 text-sm leading-relaxed text-slate-300">
@@ -316,7 +316,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             className={`border p-3 ${
               hud.firstPotionGranted
                 ? 'border-emerald-800/60 bg-emerald-950/20'
-                : areliaUnlocked
+                : karmaUnlocked
                 ? 'border-teal-500/70 bg-teal-950/30'
                 : 'border-slate-800 bg-slate-950/60 opacity-60'
             }`}
@@ -327,14 +327,14 @@ export const GameModals: React.FC<GameModalsProps> = ({
               </span>
               <span
                 className={`text-xs font-mono-num whitespace-nowrap ${
-                  hud.firstPotionGranted ? 'text-emerald-300' : areliaUnlocked ? 'text-teal-300' : 'text-slate-400'
+                  hud.firstPotionGranted ? 'text-emerald-300' : karmaUnlocked ? 'text-teal-300' : 'text-slate-400'
                 }`}
               >
-                {hud.firstPotionGranted ? '✓ Hoàn thành' : areliaUnlocked ? 'Đang thực hiện' : 'Chưa mở'}
+                {hud.firstPotionGranted ? '✓ Hoàn thành' : karmaUnlocked ? 'Đang thực hiện' : 'Chưa mở'}
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Nói chuyện với thương nhân Arelia tại Làng Cổ Ionia để nhận 2 Bình máu Poro miễn phí.
+              Nói chuyện với Karma tại Làng Cổ Ionia để nhận 2 Bình máu Poro miễn phí.
             </p>
             <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400 font-mono-num">
               <span>Vùng: Làng Cổ Ionia</span>

@@ -5,7 +5,7 @@ import {
   CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, KARMA_ICONS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS,
   SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN,
 } from '../game/worldData';
-import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
+import { ALLY_CHAMPION_SKILLS, SHEN_Q_EMPOWER_STACKS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
@@ -276,7 +276,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               </div>
               {questsOpen && (() => {
                 const remainingQuests = QUESTS.slice(hud.questIndex);
-                const showAreliaQuest = hud.unlockedRegions.includes('ionia_village') && !hud.firstPotionGranted;
+                const showKarmaQuest = hud.unlockedRegions.includes('ionia_village') && !hud.firstPotionGranted;
                 return (
                   <ol className="max-h-36 space-y-0.5 overflow-y-auto border-t border-slate-700/70 p-1.5 sm:max-h-64 [@media(max-height:480px)]:max-h-28">
                     {hud.atakhanTracePending && (
@@ -304,16 +304,16 @@ export const GameHud: React.FC<GameHudProps> = ({
                         </li>
                       );
                     })}
-                    {showAreliaQuest && (
+                    {showKarmaQuest && (
                       <li className="flex gap-2 bg-teal-950/30 px-1.5 py-1.5 text-[11px] text-teal-200">
                         <span className="w-3 shrink-0 text-center">◆</span>
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold leading-tight">Gặp Karma nhận 2 Bình máu Poro</div>
-                          <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">Nói chuyện với Arelia ở Làng Cổ Ionia.</p>
+                          <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">Nói chuyện với Karma ở Làng Cổ Ionia.</p>
                         </div>
                       </li>
                     )}
-                    {remainingQuests.length === 0 && !showAreliaQuest && (
+                    {remainingQuests.length === 0 && !showKarmaQuest && (
                       <li className="px-1.5 py-2 text-[11px] text-emerald-300">
                         Đã hoàn thành tất cả nhiệm vụ hiện tại.
                       </li>
@@ -382,6 +382,8 @@ export const GameHud: React.FC<GameHudProps> = ({
           const rIcon = allySkills ? allySkills[3].icon : isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
           const rLabel = allySkills ? allySkills[3].label : isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
           const qHighlight = mantraActive || hud.qStacks >= 2 || (hud.champion === 'shen' && (hud.allyChampion?.shenEmpowerStacks ?? 0) > 0);
+          const qStacks = hud.champion === 'shen' ? hud.allyChampion?.shenEmpowerStacks : hud.qStacks;
+          const maxQStacks = hud.champion === 'shen' ? SHEN_Q_EMPOWER_STACKS : 2;
           const wHighlight = mantraActive || (hud.champion === 'shen' && (hud.allyChampion?.shenDomeTimer ?? 0) > 0);
           const eHighlight = mantraActive || (isYone && spiritActive);
           const rHighlight = !mantraActive && hud.rReadyAirborne;
@@ -406,7 +408,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                       cd: hud.cdQ,
                       maxCd: hud.maxCdQ,
                       highlight: qHighlight,
-                      stacks: hud.champion === 'shen' ? hud.allyChampion?.shenEmpowerStacks : hud.qStacks,
+                      stacks: qStacks,
+                      maxStacks: maxQStacks,
                       iconSrc: qIcon,
                       size: 48,
                       right: 112,
@@ -481,7 +484,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                   cd={hud.cdQ}
                   maxCd={hud.maxCdQ}
                   highlight={qHighlight}
-                  stacks={hud.champion === 'shen' ? hud.allyChampion?.shenEmpowerStacks : hud.qStacks}
+                  stacks={qStacks}
+                  maxStacks={maxQStacks}
                   onClick={() => onTriggerSkill('Q')}
                   iconSrc={qIcon}
                 />
@@ -651,6 +655,7 @@ interface SkillSlotProps {
   disabled?: boolean;
   lockReason?: string;
   stacks?: number;
+  maxStacks?: number;
   quantity?: number;
   iconFallback?: string;
   titleText?: string;
@@ -667,6 +672,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   disabled,
   lockReason,
   stacks,
+  maxStacks,
   quantity,
   iconFallback,
   titleText,
@@ -704,7 +710,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
       </span>
       {stacks !== undefined && stacks > 0 && (
         <span className="absolute top-0 right-0 z-10 bg-[#070b14]/88 px-1 py-0.5 text-[10px] font-bold leading-none text-teal-300 font-mono-num">
-          {stacks}/2
+          {maxStacks === undefined ? stacks : `${stacks}/${maxStacks}`}
         </span>
       )}
       {quantity !== undefined && (

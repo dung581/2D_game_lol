@@ -509,6 +509,7 @@ export interface RadialSkillConfig {
   disabled?: boolean;
   lockReason?: string;
   stacks?: number;
+  maxStacks?: number;
   quantity?: number;
   titleText?: string;
   iconSrc?: string;
@@ -619,7 +620,7 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
           aria-hidden="true"
           className="pointer-events-none absolute -top-1 -right-1 z-20 rounded-full border border-teal-500/70 bg-[#070b14]/95 px-1 text-[9px] font-bold leading-tight text-teal-300 font-mono-num"
         >
-          {skill.stacks}/2
+          {skill.maxStacks === undefined ? skill.stacks : `${skill.stacks}/${skill.maxStacks}`}
         </span>
       )}
       {skill.quantity !== undefined && (

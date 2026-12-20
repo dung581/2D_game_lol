@@ -4,6 +4,7 @@ import { updatePlayerPhysics } from '../src/game/systems/physics';
 import { REGIONS } from '../src/game/worldData';
 import { DevPanel } from '../src/components/DevPanel';
 import { GameModals } from '../src/components/GameModals';
+import { TitleScreen } from '../src/components/TitleScreen';
 import { readFileSync } from 'node:fs';
 import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -1136,5 +1137,58 @@ test('Dev Mode preserves Ionia village’s fixed bù nhìn when resetting spawne
     assert.equal(state.enemies[0].bot.champion, 'yone');
     engine.clearDevEnemies();
     assert.equal(villageDummy().length, 1);
+  });
+});
+
+test('Shen Q shows 3/3 on desktop and touch while Yasuo keeps the 2/2 stack label', () => {
+  withDevEngine((engine, state) => {
+    const renderHud = (touch: boolean) => {
+      window.matchMedia = () => ({ matches: touch }) as MediaQueryList;
+      return renderToStaticMarkup(createElement(GameHud, {
+        hud: buildHudSnapshot(state), muted: true,
+      } as ComponentProps<typeof GameHud>));
+    };
+    selectDevUnit(state, 'shen');
+    engine.triggerSkillFromUi('Q');
+    for (const touch of [false, true]) {
+      const html = renderHud(touch);
+      assert.match(html, />3\/3<\/span>/);
+      assert.doesNotMatch(html, />3\/2<\/span>/);
+    }
+    selectDevUnit(state, 'yasuo');
+    state.player.qStacks = 2;
+    for (const touch of [false, true]) assert.match(renderHud(touch), />2\/2<\/span>/);
+  });
+});
+
+test('menu advertises only potion key 1, Karma owns the potion quest, and Đèo Gió sits beside Cầu Gió', () => {
+  const title = renderToStaticMarkup(createElement(TitleScreen, {
+    existingSave: null, muted: true,
+  } as ComponentProps<typeof TitleScreen>));
+  assert.match(title, /1 Bình máu Poro/);
+  assert.doesNotMatch(title, /1\/2\/3 Vật phẩm/);
+  withDevEngine((_engine, state) => {
+    window.matchMedia = () => ({ matches: false }) as MediaQueryList;
+    const hud: ReturnType<typeof buildHudSnapshot> = {
+      ...buildHudSnapshot(state), firstPotionGranted: false, isDevMode: false,
+      unlockedRegions: ['wasteland_prologue', 'ionia_bridge', 'ionia_village'],
+    };
+    const gameHud = renderToStaticMarkup(createElement(GameHud, { hud, muted: true } as ComponentProps<typeof GameHud>));
+    assert.match(gameHud, /Nói chuyện với Karma ở Làng Cổ Ionia/);
+    const renderModal = (activeModal: ComponentProps<typeof GameModals>['activeModal']) =>
+      renderToStaticMarkup(createElement(GameModals, {
+        hud, gameState: 'PLAYING', activeModal,
+      } as ComponentProps<typeof GameModals>));
+    assert.match(renderModal('QUEST_LOG'), /Nói chuyện với Karma tại Làng Cổ Ionia/);
+    const map = renderModal('WORLD_MAP');
+    const position = (region: string) => {
+      const point = map.match(new RegExp('style="left:([\\d.]+)%;top:([\\d.]+)%"[^>]*><button[^>]+aria-label="' + region));
+      assert.ok(point, region);
+      return [Number(point[1]), Number(point[2])];
+    };
+    const [passX, passY] = position('Đèo Gió Hoang Vắng');
+    const [bridgeX, bridgeY] = position('Cầu Gió');
+    assert.ok(passX < bridgeX && bridgeX - passX <= 10);
+    assert.ok(Math.abs(passY - bridgeY) <= 10);
   });
 });
