@@ -27,6 +27,26 @@ import type { GameEngineContext } from './context';
 import { spawnEnemyFromTemplate } from './enemies';
 import { blockYoneSpiritTravel } from './quests';
 
+/** The village prop is part of the map, not one of the manually spawned sparring targets. */
+function replaceSandboxTargets(ctx: GameEngineContext, kind?: EnemyKind): void {
+  const fixedDummy = ctx.save.currentRegion === 'ionia_village'
+    ? ctx.enemies.find(enemy => enemy.kind === 'dummy' && enemy.spawnIndex >= 0 && !enemy.dead)
+    : undefined;
+  ctx.enemies = [];
+  ctx.respawnTimers = [];
+  if (kind) spawnDevEnemyAtFront(ctx, kind);
+  if (fixedDummy) {
+    ctx.enemies.push(fixedDummy);
+  } else if (ctx.save.currentRegion === 'ionia_village') {
+    const spawns = REGIONS.ionia_village.spawns;
+    const index = spawns.findIndex(spawn => spawn.kind === 'dummy');
+    if (index >= 0) {
+      const spawn = spawns[index];
+      spawnEnemyFromTemplate(ctx, index, spawn.kind, spawn.x, spawn.y, spawn.patrolMinX, spawn.patrolMaxX);
+    }
+  }
+}
+
 export function startDevMode(ctx: GameEngineContext): void {
   soundFX.playUiClick();
   ctx.dev.isDevMode = true;
@@ -55,9 +75,7 @@ export function startDevMode(ctx: GameEngineContext): void {
   };
   ctx.recalcPlayerStats(true);
   ctx.loadRegion('ionia_village', { x: 640, y: 700 });
-  ctx.enemies = [];
-  ctx.respawnTimers = [];
-  spawnDevEnemyAtFront(ctx, ctx.dev.selectedUnit);
+  replaceSandboxTargets(ctx, ctx.dev.selectedUnit);
   ctx.setGameState('PLAYING');
   ctx.showBanner('Chế Độ Dev · Chọn Unit để test Animation & Damage');
 }
@@ -66,6 +84,7 @@ export function selectDevUnit(ctx: GameEngineContext, unit: DevUnitKind): void {
   if (!ctx.dev.isDevMode) return;
   ctx.dev.selectedUnit = unit;
   ctx.projectiles = [];
+  ctx.karmaBlasts = [];
   if (isChampionKind(unit)) {
     setDevChampionLevel(ctx);
     switchDevChampion(ctx, unit);
@@ -77,11 +96,9 @@ export function selectDevUnit(ctx: GameEngineContext, unit: DevUnitKind): void {
     startDevDuel(ctx, unit);
   } else {
     ctx.dev.yasuoAnimOverride = 'auto';
-    ctx.enemies = [];
-    ctx.respawnTimers = [];
     ctx.tornadoes = ctx.tornadoes.filter((tor) => !tor.owner);
     ctx.windWalls = ctx.windWalls.filter((wall) => !wall.owner);
-    spawnDevEnemyAtFront(ctx, unit);
+    replaceSandboxTargets(ctx, unit);
   }
   ctx.emitHud();
 }
@@ -156,7 +173,9 @@ export function spawnDevEnemyAtFront(ctx: GameEngineContext, kind: EnemyKind): v
     spawned.attackCooldown = 0;
     if (spawned.bot) {
       spawned.hp = spawned.maxHp = ctx.player.maxHp;
-      spawned.atk = Math.round(computeChampionStats(ctx.save.level, champ).attack * 0.84);
+      const stats = computeChampionStats(ctx.save.level, spawned.bot.champion);
+      spawned.atk = Math.round(stats.attack * 0.84);
+      spawned.magicPower = stats.magicPower;
     }
   }
 }
@@ -171,9 +190,9 @@ export function spawnDevSelectedEnemy(ctx: GameEngineContext): void {
 
 export function clearDevEnemies(ctx: GameEngineContext): void {
   if (!ctx.dev.isDevMode) return;
-  ctx.enemies = [];
-  ctx.respawnTimers = [];
+  replaceSandboxTargets(ctx);
   ctx.projectiles = [];
+  ctx.karmaBlasts = [];
   ctx.tornadoes = ctx.tornadoes.filter((tor) => !tor.owner);
   ctx.windWalls = ctx.windWalls.filter((wall) => !wall.owner);
   ctx.emitHud();
@@ -299,11 +318,7 @@ export function setDevConfig(
   }
   if (opts.regionId && opts.regionId !== ctx.save.currentRegion && !blockYoneSpiritTravel(ctx)) {
     ctx.loadRegion(opts.regionId, { x: 640, y: REGIONS[opts.regionId].groundY });
-    ctx.enemies = [];
-    ctx.respawnTimers = [];
-    if (!isChampionKind(ctx.dev.selectedUnit)) {
-      spawnDevEnemyAtFront(ctx, ctx.dev.selectedUnit);
-    }
+    replaceSandboxTargets(ctx, isChampionKind(ctx.dev.selectedUnit) ? undefined : ctx.dev.selectedUnit);
   }
   ctx.emitHud();
 }
@@ -323,6 +338,7 @@ export function setDevPanelOpen(ctx: GameEngineContext, open: boolean): void {
 }
 
 export function resetDevPlayerState(ctx: GameEngineContext): void {
+  ctx.rangedBasicTargetUid = undefined;
   if (!ctx.dev.isDevMode) return;
   ctx.recalcPlayerStats(true);
   ctx.player.cdQ = 0;

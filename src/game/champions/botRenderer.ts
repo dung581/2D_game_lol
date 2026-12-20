@@ -1,6 +1,8 @@
 import type { ChampionBotState } from '../championBot';
 import type { RenderPlayerState } from '../renderer';
 import type { EnemyEntity } from '../types';
+import { isPlayableIonianAlly, createInitialAllyChampionState } from './ioniaAlliesCombat';
+import { drawPlayableIonianChampion } from '../systems/ioniaAlliesRenderer';
 import { drawYasuo } from './yasuoRenderer';
 import { drawYone, yoneBotPose } from './yoneRenderer';
 
@@ -10,6 +12,11 @@ export function drawChampionBot(
   bot: ChampionBotState,
   time: number
 ): void {
+  if (isPlayableIonianAlly(bot.champion)) {
+    drawPlayableIonianChampion(ctx, bot.champion, { ...e, defeatTimer: 0 },
+      bot.ionian?.visual ?? createInitialAllyChampionState(), bot.shield, time);
+    return;
+  }
   const move = bot.action?.move;
   const remaining = bot.action ? 1 - bot.action.elapsed / bot.action.spec.duration : 0;
   const attackAnimKind = move === 'eq3' ? 'eq' : move === 'q1' || move === 'q2' || move === 'q3' ? move : 'basic';

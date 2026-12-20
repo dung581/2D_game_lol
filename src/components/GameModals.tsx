@@ -1,9 +1,11 @@
+import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
 import { IONIA_GEAR, type IoniaGear } from '../game/systems/ioniaGear';
 import { X } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
   CHAMPION_NAMES,
+  CHAMPION_STAT_ICONS,
   IONIA_POTION_MERCHANT_SRC,
   PORO_POTION_ICON_SRC,
   QUESTS,
@@ -27,6 +29,7 @@ const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
 
 export type ActiveModalType =
   | null
+  | 'AUDIO'
   | 'NPC_ELDER'
   | 'NPC_MERCHANT'
   | 'NPC_SHEN'
@@ -41,6 +44,14 @@ interface GameModalsProps {
   activeModal: ActiveModalType;
   onBuyIoniaGear: (key: IoniaGear) => { ok: boolean; message: string };
   hud: HudSnapshot;
+  muted?: boolean;
+  onToggleMute?: () => void;
+  volume?: number;
+  onVolume?: (value: number) => void;
+  channelVolumes?: Record<AudioChannel, number>;
+  onChannelVolume?: (channel: AudioChannel, value: number) => void;
+  meleeTargeting?: boolean;
+  onMeleeTargeting?: (enabled: boolean) => void;
   onCloseModal: () => void;
   onResume: () => void;
   onRestart: () => void;
@@ -51,11 +62,72 @@ interface GameModalsProps {
   onTravelRegion: (regionId: RegionId) => boolean;
 }
 
+function VolumeSlider({ label, value, onChange }: { label: string; value: number; onChange?: (value: number) => void }) {
+  const percent = Math.round(value * 100);
+  return (
+    <label className="block text-sm text-slate-200">
+      <span className="flex justify-between gap-3"><span>{label}</span><span>{percent}%</span></span>
+      <input type="range" aria-label={label} min={0} max={100} step={1} value={percent}
+        onChange={event => onChange?.(Number(event.currentTarget.value) / 100)}
+        className="mt-1 w-full cursor-pointer accent-teal-400" />
+    </label>
+  );
+}
+
+type AudioMixerProps = Pick<GameModalsProps, 'muted' | 'onToggleMute' | 'volume' | 'onVolume' | 'channelVolumes' | 'onChannelVolume'>;
+
+function AudioMixer({ muted, onToggleMute, volume = DEFAULT_GAME_VOLUME, onVolume,
+  channelVolumes = DEFAULT_CHANNEL_VOLUME, onChannelVolume }: AudioMixerProps) {
+  return (
+    <div className="space-y-3">
+      <VolumeSlider label="Âm lượng game" value={volume} onChange={onVolume} />
+      <VolumeSlider label="Hiệu ứng (SFX)" value={channelVolumes.sfx} onChange={value => onChannelVolume?.('sfx', value)} />
+      <VolumeSlider label="Giọng tướng" value={channelVolumes.voice} onChange={value => onChannelVolume?.('voice', value)} />
+      <button type="button" onClick={onToggleMute}
+        className="min-h-10 w-full cursor-pointer border border-slate-700 px-3 text-sm text-slate-200 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
+        {muted ? 'Bật lại âm thanh' : 'Tắt tiếng tất cả'}
+      </button>
+    </div>
+  );
+}
+
+function AudioDialog({ onClose, ...mixer }: AudioMixerProps & { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    return () => { if (element?.open) element.close(); };
+  }, []);
+  return (
+    <dialog id="game-audio-dialog" ref={dialog} aria-labelledby="game-audio-title"
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onKeyDown={event => event.stopPropagation()}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100%_-_2rem))] overflow-y-auto border border-slate-700 bg-[#0b1220] p-5 text-slate-100 shadow-2xl backdrop:bg-black/60">
+      <header className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
+        <h2 id="game-audio-title" className="font-display text-lg font-bold">Âm thanh</h2>
+        <button type="button" onClick={onClose} aria-label="Đóng cài đặt âm thanh"
+          className="flex h-9 w-9 cursor-pointer items-center justify-center border border-slate-700 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
+          <X className="h-4 w-4" />
+        </button>
+      </header>
+      <AudioMixer {...mixer} />
+    </dialog>
+  );
+}
+
 export const GameModals: React.FC<GameModalsProps> = ({
   gameState,
   activeModal,
   onBuyIoniaGear,
   hud,
+  muted = false,
+  onToggleMute,
+  volume = DEFAULT_GAME_VOLUME,
+  onVolume,
+  channelVolumes = DEFAULT_CHANNEL_VOLUME,
+  onChannelVolume,
+  meleeTargeting = false,
+  onMeleeTargeting,
   onCloseModal,
   onResume,
   onRestart,
@@ -73,12 +145,29 @@ export const GameModals: React.FC<GameModalsProps> = ({
     setFeedback(msg);
   };
 
+  const audioMixer = { muted, onToggleMute, volume, onVolume, channelVolumes, onChannelVolume };
+  if (activeModal === 'AUDIO') return <AudioDialog onClose={onCloseModal} {...audioMixer} />;
+
   if (gameState === 'PAUSED') {
     return (
       <ModalShell title="Tạm Dừng">
         <p className="mb-6 text-sm text-slate-300">
           Ngọn gió tạm lắng xuống. Bạn muốn tiếp tục cuộc hành trình tại Runeterra?
         </p>
+        <details className="mb-4 border border-slate-800">
+          <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-slate-200">Cài đặt</summary>
+          <fieldset className="space-y-2 border-t border-slate-800 px-3 pb-3 pt-2">
+            <legend className="px-1 text-xs font-semibold text-slate-300">Âm thanh</legend>
+            <AudioMixer {...audioMixer} />
+          </fieldset>
+          <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
+            <input type="checkbox" role="switch" aria-label="Khóa mục tiêu cận chiến" checked={meleeTargeting}
+              onChange={(event) => onMeleeTargeting?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
+            <span><span className="block text-sm text-slate-100">Khóa mục tiêu cận chiến</span>
+              <span className="block text-xs text-slate-400">Tab chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
+            </span>
+          </label>
+        </details>
         <div className="flex flex-col gap-3">
           <button
             type="button"
@@ -86,13 +175,6 @@ export const GameModals: React.FC<GameModalsProps> = ({
             className="h-11 bg-teal-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-teal-400 whitespace-nowrap cursor-pointer"
           >
             Tiếp Tục
-          </button>
-          <button
-            type="button"
-            onClick={onRestart}
-            className="h-11 border border-slate-700 bg-slate-900 px-5 text-sm font-medium text-slate-200 transition-colors hover:border-slate-500 whitespace-nowrap cursor-pointer"
-          >
-            Chơi Lại Từ Đầu
           </button>
           <button
             type="button"
@@ -279,13 +361,14 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   if (activeModal === 'PLAYER_STATS') {
     const stats = [
-      ['Công kích', hud.attackDamage.toLocaleString('vi-VN')],
-      ['Giáp', hud.armor.toLocaleString('vi-VN')],
-      ['Kháng phép', hud.magicResist.toLocaleString('vi-VN')],
-      ['Tốc độ đánh', `${hud.attackSpeed.toFixed(2)} đòn/giây`],
-      ['Tốc độ di chuyển', `${Math.round(hud.moveSpeed)} đơn vị/giây`],
-      ['Cấp độ', `Lv.${hud.level}`],
-    ];
+      ['Công kích', hud.attackDamage.toLocaleString('vi-VN'), CHAMPION_STAT_ICONS.attack],
+      ['Sức mạnh phép thuật', hud.magicPower.toLocaleString('vi-VN'), CHAMPION_STAT_ICONS.magicPower],
+      ['Giáp', hud.armor.toLocaleString('vi-VN'), CHAMPION_STAT_ICONS.armor],
+      ['Kháng phép', hud.magicResist.toLocaleString('vi-VN'), CHAMPION_STAT_ICONS.magicResist],
+      ['Tốc độ đánh', `${hud.attackSpeed.toFixed(2)} đòn/giây`, CHAMPION_STAT_ICONS.attackSpeed],
+      ['Tốc độ di chuyển', `${Math.round(hud.moveSpeed)} đơn vị/giây`, CHAMPION_STAT_ICONS.moveSpeed],
+      ['Cấp độ', `Lv.${hud.level}`, CHAMPION_STAT_ICONS.level],
+    ] as const;
     return (
       <ModalShell title={`${CHAMPION_NAMES[hud.champion]} · Lv.${hud.level}`} onClose={() => { setPlayerTab('stats'); onCloseModal(); }}>
         <div className="mb-4 grid grid-cols-2 gap-2" aria-label="Thông tin tướng" role="group">
@@ -306,16 +389,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
         <div id="champion-stats-panel" aria-labelledby="champion-stats-tab">
         <div className="mb-4 border border-rose-500/30 bg-rose-950/20 p-3">
           <div className="flex justify-between text-xs font-semibold text-slate-200">
-            <span>Máu</span><span className="font-mono-num">{hud.hp}/{hud.maxHp}</span>
+            <span className="inline-flex items-center gap-1.5"><img src={CHAMPION_STAT_ICONS.health} alt="" className="h-4 w-4" />Máu</span><span className="font-mono-num">{hud.hp}/{hud.maxHp}</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden bg-slate-800">
             <div className="h-full bg-rose-500 transition-[width]" style={{ width: `${Math.min(100, hud.hp / Math.max(1, hud.maxHp) * 100)}%` }} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {stats.map(([label, value]) => (
+          {stats.map(([label, value, icon]) => (
             <div key={label} className="border border-slate-700/80 bg-slate-900/70 p-3">
-              <div className="text-[11px] text-slate-400">{label}</div>
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                <img src={icon} alt="" className="h-4 w-4 shrink-0 object-contain" />{label}
+              </div>
               <div className="mt-1 text-sm font-bold text-slate-100 font-mono-num">{value}</div>
             </div>
           ))}

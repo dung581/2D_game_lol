@@ -1,3 +1,5 @@
+import { queueKarmaBlast, updateKarmaBlasts } from '../champions/karmaMantraBlast';
+import { refundKarmaMantraOnHit } from '../champions/karmaPassive';
 import { resolveHomingTarget, steerHomingProjectile } from './homingProjectile';
 import { soundFX } from '../audio';
 import { tornadoTouchesBody } from './attackGeometry';
@@ -23,7 +25,7 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
       tor.y >= wall.y - 12 && tor.y <= wall.y + wall.h + 12);
     if (blocked) {
       ctx.tornadoes.splice(i, 1);
-      soundFX.playBlockProjectile();
+      if (!soundFX.playYasuoSfx('wBlock')) soundFX.playBlockProjectile();
       spawnBurst(ctx, tor.x, tor.y, '#5eead4', 9, 135);
       continue;
     }
@@ -36,7 +38,7 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
           ctx, tor.damage * (critical ? CRITICAL_DAMAGE_MULTIPLIER : 1),
           'skill', `${tor.owner.name} (Q3 Lốc)`, 'normal', critical ? 'crit' : 'physical'
         );
-        if (dealt !== null) knockupDuelPlayer(ctx);
+        if (dealt !== null) { soundFX.playYasuoSfx('q3Hit'); knockupDuelPlayer(ctx); }
         ctx.tornadoes.splice(i, 1);
       } else if (tor.life <= 0) {
         ctx.tornadoes.splice(i, 1);
@@ -79,10 +81,16 @@ export function updateWindWalls(ctx: GameEngineContext, dt: number): void {
 }
 
 export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
+  updateKarmaBlasts(ctx, dt);
   const p = ctx.player;
   for (let i = ctx.projectiles.length - 1; i >= 0; i--) {
     const proj = ctx.projectiles[i];
     proj.life -= dt;
+    const lock = proj.lockedTargetOnly ? proj.homing?.target : undefined;
+    if (lock?.kind === 'enemy' && !ctx.enemies.some(e => e.uid === lock.uid && !e.dead && e.hp > 0)) {
+      ctx.projectiles.splice(i, 1);
+      continue;
+    }
     if (proj.homing) {
       const bridgeAllies = ctx.bridgeAssist?.allies;
       const alliesMap = bridgeAllies
@@ -104,10 +112,10 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
 
     let removed = proj.life <= 0;
 
-    // Wind Wall blocks enemy projectiles!
-    if (!removed && !proj.fromPlayer) {
+    // Keep existing enemy-shot blocking and let a bot's wall catch locked player basics.
+    if (!removed && (!proj.fromPlayer || proj.lockedTargetOnly)) {
       for (const wall of ctx.windWalls) {
-        if (wall.owner) continue;
+        if (Boolean(wall.owner) !== proj.fromPlayer) continue;
         if (
           proj.x + proj.radius >= wall.x &&
           proj.x - proj.radius <= wall.x + wall.w &&
@@ -115,7 +123,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
           proj.y - proj.radius <= wall.y + wall.h
         ) {
           removed = true;
-          soundFX.playBlockProjectile();
+          if (!soundFX.playYasuoSfx('wBlock')) soundFX.playBlockProjectile();
           spawnBurst(ctx, proj.x, proj.y, '#5eead4', 10, 140);
           spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#5eead4', 0.85);
           if (ctx.dev.isDevMode) {
@@ -145,11 +153,22 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
       }
     }
 
+    if (!removed && proj.fromPlayer) {
+      const dome = ctx.enemies.find(e => !e.dead && (e.bot?.ionian?.visual.shenDomeTimer ?? 0) > 0 &&
+        Math.hypot(proj.x - (e.x + e.w / 2), proj.y - (e.y + e.h * .45)) <= 78 + proj.radius);
+      if (dome) {
+        removed = true;
+        soundFX.playBlockProjectile();
+        spawnBurst(ctx, proj.x, proj.y, '#93c5fd', 8, 130);
+        spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#93c5fd', 0.85);
+      }
+    }
+
     // Player-owned projectiles hit enemies (Karma basic/Q/Mantra, Irelia R blades)
     if (!removed && proj.fromPlayer) {
       const kind = proj.damageKind ?? (proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical');
       for (const e of ctx.enemies) {
-        if (e.dead || proj.hitIds?.has(e.uid)) continue;
+        if (e.dead || proj.hitIds?.has(e.uid) || (lock?.kind === 'enemy' && e.uid !== lock.uid)) continue;
         if (
           proj.x + proj.radius >= e.x &&
           proj.x - proj.radius <= e.x + e.w &&
@@ -157,7 +176,14 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
           proj.y - proj.radius <= e.y + e.h
         ) {
           proj.hitIds?.add(e.uid);
+          if (proj.refundKarmaMantraOnHit) {
+            if (!e.bridgeSkirmish || ctx.bridgeAssist?.opened) refundKarmaMantraOnHit(ctx);
+            proj.refundKarmaMantraOnHit = false;
+          }
           if (proj.splashRadius && proj.splashRadius > 0) {
+            if (proj.karmaMantraBlastDamage && (!e.bridgeSkirmish || ctx.bridgeAssist?.opened)) {
+              queueKarmaBlast(ctx, { x: proj.x, y: proj.y, radius: proj.splashRadius, damage: proj.karmaMantraBlastDamage });
+            }
             spawnBurst(ctx, proj.x, proj.y, proj.color, 18, 190);
             for (const target of ctx.enemies) {
               if (target.dead) continue;
@@ -198,8 +224,16 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
         proj.y - proj.radius <= p.y + p.h
       ) {
         removed = true;
-        const kind = proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical';
-        damagePlayer(ctx, proj.damage, proj.isSkill ? 'skill' : 'basic', proj.sourceName || 'Đạn kẻ địch', 'normal', kind);
+        const kind = proj.damageKind ?? (proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical');
+        const hit = damagePlayer(ctx, proj.damage, proj.isSkill ? 'skill' : 'basic', proj.sourceName || 'Đạn kẻ địch', 'normal', kind);
+        const bot = proj.owner?.bot;
+        if (hit !== null && bot) {
+          if (proj.markOnHit && bot.ionian) bot.ionian.marked = 3;
+          if (proj.refundKarmaMantraOnHit && bot.cooldowns.r > 0) bot.cooldowns.r = Math.max(0, bot.cooldowns.r - .75);
+        }
+        if (proj.karmaMantraBlastDamage) {
+          queueKarmaBlast(ctx, { x: proj.x, y: proj.y, radius: 125, damage: proj.karmaMantraBlastDamage, hostile: true });
+        }
       }
     }
 

@@ -7,7 +7,7 @@ import { MobileFullscreenButton, useShowTouchControls } from './MobileControls';
 interface TitleScreenProps {
   existingSave: PlayerSaveData | null;
   muted: boolean;
-  onToggleMute: () => void;
+  onOpenAudio: () => void;
   onStartContinue: () => void;
   onNewGame: () => void;
   onStartDevMode: () => void;
@@ -16,7 +16,7 @@ interface TitleScreenProps {
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   existingSave,
   muted,
-  onToggleMute,
+  onOpenAudio,
   onStartContinue,
   onNewGame,
   onStartDevMode,
@@ -60,8 +60,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         )}
         <button
           type="button"
-          onClick={onToggleMute}
-          aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          onClick={onOpenAudio}
+          aria-label="Cài đặt âm thanh"
+          aria-haspopup="dialog"
+          title={muted ? 'Cài đặt âm thanh (đang tắt tiếng)' : 'Cài đặt âm thanh'}
           className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#0b1220]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer sm:h-11 sm:w-11"
         >
           {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
@@ -171,7 +173,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
         {/* Single flat control-hint line */}
         <div className="hidden text-xs tracking-wide text-slate-400 font-mono-num md:block [@media(max-height:480px)]:hidden">
-          Mũi tên Di chuyển · Space/↑ Nhảy · A Đánh thường · Q/W/E/R Kỹ năng · 1/2/3 Vật phẩm · F Tương tác · Esc Tạm dừng
+          Mũi tên Di chuyển · Space/↑ Nhảy · A Đánh thường · Tab Chọn mục tiêu · Q/W/E/R Kỹ năng · 1/2/3 Vật phẩm · F Tương tác · Esc Tạm dừng
         </div>
       </div>
     </div>

@@ -1,0 +1,4 @@
+Original Yone Soul Unbound voice-over by Riot Games.
+Source: https://wiki.leagueoflegends.com/en-us/Yone/Audio#Using_Soul_Unbound
+Cast: Yone_Original_E_0.ogg, _E_1.ogg, _E_2.ogg.
+End: Yone_Original_E2_0.ogg, _E2_1.ogg, _E2_2.ogg.

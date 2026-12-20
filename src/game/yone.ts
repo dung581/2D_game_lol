@@ -9,6 +9,12 @@ export const YONE_Q3_DASH = { distance: 182, start: 0.06, end: 0.32 };
 export const YONE_R_DAMAGE_SCALE = 0.66;
 export const YONE_R_DASH = { distance: 356, endAt: 0.79 };
 export const YONE_R_PULL_DURATION = 0.34;
+export const YONE_R_GUST_DELAY = 0.29;
+
+export function crossesYoneRGust(previous: number, current: number, strikeAt: number, hit: boolean): boolean {
+  const cue = strikeAt + YONE_R_GUST_DELAY;
+  return hit && previous < cue && current >= cue;
+}
 export const YONE_SPIRIT_TRAVEL_HINT = 'Nhập Xác trước khi chuyển vùng';
 export const YONE_RECALL_WINDUP = 0.18;
 export const YONE_RECALL_MAX_DURATION = 0.90;
@@ -52,6 +58,8 @@ export interface YoneAction {
   duration: number;
   /** Whether the R preview should follow a platform or stay at the cast height. */
   rGroundedAtCast?: boolean;
+  rDidHit?: boolean;
+  basicTargetUid?: number;
   x: number;
   y: number;
   endX: number;

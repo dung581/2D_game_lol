@@ -1,3 +1,6 @@
+import { ATAKHAN_LEGACY_KIND } from '../systems/atakhanStory';
+import { getWalkableSpanAt } from '../systems/terrainAwareness';
+import { aimMeleeBasicAttack, isBasicTargetable } from '../systems/meleeTargeting';
 import { soundFX } from '../audio';
 import { yoneRReachesBody } from '../systems/attackGeometry';
 import { addShake, computeChampionStats, damageEnemy, knockupEnemy, spawnBurst, spawnFloatingText } from '../systems/combat';
@@ -16,6 +19,7 @@ import {
   YONE_Q3_RECOVERY,
   YONE_R_DASH,
   YONE_R_PULL_DURATION,
+  crossesYoneRGust,
   YONE_RECALL_WINDUP,
   YONE_SPIRIT_DURATION,
   YoneAction,
@@ -67,8 +71,12 @@ export function beginYoneAction(
 export function tryBasicAttackYone(ctx: GameEngineContext): void {
   const p = ctx.player;
   if (p.hp <= 0 || ctx.yone.action || ctx.yone.q3Recovery > 1e-6 || p.basicAttackCooldown > 0) return;
+  const lockedUid = aimMeleeBasicAttack(ctx);
   p.basicAttackCooldown = getChampionBasicAttackTime(ctx.getChampion(), ctx.save.level);
   beginYoneAction(ctx, ctx.yone.nextSlashRight ? 'slashRight' : 'slashLeft');
+  if (!soundFX.playYoneGameVoice('attackVoice')) soundFX.playYoneGameVoice('attackGrunt');
+  const action = ctx.yone.action as YoneAction | null;
+  if (action) action.basicTargetUid = lockedUid;
   ctx.yone.nextSlashRight = !ctx.yone.nextSlashRight;
 }
 
@@ -94,6 +102,7 @@ export function tryCastYoneSkill(ctx: GameEngineContext, skill: CombatSkill): vo
         moveKind,
         YONE_MOVES[moveKind].duration / getChampionAttackSpeedScale(ctx.getChampion(), ctx.save.level)
       );
+      soundFX.playYoneGameVoice(isQ3 ? 'q3Voice' : 'qVoice', isQ3);
       if (p.qStacks >= 2) {
         p.qStacks = p.qStackTimer = 0;
         p.q3ReadyFadeTimer = 0.24;
@@ -103,13 +112,15 @@ export function tryCastYoneSkill(ctx: GameEngineContext, skill: CombatSkill): vo
     case 'W':
       p.cdW = noCd ? 0 : p.maxCdW;
       beginYoneAction(ctx, 'w');
+      soundFX.playYoneGameVoice('wVoice');
       break;
     case 'E':
       ctx.yone.spirit = { x: p.x, y: p.y, facing: p.facing, remaining: YONE_SPIRIT_DURATION, damage: new Map() };
       beginYoneAction(ctx, 'eStart');
+      soundFX.playYoneEVoice('cast');
       p.x = clampYoneX(ctx, p.x + p.facing * 58);
       p.invulnTimer = Math.max(p.invulnTimer, 0.22);
-      soundFX.playDash();
+      if (!soundFX.playYoneGameSfx('eCast')) soundFX.playDash();
       spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#fb174c', 12, 160);
       break;
     case 'R':
@@ -117,7 +128,7 @@ export function tryCastYoneSkill(ctx: GameEngineContext, skill: CombatSkill): vo
       beginYoneAction(ctx, 'r');
       p.vx = p.vy = 0;
       spawnFloatingText(ctx, p.x + p.w / 2, p.y - 34, 'KHÔNG THỂ NGĂN CẢN', '#fda4af', 0.82, false, 'status');
-      soundFX.playLastBreath();
+      soundFX.playYoneR('charge');
       break;
   }
 }
@@ -129,6 +140,8 @@ export function beginYoneRecall(ctx: GameEngineContext): void {
   if (p.x !== anchor.x) p.facing = p.x > anchor.x ? 1 : -1;
   p.vx = p.vy = 0;
   beginYoneAction(ctx, 'eBack', getYoneRecallDuration(p, anchor));
+  soundFX.playYoneEVoice('recall');
+  soundFX.playYoneGameSfx('eSheath');
   spawnFloatingText(ctx, p.x + p.w / 2, p.y - 34, 'KHÔNG THỂ NGĂN CẢN', '#fda4af', 0.82, false, 'status');
 }
 
@@ -142,6 +155,10 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
   p.vx = p.vy = 0;
   p.invulnTimer = Math.max(p.invulnTimer, 0.23);
   p.cdE = ctx.dev.noCooldown ? 0 : p.maxCdE;
+  soundFX.playYoneGameSfx('eEnd');
+  if ([...anchor.damage].some(([enemy, damage]) => !enemy.dead && ctx.enemies.includes(enemy) && damage > 0)) {
+    soundFX.playYoneGameSfx('ePop');
+  }
   for (const [enemy, damage] of anchor.damage) {
     if (!enemy.dead && ctx.enemies.includes(enemy)) {
       const execute = isYoneExecuteReady(enemy, anchor);
@@ -167,7 +184,9 @@ export function updateYoneCombat(ctx: GameEngineContext, dt: number): void {
   ctx.yone.q3Recovery = Math.max(0, ctx.yone.q3Recovery - dt);
   const anchor = ctx.yone.spirit;
   if (anchor && ctx.yone.action?.kind !== 'eBack') {
+    const before = anchor.remaining;
     anchor.remaining = Math.max(0, anchor.remaining - dt);
+    if (before > .9 && anchor.remaining > 0 && anchor.remaining <= .9) soundFX.playYoneGameSfx('eWarn');
     if (anchor.remaining === 0 && ctx.yone.q3Recovery <= 1e-6 && ctx.yone.action?.kind !== 'q3' && ctx.yone.action?.kind !== 'r') beginYoneRecall(ctx);
   }
   const action = ctx.yone.action;
@@ -177,12 +196,13 @@ export function updateYoneCombat(ctx: GameEngineContext, dt: number): void {
   const previous = action.elapsed;
   action.elapsed = Math.min(action.duration, previous + dt);
   const p = ctx.player;
+  if (action.kind === 'eStart' && previous < .085 && action.elapsed >= .085) soundFX.playYoneGameSfx('eActivate');
   if (action.kind === 'eBack' && anchor) {
     const position = sampleYoneRecall(action, anchor, action.elapsed, action.duration);
     p.x = position.x;
     p.y = position.y;
     if (action.elapsed > YONE_RECALL_WINDUP) {
-      if (previous <= YONE_RECALL_WINDUP) soundFX.playDash();
+      if (previous <= YONE_RECALL_WINDUP && !soundFX.playYoneGameSfx('eReturn')) soundFX.playDash();
       p.onGround = false;
     }
     if (action.elapsed >= action.duration) finishYoneRecall(ctx, anchor);
@@ -207,7 +227,10 @@ export function updateYoneCombat(ctx: GameEngineContext, dt: number): void {
     if (action.kind === 'q3') ctx.yone.q3Recovery = Math.max(0, YONE_Q3_RECOVERY - (previous + dt - strikeAt));
     applyYoneStrike(ctx, action, strike);
   }
-  if (action.kind === 'r') updateYoneRTargets(ctx, action);
+  if (action.kind === 'r') {
+    updateYoneRTargets(ctx, action);
+    if (crossesYoneRGust(previous, action.elapsed, strikeAt, !!action.rDidHit)) soundFX.playYoneR('gust');
+  }
   if (action.elapsed >= action.duration) ctx.yone.action = null;
 }
 
@@ -229,8 +252,17 @@ function updateYoneRTargets(ctx: GameEngineContext, action: YoneAction): void {
     const targetCenterX = groupCenterX + spread;
     const targetX = targetCenterX - enemy.w / 2;
     const targetY = groupCenterY - enemy.h / 2;
-    enemy.x = startX + (targetX - startX) * eased;
-    enemy.y = startY + (targetY - startY) * eased;
+    if (enemy.kind === ATAKHAN_LEGACY_KIND) {
+      const span = getWalkableSpanAt(REGIONS[ctx.save.currentRegion], startX + enemy.w / 2, startY + enemy.h, enemy.w);
+      if (span) {
+        const onSupport = Math.max(span.minCenter, Math.min(span.maxCenter, targetCenterX)) - enemy.w / 2;
+        enemy.x = startX + (onSupport - startX) * eased;
+      }
+      enemy.y = startY;
+    } else {
+      enemy.x = startX + (targetX - startX) * eased;
+      enemy.y = startY + (targetY - startY) * eased;
+    }
     enemy.vx = 0;
     enemy.vy = 0;
     enemy.suspendedTimer = Math.max(enemy.suspendedTimer, holdTime);
@@ -247,10 +279,20 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
   const hitType = action.kind === 'slashLeft' || action.kind === 'slashRight' ? 'basic' : 'skill';
   let hits = 0;
   const rTargets: EnemyEntity[] = [];
-  soundFX.playSlash(lineAttack || action.kind === 'w');
+  let firstHit: EnemyEntity | undefined;
+  if (action.kind === 'r') {
+    soundFX.playYoneR('dash');
+    soundFX.playYoneRVoice();
+  }
+  else {
+    const castCue = action.kind === 'q3' ? 'q3Cast' : action.kind === 'w' ? 'wCast' :
+      action.kind === 'slashRight' ? 'basicSpiritCast' : hitType === 'basic' ? 'basicCast' : 'qCast';
+    if (!soundFX.playYoneGameSfx(castCue)) soundFX.playSlash(lineAttack || action.kind === 'w');
+  }
 
   for (const enemy of ctx.enemies) {
-    if (enemy.dead) continue;
+    if (!isBasicTargetable(ctx, enemy) ||
+        (hitType === 'basic' && action.basicTargetUid !== undefined && enemy.uid !== action.basicTargetUid)) continue;
     const ex = enemy.x + enemy.w / 2;
     const ey = enemy.y + enemy.h / 2;
     const distance = (ex - x) * action.facing;
@@ -260,6 +302,7 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
         Math.abs(ey - y) <= strike.height + enemy.h * 0.25;
     if (!hit) continue;
     hits++;
+    firstHit ??= enemy;
     const kind = action.kind === 'w' || action.kind === 'r' || action.kind === 'slashRight' ? 'magic' : 'physical';
     damageEnemy(
       ctx,
@@ -282,17 +325,29 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
   }
 
   if (action.kind === 'r') {
+    action.rDidHit = hits > 0;
+    if (action.rDidHit) soundFX.playYoneR('hit');
     action.rTargets = rTargets.map((enemy) => ({ enemy, startX: enemy.x, startY: enemy.y }));
     if (hits === 0) action.impacts.push({ x: x + action.facing * 145, y });
     addShake(ctx, 6, 0.19);
   }
   if (hits === 0) return;
+  if (action.kind !== 'r') {
+    const target = firstHit?.kind;
+    const hitCue = action.kind === 'q3' ? 'q3Hit' : action.kind === 'w' ? 'wHit' : hitType !== 'basic' ? 'qHit' :
+      target === 'dummy' ? 'basicWood' : target === 'sand_sentinel' ? 'basicStone' :
+      target === 'noxus_trooper' || target === 'noxus_cannoneer' || target === 'boss_darius' ? 'basicMetal' :
+      firstHit?.bot ? 'basicFlesh' : 'basicHit';
+    soundFX.playYoneGameSfx(hitCue);
+  }
   if (action.kind === 'qLeft' || action.kind === 'qRight') {
+    if (p.qStacks === 1) soundFX.playYoneGameSfx('q3Ready');
     p.qStacks = Math.min(2, p.qStacks + 1);
     p.qStackTimer = 8;
   } else if (action.kind === 'w') {
     ctx.yone.shield = Math.round(damage * (0.55 + Math.min(hits, 3) * 0.2));
     ctx.yone.shieldTimer = 2;
+    soundFX.playYoneGameSfx('wShield');
     ctx.hudVitalDirty = true;
     spawnFloatingText(ctx, p.x + p.w / 2, p.y - 20, `KHIÊN +${ctx.yone.shield}`, '#fda4af', 0.9);
   }

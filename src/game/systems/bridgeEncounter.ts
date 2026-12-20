@@ -34,6 +34,7 @@ export interface BridgeAllyState {
   hp: number;
   maxHp: number;
   hitFlashTimer: number;
+  barrier?: { amount: number; expiresAt: number };
   defeated: boolean;
 }
 
@@ -131,6 +132,15 @@ export function areAllBridgeAlliesDefeated(fight?: BridgeAssist): boolean {
     && (karma.defeated || karma.hp <= 0);
 }
 
+export function grantBridgeAllyShield(ally: BridgeAllyState, amount: number, duration: number, now: number): void {
+  if (ally.defeated || ally.hp <= 0) return;
+  const existing = (ally.barrier?.expiresAt ?? 0) > now ? ally.barrier : undefined;
+  ally.barrier = {
+    amount: Math.max(amount, existing?.amount ?? 0),
+    expiresAt: Math.max(now + duration, existing?.expiresAt ?? 0),
+  };
+}
+
 export function damageBridgeAlly(
   ctx: GameEngineContext,
   allyId: BridgeAllyId,
@@ -140,7 +150,14 @@ export function damageBridgeAlly(
   const fight = ctx.bridgeAssist;
   const ally = fight?.allies?.[allyId];
   if (!fight || !fight.opened || !ally || ally.defeated || ally.hp <= 0) return null;
-  const dmg = Math.max(1, Math.round(rawAtk));
+  let dmg = Math.max(1, Math.round(rawAtk));
+  if (ally.barrier && ally.barrier.expiresAt > ctx.time && ally.barrier.amount > 0) {
+    const absorbed = Math.min(ally.barrier.amount, dmg);
+    ally.barrier.amount -= absorbed;
+    dmg -= absorbed;
+    spawnFloatingText(ctx, ally.x, ally.y - 13, `KHIÊN −${absorbed}`, '#a7f3d0', 0.65);
+  }
+  if (dmg === 0) return 0;
   ally.hp = Math.max(0, ally.hp - dmg);
   ally.hitFlashTimer = 0.16;
   spawnDamageText(ctx, ally.x, ally.y - 10, dmg, kind, true);

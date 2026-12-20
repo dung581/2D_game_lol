@@ -1,3 +1,5 @@
+import { ATAKHAN_LEGACY_KIND } from '../systems/atakhanStory';
+import { aimMeleeBasicAttack, isBasicTargetable } from '../systems/meleeTargeting';
 import { soundFX } from '../audio';
 import { addShake, computeChampionStats, damageEnemy, knockupEnemy, spawnBurst, spawnFloatingText } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
@@ -25,17 +27,19 @@ export function tryBasicAttackYasuo(ctx: GameEngineContext): void {
   if (p.hp <= 0) return;
   if (p.basicAttackCooldown > 0 || p.attackAnimTimer > 0 || p.dashingTimer > 0 || p.wAnimTimer > 0 || p.ultTimer > 0) return;
 
+  const lockedUid = aimMeleeBasicAttack(ctx);
   p.attackAnimKind = 'basic';
   p.basicAttackVariant = Math.random() < 0.5 ? 1 : 2;
   p.basicAttackCooldown = getChampionBasicAttackTime(ctx.getChampion(), ctx.save.level);
   p.attackAnimTimer = 0.30;
-  soundFX.playSlash(false);
+  if (!soundFX.playYasuoSfx('basicCast')) soundFX.playSlash(false);
+  if (!soundFX.playYasuoVoice('attackVoice')) soundFX.playYasuoVoice('attackGrunt');
   const cx = p.x + p.w / 2;
   const cy = p.y + p.h / 2;
   let target: EnemyEntity | undefined;
   let nearestEdge = 84;
   for (const enemy of ctx.enemies) {
-    if (enemy.dead || Math.abs(enemy.y + enemy.h / 2 - cy) > (p.h + enemy.h) * 0.42) continue;
+    if (!isBasicTargetable(ctx, enemy) || (lockedUid !== undefined && enemy.uid !== lockedUid) || Math.abs(enemy.y + enemy.h / 2 - cy) > (p.h + enemy.h) * 0.42) continue;
     const distance = (enemy.x + enemy.w / 2 - cx) * p.facing;
     const edge = distance - enemy.w / 2;
     if (distance >= -enemy.w / 2 && edge < nearestEdge) {
@@ -95,7 +99,8 @@ export function tryCastQ(ctx: GameEngineContext): void {
       kind: 'q_spin',
     });
 
-    soundFX.playSlash(isTornadoSpin);
+    if (!soundFX.playYasuoSfx('eqCast')) soundFX.playSlash(isTornadoSpin);
+    soundFX.playYasuoVoice(isTornadoSpin ? 'q3Voice' : p.qStacks ? 'q2Voice' : 'q1Voice', isTornadoSpin);
     let hitAny = false;
     for (const e of ctx.enemies) {
       if (e.dead) continue;
@@ -123,9 +128,9 @@ export function tryCastQ(ctx: GameEngineContext): void {
       p.qStacks = 0;
       p.qStackTimer = 0;
       p.q3ReadyFadeTimer = 0.24;
-      soundFX.playTornado();
     } else if (hitAny) {
       p.qStacks = Math.min(2, p.qStacks + 1);
+      if (p.qStacks === 2) soundFX.playYasuoSfx('qReady');
       p.qStackTimer = 8.0;
     }
     return;
@@ -139,7 +144,8 @@ export function tryCastQ(ctx: GameEngineContext): void {
     p.q3ReadyFadeTimer = 0.24;
     p.attackAnimKind = 'q3';
     p.attackAnimTimer = YASUO_TORNADO_RECOVERY;
-    soundFX.playTornado();
+    if (!soundFX.playYasuoSfx('q3Cast')) soundFX.playTornado();
+    soundFX.playYasuoVoice('q3Voice', true);
     addShake(ctx, 4.5, 0.16);
 
     ctx.tornadoes.push({
@@ -174,7 +180,8 @@ export function tryCastQ(ctx: GameEngineContext): void {
     kind: 'q_thrust',
   });
 
-  soundFX.playSlash(false);
+  if (!soundFX.playYasuoSfx('qCast')) soundFX.playSlash(false);
+  soundFX.playYasuoVoice(p.qStacks ? 'q2Voice' : 'q1Voice');
   let hitAny = false;
   for (const e of ctx.enemies) {
     if (e.dead) continue;
@@ -201,6 +208,7 @@ export function tryCastQ(ctx: GameEngineContext): void {
 
   if (hitAny) {
     p.qStacks = Math.min(2, p.qStacks + 1);
+    if (p.qStacks === 2) soundFX.playYasuoSfx('qReady');
     p.qStackTimer = 8.0;
   }
 }
@@ -216,7 +224,8 @@ export function tryCastW(ctx: GameEngineContext): void {
   p.cdW = noCd ? 0 : p.maxCdW;
   p.wAnimTimer = 0.28;
   ctx.tutorialFlags.windWall = true;
-  soundFX.playWindWall();
+  if (!soundFX.playYasuoSfx('wCast')) soundFX.playWindWall();
+  soundFX.playYasuoVoice('wVoice');
 
   const wallW = 24;
   const wallH = 126;
@@ -254,7 +263,8 @@ export function tryCastE(ctx: GameEngineContext): void {
   p.scaleX = 1.12;
   p.scaleY = 0.92;
 
-  soundFX.playDash();
+  if (!soundFX.playYasuoSfx('eCast')) soundFX.playDash();
+  soundFX.playYasuoVoice('eVoice');
   spawnBurst(ctx, p.x + p.w / 2, p.y + p.h * 0.5, '#38bdf8', 10, 150);
 }
 
@@ -271,7 +281,7 @@ export function getLastBreathTargets(ctx: GameEngineContext): EnemyEntity[] {
   const py = p.y + p.h / 2;
   const { viewW, viewH } = ctx.getViewportSize();
   const candidates = ctx.enemies.flatMap((enemy) => {
-    if (enemy.dead || enemy.onGround || enemy.airborneTimer <= 0 || enemy.knockedUpAt === -Infinity || enemy.stunnedUntilLanding) return [];
+    if (enemy.dead || (enemy.onGround && enemy.kind !== ATAKHAN_LEGACY_KIND) || enemy.airborneTimer <= 0 || enemy.knockedUpAt === -Infinity || enemy.stunnedUntilLanding) return [];
     const x = enemy.x + enemy.w / 2;
     const y = enemy.y + enemy.h / 2;
     if (x < ctx.cameraX || x > ctx.cameraX + viewW || y < ctx.cameraY || y > ctx.cameraY + viewH) return [];
@@ -341,7 +351,8 @@ export function tryCastR(ctx: GameEngineContext): void {
     target.vy = 0;
   }
 
-  soundFX.playLastBreath();
+  if (!soundFX.playYasuoSfx('rCast')) soundFX.playLastBreath();
+  soundFX.playYasuoVoice('rVoice', true);
   ctx.hitstopTimer = 0.055;
   addShake(ctx, 9, 0.45);
   spawnFloatingText(ctx, anchorCx, anchor.y - 22, 'TRĂN TRỐI!', '#5eead4', 1.25);
@@ -393,6 +404,7 @@ export function updateUltSequence(ctx: GameEngineContext, dt: number): void {
 
   const triggerSlash = (step: number, dmgMult: number, angle: number) => {
     p.ultSlashStep = step;
+    if (p.ultTargets.some(target => !target.dead) && !soundFX.playYasuoSfx(step === 4 ? 'rLand' : 'rHit')) soundFX.playHit(step === 4);
     for (const target of p.ultTargets) {
       if (target.dead) continue;
       const cx = target.x + target.w / 2;
@@ -419,7 +431,7 @@ export function updateUltSequence(ctx: GameEngineContext, dt: number): void {
         'physical',
         (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
         false,
-        { allowRandomCrit: false }
+        { allowRandomCrit: false, hitAudio: false }
       );
     }
     if (step === 4) {

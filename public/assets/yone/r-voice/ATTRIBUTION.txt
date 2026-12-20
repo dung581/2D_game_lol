@@ -1,0 +1,4 @@
+Riot Games voice-over, downloaded from the user's selected source:
+https://wiki.leagueoflegends.com/en-us/Yone/Audio#Using_Fate_Sealed
+Original Yone R_0, R_1, R_2; Spirit Blossom Yone R_0, R_1, R_2.
+Files are kept separate from the three existing R sound effects. Personal fan project.

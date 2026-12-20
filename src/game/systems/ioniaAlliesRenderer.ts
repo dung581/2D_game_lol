@@ -1,4 +1,7 @@
-import type { NpcDef } from '../types';
+import { drawShenRunFabric } from './shenRunFabric';
+import { KARMA_MANTRA_W_DELAY, KARMA_MANTRA_W_RADIUS } from '../champions/ioniaAlliesCombat';
+import { getShenAirborneAnchor, getShenFrame, getShenRunLayers, selectShenPose, SHEN_SHEETS, SHEN_RUN_LEGS_SRC, type ShenPose } from './shenSprites';
+import type { EnemyEntity, NpcDef } from '../types';
 import {
   BRIDGE_LINES,
   BRIDGE_LINE_SEC,
@@ -14,6 +17,7 @@ import { getCachedImage } from './imageCache';
 export type IonianAlly = 'irelia' | 'shen' | 'karma';
 export type KarmaAnimKind = 'idle' | 'move' | 'jump' | 'attack' | 'skill' | 'hit';
 const ROOT = '/assets/ionia-allies';
+let shenSheetsPreloaded = false;
 
 export const KARMA_SHEETS: Record<KarmaAnimKind, { src: string; bodyHeight: number; fps: number }> = {
   idle: { src: '/assets/aistudio/karma_idle_spritesheet_transparent_00ab8da4.png', bodyHeight: 395, fps: 6.5 },
@@ -62,8 +66,9 @@ export const KARMA_JUMP_FRAMES: readonly KarmaFrame[] = [
 export const KARMA_ATTACK_FRAMES: readonly KarmaFrame[] = [
   { sx: 0, sw: 245, anchorX: 142, footY: 407 },
   { sx: 288, sw: 320, anchorX: 169, footY: 407 },
-  { sx: 614, sw: 384, anchorX: 159, footY: 409 },
-  { sx: 998, sw: 437, anchorX: 156, footY: 411 },
+  // Keep the casting hands, not the duplicate orbs baked to their right.
+  { sx: 614, sw: 309, anchorX: 159, footY: 409 },
+  { sx: 998, sw: 303, anchorX: 156, footY: 411 },
   { sx: 1436, sw: 250, anchorX: 152, footY: 411 },
   { sx: 1784, sw: 246, anchorX: 129, footY: 410 },
 ];
@@ -115,15 +120,103 @@ export function getKarmaFrameIndex(kind: KarmaAnimKind, time: number, progress?:
   return ((Math.floor(Math.max(0, time) * KARMA_SHEETS[kind].fps) % count) + count) % count;
 }
 
+/** The spell sheet bakes the cast blast over the hand; use the matching
+ *  clean cast poses in the action frames, retaining the spell's start/end. */
+export function resolveKarmaPose(kind: KarmaAnimKind, frameIndex: number): KarmaAnimKind {
+  return kind === 'skill' && frameIndex > 0 && frameIndex < 5 ? 'attack' : kind;
+}
+
+function clipKarmaAttackFx(
+  ctx: CanvasRenderingContext2D, index: number, x: number, y: number,
+  width: number, height: number, scale: number,
+): void {
+  const clips: Partial<Record<number, [number, number, number, number]>> = {
+    // Left or right sprite strips that still contain neighboring blast pixels.
+    2: [0, 102, 309, 198],
+    3: [22, 110, 303, 150],
+    4: [50, 198, 250, 98],
+  };
+  const strip = clips[index];
+  if (!strip) return;
+  const [left, top, right, h] = strip.map(n => n * scale);
+  ctx.beginPath();
+  ctx.rect(x, y, width, top);
+  if (index === 2 || index === 3) {
+    const aboveHand = 49 * scale;
+    ctx.rect(x + left, y + top, right - left - 25 * scale, aboveHand);
+    ctx.rect(x + left, y + top + aboveHand, right - left, h - aboveHand);
+  } else {
+    ctx.rect(x + left, y + top, right - left, h);
+  }
+  ctx.rect(x, y + top + h, width, height - top - h);
+  ctx.clip();
+}
+
+const shenRunComposites = new Map<number, HTMLCanvasElement>();
+
+function drawPinnedShenRun(
+  ctx: CanvasRenderingContext2D, image: HTMLImageElement,
+  pose: ShenPose, size: number, time: number,
+): void {
+  const legSheet = getCachedImage(SHEN_RUN_LEGS_SRC);
+  const { torso, legs } = getShenRunLayers(pose, time, image.naturalWidth, legSheet?.naturalWidth);
+  const scale = size / SHEN_SHEETS.move.bodyHeight;
+  const x = -torso.anchorX * scale, y = -torso.footY * scale;
+  const w = torso.sw * scale, h = image.naturalHeight * scale;
+  const drawLayers = (c: CanvasRenderingContext2D, dx: number, dy: number, width: number, height: number, ratio: number) => {
+    // Follow the waist on the left, but cut below both arms on the right.
+    for (const [isLegs, frame] of [[true, legs], [false, torso]] as const) {
+      c.save();
+      c.beginPath();
+      c.moveTo(dx, isLegs ? dy + height : dy);
+      c.lineTo(dx + width, isLegs ? dy + height : dy);
+      for (const [sx, sy] of [[512, 335], [325, 335], [288, 310], [0, 310]]) {
+        c.lineTo(dx + width * sx / 512, dy + ratio * sy);
+      }
+      c.closePath();
+      c.clip();
+      const source = isLegs && legSheet ? legSheet : image;
+      c.drawImage(source, frame.sx, 0, frame.sw, source.naturalHeight, dx, dy, width, height);
+      c.restore();
+    }
+  };
+  if (!legSheet || torso.sw !== 512 || image.naturalHeight !== 535 || typeof document === 'undefined') {
+    drawLayers(ctx, x, y, w, h, scale);
+    return;
+  }
+  let composite = shenRunComposites.get(legs.index);
+  if (!composite) {
+    composite = document.createElement('canvas');
+    composite.width = torso.sw;
+    composite.height = image.naturalHeight;
+    const layer = composite.getContext('2d');
+    if (!layer) { drawLayers(ctx, x, y, w, h, scale); return; }
+    drawLayers(layer, 0, 0, composite.width, composite.height, 1);
+    shenRunComposites.set(legs.index, composite);
+  }
+  drawShenRunFabric(ctx, composite, x, y, scale, time, pose.speed ?? 210);
+}
+
 export function drawIonianModel(
   ctx: CanvasRenderingContext2D, ally: IonianAlly, x: number, floor: number, size: number,
   facing: number, active: boolean, bob = 0, running = false, time = 0,
-  karmaAnim?: { kind: KarmaAnimKind; progress?: number },
+  karmaAnim?: { kind: KarmaAnimKind; progress?: number; frame?: number; speed?: number },
+  shenAirborneClearance?: number,
 ) {
   const resolvedKarmaKind: KarmaAnimKind = karmaAnim?.kind ?? (running ? 'move' : active ? 'skill' : 'idle');
-  const karmaSheetDef = ally === 'karma' ? KARMA_SHEETS[resolvedKarmaKind] : null;
+  const frameIndex = getKarmaFrameIndex(resolvedKarmaKind, time, karmaAnim?.progress);
+  const poseKind = resolveKarmaPose(resolvedKarmaKind, frameIndex);
+  const karmaSheetDef = ally === 'karma' ? KARMA_SHEETS[poseKind] : null;
   const karmaSheet = karmaSheetDef ? getCachedImage(karmaSheetDef.src) : null;
-  const strip = karmaSheet ? null : getCachedImage(`${ROOT}/${ally}.webp`);
+  if (ally === 'shen' && !shenSheetsPreloaded) {
+    for (const sheet of Object.values(SHEN_SHEETS)) getCachedImage(sheet.src);
+    getCachedImage(SHEN_RUN_LEGS_SRC);
+    shenSheetsPreloaded = true;
+  }
+  const shenPose = ally === 'shen' ? karmaAnim ?? { kind: running ? 'move' : active ? 'skill' : 'idle' } as const : undefined;
+  const shenDef = shenPose && SHEN_SHEETS[shenPose.kind];
+  const shenSheet = shenDef && getCachedImage(shenDef.src);
+  const strip = karmaSheet || shenSheet ? null : getCachedImage(`${ROOT}/${ally}.webp`);
   const color = ally === 'irelia' ? '#82cef0' : ally === 'karma' ? '#aaf6be' : '#6f87d4';
   const groundOffset = ally === 'karma' ? 3 : 0;
   ctx.save();
@@ -133,16 +226,25 @@ export function drawIonianModel(
   ctx.translate(0, bob);
   ctx.scale(facing, 1);
   if (karmaSheet && karmaSheetDef) {
-    const frames = KARMA_FRAMES[resolvedKarmaKind];
-    const frame = frames[getKarmaFrameIndex(resolvedKarmaKind, time, karmaAnim?.progress)];
+    const frame = KARMA_FRAMES[poseKind][frameIndex];
     const scale = size / karmaSheetDef.bodyHeight;
     const drawW = frame.sw * scale;
     const drawH = karmaSheet.naturalHeight * scale;
-    ctx.drawImage(
-      karmaSheet,
-      frame.sx, 0, frame.sw, karmaSheet.naturalHeight,
-      -frame.anchorX * scale, -frame.footY * scale + groundOffset, drawW, drawH,
-    );
+    const drawX = -frame.anchorX * scale;
+    const drawY = -frame.footY * scale + groundOffset;
+    if (poseKind === 'attack') clipKarmaAttackFx(ctx, frameIndex, drawX, drawY, drawW, drawH, scale);
+    ctx.drawImage(karmaSheet, frame.sx, 0, frame.sw, karmaSheet.naturalHeight, drawX, drawY, drawW, drawH);
+  } else if (shenPose && shenSheet && shenDef) {
+    if (shenPose.kind === 'move') {
+      drawPinnedShenRun(ctx, shenSheet, shenPose, size, time);
+    } else {
+      const f = getShenFrame(shenPose, time, shenSheet.naturalWidth);
+      const scale = size / shenDef.bodyHeight;
+      const anchorY = shenPose.kind === 'jump' && shenAirborneClearance !== undefined
+        ? getShenAirborneAnchor(f, scale, shenAirborneClearance) : f.footY;
+      ctx.drawImage(shenSheet, f.sx, 0, f.sw, shenSheet.naturalHeight,
+        -f.anchorX * scale, -anchorY * scale, f.sw * scale, shenSheet.naturalHeight * scale);
+    }
   } else if (strip) {
     const cell = strip.naturalWidth / 3;
     // The packed feet are at row 239 of 244, not at the bottom of the cell.
@@ -210,7 +312,7 @@ function drawAllyUnit(
   running: boolean,
   showBar: boolean,
   time: number,
-  karmaAnim?: { kind: KarmaAnimKind; progress?: number },
+  karmaAnim?: { kind: KarmaAnimKind; progress?: number; frame?: number; speed?: number },
 ) {
   const defeated = Boolean(ally && (ally.defeated || ally.hp <= 0));
   const hitFlash = Boolean(ally && ally.hitFlashTimer > 0);
@@ -226,6 +328,17 @@ function drawAllyUnit(
   }
   drawIonianModel(ctx, id, x, floor, size, 1, active, 0, running, time, karmaAnim);
   ctx.restore();
+  if (ally?.barrier && ally.barrier.amount > 0 && time < ally.barrier.expiresAt) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x, floor - size * 0.48, size * 0.34, size * 0.47, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(110,231,183,0.14)';
+    ctx.strokeStyle = '#a7f3d0';
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 
   if (showBar && ally) {
     drawAllyHealthBar(ctx, ally, x, floor, size);
@@ -280,7 +393,10 @@ export function drawBridgeAllies(
       ? { kind: 'move' }
       : { kind: 'idle' };
   drawAllyUnit(ctx, 'irelia', allies?.irelia, ix, iFloor, 86, atk > 0, run < 1, showBars, time);
-  drawAllyUnit(ctx, 'shen', allies?.shen, sx, sFloor, 88, shield, run < 1, showBars, time);
+  const shenPose = (allies?.shen.hitFlashTimer ?? 0) > 0
+    ? { kind: 'hit' as const, progress: 1 - (allies?.shen.hitFlashTimer ?? 0) / 0.2 }
+    : undefined;
+  drawAllyUnit(ctx, 'shen', allies?.shen, sx, sFloor, 88, shield, run < 1, showBars, time, shenPose);
   drawAllyUnit(ctx, 'karma', allies?.karma, kx, kFloor, 91, karmaCast > 0, run < 1, showBars, time, karmaAnim);
 
   ctx.save();
@@ -323,6 +439,28 @@ export function drawBridgeAllies(
   }
 }
 
+export function getShenQBladeOrbit(x: number, y: number, time: number, stacks: number) {
+  return Array.from({ length: Math.min(3, Math.max(0, stacks)) }, (_, i) => {
+    const phase = time * 4 + i * (Math.PI * 2 / 3);
+    const depth = Math.sin(phase);
+    return { x: x + Math.cos(phase) * 34, y: y + depth * 10, behind: depth < 0 };
+  });
+}
+
+function drawShenQBlades(
+  ctx: CanvasRenderingContext2D, blades: ReturnType<typeof getShenQBladeOrbit>, behind: boolean,
+): void {
+  ctx.save();
+  ctx.fillStyle = '#a5b4fc';
+  for (const blade of blades) {
+    if (blade.behind !== behind) continue;
+    ctx.beginPath();
+    ctx.arc(blade.x, blade.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawPlayableIonianChampion(
   ctx: CanvasRenderingContext2D,
   ally: IonianAlly,
@@ -343,7 +481,10 @@ export function drawPlayableIonianChampion(
     actionDuration: number;
     actionKind: 'none' | 'basic' | 'q' | 'w' | 'e' | 'r';
     hurtAnimTimer: number;
+    shenLandingTimer?: number;
+    shenRunDistance?: number;
     karmaMantra: boolean;
+    karmaMantraTether?: { uids: number[]; remaining: number } | null;
     shenEmpowerStacks: number;
     shenDomeTimer: number;
     moveBoostTimer: number;
@@ -352,13 +493,15 @@ export function drawPlayableIonianChampion(
   },
   shield: number,
   time: number,
+  enemies: readonly EnemyEntity[] = [],
+  shenAirborneClearance?: number,
 ) {
   const cx = player.x + player.w / 2;
   const floor = player.y + player.h;
   const running = player.onGround && Math.abs(player.vx) > 22;
   const active = allyState.actionTimer > 0;
   const size = ally === 'karma' ? 91 : ally === 'shen' ? 90 : 88;
-  const bob = ally === 'karma' ? 0 : running ? Math.sin(time * 16) * 2.5 : 0;
+  const bob = ally !== 'irelia' ? 0 : running ? Math.sin(time * 16) * 2.5 : 0;
   const actionProgress = allyState.actionDuration > 0
     ? 1 - Math.max(0, Math.min(1, allyState.actionTimer / allyState.actionDuration))
     : 0;
@@ -387,6 +530,34 @@ export function drawPlayableIonianChampion(
     ctx.beginPath();
     ctx.arc(r.x, r.y, r.radius + (r.maxRadius - r.radius) * t, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // Mantra W links living targets dynamically, rather than drawing a static cast.
+  const tether = allyState.karmaMantraTether;
+  if (ally === 'karma' && tether && tether.uids.length) {
+    const y = player.y + player.h / 2;
+    const progress = 1 - Math.max(0, tether.remaining / KARMA_MANTRA_W_DELAY);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, y, KARMA_MANTRA_W_RADIUS, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(167, 243, 208, .32)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    for (const enemy of enemies) {
+      if (enemy.dead || !tether.uids.includes(enemy.uid)) continue;
+      const ex = enemy.x + enemy.w / 2, ey = enemy.y + enemy.h / 2;
+      if (Math.hypot(ex - cx, ey - y) > KARMA_MANTRA_W_RADIUS) continue;
+      ctx.beginPath();
+      ctx.moveTo(cx, y);
+      ctx.lineTo(ex, ey);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 3 + progress * 4;
+      ctx.stroke();
+      ctx.strokeStyle = '#d9f99d';
+      ctx.lineWidth = 1 + progress;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -436,26 +607,18 @@ export function drawPlayableIonianChampion(
     ctx.restore();
   }
 
+  const shenBlades = ally === 'shen' ? getShenQBladeOrbit(cx, player.y + 18, time, allyState.shenEmpowerStacks) : [];
+  if (shenBlades.length) drawShenQBlades(ctx, shenBlades, true);
+
   ctx.save();
   if (player.defeatTimer > 0) ctx.globalAlpha = Math.max(0.2, 1 - player.defeatTimer);
   if (player.hitFlashTimer > 0) ctx.filter = 'brightness(1.55)';
-  drawIonianModel(ctx, ally, cx, floor, size, player.facing, active, bob, running, time, karmaAnim);
+  const shenPose = ally === 'shen' ? selectShenPose({ ...player, vy: player.vy ?? 0 }, allyState) : undefined;
+  drawIonianModel(ctx, ally, cx, floor, size, player.facing, active, bob, running, time,
+    shenPose ?? karmaAnim, shenAirborneClearance);
   ctx.restore();
 
-  // Shen empowered Q floating spirit blade pips
-  if (ally === 'shen' && allyState.shenEmpowerStacks > 0) {
-    ctx.save();
-    for (let i = 0; i < allyState.shenEmpowerStacks; i++) {
-      const ang = time * 4 + (i * Math.PI * 2) / allyState.shenEmpowerStacks;
-      const ox = cx + Math.cos(ang) * 34;
-      const oy = player.y + 18 + Math.sin(ang) * 10;
-      ctx.fillStyle = '#a5b4fc';
-      ctx.beginPath();
-      ctx.arc(ox, oy, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
+  if (shenBlades.length) drawShenQBlades(ctx, shenBlades, false);
 
   // Shen Spirit's Refuge dome
   if (ally === 'shen' && allyState.shenDomeTimer > 0) {

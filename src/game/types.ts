@@ -13,6 +13,9 @@ export type RegionId = 'wasteland_prologue' | 'ionia_bridge' | 'ionia_village' |
 export type EnemyKind =
   | 'yasuo_bot'
   | 'yone_bot'
+  | 'karma_bot'
+  | 'shen_bot'
+  | 'irelia_bot'
   | 'wasteland_stalker'
   | 'wasteland_scout'
   | 'dummy'
@@ -161,6 +164,7 @@ export interface EnemyEntity {
   maxHp: number;
   dummyHealth?: { hp: number; maxHp: number; recoveryTimer: number };
   atk: number;
+  magicPower?: number;
   expReward: number;
   goldReward: number;
   patrolMinX: number;
@@ -180,10 +184,15 @@ export interface EnemyEntity {
   dead: boolean;
   retreatTime?: number;
   bridgeSkirmish?: boolean;
+  devDrop?: { fromY: number; direction: 1 | -1 };
 }
 
 export interface Projectile {
+  owner?: EnemyEntity;
   homing?: ProjectileHoming;
+  lockedTargetOnly?: boolean;
+  refundKarmaMantraOnHit?: boolean;
+  karmaMantraBlastDamage?: number;
   x: number;
   y: number;
   vx: number;
@@ -302,6 +311,7 @@ export interface HudSnapshot {
   yasuoShieldWindow?: number;
   level: number;
   attackDamage: number;
+  magicPower: number;
   armor: number;
   magicResist: number;
   attackSpeed: number;

@@ -13,7 +13,7 @@ export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
   const damage = (ratio: number) => vi.format(Math.round(hud.attackDamage * ratio));
   const crit = vi.format(getChampionCritChance(hud.level) * 100);
   const cd = (seconds: number) => `Hồi ${vi.format(seconds)} giây`;
-  const skills = isPlayableIonianAlly(hud.champion) ? [
+  const skills: Array<{ key: string; name: string; icon: string; note?: string; detail: string; mantraDetail?: string }> = isPlayableIonianAlly(hud.champion) ? [
     { key: 'Nội tại', name: passive.label, icon: passive.icon, note: undefined, detail: ALLY_CHAMPION_SKILLS[hud.champion].passiveDetail },
     ...ALLY_CHAMPION_SKILLS[hud.champion].skills.map((skill) => ({
       key: skill.key,
@@ -21,6 +21,7 @@ export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
       icon: skill.icon,
       note: cd(skill.key === 'Q' ? hud.maxCdQ : skill.key === 'W' ? hud.maxCdW : skill.key === 'E' ? hud.maxCdE : hud.maxCdR),
       detail: skill.detail,
+      mantraDetail: skill.mantraDetail,
     })),
   ] : yone ? [
     { key: 'Nội tại', name: passive.label, icon: passive.icon, detail: 'Đòn đánh thường luân phiên hai kiếm: một gây sát thương vật lý, một gây sát thương phép. Cả hai đều có thể chí mạng.' },
@@ -49,7 +50,14 @@ export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
                 <h3 className="text-sm font-semibold text-slate-100"><span className="text-teal-300">{skill.key}</span> · {skill.name}</h3>
                 {skill.note && <span className="text-xs text-slate-400">{skill.note}</span>}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">{skill.detail}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                {skill.mantraDetail && <strong className="text-slate-100">Bản thường: </strong>}{skill.detail}
+              </p>
+              {skill.mantraDetail && (
+                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  <strong className="text-emerald-300">Sau R (Mantra): </strong>{skill.mantraDetail}
+                </p>
+              )}
             </div>
           </li>
         ))}

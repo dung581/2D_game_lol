@@ -1,9 +1,12 @@
+import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
+import { updateDevBossDescent } from './devBossMovement';
+import { RANGED_BASIC_TURN_RATE } from './rangedBasicTarget';
 import { createChampionBot } from '../championBot';
 import { updateChampionBot } from '../champions/championBotRunner';
 import type { EnemyEntity, EnemyKind } from '../types';
 import { ENEMY_TEMPLATES, REGIONS } from '../worldData';
 import { damagePlayer } from './combat';
-import { getCampaignEnemyStats } from './encounterBalance';
+import { getCampaignEnemyStats, getEnemyOffense } from './encounterBalance';
 import type { GameEngineContext } from './context';
 import { GRAVITY } from './physics';
 import { cancelAtakhanAttack, updateAtakhanCombat } from './atakhanCombat';
@@ -27,7 +30,7 @@ export function spawnEnemyFromTemplate(
   const tmpl = ENEMY_TEMPLATES[kind];
   // Snapshot on spawn so enemies do not gain HP in the middle of a fight.
   const stats = ctx.dev.isDevMode
-    ? { hp: tmpl.hp, atk: tmpl.atk, level: undefined }
+    ? { hp: tmpl.hp, atk: tmpl.atk, magicPower: tmpl.magicPower, level: undefined }
     : getCampaignEnemyStats(ctx.save.currentRegion, kind, ctx.save.level);
   const left = x - tmpl.w / 2;
   const onGround = REGIONS[ctx.save.currentRegion].platforms.some(
@@ -55,6 +58,7 @@ export function spawnEnemyFromTemplate(
       ? { hp: Math.max(500, ctx.player.maxHp), maxHp: Math.max(500, ctx.player.maxHp), recoveryTimer: 0 }
       : undefined,
     atk: stats.atk,
+    magicPower: ('magicPower' in stats ? stats.magicPower : undefined),
     expReward: tmpl.expReward,
     goldReward: tmpl.goldReward,
     patrolMinX,
@@ -97,6 +101,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     if (e.suspendedTimer > 0) {
       cancelAtakhanAttack(e);
       e.suspendedTimer -= dt;
+      e.devDrop = undefined;
       if (e.bot) e.bot.action = null;
       e.vx = 0;
       e.vy = 0;
@@ -105,7 +110,8 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
 
     if (!ctx.dev.isDevMode && e.kind === 'boss_yone' &&
         Math.hypot(px - (e.x + e.w / 2), py - (e.y + e.h / 2)) < 460) e.bossEngaged = true;
-    if (e.bot && updateChampionBot(ctx, e, e.bot, dt)) continue;
+    const controlledDevDrop = updateDevBossDescent(ctx, e);
+    if (!controlledDevDrop && e.bot && updateChampionBot(ctx, e, e.bot, dt)) continue;
 
     e.vy = Math.min(920, e.vy + GRAVITY * dt);
 
@@ -123,7 +129,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       : !start || Math.abs(ey - py) < 74;
 
     const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding;
-    if (!e.bot && !e.isDummy && !stunned) {
+    if (!controlledDevDrop && !e.bot && !e.isDummy && !stunned) {
       if (e.kind === 'boss_azakana') {
         updateAtakhanCombat(ctx, e, dt);
       } else if (e.aiState === 'windup') {
@@ -179,7 +185,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     const slow = e.bridgeSkirmish && (ctx.bridgeAssist?.slowUntil ?? 0) > ctx.time ? .62 : 1;
     e.x += e.vx * dt * slow;
     e.x = Math.max(20, Math.min(region.width - e.w - 20, e.x));
-    if (!stunned && groundedSpan) {
+    if (!stunned && groundedSpan && !controlledDevDrop) {
       const clampedX = clampLeftXToSpan(e.x, e.w, groundedSpan);
       if (clampedX !== e.x) {
         e.x = clampedX;
@@ -207,7 +213,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
         e.y = plat.y - e.h;
         e.vy = 0;
         e.onGround = true;
-        e.knockedUpAt = -Infinity;
+        if (e.kind !== ATAKHAN_LEGACY_KIND || e.airborneTimer <= 0) e.knockedUpAt = -Infinity;
         e.stunnedUntilLanding = false;
         if (e.bot) e.bot.jumpCount = 0;
         break;
@@ -226,6 +232,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       e.onGround = true;
       e.airborneTimer = 0;
       e.stunnedUntilLanding = false;
+      e.devDrop = undefined;
       e.aiState = 'patrol';
     }
   }
@@ -258,13 +265,13 @@ export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         radius: style === 'cannon' ? 9 : 7,
-        damage: e.atk,
+        damage: getEnemyOffense(e, style === 'orb' || style === 'sunbolt' ? 'magic' : 'physical'),
         color: ENEMY_TEMPLATES[e.kind].accentColor,
         glowColor: ENEMY_TEMPLATES[e.kind].accentColor,
         fromPlayer: false,
         life: 2.6,
-        homing: e.kind === 'shadow_archer' && !ctx.dev.isDevMode && ctx.save.currentRegion === 'wasteland_prologue'
-          ? { target: { kind: 'player' }, turnRate: 11 } : undefined,
+        homing: e.isBoss || (e.kind === 'shadow_archer' && !ctx.dev.isDevMode && ctx.save.currentRegion === 'wasteland_prologue')
+          ? { target: { kind: 'player' }, turnRate: RANGED_BASIC_TURN_RATE } : undefined,
         style,
         isSkill: isSkillProj,
         sourceName: e.name,
@@ -286,7 +293,7 @@ export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void
         vx: e.facing * 420,
         vy: 0,
         radius: 9,
-        damage: e.atk * 0.85,
+        damage: getEnemyOffense(e, 'magic') * 0.85,
         color: '#fb7185',
         glowColor: '#be123c',
         fromPlayer: false,

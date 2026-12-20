@@ -1,0 +1,8 @@
+Original Yone: Fate Sealed sound effects — Riot Games, via League of Legends Wiki.
+Source page: https://wiki.leagueoflegends.com/en-us/Yone/Audio#Using_Fate_Sealed
+charge.ogg: Yone_Original_SFX_R_OnCast_0.ogg
+dash.ogg: Yone_Original_SFX_R_cast_dash.ogg
+hit.ogg: Yone_Original_SFX_R_hit_initial.ogg
+No YouTube soundtrack or gameplay mix was sampled. Personal fan project; source assets remain Riot Games property.
+charge-alt.ogg: Yone_Original_SFX_R_OnCast_1.ogg
+gust.ogg: Yone_Original_SFX_R_hit_residual.ogg

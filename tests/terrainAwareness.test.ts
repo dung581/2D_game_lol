@@ -138,3 +138,29 @@ test('abyss recovery restores a knocked-off living enemy back onto a valid platf
     assert.equal(mob.vy, 0);
     assert.equal(mob.y + mob.h, sp.y);
   }));
+
+
+for (const kind of ['yasuo_bot', 'yone_bot', 'boss_yone', 'boss_azakana', 'boss_darius', 'boss_azir'] as const) {
+  test(`Dev ${kind} leaves a high platform to resume chasing Karma on safe ground`, () =>
+    withRegion('ionia_village', (s) => {
+      const region = REGIONS.ionia_village;
+      const high = region.platforms.find(p => p.oneWay && p.y <= region.groundY - 60)!;
+      const center = high.x + high.w / 2;
+      spawnEnemyFromTemplate(s, -1, kind, center, high.y, high.x, high.x + high.w);
+      const boss = s.enemies[0];
+      s.getChampion = () => 'karma';
+      s.player.x = center - s.player.w / 2;
+      s.player.y = region.groundY - s.player.h;
+      s.player.onGround = true;
+      if (boss.bot) for (const key of Object.keys(boss.bot.cooldowns)) boss.bot.cooldowns[key] = 10;
+      let landed = false;
+      for (let i = 0; i < 240; i++) {
+        updateEnemies(s, 1 / 60);
+        if (boss.onGround && boss.y + boss.h === region.groundY) {
+          landed = true;
+          break;
+        }
+      }
+      assert.ok(landed, `${kind} should descend when Karma is underneath`);
+    }));
+}

@@ -1,3 +1,4 @@
+import { getEnemyOffense } from './encounterBalance';
 import type { AtakhanAction, EnemyEntity } from '../types';
 import { ENEMY_TEMPLATES, REGIONS } from '../worldData';
 import { areAllBridgeAlliesDefeated, damageBridgeAlly, type BridgeAllyId } from './bridgeEncounter';
@@ -112,7 +113,7 @@ function resolveAttack(ctx: GameEngineContext, e: EnemyEntity, a: AtakhanAction)
       ctx.projectiles.push({
         x: a.originX, y: a.originY - e.h / 2,
         vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        radius: 9, damage: e.atk * spec.power, color: '#fb7185', glowColor: '#be123c',
+        radius: 9, damage: getEnemyOffense(e, 'magic') * spec.power, color: '#fb7185', glowColor: '#be123c',
         fromPlayer: false, life: 2.2, style: 'orb', isSkill: true,
         homing: { target: homingTarget, turnRate: 1.6 },
         sourceName: e.name,
@@ -120,10 +121,11 @@ function resolveAttack(ctx: GameEngineContext, e: EnemyEntity, a: AtakhanAction)
     }
   } else {
     const damageKind = a.kind === 'rupture' ? 'magic' : 'physical';
+    const damage = getEnemyOffense(e, damageKind) * spec.power;
     const p = ctx.player;
     if (p.hp > 0 && a.zones.some(z => p.x + p.w > z.x && p.x < z.x + z.w &&
       p.y + p.h > z.y && p.y < z.y + z.h)) {
-      const dealt = damagePlayer(ctx, e.atk * spec.power, 'skill', e.name, 'normal', damageKind);
+      const dealt = damagePlayer(ctx, damage, 'skill', e.name, 'normal', damageKind);
       if (a.kind === 'rupture' && dealt !== null && dealt > 0 && p.hp > 0) {
         knockupDuelPlayer(ctx);
       }
@@ -135,7 +137,7 @@ function resolveAttack(ctx: GameEngineContext, e: EnemyEntity, a: AtakhanAction)
         const left = ally.x - ally.w / 2;
         if (a.zones.some(z => left + ally.w > z.x && left < z.x + z.w &&
           ally.y + ally.h > z.y && ally.y < z.y + z.h)) {
-          damageBridgeAlly(ctx, id, e.atk * spec.power, damageKind);
+          damageBridgeAlly(ctx, id, damage, damageKind);
         }
       }
     }

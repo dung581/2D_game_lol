@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getCampaignEnemyStats } from '../src/game/systems/encounterBalance';
+import { getCampaignEnemyStats, getEnemyOffense } from '../src/game/systems/encounterBalance';
 import { ENEMY_TEMPLATES } from '../src/game/worldData';
 
 test('normal enemies respect both the map floor and player level, with gentle tutorial growth', () => {
@@ -41,4 +41,15 @@ test('dummy and champion bot templates do not use campaign scaling', () => {
       hp: base.hp, atk: base.atk, level: undefined,
     });
   }
+});
+
+
+test('quái phép và boss phép scale sức phép và có thể dùng giá trị khác công kích', () => {
+  const azir = getCampaignEnemyStats('shurima_ruins', 'boss_azir', 20);
+  const mage = getCampaignEnemyStats('shurima_ruins', 'sun_mage', 30);
+  assert.ok('magicPower' in azir && typeof azir.magicPower === 'number');
+  assert.ok('magicPower' in mage && typeof mage.magicPower === 'number' && mage.magicPower > 130);
+  assert.equal(getEnemyOffense({ atk: 60, magicPower: 88 }, 'physical'), 60);
+  assert.equal(getEnemyOffense({ atk: 60, magicPower: 88 }, 'magic'), 88);
+  assert.equal(getEnemyOffense({ atk: 60 }, 'magic'), 60);
 });

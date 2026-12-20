@@ -507,6 +507,7 @@ export interface RadialSkillConfig {
   maxCd: number;
   highlight?: boolean;
   disabled?: boolean;
+  lockReason?: string;
   stacks?: number;
   quantity?: number;
   titleText?: string;
@@ -563,8 +564,8 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
         }}
         onContextMenu={(e) => e.preventDefault()}
         disabled={skill.disabled}
-        title={skill.titleText ?? skill.label}
-        aria-label={skill.titleText ?? `${skill.label} (${skill.hotkey})`}
+        title={skill.lockReason ?? skill.titleText ?? skill.label}
+        aria-label={skill.lockReason ?? skill.titleText ?? `${skill.label} (${skill.hotkey})`}
         className={`pointer-events-auto relative flex h-full w-full touch-none select-none items-center justify-center overflow-hidden rounded-full border-2 bg-[#090f1c]/92 transition-transform duration-75 cursor-pointer disabled:cursor-default disabled:opacity-60 ${
           pressed ? 'scale-90 brightness-125' : ''
         } ${
@@ -585,7 +586,10 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
           <span className="pointer-events-none text-[10px] font-bold text-slate-400">{skill.hotkey}</span>
         )}
 
-        {onCd && skill.maxCd > 0 && (
+        {skill.lockReason && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-slate-950/80 text-xl font-black text-rose-300">×</span>
+        )}
+        {onCd && skill.maxCd > 0 && !skill.lockReason && (
           <>
             <span
               aria-hidden="true"

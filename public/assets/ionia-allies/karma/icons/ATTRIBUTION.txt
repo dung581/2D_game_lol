@@ -1,0 +1,7 @@
+League of Legends ability icons © Riot Games, Inc.
+Source: Riot Games Data Dragon (14.24.1), champion data: https://ddragon.leagueoflegends.com/cdn/14.24.1/data/en_US/champion/Karma.json
+passive.png = img/passive/Karma_Passive.png
+q.png = img/spell/KarmaQ.png
+w.png = img/spell/KarmaSpiritBind.png
+e.png = img/spell/KarmaSolKimShield.png
+r.png = img/spell/KarmaMantra.png

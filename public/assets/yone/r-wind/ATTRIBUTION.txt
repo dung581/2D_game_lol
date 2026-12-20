@@ -1,0 +1,6 @@
+Original Yone VFX textures are owned by Riot Games. Edges feathered for 2D use, for this personal fan project; not original or open-license art.
+Source: CommunityDragon 15.7 – https://raw.communitydragon.org/15.7/game/assets/characters/yone/skins/base/particles/
+wisps.png: yone_base_wispy_horizontal_blend.png
+streaks.png: yone_base_air_streaks.png
+wake.png: yone_base_wind_horizontal.png
+The 2D timing, compositing and petal effect are project code. Before publishing or monetizing, check Riot's fan-project policy separately.

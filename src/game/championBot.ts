@@ -56,6 +56,7 @@ export interface BotAction {
   spec: BotMove;
   elapsed: number;
   rGroundedAtCast?: boolean;
+  rDidHit?: boolean;
   x: number;
   y: number;
   endX: number;
@@ -65,6 +66,7 @@ export interface BotAction {
 }
 
 export interface ChampionBotState {
+  ionian?: import('./champions/ionianBot').IonianBotState;
   champion: ChampionKind;
   level: number;
   cooldowns: Record<BotSlot, number>;
@@ -127,7 +129,7 @@ export function chooseBotMove(bot: ChampionBotState, sense: BotSituation): BotMo
       if (distance > 140 || (distance >= 114 && q > 0)) return 'e';
     }
     if (q3Ready && aligned && distance <= 325 && (canHitSoon || distance > 175)) return 'q3';
-  } else {
+  } else if (bot.champion === 'yone') {
     if (bot.spirit && (sense.executeReady || bot.spirit.remaining <= 0.30 || sense.healthRatio < 0.23)) return 'recall';
     // Spend R on confirmed crowd control rather than telegraph it against a free-moving target.
     if (r <= 0 && sense.opponentKnockedUp && height <= 95 && sense.opponentInvuln < 0.45 && distance <= 325) return 'r';
@@ -136,6 +138,7 @@ export function chooseBotMove(bot: ChampionBotState, sense: BotSituation): BotMo
     if (w <= 0 && bot.shield <= 0 && canHitSoon && aligned && distance <= 156) return 'w';
   }
 
+  if (bot.champion !== 'yasuo' && bot.champion !== 'yone') return undefined;
   if (q <= 0 && canHitSoon && aligned && distance <= (bot.champion === 'yasuo' ? 132 : 172)) {
     return bot.qStacks >= 2 ? 'q3' : bot.qStacks === 1 ? 'q2' : 'q1';
   }

@@ -2,7 +2,7 @@ import { Backpack, ChevronDown, Eye, Map as MapIcon, Pause, ScrollText, Volume2,
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
-  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS,
+  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, KARMA_ICONS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS,
   SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN,
 } from '../game/worldData';
 import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
@@ -12,7 +12,7 @@ import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCo
 interface GameHudProps {
   hud: HudSnapshot;
   muted: boolean;
-  onToggleMute: () => void;
+  onOpenAudio: () => void;
   onPause: () => void;
   onOpenMap: () => void;
   onOpenStats: () => void;
@@ -26,7 +26,7 @@ interface GameHudProps {
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
   muted,
-  onToggleMute,
+  onOpenAudio,
   onPause,
   onOpenMap,
   onOpenStats,
@@ -36,6 +36,8 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTriggerSkill,
   onTouchKey,
 }) => {
+  const mantraActive = hud.champion === 'karma' && Boolean(hud.allyChampion?.karmaMantra);
+  const mantraLock = mantraActive ? 'R đang khóa. Dùng Q, W hoặc E cường hóa để bắt đầu hồi chiêu.' : undefined;
   const isYone = hud.champion === 'yone';
   const allyChamp = isPlayableIonianAlly(hud.champion) ? hud.champion : null;
   const portraitRingColor = allyChamp
@@ -90,8 +92,13 @@ export const GameHud: React.FC<GameHudProps> = ({
               <span>{hud.hp}/{hud.maxHp}</span>
             </div>
             <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
-            <div className="flex min-h-6 items-center gap-1.5" aria-label="Trạng thái">
+            <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} />
+              {mantraActive && (
+                <span role="status" aria-label="Cường hóa sẵn sàng" className="inline-flex h-6 w-6 shrink-0 overflow-hidden border border-emerald-400/70">
+                  <img src={KARMA_ICONS.r} alt="" className="h-full w-full object-cover" />
+                </span>
+              )}
               {hud.hpPotionRegenTimer > 0 && (
                 <TimedStatusIcon
                   src={PORO_POTION_ICON_SRC}
@@ -224,8 +231,10 @@ export const GameHud: React.FC<GameHudProps> = ({
           {showTouchControls && <MobileFullscreenButton />}
           <button
             type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+            onClick={onOpenAudio}
+            aria-label="Cài đặt âm thanh"
+            aria-haspopup="dialog"
+            title={muted ? 'Cài đặt âm thanh (đang tắt tiếng)' : 'Cài đặt âm thanh'}
             className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 shrink-0 cursor-pointer sm:h-11 sm:w-11"
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -346,7 +355,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 onClick={onOpenNearbyShop}
                 className="pointer-events-auto min-h-11 rounded-lg border border-amber-500/80 bg-amber-950/90 px-4 py-2 text-xs font-bold text-amber-100 shadow-lg sm:text-sm"
               >
-                Cửa hàng
+                Cửa hàng <kbd className="ml-1 hidden opacity-75 sm:inline">[P]</kbd>
               </button>
             )}
           </div>
@@ -372,11 +381,10 @@ export const GameHud: React.FC<GameHudProps> = ({
           const eLabel = allySkills ? allySkills[2].label : isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm';
           const rIcon = allySkills ? allySkills[3].icon : isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
           const rLabel = allySkills ? allySkills[3].label : isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
-          const mantraActive = hud.champion === 'karma' && Boolean(hud.allyChampion?.karmaMantra);
           const qHighlight = mantraActive || hud.qStacks >= 2 || (hud.champion === 'shen' && (hud.allyChampion?.shenEmpowerStacks ?? 0) > 0);
           const wHighlight = mantraActive || (hud.champion === 'shen' && (hud.allyChampion?.shenDomeTimer ?? 0) > 0);
           const eHighlight = mantraActive || (isYone && spiritActive);
-          const rHighlight = mantraActive || hud.rReadyAirborne;
+          const rHighlight = !mantraActive && hud.rReadyAirborne;
           const hpTitle = potionUnlocked
             ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
             : 'Ô vật phẩm trống · Gặp Karma ở Làng Cổ Ionia';
@@ -436,6 +444,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                       cd: hud.cdR,
                       maxCd: hud.maxCdR,
                       highlight: rHighlight,
+                      disabled: mantraActive,
+                      lockReason: mantraLock,
                       iconSrc: rIcon,
                       size: 50,
                       right: 4,
@@ -500,6 +510,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                   cd={hud.cdR}
                   maxCd={hud.maxCdR}
                   highlight={rHighlight}
+                  disabled={mantraActive}
+                  lockReason={mantraLock}
                   onClick={() => onTriggerSkill('R')}
                   iconSrc={rIcon}
                 />
@@ -637,6 +649,7 @@ interface SkillSlotProps {
   maxCd: number;
   highlight?: boolean;
   disabled?: boolean;
+  lockReason?: string;
   stacks?: number;
   quantity?: number;
   iconFallback?: string;
@@ -652,6 +665,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   maxCd,
   highlight,
   disabled,
+  lockReason,
   stacks,
   quantity,
   iconFallback,
@@ -667,7 +681,8 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
       onClick={onClick}
       onContextMenu={(e) => e.preventDefault()}
       disabled={disabled}
-      title={titleText ?? label}
+      title={lockReason ?? titleText ?? label}
+      aria-label={lockReason ?? (label ? `${label} (${hotkey})` : undefined)}
       className={`relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 touch-manipulation select-none flex-col items-center justify-end overflow-hidden border transition-all duration-100 cursor-pointer active:scale-95 disabled:cursor-default disabled:active:scale-100 ${
         highlight
           ? 'border-teal-300 shadow-[0_0_12px_rgba(94,234,212,0.45)]'
@@ -704,7 +719,10 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
       )}
 
       <CooldownClock cd={cd} maxCd={maxCd} />
-      {onCd && (
+      {lockReason && (
+        <span aria-hidden="true" className="absolute inset-0 z-30 grid place-items-center bg-slate-950/70 text-xl font-black text-rose-300">×</span>
+      )}
+      {onCd && !lockReason && (
         <span className="absolute inset-0 z-20 grid place-items-center pb-0.5 text-xs font-bold text-white drop-shadow font-mono-num">
           {cd >= 10 ? Math.ceil(cd) : Math.max(0.1, cd).toFixed(1)}
         </span>

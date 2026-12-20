@@ -6,10 +6,11 @@ import { ActiveModalType, GameModals } from './components/GameModals';
 import { TitleScreen } from './components/TitleScreen';
 import { soundFX } from './game/audio';
 import { YasuoGameEngine } from './game/engine';
+import { loadMeleeTargeting, saveChannelVolume, saveGameVolume, saveMeleeTargeting, type AudioChannel } from './game/settings';
 import { loadSaveData } from './game/save';
 import { YasuoAnimName } from './game/sprites';
 import { DevUnitKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
-import { Q3_MIN_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from './game/worldData';
+import { CHAMPION_BASE_STATS, Q3_MIN_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from './game/worldData';
 
 const DEFAULT_HUD: HudSnapshot = {
   hp: 180,
@@ -17,7 +18,8 @@ const DEFAULT_HUD: HudSnapshot = {
   passiveCd: 0,
   passiveMaxCd: YASUO_PASSIVE_COOLDOWN,
   level: 1,
-  attackDamage: 60,
+  attackDamage: CHAMPION_BASE_STATS.attack,
+  magicPower: CHAMPION_BASE_STATS.magicPower,
   armor: 20,
   magicResist: 20,
   attackSpeed: 1.11,
@@ -102,7 +104,35 @@ export default function App() {
     if (mode !== 'merchant') setActiveModal(mode === 'elder' ? 'NPC_ELDER' : 'NPC_MERCHANT');
   }, [closeIntro]);
   const claimIntroGift = useCallback(() => engineRef.current?.finishAreliaIntro() ?? false, []);
+  const [meleeTargeting, setMeleeTargeting] = useState(loadMeleeTargeting);
+  const handleMeleeTargeting = (enabled: boolean) => {
+    setMeleeTargeting(enabled);
+    saveMeleeTargeting(enabled);
+    engineRef.current?.setMeleeTargetingEnabled(enabled);
+  };
+  const handleOpenNearbyShop = useCallback(() => {
+    if (introOpen.current) return;
+    if (engineRef.current?.canOpenShenShop()) setActiveModal('NPC_SHEN');
+    else if (engineRef.current?.canOpenIreliaShop()) setActiveModal('NPC_IRELIA');
+    else if (engineRef.current?.canOpenAreliaShop()) setActiveModal('NPC_MERCHANT');
+  }, []);
   const [muted, setMuted] = useState<boolean>(false);
+  const [volume, setVolume] = useState(() => soundFX.getVolume());
+  const handleVolume = (value: number) => {
+    soundFX.setVolume(value);
+    setVolume(soundFX.getVolume());
+    saveGameVolume(soundFX.getVolume());
+  };
+  const [channelVolumes, setChannelVolumes] = useState(() => ({
+    sfx: soundFX.getChannelVolume('sfx'),
+    voice: soundFX.getChannelVolume('voice'),
+  }));
+  const handleChannelVolume = (channel: AudioChannel, value: number) => {
+    soundFX.setChannelVolume(channel, value);
+    const normalized = soundFX.getChannelVolume(channel);
+    setChannelVolumes(previous => ({ ...previous, [channel]: normalized }));
+    saveChannelVolume(channel, normalized);
+  };
   const [existingSave, setExistingSave] = useState<PlayerSaveData | null>(() => loadSaveData());
 
   useEffect(() => {
@@ -137,6 +167,7 @@ export default function App() {
         if (introOpen.current) return;
         setActiveModal((prev) => (prev === 'WORLD_MAP' ? null : 'WORLD_MAP'));
       },
+      onOpenNearbyShop: handleOpenNearbyShop,
       onToggleBag: () => {
         if (introOpen.current) return;
         setActiveModal((prev) => (prev === 'BAG_UPGRADE' ? null : 'BAG_UPGRADE'));
@@ -150,7 +181,7 @@ export default function App() {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [closeIntro]);
+  }, [closeIntro, handleOpenNearbyShop]);
 
   useEffect(() => {
     engineRef.current?.setInputPaused(activeModal !== null || introAnchor !== null);
@@ -164,6 +195,8 @@ export default function App() {
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
   }, [activeModal, introAnchor]);
+
+  const handleOpenAudio = useCallback(() => setActiveModal('AUDIO'), []);
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = soundFX.toggleMute();
@@ -244,7 +277,7 @@ export default function App() {
           <TitleScreen
             existingSave={existingSave}
             muted={muted}
-            onToggleMute={handleToggleMute}
+            onOpenAudio={handleOpenAudio}
             onStartContinue={handleStartContinue}
             onNewGame={handleNewGame}
             onStartDevMode={handleStartDevMode}
@@ -256,17 +289,12 @@ export default function App() {
         <GameHud
           hud={hud}
           muted={muted}
-          onToggleMute={handleToggleMute}
+          onOpenAudio={handleOpenAudio}
           onPause={handlePause}
           onOpenMap={() => setActiveModal((prev) => (prev === 'WORLD_MAP' ? null : 'WORLD_MAP'))}
           onOpenStats={() => setActiveModal((prev) => (prev === 'PLAYER_STATS' ? null : 'PLAYER_STATS'))}
           onOpenBag={() => setActiveModal((prev) => (prev === 'BAG_UPGRADE' ? null : 'BAG_UPGRADE'))}
-          onOpenNearbyShop={() => {
-            if (introOpen.current) return;
-            if (engineRef.current?.canOpenShenShop()) setActiveModal('NPC_SHEN');
-            else if (engineRef.current?.canOpenIreliaShop()) setActiveModal('NPC_IRELIA');
-            else if (engineRef.current?.canOpenAreliaShop()) setActiveModal('NPC_MERCHANT');
-          }}
+          onOpenNearbyShop={handleOpenNearbyShop}
           onOpenQuestLog={() => setActiveModal((prev) => (prev === 'QUEST_LOG' ? null : 'QUEST_LOG'))}
           onTriggerSkill={handleTriggerSkill}
           onTouchKey={handleTouchKey}
@@ -302,6 +330,14 @@ export default function App() {
         gameState={gameState}
         activeModal={activeModal}
         hud={hud}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        volume={volume}
+        onVolume={handleVolume}
+        channelVolumes={channelVolumes}
+        onChannelVolume={handleChannelVolume}
+        meleeTargeting={meleeTargeting}
+        onMeleeTargeting={handleMeleeTargeting}
         onCloseModal={() => setActiveModal(null)}
         onResume={handleResume}
         onRestart={handleRestart}

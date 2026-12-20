@@ -314,6 +314,7 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
 export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
   if (e.dead) return;
   e.dead = true;
+  if (ctx.getChampion() === 'yone' && !e.isDummy) soundFX.playYoneGameVoice('kill');
   if (e.kind === ATAKHAN_LEGACY_KIND) e.retreatTime = ctx.time;
   if (e.bridgeSkirmish) {
     e.vx = e.vy = 0;

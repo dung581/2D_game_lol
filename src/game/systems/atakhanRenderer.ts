@@ -108,7 +108,16 @@ export function drawAtakhanSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity,
   if (!e.dead && e.hitFlashTimer > 0 && e.aiState !== 'windup') {
     ctx.filter = 'brightness(1.3)';
   }
-  ctx.drawImage(sheet, frame * CELL_W, 0, CELL_W, CELL_H, -CELL_W * scale / 2, -BASELINE * scale, CELL_W * scale, CELL_H * scale);
+  const sx = frame * CELL_W;
+  const x = -CELL_W * scale / 2, y = -BASELINE * scale, w = CELL_W * scale;
+  if (chosen && pose.name === 'hit') {
+    // Keep the smoke baseline while correcting the lower helmet in the hit sheet.
+    const seam = 178, headCorrection = 12;
+    ctx.drawImage(sheet, sx, 0, CELL_W, seam, x, y - headCorrection * scale, w, (seam + headCorrection) * scale);
+    ctx.drawImage(sheet, sx, seam, CELL_W, CELL_H - seam, x, y + seam * scale, w, (CELL_H - seam) * scale);
+  } else {
+    ctx.drawImage(sheet, sx, 0, CELL_W, CELL_H, x, y, w, CELL_H * scale);
+  }
   ctx.restore();
   return true;
 }

@@ -65,6 +65,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     yasuoShieldWindow: ctx.getChampion() === 'yasuo' ? ctx.yone.shieldTimer : 0,
     level: ctx.save.level,
     attackDamage: computedStats.attack,
+    magicPower: computedStats.magicPower,
     armor: computedStats.armor,
     magicResist: computedStats.magicResist,
     attackSpeed: 1 / getChampionBasicAttackTime(champion, ctx.save.level),

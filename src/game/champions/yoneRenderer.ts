@@ -1,3 +1,6 @@
+import { tetherOrbit, tetherPetals } from './yoneTetherMotion';
+import { drawYoneSpiritIdle } from './yoneSpiritIdle';
+import { drawYoneRWindTextures, loadYoneRWindTextures } from './yoneRWindTextures';
 import type { BotMoveId, ChampionBotState } from '../championBot';
 import type { RenderPlayerState } from '../renderer';
 import { getCachedImage } from '../systems/imageCache';
@@ -56,79 +59,101 @@ export function drawYoneSpiritMarks(ctx: CanvasRenderingContext2D, enemies: Enem
   ctx.restore();
 }
 
+export const YONE_R_PETAL_LIFETIME = .54;
+const WINDUP_BODY_BEAT = .17;
+
+export function yoneRWindTravel(charge: number): number {
+  const t = Math.max(0, Math.min(1, (charge - WINDUP_BODY_BEAT) / (1 - WINDUP_BODY_BEAT)));
+  return .56 * t + .44 * t ** 2.7;
+}
+
+export function sampleYoneRWindupGlow(elapsed: number): number {
+  const progress = elapsed / YONE_MOVES.r.strike.at;
+  if (progress < 0 || progress >= 1) return 0;
+  const ignition = Math.sin(Math.PI * Math.max(0, Math.min(1, progress / .48)));
+  const bladeTension = Math.max(0, (progress - .56) / .44);
+  return Math.max(.80 * ignition, .32 * bladeTension);
+}
+
 export function drawYoneRGround(
   ctx: CanvasRenderingContext2D,
   p: Pick<RenderPlayerState, 'w' | 'h'>,
   action: YoneAction,
-  region: RegionDef
+  region: RegionDef,
+  windTextures = loadYoneRWindTextures(),
 ): void {
   const startX = action.x + p.w / 2;
-  const endX = Math.max(0, Math.min(region.width, startX + action.facing * YONE_MOVES.r.strike.reach));
-  const left = Math.min(startX, endX);
-  const right = Math.max(startX, endX);
-  const foot = action.y + p.h;
-  const castInAir = action.rGroundedAtCast === false;
-  const surfaces = castInAir
-    ? []
-    : region.platforms.filter((plat) => plat.y >= foot - 3 && plat.x <= right && plat.x + plat.w >= left);
-  const edges = [left, right];
-  for (const plat of surfaces) {
-    edges.push(Math.max(left, plat.x), Math.min(right, plat.x + plat.w));
-  }
-  edges.sort((a, b) => a - b);
-
-  const surfaceAt = (x: number) => castInAir
-    ? foot
-    : surfaces.reduce(
-      (y, plat) => x >= plat.x && x <= plat.x + plat.w ? Math.min(y, plat.y) : y,
-      Math.max(foot, region.groundY)
-    );
   const strikeAt = YONE_MOVES.r.strike.at;
-  const charge = Math.min(1, action.elapsed / strikeAt);
-  const cutFade = Math.max(0, action.elapsed - strikeAt) / (YONE_R_DASH.endAt - strikeAt);
+  const charge = Math.max(0, Math.min(1, action.elapsed / strikeAt));
+  const sinceCut = action.elapsed - strikeAt;
+  const destination = Math.max(0, Math.min(region.width, startX + action.facing * YONE_MOVES.r.strike.reach));
+  const fullLength = Math.abs(destination - startX);
+  const tipX = startX + (destination - startX) * yoneRWindTravel(charge);
+  const left = Math.min(startX, tipX);
+  const right = Math.max(startX, tipX);
+  if (right - left < 1 || sinceCut >= YONE_R_PETAL_LIFETIME) return;
+  // R travels horizontally at the snapshot height, even off the edge of a
+  // platform. Never project the telegraph down onto the terrain below it.
+  const foot = action.y + p.h;
+  const surfaceAt = () => foot;
+  if (sinceCut >= 0) {
+    drawYoneRPetals(ctx, startX, fullLength, fullLength, action.facing, surfaceAt, sinceCut);
+    return;
+  }
+  const glowAlpha = .35 + .55 * charge;
+  const length = right - left;
 
   ctx.save();
-  ctx.globalAlpha = (0.50 + charge * 0.48) * (1 - cutFade);
-  for (let i = 1; i < edges.length; i++) {
-    const from = edges[i - 1];
-    const to = edges[i];
-    if (to <= from) continue;
-    const y = surfaceAt((from + to) / 2);
-    const glow = ctx.createLinearGradient(0, y - 18, 0, y + 10);
-    glow.addColorStop(0, 'rgba(255, 32, 70, 0)');
-    glow.addColorStop(0.57, 'rgba(190, 18, 60, 0.88)');
-    glow.addColorStop(0.73, 'rgba(251, 41, 67, 0.94)');
-    glow.addColorStop(1, 'rgba(171, 14, 44, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(from, y - 18, to - from, 28);
-    ctx.fillStyle = '#fb4664';
-    ctx.fillRect(from, y - 2, to - from, 2);
-  }
+  ctx.globalAlpha = glowAlpha * (windTextures.some(Boolean) ? .24 : 1);
+  // A single flat mist bed keeps both rails and the petals on the cast plane.
+  const glow = ctx.createLinearGradient(0, foot - 21, 0, foot + 7);
+  glow.addColorStop(0, 'rgba(164, 30, 64, 0)');
+  glow.addColorStop(0.58, 'rgba(111, 21, 53, .14)');
+  glow.addColorStop(0.82, 'rgba(246, 54, 86, .22)');
+  glow.addColorStop(1, 'rgba(171, 14, 44, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(left, foot - 21, length, 28);
 
-  ctx.beginPath();
-  for (let distance = 26; distance + 14 < right - left; distance += 31) {
-    const x = startX + action.facing * distance;
-    const y = surfaceAt(x) - 7;
-    ctx.moveTo(x - action.facing * 4, y - 4);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x - action.facing * 4, y + 4);
-  }
-  ctx.strokeStyle = 'rgba(255, 170, 184, 0.85)';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
+  drawYoneRWindTextures(ctx, startX, length, action.facing, surfaceAt, charge, windTextures);
+  ctx.restore();
+  drawYoneRPetals(ctx, startX, fullLength, length, action.facing, surfaceAt, sinceCut);
+}
 
-  const y = surfaceAt(endX);
-  ctx.strokeStyle = '#ffb4c4';
-  ctx.shadowColor = '#ff345a';
-  ctx.shadowBlur = 10;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(endX, y - 19);
-  ctx.lineTo(endX, y + 3);
-  ctx.moveTo(endX - action.facing * 10, y - 16);
-  ctx.lineTo(endX, y - 8);
-  ctx.lineTo(endX - action.facing * 10, y);
-  ctx.stroke();
+function drawYoneRPetals(
+  ctx: CanvasRenderingContext2D, startX: number, fullLength: number, visibleLength: number, facing: 1 | -1,
+  surfaceAt: (x: number) => number, elapsed: number,
+): void {
+  const fade = Math.max(0, 1 - Math.max(0, elapsed) / YONE_R_PETAL_LIFETIME);
+  ctx.save();
+  for (let i = 0; i < 28; i++) {
+    const along = (i + .5) / 28;
+    const distance = fullLength * along;
+    const size = 2.3 + (i * 29) % 39 / 10;
+    if (elapsed < 0 && distance + size > visibleLength) continue;
+    // Anchor to the full route, not the animated length. These are the same
+    // petals both before and after the cut; nothing slides or teleports.
+    const reveal = elapsed >= 0 ? 1 : Math.min(1, .46 + (visibleLength - distance - size) / 20);
+    const t = Math.max(0, elapsed - (along * .095 + (i % 3) * .012));
+    const anchor = startX + facing * distance;
+    const drift = (45 + (i * 31) % 125) * t;
+    const x = anchor + facing * drift + Math.sin(t * (10 + i % 5) + i) * Math.min(10, t * 42);
+    const groundOffset = 2 + i % 4;
+    const y = surfaceAt(anchor) - groundOffset - (87 + (i * 53) % 174) * t + 184 * t * t;
+    const angle = i * 1.66 + t * (4.5 + i % 7) * facing;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.globalAlpha = reveal * (.62 + .38 * Math.min(1, t * 28)) * fade ** .65;
+    ctx.fillStyle = ['#ffb8d2', '#f97ba9', '#ffdfe9'][i % 3];
+    ctx.beginPath();
+    ctx.moveTo(-size, 0);
+    ctx.quadraticCurveTo(-size * .13, -size * .98, size * .92, -size * .41);
+    ctx.lineTo(size * .55, -.05 * size); // a small notch on the petal
+    ctx.lineTo(size, .27 * size);
+    ctx.quadraticCurveTo(-size * .04, size * .70, -size, 0);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -170,6 +195,26 @@ function drawYoneRSlashTrail(
   ctx.lineTo(from + distance * 0.95, y - 18);
   ctx.stroke();
 
+  const flash = Math.max(0, 1 - (action.elapsed - YONE_MOVES.r.strike.at) / .19);
+  if (flash > 0) {
+    const cross = (rise: number, core: string, halo: string) => {
+      const offset = Math.max(8, (1 - flash) * 20);
+      ctx.strokeStyle = core;
+      ctx.shadowColor = halo;
+      ctx.shadowBlur = 13;
+      ctx.lineWidth = 1.25 + flash * 1.55;
+      ctx.beginPath();
+      ctx.moveTo(from + distance * .45, y + rise * offset);
+      ctx.lineTo(to, y - rise * 18);
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.globalAlpha = fade * flash;
+    ctx.globalCompositeOperation = 'screen';
+    cross(1, '#f2fcff', '#7dd3fc');
+    cross(-1, '#fff0e8', '#ff656e');
+    ctx.restore();
+  }
   const ghosts = Math.min(5, Math.floor(Math.abs(distance) / 30));
   ctx.shadowColor = '#fb3153';
   ctx.shadowBlur = 9;
@@ -247,6 +292,7 @@ export function drawYone(
   const foot = p.y + p.h;
   const action = yone.action;
   const atlas = getCachedImage(`${YONE_ASSETS}/sprites.webp`);
+  loadYoneRWindTextures();
   const q3Wind = getCachedImage(YONE_Q3_WIND_SRC);
   const q3GroundWind = getCachedImage(YONE_Q3_GROUND_WIND_SRC);
   const q3ReadyGround = getCachedImage(YONE_ASSETS + '/q3-ready-ground.webp');
@@ -286,8 +332,11 @@ export function drawYone(
     const spiritY = p.y + p.h / 2;
     const recalling = action?.kind === 'eBack';
     ctx.globalAlpha = recalling ? 0.96 : 0.72 + Math.sin(time * 12) * 0.12;
-    drawYoneTether(ctx, atlas, anchorX, anchorY, cx, spiritY, recalling ? 20 : 14);
-    drawYoneFrame(ctx, atlas, 'spirit', 0, anchor.x + p.w / 2, anchor.y + p.h, anchor.facing);
+    drawYoneTether(ctx, atlas, anchorX, anchorY, cx, spiritY, recalling ? 20 : 14, time);
+    ctx.globalAlpha = recalling ? .96 : .82 + Math.sin(time * 6) * .035;
+    if (!drawYoneSpiritIdle(ctx, atlas, anchorX, anchor.y + p.h, anchor.facing, time)) {
+      drawYoneFrame(ctx, atlas, 'spirit', 0, anchorX, anchor.y + p.h, anchor.facing);
+    }
     if (recalling) {
       if (action.elapsed < YONE_RECALL_WINDUP) {
         const charge = action.elapsed / YONE_RECALL_WINDUP;
@@ -358,6 +407,17 @@ export function drawYone(
     ctx.shadowColor = '#fb174c';
     ctx.shadowBlur = yone.spirit ? 13 : 9;
   }
+  const rGlow = action?.kind === 'r' ? sampleYoneRWindupGlow(action.elapsed) : 0;
+  if (rGlow > 0) {
+    // A brief reflection on the body and blades, not a ring or a white plume.
+    ctx.save();
+    ctx.globalAlpha *= rGlow * .63;
+    ctx.shadowColor = '#ff325c';
+    ctx.shadowBlur = 9 + rGlow * 7;
+    ctx.filter = 'sepia(1) saturate(5) hue-rotate(292deg) brightness(.92)';
+    drawYoneFrame(ctx, atlas, pose, frame, cx - (action?.facing ?? p.facing) * rGlow * 3, foot, action?.facing ?? p.facing);
+    ctx.restore();
+  }
   drawYoneFrame(ctx, atlas, pose, frame, cx, foot, action?.facing ?? p.facing);
   ctx.shadowBlur = 0;
   if (q3Ready || q3ReadyFade) {
@@ -409,13 +469,56 @@ function drawYoneRecallTrail(
   ctx.restore();
 }
 
-function drawYoneTether(
-  ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, x: number, y: number, endX: number, endY: number, thickness: number
+export function drawYoneTether(
+  ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, x: number, y: number, endX: number, endY: number, thickness: number, time: number
 ): void {
+  const length = Math.hypot(endX - x, endY - y);
+  if (length < 1) return;
   const [sx, sy, w, h] = YONE_FRAMES.tether[0];
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(endY - y, endX - x));
-  ctx.drawImage(atlas, sx, sy, w, h, 0, -thickness / 2, Math.hypot(endX - x, endY - y), thickness);
+  const alpha = ctx.globalAlpha;
+  const radius = thickness * .76;
+  const petals = tetherPetals(length, time, radius);
+  const pieces = Math.min(320, Math.max(2, Math.ceil(length / 3)));
+  ctx.lineCap = 'round';
+  for (const front of [false, true]) {
+    if (front) {
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(atlas, sx, sy, w, h, 0, -thickness / 2, length, thickness);
+    }
+    ctx.globalAlpha = alpha * (front ? .79 : .42);
+    ctx.strokeStyle = front ? '#fb4f72' : '#9f1239';
+    ctx.lineWidth = front ? 1.8 : 1.3;
+    for (const offset of [0, Math.PI]) {
+      ctx.beginPath();
+      for (let i = 0; i < pieces; i++) {
+        const start = length * i / pieces, end = length * (i + 1) / pieces;
+        if ((tetherOrbit((start + end) / 2, length, time, radius, offset).depth >= 0) !== front) continue;
+        ctx.moveTo(start, tetherOrbit(start, length, time, radius, offset).y);
+        ctx.lineTo(end, tetherOrbit(end, length, time, radius, offset).y);
+      }
+      ctx.stroke();
+    }
+    for (const petal of petals) {
+      if ((petal.depth >= 0) !== front) continue;
+      ctx.save();
+      ctx.globalAlpha = alpha * petal.envelope * (front ? .92 : .47);
+      ctx.translate(petal.x, petal.y);
+      ctx.rotate(petal.angle);
+      ctx.scale(1, .48 + Math.abs(petal.depth) * .37);
+      const r = petal.size;
+      ctx.fillStyle = front ? '#fda4c4' : '#da5788';
+      ctx.beginPath();
+      ctx.moveTo(-r * .72, 0);
+      ctx.quadraticCurveTo(0, -r * .8, r * .78, -r * .38);
+      ctx.lineTo(r * .52, 0);
+      ctx.lineTo(r * .82, r * .32);
+      ctx.quadraticCurveTo(.05 * r, r * .82, -r * .72, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
   ctx.restore();
 }

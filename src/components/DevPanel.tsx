@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Crosshair, Flame, LogOut, RotateCcw, Shield, Sp
 import React, { useEffect, useState } from 'react';
 import { YasuoAnimName } from '../game/sprites';
 import { CombatSkill, DevUnitKind, EnemyKind, HudSnapshot, RegionId } from '../game/types';
+import type { ChampionKind } from '../game/types';
 import { CHAMPION_NAMES, CHAMPION_PORTRAITS, DEV_CHAMPION_LEVEL, ENEMY_TEMPLATES, isChampionKind } from '../game/worldData';
 import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
@@ -29,9 +30,9 @@ interface DevPanelProps {
   onExitDevMode: () => void;
 }
 
+const CHAMPION_ROSTER = Object.keys(CHAMPION_NAMES) as ChampionKind[];
 const ENEMY_UNIT_ORDER: EnemyKind[] = [
-  'yasuo_bot',
-  'yone_bot',
+  ...CHAMPION_ROSTER.map(champion => `${champion}_bot` as const),
   'dummy',
   'wasteland_stalker',
   'wasteland_scout',
@@ -106,6 +107,9 @@ export const DevPanel: React.FC<DevPanelProps> = ({
     const tmpl = ENEMY_TEMPLATES[kind];
     if (tmpl.botChampion === 'yasuo') return 'Tích Q3, nối E + Q3 và dùng R khi đối thủ trên không';
     if (tmpl.botChampion === 'yone') return 'Dùng khiên W, xuất hồn áp sát và thu hồn kết liễu';
+    if (tmpl.botChampion === 'karma') return 'Giữ khoảng cách, dùng Q bám đuổi và Mantra';
+    if (tmpl.botChampion === 'shen') return 'Áp sát bằng E, đánh Kiếm Hồn và dựng vòm chặn đòn';
+    if (tmpl.botChampion === 'irelia') return 'Đánh dấu bằng E hoặc R, rồi dùng Q để áp sát và đặt lại hồi chiêu';
     if (tmpl.isDummy) return 'Mục tiêu tập luyện (không phải unit thường · không tấn công)';
     if (tmpl.isBoss || tmpl.attackType === 'leap' || kind === 'noxus_cannoneer' || kind === 'sun_mage') {
       return hud.champion === 'yasuo' ? 'Kỹ năng (có thể kích hoạt khiên Yasuo)' : 'Kỹ năng';
@@ -186,44 +190,37 @@ export const DevPanel: React.FC<DevPanelProps> = ({
               Trên sân: {hud.devActiveEnemiesCount}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
-            {(['yasuo', 'yone', 'karma', 'shen', 'irelia'] as const).map((champion) => (
-              <button
-                key={champion}
-                type="button"
-                aria-pressed={hud.champion === champion}
-                onClick={() => onSelectUnit(champion)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-medium border transition-colors cursor-pointer ${
-                  hud.champion === champion
-                    ? 'border-teal-400 bg-teal-950/60 text-teal-200'
-                    : 'border-slate-800 bg-slate-900/80 text-slate-300 hover:border-slate-600'
-                }`}
-              >
-                <img src={CHAMPION_PORTRAITS[champion]} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />
-                <span className="truncate">{CHAMPION_NAMES[champion]} (Tướng)</span>
-              </button>
-            ))}
-            {ENEMY_UNIT_ORDER.map((kind) => {
-              const tmpl = ENEMY_TEMPLATES[kind];
-              const active = hud.devSelectedUnit === kind;
-              return (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => onSelectUnit(kind)}
-                  title={tmpl.name}
-                  className={`px-2.5 py-1.5 text-left text-[11px] font-medium border transition-colors cursor-pointer truncate ${
-                    active
-                      ? tmpl.isBoss
-                        ? 'border-amber-400 bg-amber-950/50 text-amber-200'
-                        : 'border-teal-400 bg-teal-950/60 text-teal-200'
-                      : 'border-slate-800 bg-slate-900/80 text-slate-300 hover:border-slate-600'
-                  }`}
-                >
-                  {tmpl.isBoss ? `Boss · ${tmpl.name}` : tmpl.isDummy ? `Tập luyện · ${tmpl.name}` : tmpl.name}
-                </button>
-              );
-            })}
+          <div className="space-y-2">
+            <div role="group" aria-label="Tướng của bạn">
+              <p className="mb-1 text-[11px] font-semibold text-slate-400">Tướng của bạn</p>
+              <div className="flex flex-wrap gap-1.5">
+                {CHAMPION_ROSTER.map(champion => (
+                  <button key={champion} type="button" title={CHAMPION_NAMES[champion]}
+                    aria-label={CHAMPION_NAMES[champion]} aria-pressed={hud.champion === champion}
+                    onClick={() => onSelectUnit(champion)}
+                    className={`h-10 w-10 overflow-hidden border transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-teal-300 ${hud.champion === champion ? 'border-teal-300 ring-1 ring-teal-300' : 'border-slate-700 hover:border-slate-400'}`}>
+                    <img src={CHAMPION_PORTRAITS[champion]} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div role="group" aria-label="Đối thủ">
+              <p className="mb-1 text-[11px] font-semibold text-slate-400">Đối thủ</p>
+              <div className="flex max-h-36 flex-wrap items-start gap-1.5 overflow-y-auto pr-0.5">
+                {ENEMY_UNIT_ORDER.map(kind => {
+                  const tmpl = ENEMY_TEMPLATES[kind];
+                  const active = hud.devSelectedUnit === kind;
+                  const avatar = tmpl.botChampion ? CHAMPION_PORTRAITS[tmpl.botChampion] : undefined;
+                  return (
+                    <button key={kind} type="button" title={tmpl.name} aria-label={tmpl.name}
+                      aria-pressed={active} onClick={() => onSelectUnit(kind)}
+                      className={`h-10 border transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-teal-300 ${avatar ? 'w-10 overflow-hidden' : 'max-w-full truncate px-2 text-left text-[11px] font-medium'} ${active ? 'border-teal-300 bg-teal-950/60 text-teal-200' : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'}`}>
+                      {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : tmpl.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -236,7 +233,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                 <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
                   {selectedEnemyTemplate.botChampion
                     ? `${championName} vs ${selectedEnemyTemplate.name}`
-                    : `HP ${selectedEnemyTemplate.isDummy ? '∞' : selectedEnemyTemplate.hp} · ATK ${selectedEnemyTemplate.atk} · Tầm ${selectedEnemyTemplate.attackRange}`}
+                    : `HP ${selectedEnemyTemplate.isDummy ? '∞' : selectedEnemyTemplate.hp} · ATK ${selectedEnemyTemplate.atk} · AP ${selectedEnemyTemplate.magicPower ?? selectedEnemyTemplate.atk} · Tầm ${selectedEnemyTemplate.attackRange}`}
                 </div>
                 <div className="mt-0.5 text-[11px] text-cyan-300/90">
                   {getEnemyHitKindLabel(hud.devSelectedUnit as EnemyKind)}
@@ -357,11 +354,12 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                     <button
                       key={item.key}
                       type="button"
+                      disabled={item.key === 'R' && allyChamp === 'karma' && Boolean(hud.allyChampion?.karmaMantra)}
                       onClick={() => onTriggerSkill(item.key)}
-                      title={item.detail}
+                      title={item.mantraDetail ? `Bản thường: ${item.detail}\nSau R (Mantra): ${item.mantraDetail}` : item.detail}
                       className="border border-teal-800/80 bg-teal-950/50 px-1 py-1 text-[11px] font-semibold text-teal-200 hover:border-teal-400 cursor-pointer"
                     >
-                      Thử {item.key}
+                      {item.key === 'R' && allyChamp === 'karma' && hud.allyChampion?.karmaMantra ? 'R ×' : `Thử ${item.key}`}
                     </button>
                   ))}
                 </div>

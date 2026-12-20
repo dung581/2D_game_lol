@@ -1,4 +1,6 @@
 import { BOT_DODGE_COOLDOWN, BOT_DODGE_JUMP_SPEED, shouldDodgeLine, shouldDodgeTornado, shouldSpaceReadyTornado, tornadoEscapeDashDirection } from './botDodge';
+import { updateIonianBot } from './ionianBot';
+import { isPlayableIonianAlly } from './ioniaAlliesCombat';
 import { soundFX } from '../audio';
 import { tornadoOverlapsHeight, yoneRReachesBody } from '../systems/attackGeometry';
 import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
@@ -26,9 +28,12 @@ import {
   YONE_Q3_RECOVERY,
   YONE_RECALL_WINDUP,
   YONE_SPIRIT_DURATION,
+  crossesYoneRGust,
   getYoneRecallDuration,
   sampleYoneRecall,
 } from '../yone';
+
+const DEV_BOT_POTION_HEALTH_RATIO = 0.80;
 
 export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, dt: number): boolean {
   for (const slot of Object.keys(bot.cooldowns) as Array<keyof ChampionBotState['cooldowns']>) {
@@ -61,7 +66,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   }
 
   if (ctx.dev.isDevMode && ctx.dev.enemyAiActive && !ctx.dev.panelOpen && bot.hpPotions > 0 &&
-    bot.hpPotionCooldown <= 0 && bot.hpPotionRegenTimer <= 0 && e.hp <= e.maxHp * 0.5) {
+    bot.hpPotionCooldown <= 0 && bot.hpPotionRegenTimer <= 0 && e.hp < e.maxHp * DEV_BOT_POTION_HEALTH_RATIO) {
     bot.hpPotions -= 1;
     bot.hpPotionCooldown = 1;
     bot.hpPotionRegenTimer = 6;
@@ -73,10 +78,14 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
 
   bot.targetLock = Math.max(0, bot.targetLock - dt);
   const previousShield = bot.shield;
+  const previousShieldTimer = bot.shieldTimer;
   Object.assign(bot, tickChampionShield(bot.shield, bot.shieldTimer, bot.passiveCd, dt,
     bot.champion === 'yasuo' ? YASUO_PASSIVE_COOLDOWN : 0));
   if (previousShield !== bot.shield) ctx.hudVitalDirty = true;
+  if (bot.champion === 'yone' && previousShieldTimer > 0 && bot.shieldTimer <= 0) soundFX.playYoneGameSfx('wShieldEnd');
   if (bot.spirit) bot.spirit.remaining = Math.max(0, bot.spirit.remaining - dt);
+
+  if (isPlayableIonianAlly(bot.champion)) return updateIonianBot(ctx, e, bot, bot.champion, dt);
 
   if (e.airborneTimer > 0 || e.stunnedUntilLanding) {
     bot.action = null;
@@ -253,8 +262,11 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
   if (move === 'eq3') bot.cooldowns.q = Q3_MIN_COOLDOWN;
   if (move === 'e' && bot.champion === 'yone') {
     bot.spirit = { x: e.x, y: e.y, facing, remaining: YONE_SPIRIT_DURATION, damage: 0 };
+    soundFX.playYoneEVoice('cast');
+    if (!soundFX.playYoneGameSfx('eCast')) soundFX.playDash();
   }
   if (move === 'recall' && bot.spirit) {
+    if (bot.champion === 'yone') { soundFX.playYoneEVoice('recall'); soundFX.playYoneGameSfx('eSheath'); }
     bot.action.facing = e.x >= bot.spirit.x ? 1 : -1;
     e.facing = bot.action.facing;
   }
@@ -262,8 +274,26 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
     ctx.duelStunnedUntilLanding = true;
     p.vx = p.vy = 0;
   }
-  if (move === 'r') soundFX.playLastBreath();
-  if (move === 'e' || move === 'eq3' || move === 'recall') soundFX.playDash();
+  if (move === 'r') {
+    if (bot.champion === 'yone') soundFX.playYoneR('charge');
+    else if (!soundFX.playYasuoSfx('rCast')) soundFX.playLastBreath();
+  }
+  if (bot.champion === 'yone') {
+    if (move === 'basic' && !soundFX.playYoneGameVoice('attackVoice')) soundFX.playYoneGameVoice('attackGrunt');
+    if (move === 'q1' || move === 'q2') soundFX.playYoneGameVoice('qVoice');
+    if (move === 'q3') soundFX.playYoneGameVoice('q3Voice', true);
+    if (move === 'w') soundFX.playYoneGameVoice('wVoice');
+  } else if (bot.champion === 'yasuo') {
+    if (move === 'basic' && !soundFX.playYasuoVoice('attackVoice')) soundFX.playYasuoVoice('attackGrunt');
+    if (move === 'q1' || move === 'q2') soundFX.playYasuoVoice(move === 'q1' ? 'q1Voice' : 'q2Voice');
+    if (move === 'q3' || move === 'eq3') soundFX.playYasuoVoice('q3Voice', true);
+    if (move === 'w') soundFX.playYasuoVoice('wVoice');
+    if (move === 'r') soundFX.playYasuoVoice('rVoice', true);
+    if (move === 'e' || move === 'eq3') {
+      if (!soundFX.playYasuoSfx('eCast')) soundFX.playDash();
+      if (move === 'e') soundFX.playYasuoVoice('eVoice');
+    }
+  }
   if (move !== 'basic') {
     const key = move === 'recall' ? 'E ↩' : move === 'eq3' ? 'E + Q3' : move.toUpperCase();
     spawnFloatingText(ctx, e.x + e.w / 2, e.y - 21, key, ENEMY_TEMPLATES[e.kind].accentColor, 0.84);
@@ -280,6 +310,8 @@ function advanceBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBot
   e.vx = 0;
 
   if (move === 'recall' && bot.spirit) {
+    if (bot.champion === 'yone' && previous <= YONE_RECALL_WINDUP && action.elapsed > YONE_RECALL_WINDUP &&
+      !soundFX.playYoneGameSfx('eReturn')) soundFX.playDash();
     const position = sampleYoneRecall(action, bot.spirit, action.elapsed, spec.duration);
     e.x = position.x;
     e.y = position.y;
@@ -296,6 +328,9 @@ function advanceBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBot
   if (previous < spec.at && action.elapsed >= spec.at) {
     if (move === 'q3' && bot.champion === 'yone') bot.q3Recovery = Math.max(0, YONE_Q3_RECOVERY - (previous + dt - spec.at));
     resolveBotMove(ctx, e, bot, action);
+  }
+  if (move === 'r' && bot.champion === 'yone' && crossesYoneRGust(previous, action.elapsed, spec.at, !!action.rDidHit)) {
+    soundFX.playYoneR('gust');
   }
   if (action.elapsed >= spec.duration) {
     bot.action = null;
@@ -323,7 +358,9 @@ function resolveBotMove(
     const dealt = bot.spirit.damage;
     bot.spirit = null;
     bot.cooldowns.e = YONE_COOLDOWNS.E;
+    soundFX.playYoneGameSfx('eEnd');
     if (dealt > 0) {
+      soundFX.playYoneGameSfx('ePop');
       const execute = p.hp <= p.maxHp * YONE_EXECUTE_HP_RATIO;
       damagePlayer(
         ctx,
@@ -337,6 +374,7 @@ function resolveBotMove(
     return;
   }
   if (move === 'e' && !yasuo) {
+    soundFX.playYoneGameSfx('eActivate');
     spawnBurst(ctx, ex, ey, '#fb315b', 9, 145);
     return;
   }
@@ -351,7 +389,7 @@ function resolveBotMove(
       maxLife: 3.2,
       owner: e,
     });
-    soundFX.playWindWall();
+    if (!soundFX.playYasuoSfx('wCast')) soundFX.playWindWall();
     return;
   }
   if (move === 'q3' && yasuo) {
@@ -366,7 +404,7 @@ function resolveBotMove(
       rotation: 0,
       owner: e,
     });
-    soundFX.playTornado();
+    if (!soundFX.playYasuoSfx('q3Cast')) soundFX.playTornado();
     return;
   }
 
@@ -395,7 +433,17 @@ function resolveBotMove(
     });
   }
   if (move === 'r' && !yasuo) action.impacts.push({ x: hit ? px : startX + facing * 153, y: hit ? py : startY });
-  soundFX.playSlash(move === 'r' || move === 'q3' || move === 'eq3');
+  if (move === 'r' && bot.champion === 'yone') {
+    soundFX.playYoneR('dash');
+    soundFX.playYoneRVoice();
+  }
+  else if (bot.champion === 'yone') {
+    const cast = move === 'q3' ? 'q3Cast' : move === 'w' ? 'wCast' : move === 'basic'
+      ? bot.nextRight ? 'basicCast' : 'basicSpiritCast' : 'qCast';
+    if (!soundFX.playYoneGameSfx(cast)) soundFX.playSlash(move === 'q3');
+  } else if (yasuo && move !== 'e' && move !== 'r') {
+    if (!soundFX.playYasuoSfx(move === 'basic' ? 'basicCast' : move === 'eq3' ? 'eqCast' : 'qCast')) soundFX.playSlash(move === 'eq3');
+  }
   if (!hit) return;
 
   const critical = move === 'eq3' || (yasuo && move === 'r') || Math.random() < getChampionCritChance(bot.level);
@@ -410,13 +458,28 @@ function resolveBotMove(
     critical
   );
   if (dealt === null) return;
-  if (bot.spirit) bot.spirit.damage += dealt;
+  if (yasuo) soundFX.playYasuoSfx(move === 'r' ? 'rLand' : move === 'e' ? 'eHit' : move === 'eq3' ? 'eqHit'
+    : move === 'basic' ? critical ? 'critHit' : 'basicFlesh' : 'qHit');
+  if (move === 'r' && bot.champion === 'yone') {
+    action.rDidHit = true;
+    soundFX.playYoneR('hit');
+  }
+  if (bot.champion === 'yone' && move !== 'r') {
+    soundFX.playYoneGameSfx(move === 'q3' ? 'q3Hit' : move === 'w' ? 'wHit' : move === 'basic' ? 'basicFlesh' : 'qHit');
+  }
+  if (bot.spirit) {
+    if (bot.spirit.damage === 0 && dealt > 0) soundFX.playYoneGameSfx('eMark');
+    bot.spirit.damage += dealt;
+  }
   if (move === 'q1' || move === 'q2') {
+    if (yasuo && bot.qStacks === 2) soundFX.playYasuoSfx('qReady');
+    if (bot.champion === 'yone' && bot.qStacks === 1) soundFX.playYoneGameSfx('q3Ready');
     bot.qStacks = Math.min(2, bot.qStacks + 1);
     bot.qTimer = 8;
   } else if (move === 'w' && !yasuo) {
     bot.shield = Math.round(damage * 0.72);
     bot.shieldTimer = 2;
+    soundFX.playYoneGameSfx('wShield');
     ctx.hudVitalDirty = true;
   }
   if (yasuo && (move === 'e' || move === 'eq3')) {

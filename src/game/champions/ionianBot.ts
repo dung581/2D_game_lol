@@ -1,0 +1,232 @@
+import type { ChampionBotState } from '../championBot';
+import { REGIONS, ENEMY_TEMPLATES, getChampionBasicAttackTime } from '../worldData';
+import type { EnemyEntity } from '../types';
+import type { GameEngineContext } from '../systems/context';
+import { damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText } from '../systems/combat';
+import { getWalkableSpanAt, canStepInDirection } from '../systems/terrainAwareness';
+import { getEnemyOffense } from '../systems/encounterBalance';
+import { RANGED_BASIC_TURN_RATE } from '../systems/rangedBasicTarget';
+import { createInitialAllyChampionState, getAllyChampionCooldowns, type AllyChampionState, type PlayableIonianAlly } from './ioniaAlliesCombat';
+import { KARMA_BLAST_POWER } from './karmaMantraBlast';
+
+type Move = 'basic' | 'q' | 'w' | 'e' | 'r';
+export interface IonianBotState {
+  visual: AllyChampionState;
+  cast?: { move: Move; spent: boolean; facing: 1 | -1; mantra: boolean };
+  marked: number;
+  tether: number;
+}
+const center = (p: { x: number; y: number; w: number; h: number }) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
+const windup: Record<Move, number> = { basic: 0.19, q: 0.25, w: 0.23, e: 0.32, r: 0.34 };
+
+export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, champ: PlayableIonianAlly, dt: number): boolean {
+  const brain = bot.ionian ??= { visual: createInitialAllyChampionState(), marked: 0, tether: 0 };
+  const v = brain.visual, p = ctx.player;
+  const a = center(e), b = center(p), dx = b.x - a.x, dy = b.y - a.y;
+  const d = Math.hypot(dx, dy), x = Math.abs(dx), y = Math.abs(dy);
+  const cd = bot.cooldowns, facing: 1 | -1 = dx >= 0 ? 1 : -1;
+  const region = REGIONS[ctx.save.currentRegion];
+  const lane = e.onGround && getWalkableSpanAt(region, a.x, e.y + e.h, e.w);
+  const landX = b.x + facing * 15;
+  const canDash = !!lane && landX >= lane.minCenter && landX <= lane.maxCenter;
+  for (const key of ['actionTimer', 'shenDomeTimer', 'moveBoostTimer'] as const) v[key] = Math.max(0, v[key] - dt);
+  if (v.ringEffect && (v.ringEffect.life -= dt) <= 0) v.ringEffect = null;
+  if (brain.tether <= 0 && v.beamEffect && (v.beamEffect.life -= dt) <= 0) v.beamEffect = null;
+  brain.marked = Math.max(0, brain.marked - dt);
+  if (e.airborneTimer > 0 || e.stunnedUntilLanding || !ctx.dev.enemyAiActive || ctx.dev.panelOpen || p.hp <= 0) {
+    brain.cast = undefined;
+    v.actionTimer = brain.tether = 0;
+    v.beamEffect = null;
+    if (e.airborneTimer <= 0 && !e.stunnedUntilLanding) e.vx = 0;
+    return false;
+  }
+  if (brain.tether > 0) {
+    brain.tether -= dt;
+    if (d > 360) brain.tether = 0;
+    if (brain.tether <= 0) {
+      v.beamEffect = null;
+      if (d <= 360 && p.invulnTimer <= 0) root(ctx, 1.25);
+    } else v.beamEffect = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: '#34d399', life: 0.75, maxLife: 0.75 };
+  }
+
+  const cast = brain.cast;
+  if (cast) {
+    e.vx = 0;
+    if (!cast.spent && v.actionTimer <= v.actionDuration - windup[cast.move] + 1e-8) {
+      cast.spent = true;
+      resolve(cast.move, cast.facing, cast.mantra);
+    }
+    if (v.actionTimer <= 0) brain.cast = undefined;
+    return false;
+  }
+  e.facing = facing;
+  if (!e.onGround) return false;
+  const threatened = (p.attackAnimTimer > 0 || p.dashingTimer > 0 || ctx.yone.action !== null) && x <= 206 && y <= 90
+    || ctx.projectiles.some(s => s.fromPlayer && Math.hypot(s.x - a.x, s.y - a.y) < 195 && (a.x - s.x) * s.vx + (a.y - s.y) * s.vy > 0)
+    || ctx.tornadoes.some(s => !s.owner && Math.abs(s.y - a.y) < 80 && Math.abs(s.x - a.x) < 235 && (a.x - s.x) * s.vx > 0);
+  const low = e.hp < e.maxHp * .44;
+  const aligned = y < 78;
+  const vulnerable = p.invulnTimer <= .20;
+
+  if (bot.thinkDelay <= 0) {
+    bot.thinkDelay = 0.10 + (e.uid % 3) * .025;
+    let move: Move | undefined;
+    if (champ === 'karma') {
+      if (!v.karmaMantra && cd.r <= 0 && ((cd.e <= 0 && (low || threatened)) || vulnerable && (cd.q <= 0 && d <= 490 || cd.w <= 0 && d <= 235))) move = 'r';
+      else if (cd.e <= 0 && (low || threatened || v.karmaMantra && cd.q > .7 && cd.w > .7)) move = 'e';
+      else if (vulnerable && cd.w <= 0 && d <= (v.karmaMantra ? 250 : 275)) move = 'w';
+      else if (vulnerable && cd.q <= 0 && d <= 500) move = 'q';
+      else if (vulnerable && cd.basic <= 0 && d <= 460) move = 'basic';
+    } else if (champ === 'shen') {
+      if (cd.r <= 0 && (low || vulnerable && d <= 165)) move = 'r';
+      else if (cd.w <= 0 && threatened && v.shenDomeTimer <= 0) move = 'w';
+      else if (vulnerable && cd.e <= 0 && aligned && x >= 105 && x <= 175 && canDash) move = 'e';
+      else if (vulnerable && cd.q <= 0 && d <= 116 && v.shenEmpowerStacks === 0) move = 'q';
+      else if (vulnerable && cd.basic <= 0 && x <= 92 && y <= 53) move = 'basic';
+    } else {
+      if (vulnerable && cd.q <= 0 && aligned && x <= 300 && canDash && brain.marked > .29) move = 'q';
+      else if (vulnerable && cd.e <= 0 && aligned && x >= 57 && x <= 250) move = 'e';
+      else if (cd.w <= 0 && aligned && x <= 198 && (threatened || cd.q > .3)) move = 'w';
+      else if (vulnerable && cd.r <= 0 && aligned && x >= 120 && x <= 395) move = 'r';
+      else if (vulnerable && cd.q <= 0 && aligned && x >= 88 && x <= 280 && canDash) move = 'q';
+      else if (vulnerable && cd.basic <= 0 && x <= 104 && y <= 53) move = 'basic';
+    }
+    if (move) {
+      const cooldowns = getAllyChampionCooldowns(champ, bot.level);
+      const mantra = champ === 'karma' && v.karmaMantra && (move === 'q' || move === 'w' || move === 'e');
+      if (move === 'basic') cd.basic = getChampionBasicAttackTime(champ, bot.level);
+      else if (champ !== 'karma' || move !== 'r') cd[move] = cooldowns[move.toUpperCase() as 'Q' | 'W' | 'E' | 'R'];
+      brain.cast = { move, spent: false, facing, mantra };
+      v.actionKind = move;
+      v.actionTimer = v.actionDuration = windup[move] + .20;
+      e.vx = 0;
+      if (move !== 'basic') spawnFloatingText(ctx, a.x, e.y - 18, mantra ? 'CƯỜNG HÓA · ' + move.toUpperCase() : move.toUpperCase(), ENEMY_TEMPLATES[e.kind].accentColor, .65);
+      return false;
+    }
+    if (dy < -76 && x < 280 && bot.jumpCooldown <= 0 && lane) {
+      bot.jumpCooldown = .65;
+      e.vy = -755;
+      e.onGround = false;
+    }
+  }
+
+  const direction = champ === 'karma' && x < 235 && y < 95 ? -facing : x > (champ === 'karma' ? 345 : 76) || dy < -80 ? facing : 0;
+  e.vx = direction && lane && canStepInDirection(region, a.x, e.y + e.h, e.w, direction as 1 | -1, 6)
+    ? direction * ENEMY_TEMPLATES[e.kind].speed * (v.moveBoostTimer > 0 ? 1.28 : 1) : 0;
+  if (e.onGround && champ === 'shen') v.shenRunDistance = (v.shenRunDistance + Math.abs(e.vx * dt)) % 98;
+  return false;
+
+  function resolve(move: Move, dir: 1 | -1, mantra: boolean) {
+    const ap = getEnemyOffense(e, 'magic');
+    const hit = (power: number, magic = false, range = 105, height = 65, omnidirectional = false) =>
+      y <= height && x <= range && (omnidirectional || dx * dir >= -p.w / 2)
+        ? damagePlayer(ctx, (magic ? ap : e.atk) * power, move === 'basic' ? 'basic' : 'skill', e.name + ' · ' + move.toUpperCase(), 'normal', magic ? 'magic' : 'physical') : null;
+    const shield = (amount: number, seconds: number) => {
+      bot.shield = Math.max(bot.shield, Math.round(e.maxHp * amount));
+      bot.shieldTimer = Math.max(bot.shieldTimer, seconds);
+    };
+    const ring = (maxRadius: number, color: string) => {
+      v.ringEffect = { x: a.x, y: a.y, radius: 16, maxRadius, color, life: .42, maxLife: .42 };
+    };
+    const beam = (color: string) => {
+      v.beamEffect = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, color, life: .42, maxLife: .42 };
+    };
+    const slash = (color: string) => {
+      ctx.slashArcs.push({ x: a.x + dir * 32, y: a.y, facing: dir, angle: 0, radius: 84, life: .24, maxLife: .24, color, kind: 'q_thrust' });
+    };
+    if (mantra) {
+      v.karmaMantra = false;
+      cd.r = getAllyChampionCooldowns('karma', bot.level).R;
+    }
+    e.facing = dir;
+    if (champ === 'karma') {
+      if (move === 'r') { v.karmaMantra = true; ring(78, '#bef264'); }
+      else if (move === 'e') {
+        shield(mantra ? .30 : .18, mantra ? 3.2 : 2.5);
+        v.moveBoostTimer = mantra ? 3 : 2.2;
+        ring(mantra ? 240 : 84, '#6ee7b7');
+        if (mantra) for (const ally of ctx.enemies) {
+          if (ally === e || ally.dead || !ally.bot || Math.hypot(center(ally).x - a.x, center(ally).y - a.y) > 240) continue;
+          ally.bot.shield = Math.max(ally.bot.shield, Math.round(ally.maxHp * .30));
+          ally.bot.shieldTimer = Math.max(ally.bot.shieldTimer, 3.2);
+        }
+      } else if (move === 'w' && d <= 360) {
+        beam('#34d399');
+        if (mantra) brain.tether = .75;
+        else if (hit(1.1, true, 360, 360, true) !== null) {
+          root(ctx, .70);
+          if (cd.r > 0) cd.r = Math.max(0, cd.r - .75);
+        }
+      } else if ((move === 'q' && d <= 520) || (move === 'basic' && d <= 480)) {
+        const skill = move === 'q', speed = skill ? 620 : 680;
+        const angle = Math.atan2(dy, dx);
+        ctx.projectiles.push({
+          owner: e, x: a.x, y: a.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          homing: { target: { kind: 'player' }, turnRate: RANGED_BASIC_TURN_RATE },
+          lockedTargetOnly: true, radius: mantra ? 20 : skill ? 13 : 8,
+          damage: skill ? ap * (mantra ? 2.1 : 1.3) : e.atk * .8, damageKind: 'magic',
+          color: mantra ? '#d9f99d' : '#86efac', glowColor: 'rgba(52,211,153,.9)', fromPlayer: false, life: 1,
+          style: 'orb', isSkill: skill, sourceName: e.name + ' · ' + move.toUpperCase(),
+          refundKarmaMantraOnHit: skill && !mantra, karmaMantraBlastDamage: mantra ? ap * KARMA_BLAST_POWER : undefined,
+        });
+      }
+      return;
+    }
+
+    if (champ === 'shen') {
+      if (move === 'q') { v.shenEmpowerStacks = 3; ring(118, '#818cf8'); hit(.85, true, 118, 118, true); }
+      if (move === 'w') { v.shenDomeTimer = 2.6; shield(.16, 2.6); }
+      if (move === 'r') { shield(.32, 3.6); ring(215, '#60a5fa'); hit(1.55, true, 215, 215, true); }
+      if (move === 'e') {
+        slash('#818cf8');
+        if (lane) e.x = Math.min(lane.maxCenter, Math.max(lane.minCenter, a.x + dir * 154)) - e.w / 2;
+        if (hit(1.3, false, 172) !== null) knockupDuelPlayer(ctx);
+      }
+      if (move === 'basic') {
+        slash('#a5b4fc');
+        const empowered = v.shenEmpowerStacks > 0;
+        if (hit(.78, false, 100, 55) !== null && empowered) {
+          v.shenEmpowerStacks--;
+          // Apply the bonus in the same hit window without granting double stagger.
+          damagePlayer(ctx, ap * .55, 'basic', e.name + ' · Kiếm Hồn', 'normal', 'magic', false, true);
+        }
+      }
+      return;
+    }
+    if (move === 'e') {
+      const at = a.x + dir * 155;
+      v.beamEffect = { x1: at - 107, y1: a.y - 22, x2: at + 107, y2: a.y + 22, color: '#38bdf8', life: .4, maxLife: .4 };
+      if (dx * dir >= 45 && hit(1.15, true, 265, 85) !== null) {
+        brain.marked = 3;
+        ctx.duelKnockup = Math.max(ctx.duelKnockup, .85);
+        p.vx = 0;
+      }
+    }
+    if (move === 'q' && canDash && dx * dir >= -10) {
+      e.x = landX - e.w / 2;
+      slash('#38bdf8');
+      if (hit(1.3, false, 310, 105) !== null) {
+        e.hp = Math.min(e.maxHp, e.hp + Math.round(e.maxHp * .06));
+        if (brain.marked > 0) { brain.marked = 0; cd.q = 0; }
+      }
+    }
+    if (move === 'w') { shield(.14, 1.2); slash('#bae6fd'); hit(1.2, false, 205, 70); }
+    if (move === 'basic') { slash('#e0f2fe'); hit(.82, false, 112, 55); }
+    if (move === 'r') {
+      for (const angle of [-.26, -.13, 0, .13, .26]) {
+        ctx.projectiles.push({ owner: e, x: a.x + dir * 24, y: a.y, vx: Math.cos(angle) * 740 * dir, vy: Math.sin(angle) * 740,
+          radius: 11, damage: e.atk * .95, color: '#e0f2fe', glowColor: 'rgba(56,189,248,.9)', fromPlayer: false, life: .72,
+          style: 'arrow', damageKind: 'magic', isSkill: true, sourceName: e.name + ' · R', markOnHit: true });
+      }
+      spawnBurst(ctx, a.x + dir * 26, a.y, '#7dd3fc', 14, 175);
+    }
+  }
+}
+
+function root(ctx: GameEngineContext, duration: number) {
+  ctx.duelRoot = Math.max(ctx.duelRoot ?? 0, duration);
+  ctx.player.vx = 0;
+  ctx.player.dashingTimer = 0;
+  ctx.jumpBufferTimer = 0;
+  spawnFloatingText(ctx, ctx.player.x + ctx.player.w / 2, ctx.player.y - 18, 'TRÓI CHÂN', '#86efac', .75, false, 'status');
+}

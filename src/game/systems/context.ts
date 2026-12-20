@@ -1,3 +1,4 @@
+import type { KarmaBlast } from '../champions/karmaMantraBlast';
 import type { YasuoAnimName } from '../sprites';
 import type {
   AttackAnimKind,
@@ -119,6 +120,7 @@ export interface GameEngineCallbacks {
   onOpenNpc: (npcId: NpcId, needsIntro: boolean) => void;
   onToggleMap: () => void;
   onToggleBag: () => void;
+  onOpenNearbyShop?: () => void;
 }
 
 export interface GameEngineContext {
@@ -131,6 +133,7 @@ export interface GameEngineContext {
   allyChampion: AllyChampionState;
   player: PlayerCombatState;
   duelKnockup: number;
+  duelRoot?: number;
   duelStunnedUntilLanding: boolean;
   coyoteTimer: number;
   jumpBufferTimer: number;
@@ -144,9 +147,12 @@ export interface GameEngineContext {
   hudVitalDirty: boolean;
   victoryShownOnce: boolean;
   nextEnemyUid: number;
+  rangedBasicTargetUid?: number;
+  meleeTargetingEnabled?: boolean;
   enemies: EnemyEntity[];
   respawnTimers: Array<{ spawnIndex: number; timer: number }>;
   projectiles: Projectile[];
+  karmaBlasts?: KarmaBlast[];
   tornadoes: TornadoProjectile[];
   windWalls: WindWallEntity[];
   slashArcs: SlashArcEffect[];

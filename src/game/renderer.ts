@@ -1,3 +1,5 @@
+import { drawKarmaBlast, type KarmaBlast } from './champions/karmaMantraBlast';
+import { drawRangedBasicTarget, isTargetInView, selectRangedBasicTarget } from './systems/rangedBasicTarget';
 import {
   drawLastBreathMarker,
   drawLastBreathTrail,
@@ -51,7 +53,7 @@ import type {
   TornadoProjectile,
   WindWallEntity,
 } from './types';
-import { YONE_ASSETS, YONE_R_DASH, YoneAction, YoneSpirit, isYoneExecuteReady } from './yone';
+import { YONE_ASSETS, YoneAction, YoneSpirit, isYoneExecuteReady } from './yone';
 
 export { selectYasuoAnimFrame };
 
@@ -101,8 +103,11 @@ export interface RenderWorldState {
   yone?: { action: YoneAction | null; spirit: YoneSpirit | null; shield: number };
   shield?: number;
   enemies: EnemyEntity[];
+  rangedBasicTargetUid?: number;
+  meleeTargetingEnabled?: boolean;
   rTargets: EnemyEntity[];
   projectiles: Projectile[];
+  karmaBlasts?: readonly KarmaBlast[];
   tornadoes: TornadoProjectile[];
   windWalls: WindWallEntity[];
   slashArcs: SlashArcEffect[];
@@ -131,7 +136,7 @@ export function renderGameWorld(
   if (region.id === 'shurima_ruins') {
     drawShurimaSandGust(ctx, airView);
   } else if (region.id === 'ionia_village') {
-    drawIoniaVillageLife(ctx, viewW, viewH, world.cameraX, world.cameraY, region.groundY, time);
+    drawIoniaVillageLife(ctx, viewW, viewH, world.cameraX, world.cameraY, region.groundY, time, region.width);
   } else {
     drawAmbientMotes(ctx, viewW, viewH, region, world.cameraX, time, world.ambientMotes);
   }
@@ -148,14 +153,16 @@ export function renderGameWorld(
     else drawPlatform(ctx, plat);
   }
 
+  for (const blast of world.karmaBlasts ?? []) drawKarmaBlast(ctx, blast);
+
   const yoneAction = world.yone?.action;
-  if (yoneAction?.kind === 'r' && yoneAction.elapsed < YONE_R_DASH.endAt) {
+  if (yoneAction?.kind === 'r') {
     drawYoneRGround(ctx, world.player, yoneAction, region);
   }
   for (const enemy of world.enemies) {
     if (enemy.dead || enemy.bot?.champion !== 'yone' || enemy.bot.action?.move !== 'r') continue;
     const action = yoneBotPose(enemy.bot);
-    if (action && action.elapsed < YONE_R_DASH.endAt) drawYoneRGround(ctx, enemy, action, region);
+    if (action) drawYoneRGround(ctx, enemy, action, region);
   }
 
   if (world.atakhanTrace) drawAtakhanTrace(ctx, world.atakhanTrace, time);
@@ -178,6 +185,10 @@ export function renderGameWorld(
     drawLastBreathTrail(ctx, world.player, target, time);
   }
 
+  const onscreenTargets = world.enemies.filter(e => (!e.bridgeSkirmish || world.bridgeAssist?.opened) &&
+    isTargetInView(e, { x: world.cameraX, y: world.cameraY, width: viewW, height: viewH }));
+  const rangedTarget = (world.champion === 'karma' || world.meleeTargetingEnabled) ? selectRangedBasicTarget(world.champion, world.player, onscreenTargets, world.rangedBasicTargetUid,
+    world.rangedBasicTargetUid === undefined ? undefined : Infinity, true) : undefined;
   for (const enemy of world.enemies) {
     if (enemy.dead) {
       drawAtakhanRetreat(ctx, enemy, time, region.width, world.cameraX, viewW);
@@ -187,6 +198,7 @@ export function renderGameWorld(
     const offset = world.windBridge ? windBridgeBodyOffset(world.windBridge, enemy) : 0;
     if (offset) { ctx.save(); ctx.translate(0, offset); }
     drawEnemy(ctx, enemy, time, isYoneExecuteReady(enemy, world.yone?.spirit));
+    if (enemy === rangedTarget) drawRangedBasicTarget(ctx, enemy);
     if (offset) ctx.restore();
   }
 
@@ -236,7 +248,14 @@ export function renderGameWorld(
   if (world.yone) {
     drawYone(ctx, world.player, world.yone, time);
   } else if (world.champion && isPlayableIonianAlly(world.champion) && world.allyChampion) {
-    drawPlayableIonianChampion(ctx, world.champion, world.player, world.allyChampion, world.shield ?? 0, time);
+    const p = world.player;
+    const foot = p.y + p.h;
+    const clearance = world.champion === 'shen' && !p.onGround
+      ? region.platforms.reduce((nearest, pl) =>
+          p.x + p.w > pl.x + 4 && p.x < pl.x + pl.w - 4 && pl.y >= foot
+            ? Math.min(nearest, pl.y - foot) : nearest, Infinity)
+      : undefined;
+    drawPlayableIonianChampion(ctx, world.champion, p, world.allyChampion, world.shield ?? 0, time, world.enemies, clearance);
   } else {
     drawYasuo(ctx, world.player, time);
   }

@@ -1,7 +1,11 @@
-import type { EnemyKind, RegionId } from '../types';
+import type { DamageKind, EnemyEntity, EnemyKind, RegionId } from '../types';
 import { CHAMPION_BASE_STATS, ENEMY_TEMPLATES, REGION_MIN_LEVEL } from '../worldData';
 
 const ELITES: ReadonlySet<EnemyKind> = new Set(['noxus_cannoneer', 'sun_mage']);
+
+export function getEnemyOffense(enemy: Pick<EnemyEntity, 'atk' | 'magicPower'>, kind: DamageKind): number {
+  return kind === 'magic' ? enemy.magicPower ?? enemy.atk : enemy.atk;
+}
 
 export function getCampaignEnemyStats(region: RegionId, kind: EnemyKind, playerLevel: number) {
   const base = ENEMY_TEMPLATES[kind];
@@ -22,6 +26,11 @@ export function getCampaignEnemyStats(region: RegionId, kind: EnemyKind, playerL
       level,
       hp: Math.max(base.hp, Math.round(baselineHp * 1.6)) + extra * 90,
       atk: Math.max(base.atk, Math.round(baselineAtk * 1.15)) + extra * 4,
+      ...(base.magicPower !== undefined ? {
+        magicPower: Math.max(base.magicPower, Math.round(
+          (CHAMPION_BASE_STATS.magicPower + CHAMPION_BASE_STATS.magicPowerPerLevel * anchorDelta) * 1.15,
+        )) + extra * 4,
+      } : {}),
     };
   }
 
@@ -32,5 +41,6 @@ export function getCampaignEnemyStats(region: RegionId, kind: EnemyKind, playerL
     level,
     hp: (tutorial && kind === 'shadow_archer' ? 300 : base.hp) + extra * (opening ? 18 : isElite ? 38 : 32),
     atk: atk + extra * (opening ? 1 : isElite ? 3 : 2),
+    ...(base.magicPower !== undefined ? { magicPower: base.magicPower + extra * (opening ? 1 : isElite ? 3 : 2) } : {}),
   };
 }

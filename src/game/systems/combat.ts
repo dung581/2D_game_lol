@@ -1,3 +1,6 @@
+import { yasuoImpactCue } from '../yasuoGameAudio';
+import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
+import { SHEN_HURT_DURATION } from './shenSprites';
 import { soundFX } from '../audio';
 import type { ChampionKind, DamageKind, DevDamageLogEntry, EnemyEntity, PlayerSaveData, PhysicalMagicDamageSplit } from '../types';
 import {
@@ -27,6 +30,7 @@ export const DAMAGE_COLORS: Record<DamageKind, string> = {
 export interface ChampionComputedStats {
   maxHp: number;
   attack: number;
+  magicPower: number;
   armor: number;
   magicResist: number;
   maxCdQ: number;
@@ -39,6 +43,7 @@ export function computeChampionStats(level: number, champion: ChampionKind, gear
   return {
     maxHp: Math.round(CHAMPION_BASE_STATS.hp + delta * CHAMPION_BASE_STATS.hpPerLevel),
     attack: Math.round(CHAMPION_BASE_STATS.attack + delta * CHAMPION_BASE_STATS.attackPerLevel) + bonus.attack,
+    magicPower: Math.round(CHAMPION_BASE_STATS.magicPower + delta * CHAMPION_BASE_STATS.magicPowerPerLevel),
     armor: CHAMPION_BASE_STATS.armor + delta * CHAMPION_BASE_STATS.armorPerLevel + bonus.defense,
     magicResist: CHAMPION_BASE_STATS.magicResist + delta * CHAMPION_BASE_STATS.magicResistPerLevel + bonus.defense,
     maxCdQ: Math.max(Q3_MIN_COOLDOWN, getChampionQCooldown(champion, safeLevel)),
@@ -290,8 +295,13 @@ export function knockupEnemy(ctx: GameEngineContext, e: EnemyEntity): void {
   e.knockedUpAt = ctx.time;
   e.airborneTimer = Math.max(e.airborneTimer, Q3_STUN_DURATION);
   e.vx = 0;
-  e.vy = -Q3_KNOCKUP_SPEED;
-  e.onGround = false;
+  // On its support Atakhan's smoke tail stays anchored. The knock-up
+  // window still counts for interruption and Yasuo's follow-up.
+  if (e.kind === ATAKHAN_LEGACY_KIND && e.onGround) e.vy = 0;
+  else {
+    e.vy = -Q3_KNOCKUP_SPEED;
+    e.onGround = false;
+  }
   e.aiState = 'patrol';
   e.aiTimer = 0;
 
@@ -325,10 +335,15 @@ export function damageEnemy(
   kind: DamageKind = 'physical',
   onDeath?: (enemy: EnemyEntity) => void,
   bypassShield = false,
-  { allowRandomCrit = true, splitPhysicalMagic = false }:
-    { allowRandomCrit?: boolean; splitPhysicalMagic?: boolean } = {}
+  { allowRandomCrit = true, splitPhysicalMagic = false, hitAudio = true }:
+    { allowRandomCrit?: boolean; splitPhysicalMagic?: boolean; hitAudio?: boolean } = {}
 ): void {
   if (e.bridgeSkirmish && !ctx.bridgeAssist?.opened) return;
+  if (hitType === 'basic' && (e.bot?.ionian?.visual.shenDomeTimer ?? 0) > 0) {
+    soundFX.playBlockProjectile();
+    spawnFloatingText(ctx, e.x + e.w / 2, e.y - 14, 'BẢO HỘ · CHẶN', '#93c5fd', .75);
+    return;
+  }
   const result = computeOutgoingDamage({
     rawDamage,
     forceCrit,
@@ -362,6 +377,7 @@ export function damageEnemy(
   if (ctx.yone.spirit) {
     const dealt = e.isDummy ? dmg : Math.min(dmg, e.hp);
     const totals = ctx.yone.spirit.damage;
+    if (dealt > 0 && !totals.has(e)) soundFX.playYoneGameSfx('eMark');
     totals.set(e, (totals.get(e) ?? 0) + dealt);
   }
 
@@ -383,7 +399,11 @@ export function damageEnemy(
   }
 
   e.hitFlashTimer = e.isDummy ? 0.46 : 0.12;
-  soundFX.playHit(heavyImpact || result.isCrit);
+  if (hitAudio) {
+    const cue = ctx.getChampion() === 'yasuo' ? yasuoImpactCue(skillLabel, hitType, result.isCrit,
+      e.kind === 'sand_sentinel' ? 'stone' : e.kind === 'noxus_trooper' ? 'metal' : 'flesh') : undefined;
+    if (!cue || !soundFX.playYasuoSfx(cue)) soundFX.playHit(heavyImpact || result.isCrit);
+  }
 
   if (dmg > 0) {
     const x = e.x + e.w / 2 + (Math.random() - 0.5) * 20;
@@ -494,12 +514,13 @@ export function damagePlayer(
   sourceName = 'Kẻ địch',
   mode: 'normal' | 'echo' | 'execute' = 'normal',
   kind: DamageKind = 'physical',
-  critical = kind === 'crit'
+  critical = kind === 'crit',
+  sameStrike = false,
 ): number | null {
   const p = ctx.player;
   const champ = ctx.getChampion();
   const unstoppable = champ === 'yone' && (ctx.yone.action?.kind === 'r' || ctx.yone.action?.kind === 'eBack');
-  if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable) || ctx.gameState !== 'PLAYING') return null;
+  if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable && !sameStrike) || ctx.gameState !== 'PLAYING') return null;
 
   const assist = ctx.bridgeAssist;
   if (champ === 'shen' && ctx.allyChampion.shenDomeTimer > 0 && hitType === 'basic' && mode === 'normal') {
@@ -532,7 +553,7 @@ export function damagePlayer(
     ctx.yone.shield = result.passiveShield;
     ctx.yone.shieldTimer = YASUO_PASSIVE_SHIELD_DURATION;
     ctx.hudVitalDirty = true;
-    soundFX.playBlockProjectile();
+    if (!soundFX.playYasuoSfx('shieldOn')) soundFX.playBlockProjectile();
     spawnFloatingText(ctx, p.x + p.w / 2, p.y - 16, `KHIÊN +${result.passiveShield}`, '#67e8f9', 0.95);
   }
 
@@ -560,6 +581,7 @@ export function damagePlayer(
     ctx.hudVitalDirty = true;
     p.hitFlashTimer = 0.16;
     if (champ === 'karma') ctx.allyChampion.hurtAnimTimer = 0.48;
+    if (champ === 'shen') ctx.allyChampion.hurtAnimTimer = SHEN_HURT_DURATION;
     if (!unstoppable) p.invulnTimer = 0.55;
     soundFX.playHurt();
     addShake(ctx, 6, 0.18);

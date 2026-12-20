@@ -1,0 +1,7 @@
+League of Legends ability icons © Riot Games, Inc.
+Source: Riot Games Data Dragon (14.24.1), champion data: https://ddragon.leagueoflegends.com/cdn/14.24.1/data/en_US/champion/Shen.json
+passive.png = img/passive/Shen_Passive.png
+q.png = img/spell/ShenQ.png
+w.png = img/spell/ShenW.png
+e.png = img/spell/ShenE.png
+r.png = img/spell/ShenR.png

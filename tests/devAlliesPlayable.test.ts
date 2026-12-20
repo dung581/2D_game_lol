@@ -1,11 +1,26 @@
+import { getLastBreathTargets } from "../src/game/champions/yasuo";
+import { tryCastYoneSkill, updateYoneCombat } from "../src/game/champions/yoneCombat";
+import { updatePlayerPhysics } from '../src/game/systems/physics';
+import { REGIONS } from '../src/game/worldData';
+import { DevPanel } from '../src/components/DevPanel';
+import { GameModals } from '../src/components/GameModals';
+import { readFileSync } from 'node:fs';
+import { createElement, type ComponentProps } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { GameHud } from '../src/components/GameHud';
+import { CHAMPION_PASSIVES, KARMA_ICONS, SHEN_ICONS, CHAMPION_STAT_ICONS } from '../src/game/worldData';
+import { createBridgeAllies, damageBridgeAlly } from '../src/game/systems/bridgeEncounter';
+import { KARMA_ATTACK_FRAMES, resolveKarmaPose } from '../src/game/systems/ioniaAlliesRenderer';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { YasuoGameEngine } from '../src/game/engine';
 import { soundFX } from '../src/game/audio';
-import { damagePlayer } from '../src/game/systems/combat';
+import { damageEnemy, damagePlayer, knockupEnemy } from '../src/game/systems/combat';
 import { updateProjectiles } from '../src/game/systems/projectiles';
 import { selectDevUnit, startDevMode } from '../src/game/systems/devSandbox';
-import { tryBasicAttackAllyChampion, tryCastAllyChampionSkill, updateAllyChampionCombat } from '../src/game/champions/ioniaAlliesCombat';
+import { ALLY_CHAMPION_SKILLS, tryBasicAttackAllyChampion, tryCastAllyChampionSkill, updateAllyChampionCombat } from '../src/game/champions/ioniaAlliesCombat';
+import { executeEnemyAttack, spawnEnemyFromTemplate, updateEnemies } from '../src/game/systems/enemies';
+import { selectRangedBasicTarget } from '../src/game/systems/rangedBasicTarget';
 import { buildHudSnapshot } from '../src/game/systems/hudSnapshot';
 
 function withDevEngine(run: (engine: any, state: any) => void) {
@@ -55,7 +70,7 @@ test('Dev Mode switches cleanly between Karma, Shen, and Irelia with proper HUD 
   });
 });
 
-test('Karma kit: ranged basic bolt, R Mantra empowers Q splash, W root+heal, and E shield+boost', () => {
+test('Karma kit: ranged basic bolt, R Mantra empowers Q splash, W delayed roots, and E shield+boost', () => {
   withDevEngine((_engine, state) => {
     selectDevUnit(state, 'karma');
     state.enemies = [];
@@ -83,14 +98,16 @@ test('Karma kit: ranged basic bolt, R Mantra empowers Q splash, W root+heal, and
     for (let i = 0; i < 30; i++) updateProjectiles(state, 1 / 60);
     assert.ok(state.dev.totalDamageDealt > beforeQ);
 
-    // R -> W root + heal
+    // R -> W delayed root
     state.player.hp = Math.floor(state.player.maxHp * 0.5);
     const hpBeforeW = state.player.hp;
     state.player.cdR = 0;
     tryCastAllyChampionSkill(state, 'R');
     tryCastAllyChampionSkill(state, 'W');
-    assert.ok(state.player.hp > hpBeforeW, 'Mantra W should heal Karma');
-    assert.ok(dummy.suspendedTimer > 0, 'W should suspend/root target');
+    assert.equal(state.player.hp, hpBeforeW);
+    assert.equal(dummy.suspendedTimer, 0, 'Mantra W does not root instantly');
+    updateAllyChampionCombat(state, 0.75);
+    assert.equal(dummy.suspendedTimer, 1.25, 'Targets still tethered are rooted');
 
     // E shield + move speed boost
     tryCastAllyChampionSkill(state, 'E');
@@ -204,4 +221,920 @@ test('Karma exposes all 6 transparent spritesheets with valid non-empty crop fra
   assert.equal(getKarmaFrameIndex('jump', 0, getKarmaJumpProgressFromVy(0)), 2);
   assert.equal(getKarmaFrameIndex('jump', 0, getKarmaJumpProgressFromVy(240)), 3);
   assert.equal(getKarmaFrameIndex('jump', 0, getKarmaJumpProgressFromVy(500)), 4);
+});
+
+test('Karma preview and basic use the same target; moving target is hit without swapping to a blocker', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    const target = state.enemies[0];
+    target.x = state.player.x + 210;
+    target.y = state.player.y;
+    state.player.facing = 1;
+    const other = { ...target, uid: target.uid + 1, x: state.player.x + 510 };
+    state.enemies = [other, target];
+    assert.equal(selectRangedBasicTarget('karma', state.player, state.enemies), target);
+    tryBasicAttackAllyChampion(state);
+    assert.deepEqual(state.projectiles[0].homing.target, { kind: 'enemy', uid: target.uid });
+    other.x = state.player.x + 60;
+    target.y -= 58;
+    const initialVy = state.projectiles[0].vy;
+    updateProjectiles(state, 1 / 60);
+    assert.ok(state.projectiles[0].vy < initialVy);
+    const hp = other.hp;
+    const dummyHp = other.dummyHealth?.hp;
+    // Copies of the test dummy must not share damage state.
+    if (other.dummyHealth) other.dummyHealth = { ...other.dummyHealth };
+    for (let i = 0; i < 36; i++) updateProjectiles(state, 1 / 60);
+    assert.ok(state.dev.totalDamageDealt > 0);
+    assert.equal(other.hp, hp);
+    assert.equal(other.dummyHealth?.hp, dummyHp);
+
+    state.player.basicAttackCooldown = 0;
+    tryBasicAttackAllyChampion(state);
+    assert.equal(state.projectiles[0].homing.target.uid, other.uid);
+    other.dead = true;
+    updateProjectiles(state, 1 / 60);
+    assert.equal(state.projectiles.length, 0, 'A locked shot disappears if its target dies');
+  });
+});
+
+test('Karma automatically targets behind her, but does not fire with no target in range', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    state.player.facing = 1;
+    const target = state.enemies[0];
+    target.x = state.player.x - 180;
+    target.y = state.player.y;
+    assert.equal(selectRangedBasicTarget('karma', state.player, state.enemies), target);
+    tryBasicAttackAllyChampion(state);
+    assert.equal(state.projectiles[0].homing.target.uid, target.uid);
+    assert.ok(state.projectiles[0].vx < 0);
+    state.projectiles = [];
+    state.player.basicAttackCooldown = 0;
+    target.x = state.player.x + 800;
+    tryBasicAttackAllyChampion(state);
+    assert.equal(state.projectiles.length, 0);
+  });
+});
+
+test('Azir default volley tracks the player and is still blocked by Wind Wall', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'yasuo');
+    state.projectiles.length = 0;
+    spawnEnemyFromTemplate(state, -1, 'boss_azir', state.player.x + 190, state.player.y + state.player.h, 58, 1000);
+    const azir = state.enemies.find((enemy: any) => enemy.kind === 'boss_azir');
+    azir.facing = -1;
+    executeEnemyAttack(state, azir);
+    assert.equal(state.projectiles.length, 3);
+    assert.ok(state.projectiles.every((shot: any) => shot.homing?.target.kind === 'player'));
+    const x = state.projectiles[0].x;
+    state.windWalls.push({ x: x - 32, y: state.player.y - 150, w: 36, h: 350, life: 2 });
+    updateProjectiles(state, 1 / 60);
+    assert.equal(state.projectiles.length, 0);
+  });
+});
+
+test('Tab cycles Karma targets, ignores repeat, and the selected target wins over distance', () => {
+  withDevEngine((engine, state) => {
+    selectDevUnit(state, 'karma');
+    state.dev.panelOpen = false;
+    const a = state.enemies[0];
+    a.x = state.player.x + 110;
+    a.y = state.player.y;
+    const b = { ...a, uid: a.uid + 1, x: state.player.x - 190 };
+    const c = { ...a, uid: a.uid + 2, x: state.player.x + 280 };
+    state.enemies = [c, b, a];
+    const tab = (repeat = false) => {
+      let prevented = false;
+      engine.handleKeyDown({ code: 'Tab', repeat, preventDefault: () => { prevented = true; } });
+      assert.equal(prevented, true);
+    };
+    tab();
+    assert.equal(state.rangedBasicTargetUid, b.uid);
+    tab(true);
+    assert.equal(state.rangedBasicTargetUid, b.uid);
+    tryBasicAttackAllyChampion(state);
+    const shot = state.projectiles[0];
+    assert.equal(shot.homing.target.uid, b.uid);
+    tab();
+    assert.equal(state.rangedBasicTargetUid, c.uid);
+    tab();
+    assert.equal(state.rangedBasicTargetUid, a.uid);
+    assert.equal(shot.homing.target.uid, b.uid, 'Tab must not redirect a shot already fired');
+    a.dead = true;
+    assert.equal(selectRangedBasicTarget('karma', state.player, state.enemies, a.uid), b);
+  });
+});
+
+test('Karma Q homes and W roots the Tab target even behind her; empty casts keep Mantra', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    const a = state.enemies[0];
+    a.x = state.player.x + 100;
+    a.y = state.player.y;
+    const b = { ...a, uid: a.uid + 1, x: state.player.x - 210 };
+    state.enemies = [a, b];
+    state.rangedBasicTargetUid = b.uid;
+    state.player.facing = 1;
+    tryCastAllyChampionSkill(state, 'Q');
+    assert.equal(state.projectiles[0].homing.target.uid, b.uid);
+    assert.ok(state.projectiles[0].vx < 0);
+    assert.ok(state.projectiles[0].splashRadius > 0);
+    state.player.facing = 1;
+    tryCastAllyChampionSkill(state, 'W');
+    assert.ok(b.suspendedTimer > 0);
+    assert.equal(a.suspendedTimer, 0);
+
+    state.enemies = [];
+    state.player.cdQ = state.player.cdW = 0;
+    tryCastAllyChampionSkill(state, 'R');
+    tryCastAllyChampionSkill(state, 'Q');
+    tryCastAllyChampionSkill(state, 'W');
+    assert.equal(state.allyChampion.karmaMantra, true);
+    assert.equal(state.player.cdQ, 0);
+    assert.equal(state.player.cdW, 0);
+  });
+});
+
+
+test('Karma casts render clean poses rather than the blast embedded in the skill sheet', () => {
+  assert.equal(resolveKarmaPose('skill', 0), 'skill');
+  assert.equal(resolveKarmaPose('skill', 5), 'skill');
+  for (let i = 1; i <= 4; i++) assert.equal(resolveKarmaPose('skill', i), 'attack');
+  assert.equal(resolveKarmaPose('attack', 3), 'attack');
+  assert.ok(KARMA_ATTACK_FRAMES[2].sw < 320 && KARMA_ATTACK_FRAMES[3].sw < 320);
+});
+
+test('Karma Tụ Hỏa refunds 0.75s once for normal Q splash and once for normal W', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    const target = state.enemies[0];
+    target.x = state.player.x + 160;
+    target.y = state.player.y;
+    const nearby = {
+      ...target, uid: target.uid + 1, x: target.x + 12, dummyHealth: { ...target.dummyHealth },
+    };
+    state.enemies = [target, nearby];
+    state.player.cdR = 10;
+    const before = state.dev.totalDamageDealt;
+    tryCastAllyChampionSkill(state, 'Q');
+    assert.equal(state.player.cdR, 10, 'Q does not refund on cast');
+    for (let i = 0; i < 40; i++) updateProjectiles(state, 1 / 60);
+    assert.ok(state.dev.totalDamageDealt > before);
+    assert.ok(nearby.hitFlashTimer > 0, 'Q also hit the splash victim');
+    assert.equal(state.player.cdR, 9.25, 'Two hits still give only one refund');
+    tryCastAllyChampionSkill(state, 'W');
+    assert.equal(state.player.cdR, 8.5);
+
+    state.player.cdR = 0.25;
+    state.player.cdW = 0;
+    tryCastAllyChampionSkill(state, 'W');
+    assert.equal(state.player.cdR, 0, 'Refund cannot make the cooldown negative');
+  });
+});
+
+test('Karma Tụ Hỏa excludes Mantra Q/W, basic attacks, E and missed projectiles', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    const target = state.enemies[0];
+    target.hp = target.maxHp = 10_000;
+    target.x = state.player.x + 145;
+    target.y = state.player.y;
+    const stepShots = () => { for (let i = 0; i < 45; i++) updateProjectiles(state, 1 / 60); };
+
+    tryCastAllyChampionSkill(state, 'R');
+    tryCastAllyChampionSkill(state, 'Q');
+    stepShots();
+    assert.equal(state.player.cdR, 10, 'Mantra Q does not refund');
+    state.player.cdR = 0;
+    tryCastAllyChampionSkill(state, 'R');
+    tryCastAllyChampionSkill(state, 'W');
+    assert.equal(state.player.cdR, 10, 'Mantra W does not refund');
+    tryBasicAttackAllyChampion(state);
+    stepShots();
+    tryCastAllyChampionSkill(state, 'E');
+    assert.equal(state.player.cdR, 10, 'Basic attacks and E do not refund');
+    state.player.cdQ = 0;
+    tryCastAllyChampionSkill(state, 'Q');
+    target.dead = true;
+    stepShots();
+    assert.equal(state.player.cdR, 10, 'A shot lost before impact does not refund');
+  });
+});
+
+test('Karma Mantra Q leaves a fixed blast that resolves at 0.75s, not on the moving target', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    const target = state.enemies[0];
+    target.x = state.player.x + 165;
+    target.y = state.player.y;
+    tryCastAllyChampionSkill(state, 'R');
+    tryCastAllyChampionSkill(state, 'Q');
+    assert.ok(!state.karmaBlasts?.length, 'No blast until impact');
+    for (let i = 0; i < 40 && !state.karmaBlasts?.length; i++) updateProjectiles(state, 1 / 60);
+    const blast = state.karmaBlasts?.[0];
+    assert.ok(blast);
+    assert.equal(blast.remaining, 0.75);
+    const inside = {
+      ...target, uid: target.uid + 1, x: blast.x - target.w / 2, hitFlashTimer: 0,
+      dead: false, hp: target.maxHp, bot: undefined,
+    };
+    state.enemies.push(inside);
+    target.x = blast.x + blast.radius + 50;
+    target.hitFlashTimer = 0;
+    const before = state.dev.totalDamageDealt;
+    updateProjectiles(state, 0.74);
+    assert.equal(state.dev.totalDamageDealt, before);
+    updateProjectiles(state, 0.01);
+    assert.ok(state.dev.totalDamageDealt > before);
+    assert.ok(inside.hitFlashTimer > 0);
+    assert.equal(target.hitFlashTimer, 0, 'The original target dodges by walking out');
+    const after = state.dev.totalDamageDealt;
+    updateProjectiles(state, 1);
+    assert.equal(state.dev.totalDamageDealt, after, 'The ground blast only hits once');
+    assert.equal(state.player.cdR, 10, 'Mantra damage never refunds R');
+  });
+});
+
+test('Karma Q/W/E explain both base and Mantra behavior', () => {
+  const [q, w, e, r] = ALLY_CHAMPION_SKILLS.karma.skills;
+  for (const skill of [q, w, e]) {
+    assert.ok(skill.detail && skill.mantraDetail);
+    assert.notEqual(skill.detail, skill.mantraDetail);
+  }
+  assert.match(q.mantraDetail!, /0,75 giây/);
+  assert.match(w.mantraDetail!, /0,75 giây/);
+  assert.match(e.mantraDetail!, /30% máu tối đa/);
+  assert.equal(r.mantraDetail, undefined);
+});
+
+test('Karma R+W roots multiple targets after a delay, with no damage, heal, or reattachment', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    const a = state.enemies[0];
+    a.x = state.player.x + 110;
+    a.y = state.player.y;
+    const b = { ...a, uid: a.uid + 1, x: state.player.x - 145 };
+    const escaped = { ...a, uid: a.uid + 2, x: state.player.x + 225 };
+    const outside = { ...a, uid: a.uid + 3, x: state.player.x + 600 };
+    state.enemies = [a, b, escaped, outside];
+    state.player.hp = 300;
+    const damageBefore = state.dev.totalDamageDealt;
+    tryCastAllyChampionSkill(state, 'R');
+    tryCastAllyChampionSkill(state, 'W');
+    assert.deepEqual(state.allyChampion.karmaMantraTether.uids, [a.uid, b.uid, escaped.uid]);
+    escaped.x = state.player.x + 410;
+    updateAllyChampionCombat(state, 0.74);
+    assert.equal(a.suspendedTimer, 0);
+    assert.equal(b.suspendedTimer, 0);
+    escaped.x = state.player.x + 220;
+    outside.x = state.player.x + 110;
+    updateAllyChampionCombat(state, 0.01);
+    assert.equal(a.suspendedTimer, 1.25);
+    assert.equal(b.suspendedTimer, 1.25);
+    assert.equal(escaped.suspendedTimer, 0);
+    assert.equal(outside.suspendedTimer, 0);
+    assert.equal(state.player.hp, 300);
+    assert.equal(state.dev.totalDamageDealt, damageBefore);
+    assert.equal(state.player.cdR, 10);
+  });
+});
+
+test('Karma R+E shields nearby living allies, does no damage, and shields absorb hits until expiry', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    const p = state.player;
+    const allies = createBridgeAllies(p.x, p.y + p.h, state.time);
+    allies.irelia.x = p.x + 70;
+    allies.shen.x = p.x - 130;
+    allies.karma.x = p.x + 450;
+    state.bridgeAssist = { opened: true, allies };
+    state.enemies[0].x = p.x + 65;
+    state.enemies[0].y = p.y;
+    const damageBefore = state.dev.totalDamageDealt;
+    tryCastAllyChampionSkill(state, 'R');
+    tryCastAllyChampionSkill(state, 'E');
+    assert.equal(state.yone.shield, Math.round(p.maxHp * 0.30));
+    assert.equal(allies.irelia.barrier?.amount, 156);
+    assert.equal(allies.shen.barrier?.amount, 204);
+    assert.equal(allies.karma.barrier, undefined);
+    assert.equal(state.dev.totalDamageDealt, damageBefore);
+    assert.equal(damageBridgeAlly(state, 'irelia', 100), 0);
+    assert.equal(allies.irelia.hp, 520);
+    assert.equal(damageBridgeAlly(state, 'irelia', 65), 9);
+    assert.equal(allies.irelia.hp, 511);
+    state.time += 3.21;
+    assert.equal(damageBridgeAlly(state, 'shen', 100), 100);
+    assert.equal(allies.shen.hp, 580);
+  });
+});
+
+test('Karma stores one Mantra without running R cooldown until a valid empowered cast', () => {
+  withDevEngine((engine, state) => {
+    selectDevUnit(state, 'karma');
+    state.enemies = [];
+    engine.triggerSkillFromUi('R');
+    assert.equal(buildHudSnapshot(state).allyChampion?.karmaMantra, true);
+    assert.equal(state.player.cdR, 0);
+    updateAllyChampionCombat(state, 15);
+    assert.equal(state.allyChampion.actionKind, 'none');
+
+    engine.triggerSkillFromUi('R');
+    engine.triggerSkillFromUi('Q');
+    engine.triggerSkillFromUi('W');
+    assert.equal(state.allyChampion.actionKind, 'none', 'No second R cast or empty Q/W cast');
+    assert.equal(state.allyChampion.karmaMantra, true);
+    assert.equal(state.player.cdR, 0);
+
+    engine.triggerSkillFromUi('E');
+    assert.equal(buildHudSnapshot(state).allyChampion?.karmaMantra, false);
+    assert.equal(state.player.cdR, 10);
+    engine.triggerSkillFromUi('R');
+    assert.equal(state.allyChampion.karmaMantra, false, 'R is cooling down normally');
+  });
+});
+
+test('Dev no-cooldown cannot stack Mantra; consuming the charge opens R again', () => {
+  withDevEngine((engine, state) => {
+    selectDevUnit(state, 'karma');
+    state.dev.noCooldown = true;
+    engine.triggerSkillFromUi('R');
+    updateAllyChampionCombat(state, 1);
+    engine.triggerSkillFromUi('R');
+    assert.equal(state.allyChampion.actionKind, 'none');
+    assert.equal(state.allyChampion.karmaMantra, true);
+    engine.triggerSkillFromUi('E');
+    assert.equal(state.player.cdR, 0);
+    engine.triggerSkillFromUi('R');
+    assert.equal(state.allyChampion.actionKind, 'r');
+    assert.equal(state.allyChampion.karmaMantra, true);
+  });
+});
+
+
+test('Karma uses five official local icons and shows a disabled R on both HUD layouts', () => {
+  const icons = [CHAMPION_PASSIVES.karma.icon, ...ALLY_CHAMPION_SKILLS.karma.skills.map(skill => skill.icon)];
+  assert.deepEqual(icons, Object.values(KARMA_ICONS));
+  for (const src of icons) {
+    const png = readFileSync(new URL('../public' + src, import.meta.url));
+    assert.equal(png.readUInt32BE(16), 64);
+    assert.equal(png.readUInt32BE(20), 64);
+  }
+
+  withDevEngine((engine, state) => {
+    selectDevUnit(state, 'karma');
+    const renderHud = (touch: boolean) => {
+      window.matchMedia = () => ({ matches: touch }) as MediaQueryList;
+      return renderToStaticMarkup(createElement(GameHud, {
+        hud: buildHudSnapshot(state), muted: true,
+      } as ComponentProps<typeof GameHud>));
+    };
+    const lock = /<button[^>]+disabled=""[^>]+(?:aria-label|title)="R đang khóa/;
+    engine.triggerSkillFromUi('R');
+    for (const touch of [false, true]) {
+      const visible = renderHud(touch);
+      assert.match(visible, /role="status" aria-label="Cường hóa sẵn sàng"[^>]*><img[^>]*\/r\.png[^>]*\/><\/span>/);
+      assert.match(visible, lock);
+      for (const path of icons) assert.ok(visible.includes(path));
+    }
+    engine.triggerSkillFromUi('E');
+    for (const touch of [false, true]) {
+      const visible = renderHud(touch);
+      assert.doesNotMatch(visible, /Cường hóa sẵn sàng/);
+      assert.doesNotMatch(visible, lock);
+    }
+  });
+});
+
+test('Shen uses five distinct icons and Dev renders portraits with a text fallback', () => {
+  assert.deepEqual([CHAMPION_PASSIVES.shen.icon, ...ALLY_CHAMPION_SKILLS.shen.skills.map(s => s.icon)], Object.values(SHEN_ICONS));
+  for (const src of Object.values(SHEN_ICONS)) {
+    const png = readFileSync(new URL('../public' + src, import.meta.url));
+    assert.equal(png.readUInt32BE(16), 64);
+    assert.equal(png.readUInt32BE(20), 64);
+  }
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'shen');
+    const hud = buildHudSnapshot(state);
+    const dev = renderToStaticMarkup(createElement(DevPanel, { hud } as ComponentProps<typeof DevPanel>));
+    assert.match(dev, /aria-label="Tướng của bạn"/);
+    assert.match(dev, /aria-label="Shen" aria-pressed="true"[^>]*><img/);
+    assert.match(dev, /aria-label="Đối thủ"/);
+    assert.match(dev, /aria-label="Bot Yasuo"[^>]*><img/);
+    assert.match(dev, /aria-label="[^"]*Atakhan[^"]*"[^>]*>[^<]*Atakhan/);
+    const stats = renderToStaticMarkup(createElement(GameModals, {
+      hud, gameState: 'PLAYING', activeModal: 'PLAYER_STATS',
+    } as ComponentProps<typeof GameModals>));
+    for (const path of Object.values(CHAMPION_STAT_ICONS)) {
+      assert.ok(readFileSync(new URL('../public' + path, import.meta.url)).length > 100);
+      assert.ok(stats.includes(path));
+    }
+    assert.match(stats, /Sức mạnh phép thuật/);
+  });
+});
+
+test('Karma magic skills use spell power while attack gear still only boosts basic attacks', () => {
+  withDevEngine((_engine, state) => {
+    selectDevUnit(state, 'karma');
+    const target = state.enemies[0];
+    target.x = state.player.x + 180;
+    target.y = state.player.y;
+    const before = buildHudSnapshot(state);
+    tryCastAllyChampionSkill(state, 'Q');
+    tryBasicAttackAllyChampion(state);
+    const [q, basic] = state.projectiles;
+    state.save.ioniaGear = { blade: true };
+    const after = buildHudSnapshot(state);
+    assert.ok(after.attackDamage > before.attackDamage);
+    assert.equal(after.magicPower, before.magicPower);
+    state.player.cdQ = 0;
+    state.player.basicAttackCooldown = 0;
+    tryCastAllyChampionSkill(state, 'Q');
+    tryBasicAttackAllyChampion(state);
+    assert.equal(state.projectiles[2].damage, q.damage);
+    assert.ok(state.projectiles[3].damage > basic.damage);
+  });
+});
+
+
+test('a tapped A walks a melee champion into range of the Tab target and attacks only that target', () => {
+  withDevEngine((engine, state) => {
+    engine.setMeleeTargetingEnabled(true);
+    selectDevUnit(state, 'shen');
+    state.dev.panelOpen = false;
+    const p = state.player, target = state.enemies[0];
+    p.y = REGIONS.ionia_village.groundY - p.h;
+    p.onGround = true;
+    target.x = p.x + 240;
+    target.y = p.y;
+    const close = { ...target, x: p.x + 65, uid: target.uid + 1, hitFlashTimer: 0 };
+    state.enemies = [close, target];
+    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    assert.equal(state.rangedBasicTargetUid, target.uid);
+    const beforeX = p.x;
+    engine.handleKeyDown({ code: 'KeyA', preventDefault() {} });
+    engine.handleInputs(1 / 60);
+    assert.ok(p.vx > 0);
+    engine.justPressedKeys.clear();
+    engine.handleKeyUp({ code: 'KeyA' });
+    for (let i = 0; i < 70 && !p.basicAttackCooldown; i++) {
+      updatePlayerPhysics(state, 1 / 60);
+      engine.handleInputs(1 / 60);
+    }
+    assert.ok(p.x > beforeX + 70);
+    assert.ok(target.hitFlashTimer > 0);
+    assert.equal(close.hitFlashTimer, 0);
+    assert.equal(engine.meleeAttackOrder, undefined);
+  });
+});
+
+test('manual movement and skill activation cancel a melee attack order without resuming it', () => {
+  withDevEngine((engine, state) => {
+    engine.setMeleeTargetingEnabled(true);
+    selectDevUnit(state, 'shen');
+    state.dev.panelOpen = false;
+    const p = state.player, target = state.enemies[0];
+    p.y = REGIONS.ionia_village.groundY - p.h;
+    p.onGround = true;
+    target.x = p.x + 250; target.y = p.y;
+    state.rangedBasicTargetUid = target.uid;
+    const queue = () => {
+      engine.handleKeyDown({ code: 'KeyA', preventDefault() {} });
+      engine.handleInputs(1 / 60);
+      engine.justPressedKeys.clear();
+      assert.ok(engine.meleeAttackOrder);
+    };
+    queue();
+    engine.triggerSkillFromUi('W');
+    assert.equal(engine.meleeAttackOrder, undefined);
+    assert.equal(p.vx, 0);
+    engine.handleInputs(1 / 60);
+    assert.equal(engine.meleeAttackOrder, undefined, 'holding A must not restart a canceled order');
+    engine.handleKeyUp({ code: 'KeyA' });
+    p.attackAnimTimer = 0;
+    queue();
+    engine.handleKeyDown({ code: 'ArrowLeft', preventDefault() {} });
+    engine.handleInputs(1 / 60);
+    assert.equal(engine.meleeAttackOrder, undefined);
+    assert.ok(p.vx < 0);
+  });
+});
+
+test('melee pursuit jumps a reachable gap and refuses a gap without a safe landing', () => {
+  withDevEngine((engine, state) => {
+    engine.setMeleeTargetingEnabled(true);
+    selectDevUnit(state, 'shen');
+    state.dev.panelOpen = false;
+    const region = REGIONS.ionia_village, previous = region.platforms;
+    const p = state.player, target = state.enemies[0];
+    const setUp = (to: number) => {
+      region.platforms = [
+        { x: 40, y: 700, w: 211, h: 32, oneWay: true },
+        { x: to, y: 650, w: 170, h: 32, oneWay: true },
+      ];
+      Object.assign(p, { x: 205, y: 700 - p.h, vx: 0, vy: 0, onGround: true, basicAttackCooldown: 0, attackAnimTimer: 0 });
+      Object.assign(target, { x: to + 40, y: 650 - target.h, dead: false, hitFlashTimer: 0 });
+      state.rangedBasicTargetUid = target.uid;
+      engine.handleKeyDown({ code: 'KeyA', preventDefault() {} });
+      engine.handleInputs(1 / 60);
+      engine.justPressedKeys.clear();
+      engine.handleKeyUp({ code: 'KeyA' });
+    };
+    try {
+      setUp(340);
+      let jumped = false;
+      for (let i = 0; i < 160 && !p.basicAttackCooldown; i++) {
+        updatePlayerPhysics(state, 1 / 60);
+        jumped ||= !p.onGround;
+        assert.ok(p.y + p.h < 720, 'auto approach must never drop into the abyss');
+        engine.handleInputs(1 / 60);
+      }
+      assert.ok(jumped);
+      assert.equal(p.y + p.h, 650);
+      assert.ok(target.hitFlashTimer > 0);
+      setUp(610);
+      assert.equal(p.vx, 0);
+      assert.equal(engine.meleeAttackOrder, undefined);
+    } finally {
+      region.platforms = previous;
+    }
+  });
+});
+
+test('Tab uses both axes of the camera viewport and A pursues a visible enemy beyond the old 480 limit', () => {
+  withDevEngine((engine, s) => {
+    engine.setMeleeTargetingEnabled(true);
+    selectDevUnit(s, 'shen');
+    s.dev.panelOpen = false;
+    s.player.y = REGIONS.ionia_village.groundY - s.player.h;
+    s.player.onGround = true;
+    s.cameraX = s.player.x - 40;
+    s.cameraY = s.player.y - 100;
+    const valid = s.enemies[0];
+    Object.assign(valid, { x: s.player.x + 580, y: s.player.y });
+    const above = { ...valid, uid: valid.uid + 1, x: s.player.x + 180, y: s.cameraY - valid.h - 1 };
+    const toRight = { ...valid, uid: valid.uid + 2, x: s.cameraX + 1281 };
+    s.enemies = [above, toRight, valid];
+    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    assert.equal(s.rangedBasicTargetUid, valid.uid);
+    engine.handleKeyDown({ code: 'KeyA', preventDefault() {} });
+    engine.handleInputs(1 / 60);
+    assert.ok(s.player.vx > 0);
+    s.cameraX += 640;
+    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    assert.equal(s.rangedBasicTargetUid, toRight.uid);
+  });
+});
+
+test('Karma can lock a distant visible target without attacking someone else or increasing cast range', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s, 'karma');
+    s.dev.panelOpen = false;
+    s.cameraX = s.player.x - 30;
+    s.cameraY = s.player.y - 20;
+    const near = s.enemies[0];
+    Object.assign(near, { x: s.player.x + 100, y: s.player.y });
+    const far = { ...near, uid: near.uid + 1, x: s.player.x + 600 };
+    s.enemies = [near, far];
+    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    assert.equal(s.rangedBasicTargetUid, far.uid);
+    tryBasicAttackAllyChampion(s);
+    tryCastAllyChampionSkill(s, 'Q');
+    tryCastAllyChampionSkill(s, 'W');
+    assert.equal(s.projectiles.length, 0);
+    assert.equal(s.player.cdW, 0);
+    assert.equal(s.player.basicAttackCooldown, 0);
+  });
+});
+
+test('A drops through a high one-way ledge to attack the enemy below, but does not drop into a void', () => {
+  withDevEngine((engine, s) => {
+    engine.setMeleeTargetingEnabled(true);
+    selectDevUnit(s, 'shen');
+    s.dev.panelOpen = false;
+    const region = REGIONS.ionia_village;
+    const platforms = region.platforms;
+    const p = s.player, e = s.enemies[0];
+    const setUp = (withFloor: boolean) => {
+      region.platforms = [
+        { x: 260, y: 525, w: 675, h: 25, oneWay: true },
+        ...(withFloor ? [{ x: 310, y: 665, w: 510, h: 35, oneWay: true }] : []),
+      ];
+      Object.assign(p, { x: 480, y: 525 - p.h, vx: 0, vy: 0, onGround: true, basicAttackCooldown: 0, attackAnimTimer: 0, dropThroughTimer: 0 });
+      Object.assign(e, { x: 495, y: 665 - e.h, hitFlashTimer: 0 });
+      s.cameraX = 0;
+      s.cameraY = 0;
+      s.rangedBasicTargetUid = e.uid;
+      engine.handleKeyDown({ code: 'KeyA' });
+      engine.handleInputs(1 / 60);
+      engine.justPressedKeys.clear();
+      engine.handleKeyUp({ code: 'KeyA' });
+    };
+    try {
+      setUp(true);
+      assert.ok(p.dropThroughTimer > 0);
+      assert.equal(p.vy, 0);
+      for (let i = 0; i < 80 && !p.basicAttackCooldown; i++) {
+        updatePlayerPhysics(s, 1 / 60);
+        engine.updateCooldowns(1 / 60);
+        engine.handleInputs(1 / 60);
+      }
+      assert.equal(p.y + p.h, 665);
+      assert.ok(e.hitFlashTimer > 0);
+      setUp(false);
+      assert.equal(p.dropThroughTimer, 0);
+      assert.equal(p.onGround, true);
+      assert.equal(engine.meleeAttackOrder, undefined);
+    } finally { region.platforms = platforms; }
+  });
+});
+
+test('Dev can select the full playable roster for both sides', () => {
+  withDevEngine((engine, s) => {
+    const champs = ['yasuo', 'yone', 'karma', 'shen', 'irelia'] as const;
+    const html = renderToStaticMarkup(createElement(DevPanel, { hud: buildHudSnapshot(s) } as ComponentProps<typeof DevPanel>));
+    for (const champ of champs) {
+      engine.selectDevUnit(champ);
+      engine.selectDevUnit(champ + '_bot');
+      assert.equal(s.getChampion(), champ);
+      assert.equal(s.enemies.length, 1);
+      assert.equal(s.enemies[0].bot.champion, champ);
+      assert.equal(s.dev.enemyAiActive, true);
+      assert.match(html, new RegExp(`aria-label="Bot ${champ}"[^>]*><img`, 'i'));
+    }
+  });
+});
+
+test('Karma bot charges R, fires homing Q and leaves a hostile delayed blast', () => {
+  withDevEngine((engine, s) => {
+    engine.selectDevUnit('karma_bot');
+    s.dev.panelOpen = false;
+    const e = s.enemies[0], p = s.player;
+    Object.assign(e, { x: p.x + 360, y: p.y, onGround: true });
+    let burst = false, tracking = false, queued = false;
+    for (let i = 0; i < 150 && !queued; i++) {
+      updateEnemies(s, 1 / 60);
+      burst ||= e.bot.ionian?.visual.karmaMantra ?? false;
+      tracking ||= s.projectiles.some((b: any) => b.owner === e && b.homing?.target.kind === 'player');
+      updateProjectiles(s, 1 / 60);
+      queued ||= s.karmaBlasts.some((b: any) => b.hostile);
+    }
+    assert.ok(burst && tracking && queued);
+    assert.ok(e.bot.cooldowns.r > 0);
+  });
+});
+
+test('Shen bot responds to an attack with a dome and blocks basic damage', () => {
+  withDevEngine((engine, s) => {
+    engine.selectDevUnit('shen_bot');
+    s.dev.panelOpen = false;
+    const e = s.enemies[0], p = s.player;
+    Object.assign(e, { x: p.x + 120, y: p.y, onGround: true });
+    e.bot.cooldowns.r = 10;
+    p.attackAnimTimer = 1;
+    for (let i = 0; i < 75 && !e.bot.ionian?.visual.shenDomeTimer; i++) updateEnemies(s, 1 / 60);
+    assert.ok(e.bot.ionian.visual.shenDomeTimer > 0);
+    const shield = e.bot.shield;
+    const hp = e.hp;
+    damageEnemy(s, e, 100, false, false, 'Thử', 'basic');
+    assert.equal(e.bot.shield, shield);
+    assert.equal(e.hp, hp);
+  });
+});
+
+test('Irelia bot marks with E and resets Q after consuming the mark', () => {
+  withDevEngine((engine, s) => {
+    engine.selectDevUnit('irelia_bot');
+    s.dev.panelOpen = false;
+    const e = s.enemies[0], p = s.player;
+    Object.assign(e, { x: p.x + 190, y: p.y, onGround: true });
+    let marked = false, dashed = false;
+    for (let i = 0; i < 160 && !dashed; i++) {
+      updateEnemies(s, 1 / 60);
+      const bot = e.bot;
+      marked ||= bot.ionian?.marked > 0;
+      dashed ||= marked && bot.ionian?.cast?.move === 'q' && bot.ionian.cast.spent && bot.cooldowns.q === 0;
+      p.invulnTimer = Math.max(0, p.invulnTimer - 1 / 60);
+    }
+    assert.ok(marked && dashed);
+    assert.ok(Math.abs(e.x - p.x) < 24);
+  });
+});
+
+test('melee lock is off by default, with normal directional attacks and a working pause toggle', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s, 'shen');
+    s.dev.panelOpen = false;
+    const p = s.player, e = s.enemies[0];
+    Object.assign(e, { x: p.x - 74, y: p.y });
+    p.facing = 1;
+    engine.handleKeyDown({ code: 'Tab', preventDefault() { assert.fail('Tab stays free when disabled'); } });
+    assert.equal(s.rangedBasicTargetUid, undefined);
+    engine.handleKeyDown({ code: 'KeyA' });
+    engine.handleInputs(1 / 60);
+    assert.equal(p.facing, 1);
+    assert.equal(e.hitFlashTimer, 0);
+    assert.equal(engine.meleeAttackOrder, undefined);
+    const settings = renderToStaticMarkup(createElement(GameModals, {
+      hud: buildHudSnapshot(s), gameState: 'PAUSED', activeModal: null,
+    } as ComponentProps<typeof GameModals>));
+    assert.match(settings, /role="switch" aria-label="Khóa mục tiêu cận chiến"/);
+    assert.doesNotMatch(settings, /role="switch"[^>]*checked/);
+    engine.setMeleeTargetingEnabled(true);
+    s.rangedBasicTargetUid = e.uid;
+    engine.setMeleeTargetingEnabled(false);
+    assert.equal(s.rangedBasicTargetUid, undefined);
+  });
+});
+
+test('locked melee skills face a target behind the player without issuing a pursuit', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s, 'shen');
+    engine.setMeleeTargetingEnabled(true);
+    s.dev.panelOpen = false;
+    const p = s.player, e = s.enemies[0];
+    Object.assign(e, { x: p.x - 130, y: p.y });
+    p.facing = 1;
+    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    assert.equal(s.rangedBasicTargetUid, e.uid);
+    engine.triggerSkillFromUi('E');
+    assert.equal(p.facing, -1);
+    assert.ok(p.dashVx < 0);
+    assert.equal(engine.meleeAttackOrder, undefined);
+  });
+});
+
+test('all champion bots drink below 80% only in Dev and do not stack active potions', () => {
+  withDevEngine((engine, state) => {
+    for (const kind of ['yasuo_bot', 'yone_bot', 'karma_bot', 'shen_bot', 'irelia_bot'] as const) {
+      engine.selectDevUnit(kind);
+      state.dev.panelOpen = false;
+      // Eliminate incidental attacks while checking the health threshold.
+      const enemy = state.enemies[0], bot = enemy.bot;
+      enemy.hp = enemy.maxHp * .8;
+      updateEnemies(state, 1 / 60);
+      assert.equal(bot.hpPotions, 2, kind + ' at exactly 80%');
+      enemy.hp -= 1;
+      state.dev.isDevMode = false;
+      updateEnemies(state, 1 / 60);
+      assert.equal(bot.hpPotions, 2, kind + ' outside Dev');
+      state.dev.isDevMode = true;
+      updateEnemies(state, 1 / 60);
+      assert.equal(bot.hpPotions, 1, kind + ' below 80%');
+      assert.equal(bot.hpPotionRegenTimer, 6);
+      enemy.hp = enemy.maxHp * .65;
+      for (let i = 0; i < 90; i++) updateEnemies(state, 1 / 60);
+      assert.equal(bot.hpPotions, 1, kind + ' must not stack another potion');
+    }
+  });
+});
+
+test('Yone R cues are charge, cut, then impact only on a successful hit', () => {
+  const play = soundFX.playYoneR;
+  const voice = soundFX.playYoneRVoice;
+  const heard: string[] = [];
+  soundFX.playYoneR = cue => { heard.push(cue); };
+  soundFX.playYoneRVoice = () => { heard.push('voice'); };
+  try {
+    for (const hit of [false, true]) withDevEngine((_engine, s) => {
+      selectDevUnit(s, 'yone');
+      s.dev.panelOpen = false;
+      const p = s.player, e = s.enemies[0];
+      e.x = p.x + (hit ? 95 : 605);
+      e.y = p.y;
+      p.facing = 1;
+      heard.length = 0;
+      tryCastYoneSkill(s, 'R');
+      assert.deepEqual(heard, ['charge']);
+      updateYoneCombat(s, .54);
+      assert.deepEqual(heard, ['charge']);
+      updateYoneCombat(s, .02);
+      assert.deepEqual(heard, hit ? ['charge', 'dash', 'voice', 'hit'] : ['charge', 'dash', 'voice']);
+      updateYoneCombat(s, .12);
+      assert.equal(heard.length, hit ? 4 : 3, 'strike cues are emitted once');
+      updateYoneCombat(s, .22);
+      assert.deepEqual(heard, hit ? ['charge', 'dash', 'voice', 'hit', 'gust'] : ['charge', 'dash', 'voice']);
+      updateYoneCombat(s, .12);
+      assert.equal(heard.length, hit ? 5 : 3, 'the delayed gust plays once, and only on hit');
+    });
+  } finally {
+    soundFX.playYoneR = play;
+    soundFX.playYoneRVoice = voice;
+  }
+});
+
+test('Atakhan stays on his platform through damage, knock-up and a stun; Yasuo can still follow up', () => {
+  withDevEngine((engine, s) => {
+    engine.selectDevUnit('boss_azakana');
+    s.dev.panelOpen = false;
+    s.dev.enemyAiActive = false;
+    const e = s.enemies[0], p = s.player;
+    Object.assign(e, { x: p.x + 130, y: REGIONS.ionia_village.groundY - e.h, onGround: true });
+    s.cameraX = 0; s.cameraY = 0;
+    const y = e.y, hp = e.hp;
+    damageEnemy(s, e, 42, false, false, 'Đánh thường', 'basic');
+    damageEnemy(s, e, 65, false, false, 'Kỹ năng', 'skill');
+    assert.ok(e.hp < hp && e.hitFlashTimer > 0);
+    knockupEnemy(s, e);
+    assert.ok(e.onGround && e.airborneTimer > 0);
+    updateEnemies(s, 1 / 60);
+    assert.equal(e.y, y);
+    assert.deepEqual(getLastBreathTargets(s), [e]);
+    e.suspendedTimer = .3;
+    for (let i = 0; i < 31; i++) {
+      updateEnemies(s, 1 / 60);
+      assert.equal(e.y, y);
+    }
+  });
+});
+
+test('Yone R still damages Atakhan but cannot haul him off an elevated ledge', () => {
+  withDevEngine((engine, s) => {
+    engine.selectDevUnit('yone');
+    engine.selectDevUnit('boss_azakana');
+    s.dev.panelOpen = false;
+    s.dev.enemyAiActive = false;
+    const e = s.enemies[0], p = s.player;
+    const region = REGIONS.ionia_village, before = region.platforms;
+    region.platforms = [{ x: 440, y: 510, w: 285, h: 20 }, { x: 0, y: 700, w: region.width, h: 32 }];
+    Object.assign(p, { x: 505, y: 510 - p.h, facing: 1, onGround: true });
+    Object.assign(e, { x: 645, y: 510 - e.h, onGround: true });
+    const y = e.y, hp = e.hp;
+    try {
+      tryCastYoneSkill(s, 'R');
+      for (let i = 0; i < 100; i++) {
+        updateYoneCombat(s, 1 / 60);
+        updateEnemies(s, 1 / 60);
+        assert.equal(e.y, y);
+        assert.ok(e.x + e.w / 2 <= 725);
+      }
+      assert.ok(e.hp < hp);
+    } finally { region.platforms = before; }
+  });
+});
+
+test('Yone E requests a voice only once on cast and once on manual or automatic recall', () => {
+  const original = soundFX.playYoneEVoice;
+  const heard: string[] = [];
+  soundFX.playYoneEVoice = phase => { heard.push(phase); };
+  try {
+    for (const manual of [true, false]) withDevEngine((_engine, s) => {
+      selectDevUnit(s, 'yone');
+      s.dev.panelOpen = false;
+      heard.length = 0;
+      tryCastYoneSkill(s, 'E');
+      assert.deepEqual(heard, ['cast']);
+      updateYoneCombat(s, .8);
+      assert.deepEqual(heard, ['cast']);
+      if (manual) tryCastYoneSkill(s, 'E');
+      else updateYoneCombat(s, 4);
+      assert.deepEqual(heard, ['cast', 'recall']);
+      updateYoneCombat(s, 1);
+      assert.deepEqual(heard, ['cast', 'recall']);
+    });
+  } finally { soundFX.playYoneEVoice = original; }
+});
+
+test('P requests the nearby shop once without taking the F interaction key', () => {
+  withDevEngine((engine, s) => {
+    let opens = 0;
+    s.callbacks.onOpenNearbyShop = () => { opens++; };
+    s.dev.panelOpen = false;
+    engine.handleKeyDown({ code: 'KeyP', repeat: false, preventDefault() {} });
+    engine.handleKeyDown({ code: 'KeyP', repeat: true, preventDefault() {} });
+    engine.handleKeyDown({ code: 'KeyF', repeat: false, preventDefault() {} });
+    assert.equal(opens, 1);
+    assert.ok(engine.justPressedKeys.has('KeyF'));
+    s.dev.panelOpen = true;
+    engine.handleKeyDown({ code: 'KeyP', repeat: false, preventDefault() {} });
+    assert.equal(opens, 1);
+  });
+});
+
+test('Dev Mode preserves Ionia village’s fixed bù nhìn when resetting spawned practice targets', () => {
+  withDevEngine((engine, state) => {
+    const villageDummy = () => state.enemies.filter((enemy: any) => enemy.kind === 'dummy' && enemy.spawnIndex >= 0);
+    const [fixed] = villageDummy();
+    assert.ok(fixed);
+    const authored = REGIONS.ionia_village.spawns.find(spawn => spawn.kind === 'dummy')!;
+    assert.equal(fixed.x + fixed.w / 2, authored.x);
+    assert.equal(fixed.y + fixed.h, authored.y);
+    assert.equal(fixed.onGround, true);
+    assert.ok(fixed.dummyHealth);
+    assert.equal(villageDummy().length, 1);
+    assert.equal(state.enemies.filter((enemy: any) => !enemy.isDummy).length, 1);
+    engine.selectDevUnit('wasteland_scout');
+    assert.deepEqual(villageDummy(), [fixed]);
+    engine.clearDevEnemies();
+    assert.deepEqual(state.enemies, [fixed]);
+    engine.setDevConfig({ regionId: 'wasteland_prologue' });
+    assert.equal(villageDummy().length, 0);
+    engine.setDevConfig({ regionId: 'ionia_village' });
+    assert.equal(villageDummy().length, 1);
+    engine.selectDevUnit('yone_bot');
+    assert.equal(state.enemies.length, 1);
+    assert.equal(state.enemies[0].bot.champion, 'yone');
+    engine.clearDevEnemies();
+    assert.equal(villageDummy().length, 1);
+  });
 });

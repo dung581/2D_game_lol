@@ -1,0 +1,10 @@
+League of Legends stat and experience icons © Riot Games, Inc.
+References: https://wiki.leagueoflegends.com/en-us/Champion_statistic
+attack.svg: https://wiki.leagueoflegends.com/en-us/images/Attack_damage_icon.svg?51c73
+magic-power.svg: https://wiki.leagueoflegends.com/en-us/images/Ability_power_icon.svg?c0f6c
+armor.svg: https://wiki.leagueoflegends.com/en-us/images/Armor_icon.svg?e5599
+magic-resist.svg: https://wiki.leagueoflegends.com/en-us/images/Magic_resistance_icon.svg?42353
+attack-speed.png: https://wiki.leagueoflegends.com/en-us/images/Attack_speed_icon.png?50a17
+move-speed.png: https://wiki.leagueoflegends.com/en-us/images/Movement_speed_icon.png?f928e
+level.svg: https://wiki.leagueoflegends.com/en-us/images/Experience_icon.svg?219bd
+health.png: https://wiki.leagueoflegends.com/en-us/images/Health_icon.png?f8c57

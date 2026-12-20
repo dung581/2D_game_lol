@@ -30,11 +30,39 @@ export function isChampionKind(value: string): value is ChampionKind {
   return value === 'yasuo' || value === 'yone' || value === 'karma' || value === 'shen' || value === 'irelia';
 }
 
+// Official Riot Data Dragon icons, vendored for local/offline play.
+const KARMA_ICON_ROOT = '/assets/ionia-allies/karma/icons';
+export const KARMA_ICONS = {
+  passive: `${KARMA_ICON_ROOT}/passive.png`,
+  q: `${KARMA_ICON_ROOT}/q.png`,
+  w: `${KARMA_ICON_ROOT}/w.png`,
+  e: `${KARMA_ICON_ROOT}/e.png`,
+  r: `${KARMA_ICON_ROOT}/r.png`,
+} as const;
+const SHEN_ICON_ROOT = '/assets/ionia-allies/shen/icons';
+export const SHEN_ICONS = {
+  passive: `${SHEN_ICON_ROOT}/passive.png`,
+  q: `${SHEN_ICON_ROOT}/q.png`,
+  w: `${SHEN_ICON_ROOT}/w.png`,
+  e: `${SHEN_ICON_ROOT}/e.png`,
+  r: `${SHEN_ICON_ROOT}/r.png`,
+} as const;
+const STAT_ICON_ROOT = '/assets/stat-icons';
+export const CHAMPION_STAT_ICONS = {
+  health: `${STAT_ICON_ROOT}/health.png`,
+  attack: `${STAT_ICON_ROOT}/attack.svg`,
+  magicPower: `${STAT_ICON_ROOT}/magic-power.svg`,
+  armor: `${STAT_ICON_ROOT}/armor.svg`,
+  magicResist: `${STAT_ICON_ROOT}/magic-resist.svg`,
+  attackSpeed: `${STAT_ICON_ROOT}/attack-speed.png`,
+  moveSpeed: `${STAT_ICON_ROOT}/move-speed.png`,
+  level: `${STAT_ICON_ROOT}/level.svg`,
+} as const;
 export const CHAMPION_PASSIVES: Record<ChampionKind, { icon: string; label: string }> = {
   yasuo: { icon: '/assets/aistudio/yasuo-passive.png', label: 'Đạo Của Lãng Khách' },
   yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },
-  karma: { icon: '/assets/aistudio/image_3bef3627.png', label: 'Tụ Hỏa' },
-  shen: { icon: '/assets/aistudio/image_b3857438.png', label: 'Kiếm Hồn' },
+  karma: { icon: KARMA_ICONS.passive, label: 'Tụ Hỏa' },
+  shen: { icon: SHEN_ICONS.passive, label: 'Kiếm Hồn' },
   irelia: { icon: '/assets/aistudio/image_a3e267bf.png', label: 'Tinh Thần Ionia' },
 };
 export const YASUO_PASSIVE_COOLDOWN = 11;
@@ -44,10 +72,12 @@ export const DUELIST_R_COOLDOWN = 14;
 export const CHAMPION_BASE_STATS = {
   hp: 500,
   attack: 60,
+  magicPower: 60,
   armor: 20,
   magicResist: 20,
   hpPerLevel: 60,
   attackPerLevel: 3,
+  magicPowerPerLevel: 3,
   armorPerLevel: 1,
   magicResistPerLevel: 1,
   /** Basic attack interval: 900 ms at level 1, reduced by 5 ms each level. */
@@ -174,6 +204,7 @@ export interface EnemyTemplate {
   h: number;
   hp: number;
   atk: number;
+  magicPower?: number;
   expReward: number;
   goldReward: number;
   speed: number;
@@ -198,6 +229,9 @@ const DUEL_BOT = {
 export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   yasuo_bot: { ...DUEL_BOT, name: 'Bot Yasuo', botChampion: 'yasuo', accentColor: '#67e8f9' },
   yone_bot: { ...DUEL_BOT, name: 'Bot Yone', botChampion: 'yone', accentColor: '#fb7185' },
+  karma_bot: { ...DUEL_BOT, name: 'Bot Karma', botChampion: 'karma', attackType: 'ranged', attackRange: 480, accentColor: '#6ee7b7' },
+  shen_bot: { ...DUEL_BOT, name: 'Bot Shen', botChampion: 'shen', accentColor: '#a5b4fc' },
+  irelia_bot: { ...DUEL_BOT, name: 'Bot Irelia', botChampion: 'irelia', accentColor: '#7dd3fc' },
   wasteland_stalker: {
     name: 'Kẻ Truy Sát Hoang Mạc',
     isBoss: false,
@@ -377,6 +411,7 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     h: 68,
     hp: 960,
     atk: 130,
+    magicPower: 130,
     expReward: 185,
     goldReward: 140,
     speed: 98,
@@ -394,6 +429,7 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     h: 116,
     hp: 2900,
     atk: 58,
+    magicPower: 58,
     expReward: 900,
     goldReward: 950,
     speed: 130,
