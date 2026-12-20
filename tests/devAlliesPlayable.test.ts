@@ -295,7 +295,7 @@ test('Azir default volley tracks the player and is still blocked by Wind Wall', 
   });
 });
 
-test('Tab cycles Karma targets, ignores repeat, and the selected target wins over distance', () => {
+test('Backquote cycles Karma targets, ignores repeat, and the selected target wins over distance', () => {
   withDevEngine((engine, state) => {
     selectDevUnit(state, 'karma');
     state.dev.panelOpen = false;
@@ -307,7 +307,7 @@ test('Tab cycles Karma targets, ignores repeat, and the selected target wins ove
     state.enemies = [c, b, a];
     const tab = (repeat = false) => {
       let prevented = false;
-      engine.handleKeyDown({ code: 'Tab', repeat, preventDefault: () => { prevented = true; } });
+      engine.handleKeyDown({ code: 'Backquote', repeat, preventDefault: () => { prevented = true; } });
       assert.equal(prevented, true);
     };
     tab();
@@ -321,13 +321,13 @@ test('Tab cycles Karma targets, ignores repeat, and the selected target wins ove
     assert.equal(state.rangedBasicTargetUid, c.uid);
     tab();
     assert.equal(state.rangedBasicTargetUid, a.uid);
-    assert.equal(shot.homing.target.uid, b.uid, 'Tab must not redirect a shot already fired');
+    assert.equal(shot.homing.target.uid, b.uid, 'Changing the target must not redirect a shot already fired');
     a.dead = true;
     assert.equal(selectRangedBasicTarget('karma', state.player, state.enemies, a.uid), b);
   });
 });
 
-test('Karma Q homes and W roots the Tab target even behind her; empty casts keep Mantra', () => {
+test('Karma Q homes and W roots the selected target even behind her; empty casts keep Mantra', () => {
   withDevEngine((_engine, state) => {
     selectDevUnit(state, 'karma');
     const a = state.enemies[0];
@@ -658,7 +658,7 @@ test('Karma magic skills use spell power while attack gear still only boosts bas
 });
 
 
-test('a tapped A walks a melee champion into range of the Tab target and attacks only that target', () => {
+test('a tapped A walks a melee champion into range of the selected target and attacks only that target', () => {
   withDevEngine((engine, state) => {
     engine.setMeleeTargetingEnabled(true);
     selectDevUnit(state, 'shen');
@@ -670,7 +670,7 @@ test('a tapped A walks a melee champion into range of the Tab target and attacks
     target.y = p.y;
     const close = { ...target, x: p.x + 65, uid: target.uid + 1, hitFlashTimer: 0 };
     state.enemies = [close, target];
-    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    engine.handleKeyDown({ code: 'Backquote', preventDefault() {} });
     assert.equal(state.rangedBasicTargetUid, target.uid);
     const beforeX = p.x;
     engine.handleKeyDown({ code: 'KeyA', preventDefault() {} });
@@ -762,7 +762,7 @@ test('melee pursuit jumps a reachable gap and refuses a gap without a safe landi
   });
 });
 
-test('Tab uses both axes of the camera viewport and A pursues a visible enemy beyond the old 480 limit', () => {
+test('Backquote uses both axes of the camera viewport and A pursues a visible enemy beyond the old 480 limit', () => {
   withDevEngine((engine, s) => {
     engine.setMeleeTargetingEnabled(true);
     selectDevUnit(s, 'shen');
@@ -776,13 +776,13 @@ test('Tab uses both axes of the camera viewport and A pursues a visible enemy be
     const above = { ...valid, uid: valid.uid + 1, x: s.player.x + 180, y: s.cameraY - valid.h - 1 };
     const toRight = { ...valid, uid: valid.uid + 2, x: s.cameraX + 1281 };
     s.enemies = [above, toRight, valid];
-    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    engine.handleKeyDown({ code: 'Backquote', preventDefault() {} });
     assert.equal(s.rangedBasicTargetUid, valid.uid);
     engine.handleKeyDown({ code: 'KeyA', preventDefault() {} });
     engine.handleInputs(1 / 60);
     assert.ok(s.player.vx > 0);
     s.cameraX += 640;
-    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    engine.handleKeyDown({ code: 'Backquote', preventDefault() {} });
     assert.equal(s.rangedBasicTargetUid, toRight.uid);
   });
 });
@@ -797,7 +797,7 @@ test('Karma can lock a distant visible target without attacking someone else or 
     Object.assign(near, { x: s.player.x + 100, y: s.player.y });
     const far = { ...near, uid: near.uid + 1, x: s.player.x + 600 };
     s.enemies = [near, far];
-    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    engine.handleKeyDown({ code: 'Backquote', preventDefault() {} });
     assert.equal(s.rangedBasicTargetUid, far.uid);
     tryBasicAttackAllyChampion(s);
     tryCastAllyChampionSkill(s, 'Q');
@@ -956,7 +956,7 @@ test('locked melee skills face a target behind the player without issuing a purs
     const p = s.player, e = s.enemies[0];
     Object.assign(e, { x: p.x - 130, y: p.y });
     p.facing = 1;
-    engine.handleKeyDown({ code: 'Tab', preventDefault() {} });
+    engine.handleKeyDown({ code: 'Backquote', preventDefault() {} });
     assert.equal(s.rangedBasicTargetUid, e.uid);
     engine.triggerSkillFromUi('E');
     assert.equal(p.facing, -1);

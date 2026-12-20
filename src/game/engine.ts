@@ -342,6 +342,7 @@ export class YasuoGameEngine {
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     const code = e.code;
+    if (code === 'Tab') return;
     // The title UI owns its shortcuts and native keyboard button activation.
     if (this.state.gameState === 'TITLE_MENU') return;
     // Leave native keyboard activation/scrolling to the pause settings UI.
@@ -387,9 +388,9 @@ export class YasuoGameEngine {
     if (this.state.gameState !== 'PLAYING') return;
     if (this.isManualCombatInput(code)) this.cancelMeleeOrder();
 
-    if (code === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
+    if ((code === 'Backquote' || e.key === String.fromCharCode(96)) && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
         hasBasicTargeting(this.state.getChampion()) &&
-        (this.state.getChampion() === 'karma' || this.state.meleeTargetingEnabled) && !(this.state.dev.isDevMode && this.state.dev.panelOpen)) {
+        !(this.state.dev.isDevMode && this.state.dev.panelOpen)) {
       e.preventDefault();
       if (!e.repeat) {
         const s = this.state;

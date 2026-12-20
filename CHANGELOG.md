@@ -2,6 +2,10 @@
 
 ## 20/12/2026
 
+### Phím điều khiển
+
+- **Đổi mục tiêu:** Bấm phím dấu huyền (`` ` ``) dưới Esc thay cho Tab. Đổi thủ công vẫn hoạt động khi tắt Khóa mục tiêu cận chiến; Tab giữ chức năng chuyển focus của trình duyệt.
+
 Bản cập nhật ngày 20/12, gồm các thay đổi bổ sung sau commit [`411bc3c`](https://github.com/khanh2142/2D_game_lol/commit/411bc3c).
 
 ### Atakhan tại Cầu Gió

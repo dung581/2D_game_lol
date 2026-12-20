@@ -187,7 +187,7 @@ export function renderGameWorld(
 
   const onscreenTargets = world.enemies.filter(e => (!e.bridgeSkirmish || world.bridgeAssist?.opened) &&
     isTargetInView(e, { x: world.cameraX, y: world.cameraY, width: viewW, height: viewH }));
-  const rangedTarget = (world.champion === 'karma' || world.meleeTargetingEnabled) ? selectRangedBasicTarget(world.champion, world.player, onscreenTargets, world.rangedBasicTargetUid,
+  const rangedTarget = (world.champion === 'karma' || world.meleeTargetingEnabled || world.rangedBasicTargetUid !== undefined) ? selectRangedBasicTarget(world.champion, world.player, onscreenTargets, world.rangedBasicTargetUid,
     world.rangedBasicTargetUid === undefined ? undefined : Infinity, true) : undefined;
   for (const enemy of world.enemies) {
     if (enemy.dead) {

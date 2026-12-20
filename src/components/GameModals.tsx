@@ -162,7 +162,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             <input type="checkbox" role="switch" aria-label="Khóa mục tiêu cận chiến" checked={meleeTargeting}
               onChange={(event) => onMeleeTargeting?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
             <span><span className="block text-sm text-slate-100">Khóa mục tiêu cận chiến</span>
-              <span className="block text-xs text-slate-400">Tab chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
+              <span className="block text-xs text-slate-400">Phím ` (dưới Esc) chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
             </span>
           </label>
           <KeyboardControlsGuide champion={hud?.champion ?? 'yasuo'} />

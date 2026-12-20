@@ -23,7 +23,6 @@ export function isBasicTargetable(ctx: GameEngineContext, e: EnemyEntity): boole
 }
 
 export function getLockedBasicTarget(ctx: GameEngineContext): EnemyEntity | undefined {
-  if (ctx.getChampion() !== 'karma' && !ctx.meleeTargetingEnabled) return undefined;
   const uid = ctx.rangedBasicTargetUid;
   if (uid === undefined) return undefined;
   const { viewW, viewH } = ctx.getViewportSize();
@@ -33,7 +32,7 @@ export function getLockedBasicTarget(ctx: GameEngineContext): EnemyEntity | unde
 
 /** Manual target wins. Free swings only turn toward a target they can actually reach. */
 export function aimMeleeBasicAttack(ctx: GameEngineContext): number | undefined {
-  if (!ctx.meleeTargetingEnabled) return undefined;
+  if (!ctx.meleeTargetingEnabled && ctx.rangedBasicTargetUid === undefined) return undefined;
   const p = ctx.player, champion = ctx.getChampion();
   const locked = getLockedBasicTarget(ctx);
   const target = locked ?? selectRangedBasicTarget(champion, p, ctx.enemies.filter(e =>
