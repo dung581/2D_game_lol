@@ -342,6 +342,8 @@ export class YasuoGameEngine {
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     const code = e.code;
+    // The title UI owns its shortcuts and native keyboard button activation.
+    if (this.state.gameState === 'TITLE_MENU') return;
     if (this.state.gameState === 'PAUSED' && (e.target as HTMLInputElement | null)?.type === 'range' && code.startsWith('Arrow')) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
       e.preventDefault();
@@ -374,13 +376,6 @@ export class YasuoGameEngine {
       } else if (this.state.gameState === 'PAUSED') {
         this.setGameState('PLAYING');
         soundFX.playUiClick();
-      }
-      return;
-    }
-
-    if (this.state.gameState === 'TITLE_MENU') {
-      if (code === 'Enter' || code === 'Space') {
-        this.startOrContinueGame();
       }
       return;
     }

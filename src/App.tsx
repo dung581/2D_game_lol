@@ -1,3 +1,4 @@
+import { isTitleStartShortcut } from './game/systems/titleStartShortcut';
 import { GameLoadingScreen } from './components/GameLoadingScreen';
 import { getEntryVisuals } from './game/systems/entryAssets';
 import { prepareEntryAssets, type EntryProgress } from './game/systems/entryPreparation';
@@ -253,6 +254,21 @@ export default function App() {
   const handleStartContinue = useCallback(() => beginEntry('continue'), [beginEntry]);
   const handleNewGame = useCallback(() => beginEntry('new'), [beginEntry]);
   const handleStartDevMode = useCallback(() => beginEntry('dev'), [beginEntry]);
+
+  useEffect(() => {
+    if (gameState !== 'TITLE_MENU' || activeModal !== null || loadingEntry) return;
+    const onTitleKey = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const interactive = Boolean(target?.closest(
+        'button, a[href], input, select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="slider"]',
+      ));
+      if (!isTitleStartShortcut(event, interactive)) return;
+      event.preventDefault();
+      handleStartContinue();
+    };
+    window.addEventListener('keydown', onTitleKey);
+    return () => window.removeEventListener('keydown', onTitleKey);
+  }, [gameState, activeModal, loadingEntry, handleStartContinue]);
 
   const handlePause = useCallback(() => {
     setActiveModal(null);
