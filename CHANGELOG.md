@@ -2,8 +2,7 @@
 
 ## 20/12/2026
 
-Bổ sung theo commit [`411bc3c`](https://github.com/khanh2142/2D_game_lol/commit/411bc3c) trên `main`.
-
+Bản cập nhật ngày 20/12, gồm các thay đổi bổ sung sau commit [`411bc3c`](https://github.com/khanh2142/2D_game_lol/commit/411bc3c).
 
 ### Atakhan tại Cầu Gió
 
@@ -15,6 +14,7 @@ Bổ sung theo commit [`411bc3c`](https://github.com/khanh2142/2D_game_lol/commi
 - Vẽ vùng nguy hiểm, hướng bắn và tên chiêu trên màn chơi. Khống chế hủy chiêu đang lấy đà, bảng Dev mở chặn boss tung chiêu mới. Các đòn mới dùng chung luồng nhận sát thương và vẫn được Shen hỗ trợ đỡ đòn.
 - Bổ sung thanh máu cho 3 NPC hỗ trợ (`Irelia`, `Shen`, `Karma`) trong trận Atakhan; Atakhan ưu tiên mục tiêu ở gần và có thể tấn công trực tiếp cả NPC hỗ trợ lẫn người chơi.
 - Khi người chơi rời khỏi cầu hoặc ngoài tầm giao chiến của Atakhan, NPC hỗ trợ tạm ngừng đánh boss. Nếu toàn bộ NPC hỗ trợ bị hạ, Atakhan chủ động truy đuổi người chơi thay vì đứng yên.
+- Irelia, Shen và Karma chủ động bám theo Atakhan khi boss bị dụ ra giữa cầu, giữ vị trí hợp lý và tung kỹ năng trong tầm. Họ hỗ trợ nhưng không kết liễu boss thay Yasuo.
 - Cân bằng lại sát thương và nhịp ra đòn của Atakhan cùng chỉ số máu hỗ trợ (`Irelia` 520 HP, `Shen` 680 HP, `Karma` 440 HP) để trận đánh có độ khó và căng thẳng hơn.
 
 ### Tướng Ionia (Karma, Irelia, Shen) và Phòng Dev
@@ -52,22 +52,33 @@ Bổ sung theo commit [`411bc3c`](https://github.com/khanh2142/2D_game_lol/commi
 - Cải thiện thao tác joystick trên mobile để có thể vừa di chuyển vừa bấm kỹ năng mượt mà hơn.
 
 ### Giao tranh và chọn mục tiêu
-- Đòn đánh thường của tướng đánh xa dùng đạn bám mục tiêu và vẫn bị Tường Gió chặn. Karma tự chọn kẻ địch gần nhất trong tầm, không cần quay mặt sẵn; Tab đổi mục tiêu, dấu vàng chỉ đúng địch đang khóa.
+- Đòn đánh thường của tướng đánh xa dùng đạn bám mục tiêu và vẫn bị Tường Gió chặn. Karma tự chọn kẻ địch gần nhất trong tầm, không cần quay mặt sẵn; Tab đổi mục tiêu; vòng đỏ nháy khi đổi mục tiêu rồi quay trọn 360° mỗi 4,8 giây. Cài đặt hiển thị icon tĩnh bên phải mô tả Khóa mục tiêu.
 - Khóa mục tiêu cận chiến mặc định tắt. Khi bật, Tab chỉ chọn địch đang hiện trên màn hình; bấm A hoặc bấm vào địch để tự áp sát. Tướng chỉ nhảy hoặc xuống bậc khi có điểm đáp an toàn; bấm di chuyển hoặc dùng chiêu sẽ hủy lệnh áp sát. Chiêu hướng về mục tiêu đã khóa mà không tăng tầm.
 - Tách **Sức mạnh phép thuật** khỏi **Công kích**. Bảng mở từ avatar có icon cho cấp, công kích, sức mạnh phép thuật, giáp, kháng phép, tốc đánh và tốc chạy.
 
 ### Karma và Shen
-- **Karma:** Tụ Hỏa giảm 0,75 giây hồi R khi Q hoặc W thường trúng, tối đa một lần mỗi lần tung. Q cường hóa phát nổ lần hai sau 0,75 giây tại điểm chạm; W cường hóa nối nhiều địch và trói những mục tiêu còn nối đủ thời gian; E cường hóa tạo khiên cho Karma và đồng minh trong vùng.
-- **Karma:** R bị khóa sau khi kích hoạt và chỉ bắt đầu hồi khi tung thành công Q, W hoặc E cường hóa. Thanh trạng thái chỉ hiện icon R; mô tả chiêu tách bản thường và **Cường hóa**. Thay bộ icon kỹ năng và bỏ lớp chưởng vẽ sẵn bị chồng lên đòn trong sprite.
+- **Karma – R:** Mantra chờ tối đa 7 giây, có đếm ngược. Khi tung thành công Q/W/E cường hóa hoặc hết thời gian chờ, R bắt đầu hồi 10 giây. Tụ Hỏa giảm 0,75 giây hồi R khi Q hoặc W thường gây sát thương, tối đa một lần mỗi lần tung.
+- **Karma – W:** W thường giữ dây tối đa 1,75 giây, không dồn sát thương khi vừa nối. Gây 3 nhịp sát thương nhỏ; giữ đủ thời gian mới nổ và choáng 0,75 giây. Tổng sát thương thấp hơn trước. Vòng quanh Karma hiển thị đúng tầm đứt dây; ra ngoài tầm thì hủy, không nổ, không choáng và không tự nối lại. W cường hóa nối nhiều mục tiêu và choáng 1,5 giây nếu giữ đủ dây, thay cho trói chân.
+- **Karma – E:** E thường tạo khiên bằng 10% máu tối đa. E cường hóa tạo khiên bằng 15% và hồi 6% máu tối đa cho Karma và đồng đội gần. Khiên tồn tại 2,25 giây; cả hai bản không còn tăng tốc.
+- **Karma – chỉ số và hình ảnh:** Giảm giáp và kháng phép so với nhóm cận chiến (mỗi chỉ số ở cấp 30: 38 so với 49). Q cường hóa nổ lần hai sau 0,75 giây tại điểm chạm. Thay bộ icon kỹ năng, tách mô tả thường/cường hóa và bỏ lớp chưởng vẽ sẵn bị chồng lên hiệu ứng.
 - **Shen:** Thay bộ sáu animation, chỉnh chân chạy luân phiên, dáng kết ấn, khăn và tà áo bay về sau; làm mượt pha nhảy và tiếp đất. Ba hiệu ứng xoay của Q bị thân nhân vật che khi đi ra sau lưng. Thêm bộ icon nội tại và Q/W/E/R.
 
 ### Yasuo, Yone và âm thanh
+- **Yone – W:** Dùng sprite chém chéo hai kiếm mới, canh tỉ lệ với tư thế đứng và giữ điểm đặt chân. Hiệu ứng va chạm chỉ phát trên mục tiêu trúng; khiên xuất hiện quanh Yone, xoay liên tục và có icon W trên thanh trạng thái cho đến khi hết hoặc vỡ.
+- **Yasuo bot:** Ưu tiên dùng Tường Gió để chặn đạn có nguy cơ sắp trúng, thay vì dựng tường chỉ vì đối thủ đứng xa. Đã thử với Q Karma, R Irelia và lốc Yasuo.
 - **Yone:** R có vệt đỏ mở dần theo đường thẳng kể cả khi tung từ trên cao. Cánh đào lộ theo vệt rồi bung lên khi chém. Thoại R phát sau thời gian niệm; hiệu ứng trúng gồm tiếng va chạm và tiếng gió theo sau, chỉ phát khi thực sự trúng.
 - **Yone:** E có thoại lúc xuất hồn và lúc trở về; bóng có tóc và tà áo lay nhẹ khi đứng yên. Thêm dải đỏ và cánh đào xoay dọc dây hồn. Bổ sung âm thanh di chuyển, đánh thường và các sự kiện chiến đấu liên quan.
 - **Yasuo:** Thêm thoại và âm thanh chiến đấu, gồm tiếng Q chọc/trúng, các nhịp của R, W dựng tường/chặn đạn và E lướt. Gió nền W chỉ phát khi tường còn hiện trong khung nhìn và dừng lúc tạm dừng. Các tệp gốc tải được và các mẫu thay thế đều lưu trong game, không phát trực tiếp từ Wiki.
 - Icon loa ở màn hình chính và trong trận mở bảng **Âm thanh**, với thanh Tổng, Hiệu ứng và Giọng tướng cùng nút tắt tiếng. SFX mặc định 5%, giọng 20%; giữ các mức người chơi đã lưu.
 
+### HUD, cài đặt và khống chế
+- Q3 của Yasuo và Yone hiển thị thời gian còn lại; các bộ đếm trên thanh trạng thái dùng chung định dạng chỉ có số.
+- Thêm hiệu ứng chim cho cả Choáng và Hất tung. Icon đứng trước chữ **Choáng** hoặc **Hất tung** trên đầu địch trong suốt hiệu lực; thanh trạng thái địch có icon tương ứng và đếm đến một chữ số thập phân khi có thời lượng xác định.
+- Thêm mục **Phím điều khiển** trong cài đặt khi tạm dừng; bỏ mục âm thanh trùng, giữ bảng chỉnh âm ở nút loa.
+
 ### Dev Mode, Ionia và sửa lỗi
+- Sửa hồi sinh khi vào lại Campaign sau khi chết, hiển thị đúng điểm hồi sinh và giữ tiến độ. Enter/Space đi qua cùng màn tải như nút bắt đầu; chọn nút Dev bằng bàn phím không bị chuyển nhầm sang Campaign.
+- Giữ riêng số bình trong Dev khi nâng cấp ở chỗ Karma, không thay số bình Campaign; sửa bộ đếm ba đòn Q của Shen và nhãn giao diện.
 - Tách **Player** và **Bot** thành hai bảng chọn bằng avatar; bot dùng được cùng danh sách năm tướng chơi được, còn unit chưa có ảnh hiện tên. Chỉ bot trong Dev uống bình khi dưới 80% máu, nếu còn bình và chưa có hiệu ứng hồi đang chạy.
 - Boss dùng chung đường xuống bậc an toàn trong Dev. Bù nhìn cố định của làng Ionia không còn bị xóa khi vào khu tập, đổi hoặc dọn quái test; trận đấu riêng với bot vẫn chỉ có đối thủ đã chọn.
 - Atakhan không còn tụt khỏi bậc khi bị đánh, choáng hoặc trúng R Yone. Hoa đào và bướm ở Ionia bám tọa độ trong làng, không nhảy theo camera.
