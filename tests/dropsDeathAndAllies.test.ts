@@ -400,3 +400,45 @@ test('Atakhan uses Yone-bot-like tornado dodge jump, rupture knockup, and buffed
     assert.ok(atakhan.vy < -400);
   });
 });
+
+test('continuing from title after Story defeat uses the village checkpoint and preserves progress', () => {
+  withEngine((engine, state) => {
+    engine.loadRegion('ionia_village');
+    engine.loadRegion('ionia_forest');
+    state.save.gold = 850;
+    state.save.hpPotions = 2;
+    state.save.questIndex = 3;
+    state.player.passiveCd = 99;
+    damagePlayer(state, 9999, 'skill', 'Boss', 'execute');
+    assert.equal(state.player.hp, 0);
+    for (let i = 0; i < 20; i++) engine.update(0.05);
+    assert.equal(state.gameState, 'GAME_OVER');
+    engine.setGameState('TITLE_MENU');
+    engine.startOrContinueGame();
+    assert.equal(state.gameState, 'PLAYING');
+    assert.equal(state.player.hp, state.player.maxHp);
+    assert.equal(state.player.defeatTimer, 0);
+    assert.equal(state.save.currentRegion, 'ionia_village');
+    assert.equal(state.save.gold, 850);
+    assert.equal(state.save.hpPotions, 2);
+    assert.equal(state.save.questIndex, 3);
+  });
+});
+
+test('title continue preserves a living Story player and respawns early defeats at the prologue', () => {
+  withEngine((engine, state) => {
+    state.player.hp = 123;
+    state.player.x = 340;
+    engine.setGameState('TITLE_MENU');
+    engine.startOrContinueGame();
+    assert.equal(state.player.hp, 123);
+    assert.equal(state.player.x, 340);
+    state.player.hp = 0;
+    engine.setGameState('GAME_OVER');
+    engine.setGameState('TITLE_MENU');
+    engine.startOrContinueGame();
+    assert.equal(state.player.hp, state.player.maxHp);
+    assert.equal(state.save.currentRegion, 'wasteland_prologue');
+    assert.equal(state.player.x, REGIONS.wasteland_prologue.spawnX);
+  });
+});

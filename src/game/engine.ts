@@ -457,6 +457,11 @@ export class YasuoGameEngine {
       this.recalcPlayerStats(true);
       this.loadRegion(this.state.save.currentRegion);
     }
+    if (this.state.player.hp <= 0) {
+      // Continuing after defeat uses the same safe checkpoint as Respawn.
+      this.respawnInVillage();
+      return;
+    }
     this.setGameState('PLAYING');
     if (this.state.save.currentRegion === 'wasteland_prologue' && this.state.save.questIndex === 0) {
       this.state.showBanner('Màn 1 · Leo khỏi vực để tìm đường tới Cầu Gió Ionia');
