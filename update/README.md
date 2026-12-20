@@ -1,14 +1,14 @@
 # Bản cập nhật tướng
 
-Chọn tướng để xem lịch sử theo ngày, bản mới nhất ở trên.
+Chọn tướng để xem ngày trên từng dòng, xếp từ mới nhất đến cũ nhất. Mục chỉ xác định được một khoảng ngày giữ nguyên khoảng đó.
 
-| Tướng | Điểm chính đợt 20/12/2026 |
-| :--- | :--- |
-| [Yasuo](yasuo.md) | Bot chặn đạn bằng W, đếm ngược Q3, cập nhật âm thanh |
-| [Yone](yone.md) | Hoạt ảnh W mới, khiên xoay, đếm ngược Q3 |
-| [Karma](karma.md) | Cân bằng W/E/R và giảm chống chịu |
-| [Shen](shen.md) | Hoạt ảnh mới, sửa bộ đếm Q, hỗ trợ đánh Atakhan |
-| [Irelia](irelia.md) | Bộ kỹ năng trong Dev, phối hợp đánh Atakhan |
+| Ngày mới nhất | Tướng | Điểm chính |
+| :--- | :--- | :--- |
+| 20/12/2026 | [Yasuo](yasuo.md) | Bot chặn đạn bằng W, đếm ngược Q3, cập nhật âm thanh |
+| 20/12/2026 | [Yone](yone.md) | Hoạt ảnh W mới, khiên xoay, đếm ngược Q3 |
+| 20/12/2026 | [Karma](karma.md) | Cân bằng W/E/R và giảm chống chịu |
+| 20/12/2026 | [Shen](shen.md) | Hoạt ảnh mới, sửa bộ đếm Q, hỗ trợ đánh Atakhan |
+| 20/12/2026 | [Irelia](irelia.md) | Bộ kỹ năng trong Dev, phối hợp đánh Atakhan |
 
 🟢 **Buff** · 🔴 **Nerf** · 🛠️ **Sửa lỗi** · 🔵 **Cập nhật** · 🟣 **Thử nghiệm**
 
@@ -18,4 +18,4 @@ Thay đổi toàn game, bản đồ và cài đặt: [CHANGELOG.md](../CHANGELOG
 - **Có bản vá, chưa thấy trên main:** đã có bản vá nhưng không coi là đã phát hành tại mốc đối chiếu.
 - **Thử nghiệm / chỉ thử local:** ghi lại các đợt đã làm, không dùng làm chỉ số đang chạy hoặc tỷ lệ thắng PvP.
 
-Khi ghi bản mới, thêm ngày lên đầu file tướng. Dùng các cột **Loại**, **Mục**, **Thay đổi**; nếu biết cả hai mốc, ghi rõ **cũ → mới**. Ghi thử nghiệm chưa chốt vào mục riêng, không trộn với bản đã lên main.
+Khi ghi bản mới, chèn vào đúng thứ tự ngày. Dùng các cột **Ngày**, **Trạng thái**, **Loại**, **Mục**, **Thay đổi**; nếu biết cả hai mốc, ghi rõ **cũ → mới**. Ghi thử nghiệm chưa chốt vào mục riêng, không trộn với bản đã lên main.
