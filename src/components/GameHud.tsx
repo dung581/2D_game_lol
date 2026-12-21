@@ -1,4 +1,5 @@
-import { ArrowUp, Backpack, ChevronDown, Eye, Link2, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX, Zap } from 'lucide-react';
+import { AIRBORNE_ICON, STUN_ICON } from '../game/systems/stunBirds';
+import { Backpack, ChevronDown, Eye, Link2, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
@@ -7,6 +8,8 @@ import {
 } from '../game/worldData';
 import { ALLY_CHAMPION_SKILLS, SHEN_Q_EMPOWER_STACKS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
+import { YONE_W_SHIELD_DURATION } from '../game/champions/yoneWShield';
+import { KARMA_MANTRA_HOLD_SECONDS } from '../game/champions/karmaPassive';
 import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
 const YASUO_Q3_ICON = '/assets/aistudio/image_748dc827.png';
@@ -39,8 +42,9 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTriggerSkill,
   onTouchKey,
 }) => {
-  const mantraActive = hud.champion === 'karma' && Boolean(hud.allyChampion?.karmaMantra);
-  const mantraLock = mantraActive ? 'R đang khóa. Dùng Q, W hoặc E cường hóa để bắt đầu hồi chiêu.' : undefined;
+  const mantraSeconds = hud.champion === 'karma' ? hud.allyChampion?.karmaMantraTimer ?? 0 : 0;
+  const mantraActive = mantraSeconds > 0;
+  const mantraLock = mantraActive ? 'R đang khóa. Dùng chiêu cường hóa hoặc đợi hết thời gian để R bắt đầu hồi.' : undefined;
   const isYone = hud.champion === 'yone';
   const q3Icon = isYone ? YONE_Q3_ICON : YASUO_Q3_ICON;
   const q3Seconds = (hud.champion === 'yasuo' || isYone) && hud.qStacks >= 2 && hud.qStackTimer > 0
@@ -109,10 +113,25 @@ export const GameHud: React.FC<GameHudProps> = ({
                   </span>
                 </StatusTooltip>
               )}
+              {isYone && hud.yoneShield > 0 && hud.yoneWShieldTimer > 0 && (
+                <TimedStatusIcon
+                  src={`${YONE_ASSETS}/w.png`}
+                  remaining={hud.yoneWShieldTimer}
+                  maxDuration={YONE_W_SHIELD_DURATION}
+                  title="Khiên W của Yone"
+                  description="Hấp thụ sát thương cho đến khi khiên bị phá hoặc hết thời gian."
+                  borderClass="border-rose-700"
+                />
+              )}
               {mantraActive && (
-                <span role="status" aria-label="Cường hóa sẵn sàng" className="inline-flex h-6 w-6 shrink-0 overflow-hidden border border-emerald-400/70">
-                  <img src={KARMA_ICONS.r} alt="" className="h-full w-full object-cover" />
-                </span>
+                <TimedStatusIcon
+                  src={KARMA_ICONS.r}
+                  remaining={mantraSeconds}
+                  maxDuration={KARMA_MANTRA_HOLD_SECONDS}
+                  title="Cường hóa sẵn sàng"
+                  description="Dùng Q, W hoặc E để cường hóa trước khi R chuyển sang hồi chiêu."
+                  borderClass="border-emerald-400/70"
+                />
               )}
               {hud.hpPotionRegenTimer > 0 && (
                 <TimedStatusIcon
@@ -206,14 +225,32 @@ export const GameHud: React.FC<GameHudProps> = ({
                       borderClass="border-amber-600"
                     />
                   )}
-                  {activeBoss.crowdControl && (
+                  {activeBoss.crowdControl === 'stunned' ? (
                     <StatusTooltip
-                      label={activeBoss.crowdControl === 'airborne' ? 'Hất tung' : activeBoss.crowdControl === 'stunned' ? 'Choáng' : 'Treo trên không'}
-                      detail="Kẻ địch đang bị khống chế và không thể tự hành động."
+                      label="Choáng"
+                      detail={activeBoss.stunRemaining && activeBoss.stunRemaining > 0
+                        ? `Kẻ địch không thể hành động. Còn ${getStatusTenths(activeBoss.stunRemaining)} giây.`
+                        : 'Kẻ địch bị choáng đến khi chạm đất.'}
                     >
-                      <span aria-hidden="true" className="grid h-6 w-6 place-items-center border border-cyan-600/70 bg-cyan-950/80 text-cyan-200">
-                        {activeBoss.crowdControl === 'airborne' ? <ArrowUp className="h-4 w-4" />
-                          : activeBoss.crowdControl === 'stunned' ? <Zap className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+                      <span className="relative block h-6 w-7 overflow-hidden border border-violet-400/80 bg-violet-950">
+                        <img src={STUN_ICON} alt="" className="h-full w-full object-contain" />
+                        <StatusCountdownBadge remaining={activeBoss.stunRemaining ?? 0} precision={1} />
+                      </span>
+                    </StatusTooltip>
+                  ) : activeBoss.crowdControl && (
+                    <StatusTooltip
+                      label={activeBoss.crowdControl === 'airborne' ? 'Hất tung' : 'Treo trên không'}
+                      detail={activeBoss.crowdControl === 'airborne' && (activeBoss.airborneRemaining ?? 0) > 0
+                        ? `Kẻ địch bị hất tung. Còn ${getStatusTenths(activeBoss.airborneRemaining ?? 0)} giây.`
+                        : 'Kẻ địch đang bị khống chế và không thể tự hành động.'}
+                    >
+                      <span aria-hidden="true" className="relative grid h-6 w-7 place-items-center overflow-hidden border border-cyan-600/70 bg-cyan-950/80 text-cyan-200">
+                        {activeBoss.crowdControl === 'airborne' ? (
+                          <>
+                            <img src={AIRBORNE_ICON} alt="" className="h-full w-full object-contain" />
+                            <StatusCountdownBadge remaining={activeBoss.airborneRemaining ?? 0} precision={1} />
+                          </>
+                        ) : <Link2 className="h-4 w-4" />}
                       </span>
                     </StatusTooltip>
                   )}
@@ -617,10 +654,15 @@ function getStatusSeconds(remaining: number): number {
   return Number.isFinite(remaining) && remaining > 0 ? Math.ceil(remaining) : 0;
 }
 
-/** Every visible duration in the status strip uses the same digits-only badge. */
-function StatusCountdownBadge({ remaining }: { remaining: number }) {
-  const seconds = getStatusSeconds(remaining);
-  if (seconds === 0) return null;
+function getStatusTenths(remaining: number): string {
+  if (!Number.isFinite(remaining) || remaining <= 0) return '';
+  return (Math.max(1, Math.ceil(remaining * 10 - 1e-7)) / 10).toFixed(1).replace('.', ',');
+}
+
+/** The shared status badge renders a number without a unit. */
+function StatusCountdownBadge({ remaining, precision = 0 }: { remaining: number; precision?: 0 | 1 }) {
+  const seconds = precision === 1 ? getStatusTenths(remaining) : getStatusSeconds(remaining);
+  if (!seconds) return null;
   return (
     <span aria-hidden="true" data-status-countdown="" className="pointer-events-none absolute inset-0 grid place-items-center text-[10px] font-bold leading-none text-white drop-shadow-[0_1px_2px_#020617] font-mono-num">
       {seconds}

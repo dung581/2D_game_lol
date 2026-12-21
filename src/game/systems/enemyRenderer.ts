@@ -1,3 +1,4 @@
+import { enemyControlStatus } from './stunBirds';
 import { drawChampionBot } from '../champions/botRenderer';
 import type { EnemyEntity } from '../types';
 import { ENEMY_TEMPLATES, SWEEPING_BLADE } from '../worldData';
@@ -265,14 +266,7 @@ export function drawEnemy(
     ctx.restore();
   }
 
-  if ((e.airborneTimer > 0 || e.stunnedUntilLanding) && !e.isDummy) {
-    ctx.save();
-    ctx.font = '700 10px "Beaufort for LoL", Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#5eead4';
-    ctx.fillText(e.onGround || e.stunnedUntilLanding ? 'CHOÁNG' : 'HẤT TUNG', cx, e.y + bob - 43);
-    ctx.restore();
-  } else if (e.aiState === 'windup') {
+  if (!enemyControlStatus(e) && e.aiState === 'windup') {
     ctx.save();
     ctx.font = '700 14px "Beaufort for LoL", Georgia, serif';
     ctx.textAlign = 'center';

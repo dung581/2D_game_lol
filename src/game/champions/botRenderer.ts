@@ -41,7 +41,7 @@ export function drawChampionBot(
     afterimages: [],
   };
   if (bot.champion === 'yone') {
-    drawYone(ctx, pose, { action: yoneBotPose(bot), spirit: bot.spirit, shield: bot.shield }, time);
+    drawYone(ctx, pose, { action: yoneBotPose(bot), spirit: bot.spirit, shield: bot.shield, wShieldRemaining: bot.yoneWShieldRemaining }, time);
   } else {
     drawYasuo(ctx, pose, time);
   }

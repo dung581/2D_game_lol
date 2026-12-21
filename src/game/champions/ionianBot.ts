@@ -1,3 +1,5 @@
+import { ionianImpactCue, type IonianImpactCue } from '../ionianGameAudio';
+import { soundFX } from '../audio';
 import type { ChampionBotState } from '../championBot';
 import { REGIONS, ENEMY_TEMPLATES, getChampionBasicAttackTime } from '../worldData';
 import type { EnemyEntity } from '../types';
@@ -8,6 +10,8 @@ import { getEnemyOffense } from '../systems/encounterBalance';
 import { RANGED_BASIC_TURN_RATE } from '../systems/rangedBasicTarget';
 import { createInitialAllyChampionState, getAllyChampionCooldowns, type AllyChampionState, type PlayableIonianAlly } from './ioniaAlliesCombat';
 import { KARMA_BLAST_POWER } from './karmaMantraBlast';
+import { healFromKarmaE, KARMA_E, KARMA_MANTRA_E_RADIUS, KARMA_MANTRA_E } from './karmaShield';
+import { advanceKarmaW, KARMA_MANTRA_HOLD_SECONDS, KARMA_MANTRA_W_STUN_SECONDS, KARMA_W_BURST_RATIO, KARMA_W_LINK_SECONDS, KARMA_W_STUN_SECONDS, KARMA_W_TICK_RATIO, tickKarmaMantra, type KarmaWTimeline } from './karmaPassive';
 
 type Move = 'basic' | 'q' | 'w' | 'e' | 'r';
 export interface IonianBotState {
@@ -15,6 +19,7 @@ export interface IonianBotState {
   cast?: { move: Move; spent: boolean; facing: 1 | -1; mantra: boolean };
   marked: number;
   tether: number;
+  wTimeline?: KarmaWTimeline & { magicPower: number; refunded: boolean };
 }
 const center = (p: { x: number; y: number; w: number; h: number }) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
 const windup: Record<Move, number> = { basic: 0.19, q: 0.25, w: 0.23, e: 0.32, r: 0.34 };
@@ -25,6 +30,10 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   const a = center(e), b = center(p), dx = b.x - a.x, dy = b.y - a.y;
   const d = Math.hypot(dx, dy), x = Math.abs(dx), y = Math.abs(dy);
   const cd = bot.cooldowns, facing: 1 | -1 = dx >= 0 ? 1 : -1;
+  if (champ === 'karma') {
+    const overshoot = tickKarmaMantra(v, dt);
+    if (overshoot !== null) cd.r = Math.max(0, getAllyChampionCooldowns('karma', bot.level).R - overshoot);
+  }
   const region = REGIONS[ctx.save.currentRegion];
   const lane = e.onGround && getWalkableSpanAt(region, a.x, e.y + e.h, e.w);
   const landX = b.x + facing * 15;
@@ -33,19 +42,45 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   if (v.ringEffect && (v.ringEffect.life -= dt) <= 0) v.ringEffect = null;
   if (brain.tether <= 0 && v.beamEffect && (v.beamEffect.life -= dt) <= 0) v.beamEffect = null;
   brain.marked = Math.max(0, brain.marked - dt);
-  if (e.airborneTimer > 0 || e.stunnedUntilLanding || !ctx.dev.enemyAiActive || ctx.dev.panelOpen || p.hp <= 0) {
+  if (e.airborneTimer > 0 || e.stunnedUntilLanding || (e.stunTimer ?? 0) > 0 || !ctx.dev.enemyAiActive || ctx.dev.panelOpen || p.hp <= 0) {
     brain.cast = undefined;
     v.actionTimer = brain.tether = 0;
+    brain.wTimeline = undefined;
     v.beamEffect = null;
     if (e.airborneTimer <= 0 && !e.stunnedUntilLanding) e.vx = 0;
     return false;
   }
   if (brain.tether > 0) {
-    brain.tether -= dt;
+    const timeline = brain.wTimeline;
     if (d > 360) brain.tether = 0;
-    if (brain.tether <= 0) {
+    else if (timeline) {
+      const due = advanceKarmaW(timeline, dt);
+      brain.tether = timeline.remaining;
+      for (let i = 0; i < due && p.hp > 0; i++) {
+        const dealt = damagePlayer(ctx, timeline.magicPower * KARMA_W_TICK_RATIO,
+          'skill', e.name + ' · W Dây', 'normal', 'magic', false, false, undefined, true);
+        if (dealt !== null && !timeline.refunded) {
+          timeline.refunded = true;
+          cd.r = Math.max(0, cd.r - .75);
+        }
+      }
+    } else brain.tether -= dt;
+    if (brain.tether <= 1e-9) {
+      brain.tether = 0;
+      brain.wTimeline = undefined;
       v.beamEffect = null;
-      if (d <= 360 && p.invulnTimer <= 0) root(ctx, 1.25);
+      if (d <= 360 && p.hp > 0 && p.invulnTimer <= 0) {
+        if (!timeline) {
+          stunKarmaWPlayer(ctx, KARMA_MANTRA_W_STUN_SECONDS);
+          soundFX.playIonianImpact('karma', 'wHit');
+        } else {
+          const dealt = damagePlayer(ctx, timeline.magicPower * KARMA_W_BURST_RATIO,
+            'skill', e.name + ' · W Nổ', 'normal', 'magic', false, false, { champion: 'karma', impact: 'wHit' });
+          if (dealt !== null && p.hp > 0) {
+            stunKarmaWPlayer(ctx, KARMA_W_STUN_SECONDS);
+          }
+        }
+      }
     } else v.beamEffect = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: '#34d399', life: 0.75, maxLife: 0.75 };
   }
 
@@ -54,7 +89,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     e.vx = 0;
     if (!cast.spent && v.actionTimer <= v.actionDuration - windup[cast.move] + 1e-8) {
       cast.spent = true;
-      resolve(cast.move, cast.facing, cast.mantra);
+      resolve(cast.move, cast.facing, cast.mantra && v.karmaMantra);
     }
     if (v.actionTimer <= 0) brain.cast = undefined;
     return false;
@@ -120,7 +155,10 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     const ap = getEnemyOffense(e, 'magic');
     const hit = (power: number, magic = false, range = 105, height = 65, omnidirectional = false) =>
       y <= height && x <= range && (omnidirectional || dx * dir >= -p.w / 2)
-        ? damagePlayer(ctx, (magic ? ap : e.atk) * power, move === 'basic' ? 'basic' : 'skill', e.name + ' · ' + move.toUpperCase(), 'normal', magic ? 'magic' : 'physical') : null;
+        ? damagePlayer(ctx, (magic ? ap : e.atk) * power, move === 'basic' ? 'basic' : 'skill', e.name + ' · ' + move.toUpperCase(), 'normal', magic ? 'magic' : 'physical', false, false,
+          { champion: champ, impact: move === 'basic'
+            ? (champ === 'shen' && v.shenEmpowerStacks > 0 ? 'empoweredBasicHit' : 'basicHit')
+            : ionianImpactCue(move.toUpperCase(), false) as IonianImpactCue }) : null;
     const shield = (amount: number, seconds: number) => {
       bot.shield = Math.max(bot.shield, Math.round(e.maxHp * amount));
       bot.shieldTimer = Math.max(bot.shieldTimer, seconds);
@@ -134,29 +172,43 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     const slash = (color: string) => {
       ctx.slashArcs.push({ x: a.x + dir * 32, y: a.y, facing: dir, angle: 0, radius: 84, life: .24, maxLife: .24, color, kind: 'q_thrust' });
     };
-    if (mantra) {
+    e.facing = dir;
+    const resolves = champ === 'karma'
+      ? move === 'r' || move === 'e' || (move === 'w' && d <= 360) || (move === 'q' && d <= 520) || (move === 'basic' && d <= 480)
+      : champ !== 'irelia' || move !== 'q' || (canDash && dx * dir >= -10);
+    if (mantra && resolves) {
       v.karmaMantra = false;
+      v.karmaMantraTimer = 0;
       cd.r = getAllyChampionCooldowns('karma', bot.level).R;
     }
-    e.facing = dir;
+    if (resolves) soundFX.playIonianCue(champ, champ === 'shen' && move === 'basic' && v.shenEmpowerStacks > 0 ? 'empoweredBasic' : champ === 'karma' && mantra && move === 'q' ? 'mantraQ'
+      : champ === 'karma' && mantra && move === 'e' ? 'mantraE' : move);
     if (champ === 'karma') {
-      if (move === 'r') { v.karmaMantra = true; ring(78, '#bef264'); }
+      if (move === 'r') { v.karmaMantra = true; v.karmaMantraTimer = KARMA_MANTRA_HOLD_SECONDS; ring(78, '#bef264'); }
       else if (move === 'e') {
-        shield(mantra ? .30 : .18, mantra ? 3.2 : 2.5);
-        v.moveBoostTimer = mantra ? 3 : 2.2;
-        ring(mantra ? 240 : 84, '#6ee7b7');
+        const effect = mantra ? KARMA_MANTRA_E : KARMA_E;
+        shield(effect.shieldRatio, effect.shieldSeconds);
+        v.moveBoostTimer = effect.boostSeconds;
+        ring(mantra ? KARMA_MANTRA_E_RADIUS : 84, '#6ee7b7');
+        const healRecipient = (ally: EnemyEntity) => {
+          const heal = healFromKarmaE(ally, effect.healRatio);
+          if (heal > 0) {
+            ctx.hudVitalDirty = true;
+            spawnFloatingText(ctx, center(ally).x, ally.y - 24, `+${Math.round(heal)} HP`, '#4ade80', 0.85);
+          }
+        };
+        healRecipient(e);
+        // Dev champion bots are on the opponent side; do not affect the human player or ordinary enemies.
         if (mantra) for (const ally of ctx.enemies) {
-          if (ally === e || ally.dead || !ally.bot || Math.hypot(center(ally).x - a.x, center(ally).y - a.y) > 240) continue;
-          ally.bot.shield = Math.max(ally.bot.shield, Math.round(ally.maxHp * .30));
-          ally.bot.shieldTimer = Math.max(ally.bot.shieldTimer, 3.2);
+          if (ally === e || ally.dead || ally.hp <= 0 || !ally.bot || Math.hypot(center(ally).x - a.x, center(ally).y - a.y) > KARMA_MANTRA_E_RADIUS) continue;
+          ally.bot.shield = Math.max(ally.bot.shield, Math.round(ally.maxHp * effect.shieldRatio));
+          ally.bot.shieldTimer = Math.max(ally.bot.shieldTimer, effect.shieldSeconds);
+          healRecipient(ally);
         }
       } else if (move === 'w' && d <= 360) {
         beam('#34d399');
-        if (mantra) brain.tether = .75;
-        else if (hit(1.1, true, 360, 360, true) !== null) {
-          root(ctx, .70);
-          if (cd.r > 0) cd.r = Math.max(0, cd.r - .75);
-        }
+        brain.tether = mantra ? .75 : KARMA_W_LINK_SECONDS;
+        brain.wTimeline = mantra ? undefined : { remaining: KARMA_W_LINK_SECONDS, ticks: 0, magicPower: ap, refunded: false };
       } else if ((move === 'q' && d <= 520) || (move === 'basic' && d <= 480)) {
         const skill = move === 'q', speed = skill ? 620 : 680;
         const angle = Math.atan2(dy, dx);
@@ -166,7 +218,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
           lockedTargetOnly: true, radius: mantra ? 20 : skill ? 13 : 8,
           damage: skill ? ap * (mantra ? 2.1 : 1.3) : e.atk * .8, damageKind: 'magic',
           color: mantra ? '#d9f99d' : '#86efac', glowColor: 'rgba(52,211,153,.9)', fromPlayer: false, life: 1,
-          style: 'orb', isSkill: skill, sourceName: e.name + ' · ' + move.toUpperCase(),
+          style: 'orb', isSkill: skill, sourceName: e.name + ' · ' + move.toUpperCase() + (mantra ? ' (Mantra)' : ''),
           refundKarmaMantraOnHit: skill && !mantra, karmaMantraBlastDamage: mantra ? ap * KARMA_BLAST_POWER : undefined,
         });
       }
@@ -223,10 +275,10 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   }
 }
 
-function root(ctx: GameEngineContext, duration: number) {
-  ctx.duelRoot = Math.max(ctx.duelRoot ?? 0, duration);
+function stunKarmaWPlayer(ctx: GameEngineContext, duration: number) {
+  ctx.duelStunTimer = Math.max(ctx.duelStunTimer ?? 0, duration);
   ctx.player.vx = 0;
   ctx.player.dashingTimer = 0;
   ctx.jumpBufferTimer = 0;
-  spawnFloatingText(ctx, ctx.player.x + ctx.player.w / 2, ctx.player.y - 18, 'TRÓI CHÂN', '#86efac', .75, false, 'status');
+  spawnFloatingText(ctx, ctx.player.x + ctx.player.w / 2, ctx.player.y - 18, 'CHOÁNG!', '#86efac', .75, false, 'status');
 }

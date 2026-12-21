@@ -27,7 +27,7 @@ test('the W sheet draws one cell with the same pivot mirrored for left and right
     } as unknown as CanvasRenderingContext2D;
     drawYoneWSprite(ctx, sheet, 3, 100, 80, facing);
     const { width, height } = YONE_W_CELL;
-    assert.deepEqual(calls, [[100, 83], [YONE_W_DISPLAY_SCALE * facing, YONE_W_DISPLAY_SCALE], [sheet, 0, height, width, height, -201, -453, width, height]]);
+    assert.deepEqual(calls, [[100, 83], [YONE_W_DISPLAY_SCALE * facing, YONE_W_DISPLAY_SCALE], [sheet, 0, height, width, height, -208, -456, width, height]]);
   }
 });
 

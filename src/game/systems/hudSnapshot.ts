@@ -47,12 +47,20 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
   const champion = ctx.getChampion();
   const rReadyAirborne = champion === 'yasuo' && canCastR(ctx) && getLastBreathTargets(ctx).length > 0;
 
-  const nearbyHudTargets = ctx.enemies.filter(
-    (e) => !e.dead && (e.isBoss || e.bot || e.isDummy) &&
+  const isStunned = (e: (typeof ctx.enemies)[number]) => e.stunnedUntilLanding || (e.stunTimer ?? 0) > 0;
+  const nearbyEnemies = ctx.enemies.filter(
+    (e) => !e.dead &&
       Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 720
   );
-  const activeBossEntity = nearbyHudTargets.find((e) => !e.isDummy) ?? nearbyHudTargets
-    .sort((a, b) => Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px))[0];
+  const nearbyHudTargets = nearbyEnemies.filter(e => e.isBoss || e.bot || e.isDummy);
+  const byDistance = (a: (typeof nearbyEnemies)[number], b: (typeof nearbyEnemies)[number]) =>
+    Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px);
+  const hasControl = (e: (typeof ctx.enemies)[number]) => isStunned(e) || e.airborneTimer > 0;
+  const activeBossEntity =
+    nearbyEnemies.find(e => e.uid === ctx.rangedBasicTargetUid && hasControl(e)) ??
+    nearbyHudTargets.find(e => !e.isDummy) ??
+    nearbyHudTargets.sort(byDistance)[0] ??
+    nearbyEnemies.filter(hasControl).sort(byDistance)[0];
 
   const nearby = getNearbyInteraction(ctx);
   const computedStats = computeChampionStats(ctx.save.level, champion, ctx.save.ioniaGear);
@@ -123,7 +131,10 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
           yoneSpiritTimer: activeBossEntity.bot?.spirit?.remaining ?? null,
           yoneSpiritMaxDuration: YONE_SPIRIT_DURATION,
           markedByETimer: activeBossEntity.markedByETimer,
-          crowdControl: activeBossEntity.stunnedUntilLanding
+          stunRemaining: isStunned(activeBossEntity) ? Math.max(0, activeBossEntity.stunTimer ?? 0,
+            activeBossEntity.stunnedUntilLanding ? activeBossEntity.suspendedTimer : 0) : 0,
+          airborneRemaining: Math.max(0, activeBossEntity.airborneTimer),
+          crowdControl: isStunned(activeBossEntity)
             ? 'stunned'
             : activeBossEntity.airborneTimer > 0
             ? 'airborne'
@@ -137,10 +148,12 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     tutorialFlags: { ...ctx.tutorialFlags },
     champion,
     yoneShield: ctx.yone.shield,
+    yoneWShieldTimer: ctx.getChampion() === 'yone' && ctx.yone.shield > 0 ? ctx.yone.shieldTimer : 0,
     yoneSpiritTimer: ctx.yone.spirit?.remaining ?? null,
     yoneRecallTimer: ctx.yone.action?.kind === 'eBack' ? ctx.yone.action.duration - ctx.yone.action.elapsed : null,
     allyChampion: {
       karmaMantra: ctx.allyChampion.karmaMantra,
+      karmaMantraTimer: ctx.allyChampion.karmaMantraTimer,
       shenEmpowerStacks: ctx.allyChampion.shenEmpowerStacks,
       shenDomeTimer: ctx.allyChampion.shenDomeTimer,
       moveBoostTimer: ctx.allyChampion.moveBoostTimer,

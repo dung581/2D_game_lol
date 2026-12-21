@@ -74,6 +74,7 @@ const DEFAULT_HUD: HudSnapshot = {
   duelPlayerExecuteReady: false,
   champion: 'yasuo',
   yoneShield: 0,
+  yoneWShieldTimer: 0,
   yoneSpiritTimer: null,
   yoneRecallTimer: null,
   devSelectedUnit: 'wasteland_stalker',

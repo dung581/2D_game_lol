@@ -97,6 +97,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     }
     e.attackCooldown = Math.max(0, e.attackCooldown - dt);
     e.airborneTimer = Math.max(0, e.airborneTimer - dt);
+    if (e.stunTimer) e.stunTimer = Math.max(0, e.stunTimer - dt);
 
     if (e.suspendedTimer > 0) {
       cancelAtakhanAttack(e);
@@ -128,7 +129,9 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       ? onHomeLedge && px >= e.patrolMinX && px <= e.patrolMaxX && Math.abs(ey - py) < 55
       : !start || Math.abs(ey - py) < 74;
 
-    const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding;
+    const timedStun = (e.stunTimer ?? 0) > 0;
+    if (timedStun) e.vx = 0;
+    const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding || timedStun;
     if (!controlledDevDrop && !e.bot && !e.isDummy && !stunned) {
       if (e.kind === 'boss_azakana') {
         updateAtakhanCombat(ctx, e, dt);

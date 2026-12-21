@@ -1,7 +1,8 @@
 import { aimMeleeBasicAttack, isBasicTargetable } from '../systems/meleeTargeting';
 import { grantBridgeAllyShield } from '../systems/bridgeEncounter';
 import { KARMA_BLAST_POWER } from './karmaMantraBlast';
-import { refundKarmaMantraOnHit } from './karmaPassive';
+import { healFromKarmaE, KARMA_E, KARMA_MANTRA_E_RADIUS, KARMA_MANTRA_E } from './karmaShield';
+import { advanceKarmaW, KARMA_MANTRA_HOLD_SECONDS, KARMA_MANTRA_W_STUN_SECONDS, KARMA_W_BURST_RATIO, KARMA_W_LINK_SECONDS, KARMA_W_STUN_SECONDS, KARMA_W_TICK_RATIO, refundKarmaMantraOnHit, tickKarmaMantra, type KarmaWTimeline } from './karmaPassive';
 import { KARMA_TARGET_RANGE, RANGED_BASIC_TURN_RATE, selectRangedBasicTarget } from '../systems/rangedBasicTarget';
 import { soundFX } from '../audio';
 import type { ChampionKind, CombatSkill, EnemyEntity } from '../types';
@@ -10,6 +11,7 @@ import {
   addShake,
   computeChampionStats,
   damageEnemy,
+  getChampionCritChance,
   knockupEnemy,
   spawnBurst,
   spawnFloatingText,
@@ -19,7 +21,6 @@ import { handleEnemyDeath } from '../systems/quests';
 
 export const KARMA_MANTRA_W_RADIUS = 360;
 export const KARMA_MANTRA_W_DELAY = 0.75;
-export const KARMA_MANTRA_E_RADIUS = 240;
 
 export const SHEN_Q_EMPOWER_STACKS = 3;
 
@@ -31,6 +32,8 @@ export interface AllyChampionState {
   actionKind: 'none' | 'basic' | 'q' | 'w' | 'e' | 'r';
   hurtAnimTimer: number;
   karmaMantra: boolean;
+  karmaMantraTimer: number;
+  karmaWTether: (KarmaWTimeline & { uid: number; magicPower: number; critical: boolean }) | null;
   karmaMantraTether: { uids: number[]; remaining: number } | null;
   shenEmpowerStacks: number;
   shenLandingTimer: number;
@@ -50,6 +53,8 @@ export function createInitialAllyChampionState(): AllyChampionState {
     actionKind: 'none',
     hurtAnimTimer: 0,
     karmaMantra: false,
+    karmaMantraTimer: 0,
+    karmaWTether: null,
     karmaMantraTether: null,
     shenEmpowerStacks: 0,
     shenLandingTimer: 0,
@@ -69,6 +74,8 @@ export function resetAllyChampionState(state: AllyChampionState): void {
   state.actionKind = 'none';
   state.hurtAnimTimer = 0;
   state.karmaMantra = false;
+  state.karmaMantraTimer = 0;
+  state.karmaWTether = null;
   state.karmaMantraTether = null;
   state.shenEmpowerStacks = 0;
   state.shenLandingTimer = 0;
@@ -113,13 +120,13 @@ export const ALLY_CHAMPION_SKILLS: Record<PlayableIonianAlly, {
         detail: 'Phóng cầu bám địch trong tầm; ưu tiên mục tiêu đã chọn. Khi trúng, nổ và gây sát thương phép quanh điểm chạm.',
         mantraDetail: 'Lần nổ đầu mạnh và rộng hơn. Sau 0,75 giây, nổ thêm một lần ngay tại điểm chạm; địch ra khỏi vòng sẽ né được.' },
       { key: 'W', name: 'Chuyên Tâm', label: 'Chuyên Tâm', icon: KARMA_ICONS.w,
-        detail: 'Nối dây vào địch trong tầm, gây sát thương phép và trói ngay trong 0,8 giây.',
-        mantraDetail: 'Nối dây với mọi địch trong vùng. Sau 0,75 giây, những địch còn giữ dây bị trói 1,25 giây. Không gây sát thương hay hồi máu.' },
+        detail: 'Nối dây với một địch trong 1,75 giây, gây sát thương phép theo nhịp. Giữ đến hết để dây nổ và làm choáng 0,75 giây. Địch vượt ra ngoài vòng sẽ đứt dây.',
+        mantraDetail: 'Nối dây với mọi địch trong vùng. Sau 0,75 giây, những địch còn giữ dây bị choáng 1,5 giây. Không gây sát thương hay hồi máu.' },
       { key: 'E', name: 'Linh Giáp', label: 'Linh Giáp', icon: KARMA_ICONS.e,
-        detail: 'Tự tạo khiên bằng 18% máu tối đa trong 2,5 giây và tăng tốc chạy trong 2,2 giây.',
-        mantraDetail: 'Karma và đồng minh trong vùng nhận khiên bằng 30% máu tối đa của từng người trong 3,2 giây. Karma tăng tốc trong 3 giây.' },
+        detail: 'Chỉ tự tạo khiên bằng 10% máu tối đa trong 2,25 giây.',
+        mantraDetail: `Karma và đồng minh trong vùng nhận khiên bằng 15% máu tối đa trong 2,25 giây và hồi 6% máu tối đa của từng người.` },
       { key: 'R', name: 'Kinh Mantra', label: 'Mantra', icon: KARMA_ICONS.r,
-        detail: 'Bấm R để tích một lượt Cường hóa. R bị khóa và chỉ bắt đầu hồi chiêu sau khi tung thành công Q, W hoặc E cường hóa. Thiếu mục tiêu để tung Q/W không làm mất Cường hóa.' },
+        detail: `Bấm R để tích một lượt Cường hóa trong ${KARMA_MANTRA_HOLD_SECONDS} giây. R bắt đầu hồi khi tung thành công Q/W/E cường hóa hoặc khi hết thời gian. Thiếu mục tiêu không làm mất lượt.` },
     ],
   },
   shen: {
@@ -269,7 +276,7 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
 
   if (champ === 'karma' && target) {
     p.facing = target.x + target.w / 2 < px ? -1 : 1;
-    soundFX.playSlash();
+    soundFX.playIonianCue(champ, 'basic', () => soundFX.playSlash());
     const x = px + p.facing * 26;
     const y = py - 4;
     const angle = Math.atan2(target.y + target.h / 2 - y, target.x + target.w / 2 - x);
@@ -296,8 +303,8 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
   }
 
   if (champ === 'shen') {
-    soundFX.playSlash();
     const empowered = state.shenEmpowerStacks > 0;
+    soundFX.playIonianCue(champ, empowered ? 'empoweredBasic' : 'basic', () => soundFX.playSlash());
     if (empowered) state.shenEmpowerStacks -= 1;
     const minX = p.facing === 1 ? px - 14 : px - 92;
     const maxX = p.facing === 1 ? px + 92 : px + 14;
@@ -327,7 +334,7 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
   }
 
   // Irelia
-  soundFX.playSlash();
+  soundFX.playIonianCue(champ, 'basic', () => soundFX.playSlash());
   const minX = p.facing === 1 ? px - 16 : px - 110;
   const maxX = p.facing === 1 ? px + 110 : px + 16;
   hitEnemiesInBox(
@@ -373,10 +380,11 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
     if (skill === 'R') {
       if (state.karmaMantra) return;
       state.karmaMantra = true;
+      state.karmaMantraTimer = KARMA_MANTRA_HOLD_SECONDS;
       state.actionTimer = 0.56;
       state.actionDuration = 0.56;
       state.actionKind = 'r';
-      soundFX.playLevelUp();
+      soundFX.playIonianCue(champ, 'r', () => soundFX.playLevelUp());
       state.ringEffect = { x: px, y: py, radius: 18, maxRadius: 112, color: '#4ade80', life: 0.45, maxLife: 0.45 };
       spawnBurst(ctx, px, py, '#4ade80', 18, 170);
       spawnFloatingText(ctx, px, p.y - 24, 'KINH MANTRA!', '#86efac', 1.0, false, 'status');
@@ -388,6 +396,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
     const consumeMantra = () => {
       if (!state.karmaMantra) return;
       state.karmaMantra = false;
+      state.karmaMantraTimer = 0;
       p.cdR = getEffectiveCd(ctx, cds.R);
     };
     if (skill === 'Q') {
@@ -403,7 +412,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       state.actionTimer = 0.6;
       state.actionDuration = 0.6;
       state.actionKind = 'q';
-      soundFX.playSlash();
+      soundFX.playIonianCue(champ, mantra ? 'mantraQ' : 'q', () => soundFX.playSlash());
       ctx.projectiles.push({
         x, y,
         vx: Math.cos(angle) * speed,
@@ -443,7 +452,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
         state.actionTimer = state.actionDuration = 0.6;
         state.actionKind = 'w';
         p.cdW = getEffectiveCd(ctx, cds.W);
-        soundFX.playBlockProjectile();
+        soundFX.playIonianCue(champ, 'w', () => soundFX.playBlockProjectile());
         ctx.emitHud();
         return;
       }
@@ -455,7 +464,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       state.actionTimer = 0.6;
       state.actionDuration = 0.6;
       state.actionKind = 'w';
-      soundFX.playBlockProjectile();
+      soundFX.playIonianCue(champ, 'w', () => soundFX.playBlockProjectile());
       const endX = target.x + target.w / 2;
       const endY = target.y + target.h * 0.45;
       state.beamEffect = {
@@ -467,17 +476,12 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
         life: 0.45,
         maxLife: 0.45,
       };
-      damageEnemy(
-        ctx, target, stats.magicPower * 1.1, false, false,
-        'W Chuyên Tâm', 'skill', 'magic',
-        (dead) => handleEnemyDeath(ctx, dead)
-      );
-      if (!target.bridgeSkirmish || ctx.bridgeAssist?.opened) refundKarmaMantraOnHit(ctx);
-      if (!target.dead) {
-        target.suspendedTimer = Math.max(target.suspendedTimer, 0.8);
-        target.vx = 0;
-        spawnFloatingText(ctx, target.x + target.w / 2, target.y - 28, 'TRÓI!', '#6ee7b7', 0.9, false, 'status');
-      }
+      state.karmaWTether = !target.dead && (!target.bridgeSkirmish || ctx.bridgeAssist?.opened)
+        ? {
+            uid: target.uid, remaining: KARMA_W_LINK_SECONDS, ticks: 0, magicPower: stats.magicPower,
+            critical: Math.random() < getChampionCritChance(ctx.save.level),
+          } : null;
+      if (!state.karmaWTether) state.beamEffect = null;
       spawnBurst(ctx, endX, endY, '#4ade80', 9, 140);
       ctx.emitHud();
       return;
@@ -489,11 +493,12 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       state.actionTimer = 0.52;
       state.actionDuration = 0.52;
       state.actionKind = 'e';
-      const shieldAmt = Math.round(p.maxHp * (mantra ? 0.3 : 0.18));
+      const effect = mantra ? KARMA_MANTRA_E : KARMA_E;
+      const shieldAmt = Math.round(p.maxHp * effect.shieldRatio);
       ctx.yone.shield = Math.max(ctx.yone.shield, shieldAmt);
-      ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, mantra ? 3.2 : 2.5);
-      state.moveBoostTimer = mantra ? 3.0 : 2.2;
-      soundFX.playBlockProjectile();
+      ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, effect.shieldSeconds);
+      state.moveBoostTimer = effect.boostSeconds;
+      soundFX.playIonianCue(champ, mantra ? 'mantraE' : 'e', () => soundFX.playBlockProjectile());
       state.ringEffect = {
         x: px,
         y: py,
@@ -505,12 +510,17 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       };
       spawnBurst(ctx, px, py, '#6ee7b7', mantra ? 20 : 12, 150);
       spawnFloatingText(ctx, px, p.y - 20, `KHIÊN +${shieldAmt}`, '#6ee7b7', 0.92);
+      const selfHeal = healFromKarmaE(p, effect.healRatio);
+      if (selfHeal > 0) spawnFloatingText(ctx, px, p.y - 38, `+${Math.round(selfHeal)} HP`, '#4ade80', 0.85);
+      // Only living bridge companions are allied to the player. Dev enemies are opponents.
       if (mantra && ctx.bridgeAssist?.opened) {
         for (const ally of Object.values(ctx.bridgeAssist.allies ?? {})) {
           if (ally.defeated || ally.hp <= 0 || Math.hypot(ally.x - px, ally.y + ally.h / 2 - (p.y + p.h / 2)) > KARMA_MANTRA_E_RADIUS) continue;
-          const amount = Math.round(ally.maxHp * 0.3);
-          grantBridgeAllyShield(ally, amount, 3.2, ctx.time);
+          const amount = Math.round(ally.maxHp * effect.shieldRatio);
+          grantBridgeAllyShield(ally, amount, effect.shieldSeconds, ctx.time);
           spawnFloatingText(ctx, ally.x, ally.y - 20, `KHIÊN +${amount}`, '#a7f3d0', 0.8, false, 'status');
+          const heal = healFromKarmaE(ally, effect.healRatio);
+          if (heal > 0) spawnFloatingText(ctx, ally.x, ally.y - 38, `+${Math.round(heal)} HP`, '#4ade80', 0.85);
         }
       }
       ctx.emitHud();
@@ -526,7 +536,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       p.basicAttackCooldown = Math.min(p.basicAttackCooldown, 0.08);
       state.actionTimer = state.actionDuration = 0.36;
       state.actionKind = 'q';
-      soundFX.playSlash();
+      soundFX.playIonianCue(champ, 'q', () => soundFX.playSlash());
       state.ringEffect = { x: px, y: py, radius: 18, maxRadius: 118, color: '#818cf8', life: 0.35, maxLife: 0.35 };
       hitEnemiesInRadius(ctx, px, py, 118, stats.magicPower * 0.85, 'Q Công Kích Hoàng Hôn', 'magic', 'skill');
       spawnFloatingText(ctx, px, p.y - 22, 'KIẾM HỒN x3', '#a5b4fc', 0.9, false, 'status');
@@ -542,7 +552,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, 2.6);
       state.actionTimer = state.actionDuration = 0.38;
       state.actionKind = 'w';
-      soundFX.playBlockProjectile();
+      soundFX.playIonianCue(champ, 'w', () => soundFX.playBlockProjectile());
       spawnBurst(ctx, px, py, '#93c5fd', 14, 130);
       spawnFloatingText(ctx, px, p.y - 22, 'BẢO HỘ LINH HỒN', '#93c5fd', 0.9, false, 'status');
       ctx.emitHud();
@@ -558,7 +568,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       p.dashVx = p.facing * 640;
       p.vx = p.dashVx;
       p.vy = 0;
-      soundFX.playDash();
+      soundFX.playIonianCue(champ, 'e', () => soundFX.playDash());
       ctx.slashArcs.push({
         x: px,
         y: py,
@@ -582,7 +592,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, 3.6);
       state.actionTimer = state.actionDuration = 0.55;
       state.actionKind = 'r';
-      soundFX.playLevelUp();
+      soundFX.playIonianCue(champ, 'r', () => soundFX.playLevelUp());
       addShake(ctx, 6.5, 0.2);
       state.ringEffect = { x: px, y: py, radius: 26, maxRadius: 215, color: '#60a5fa', life: 0.55, maxLife: 0.55 };
       hitEnemiesInRadius(ctx, px, py, 215, stats.magicPower * 1.65, 'R Nhất Thống', 'magic', 'skill', { heavy: true, knockup: true });
@@ -604,7 +614,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       p.x = destX;
       state.actionTimer = 0.3;
       state.actionKind = 'q';
-      soundFX.playDash();
+      soundFX.playIonianCue(champ, 'q', () => soundFX.playDash());
       ctx.slashArcs.push({
         x: (startX + p.x + p.w / 2) / 2,
         y: py,
@@ -642,7 +652,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       const shieldAmt = Math.round(p.maxHp * 0.14);
       ctx.yone.shield = Math.max(ctx.yone.shield, shieldAmt);
       ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, 1.2);
-      soundFX.playSlash();
+      soundFX.playIonianCue(champ, 'w', () => soundFX.playSlash());
       const minX = p.facing === 1 ? px - 24 : px - 205;
       const maxX = p.facing === 1 ? px + 205 : px + 24;
       hitEnemiesInBox(ctx, minX, maxX, p.y - 24, p.y + p.h + 16, stats.attack * 1.2, 'W Vũ Điệu Thách Thức', 'physical', 'skill', { heavy: true });
@@ -666,7 +676,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       p.cdE = getEffectiveCd(ctx, cds.E);
       state.actionTimer = 0.42;
       state.actionKind = 'e';
-      soundFX.playBlockProjectile();
+      soundFX.playIonianCue(champ, 'e', () => soundFX.playBlockProjectile());
       const centerX = px + p.facing * 155;
       state.beamEffect = {
         x1: centerX - 95,
@@ -691,7 +701,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       p.cdR = getEffectiveCd(ctx, cds.R);
       state.actionTimer = 0.5;
       state.actionKind = 'r';
-      soundFX.playLevelUp();
+      soundFX.playIonianCue(champ, 'r', () => soundFX.playLevelUp());
       addShake(ctx, 6, 0.16);
       const angles = [-0.26, -0.13, 0, 0.13, 0.26];
       for (const ang of angles) {
@@ -729,6 +739,12 @@ function getKarmaTetherTargets(ctx: GameEngineContext): EnemyEntity[] {
     Math.hypot(e.x + e.w / 2 - (p.x + p.w / 2), e.y + e.h / 2 - (p.y + p.h / 2)) <= KARMA_MANTRA_W_RADIUS);
 }
 
+function stunKarmaWTarget(target: EnemyEntity, seconds: number): void {
+  target.stunTimer = Math.max(target.stunTimer ?? 0, seconds);
+  target.vx = 0;
+  if (target.aiState === 'windup') { target.aiState = 'patrol'; target.aiTimer = 0; }
+}
+
 export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number): void {
   const champ = ctx.getChampion();
   const state = ctx.allyChampion;
@@ -749,6 +765,54 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number): vo
     if (state.ringEffect.life <= 0) state.ringEffect = null;
   }
 
+  if (champ === 'karma') {
+    const overshoot = tickKarmaMantra(state, dt);
+    if (overshoot !== null) {
+      ctx.player.cdR = Math.max(0, getEffectiveCd(ctx, getAllyChampionCooldowns('karma', ctx.save.level).R) - overshoot);
+      ctx.hudVitalDirty = true;
+    }
+  }
+
+  const normalTether = state.karmaWTether;
+  if (champ === 'karma' && normalTether) {
+    const p = ctx.player;
+    const target = ctx.enemies.find(e => e.uid === normalTether.uid && !e.dead &&
+      (!e.bridgeSkirmish || ctx.bridgeAssist?.opened));
+    const x = p.x + p.w / 2, y = p.y + p.h / 2;
+    const ex = target ? target.x + target.w / 2 : x;
+    const ey = target ? target.y + target.h * .45 : y;
+    if (p.hp <= 0 || !target || Math.hypot(ex - x, target.y + target.h / 2 - y) > KARMA_TARGET_RANGE.w) {
+      state.karmaWTether = null;
+      state.beamEffect = null;
+    } else {
+      const previousTicks = normalTether.ticks;
+      const due = advanceKarmaW(normalTether, dt);
+      const deal = (ratio: number, phase: string) => damageEnemy(
+        ctx, target, normalTether.magicPower * ratio, normalTether.critical, false,
+        `W Chuyên Tâm · ${phase}`, 'skill', 'magic',
+        (dead) => handleEnemyDeath(ctx, dead), false, { allowRandomCrit: false, hitAudio: false },
+      );
+      for (let i = 0; i < due && !target.dead; i++) {
+        deal(KARMA_W_TICK_RATIO, 'Dây');
+        if (previousTicks === 0 && i === 0) refundKarmaMantraOnHit(ctx);
+      }
+      if (target.dead) {
+        state.karmaWTether = null;
+        state.beamEffect = null;
+      } else if (normalTether.remaining <= 1e-9) {
+        state.karmaWTether = null;
+        state.beamEffect = null;
+        deal(KARMA_W_BURST_RATIO, 'Nổ');
+        if (target.dead) return;
+        stunKarmaWTarget(target, KARMA_W_STUN_SECONDS);
+        if (!soundFX.playIonianImpact('karma', 'wHit')) soundFX.playBlockProjectile();
+        ctx.hudVitalDirty = true;
+      } else {
+        state.beamEffect = { x1: x, y1: y - 6, x2: ex, y2: ey, color: '#34d399', life: .45, maxLife: .45 };
+      }
+    }
+  }
+
   const tether = state.karmaMantraTether;
   if (champ === 'karma' && tether) {
     const linked = getKarmaTetherTargets(ctx).filter(enemy => tether.uids.includes(enemy.uid));
@@ -758,11 +822,9 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number): vo
     else if (tether.remaining <= 1e-9) {
       state.karmaMantraTether = null;
       for (const enemy of linked) {
-        enemy.suspendedTimer = Math.max(enemy.suspendedTimer, 1.25);
-        enemy.vx = 0;
-        spawnFloatingText(ctx, enemy.x + enemy.w / 2, enemy.y - 28, 'TRÓI!', '#bef264', 0.9, false, 'status');
+        stunKarmaWTarget(enemy, KARMA_MANTRA_W_STUN_SECONDS);
       }
-      soundFX.playBlockProjectile();
+      if (!soundFX.playIonianImpact('karma', 'wHit')) soundFX.playBlockProjectile();
     }
   }
 

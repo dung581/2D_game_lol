@@ -1,3 +1,4 @@
+import { KARMA_TARGET_RANGE } from './rangedBasicTarget';
 import { drawShenRunFabric } from './shenRunFabric';
 import { KARMA_MANTRA_W_DELAY, KARMA_MANTRA_W_RADIUS } from '../champions/ioniaAlliesCombat';
 import { getShenAirborneAnchor, getShenFrame, getShenRunLayers, selectShenPose, SHEN_SHEETS, SHEN_RUN_LEGS_SRC, type ShenPose } from './shenSprites';
@@ -326,7 +327,7 @@ function drawAllyUnit(
   if (hitFlash) {
     ctx.filter = 'brightness(1.55)';
   }
-  drawIonianModel(ctx, id, x, floor, size, 1, active, 0, running, time, karmaAnim);
+  drawIonianModel(ctx, id, x, floor, size, ally?.facing ?? 1, active, 0, running, time, karmaAnim);
   ctx.restore();
   if (ally?.barrier && ally.barrier.amount > 0 && time < ally.barrier.expiresAt) {
     ctx.save();
@@ -377,6 +378,7 @@ export function drawBridgeAllies(
   const atk = Math.max(0, 1 - (time - fight.ireliaAt) / .38);
   const shield = time < fight.guardUntil && fight.guardHp > 0;
   const karmaCast = Math.max(0, 1 - (time - fight.karmaAt) / .52);
+  const karmaShieldCast = Math.max(0, 1 - (time - (fight.karmaShieldAt ?? -Infinity)) / .44);
   const kx = getBridgeAllyX(fight, 'karma', time);
   const ix = getBridgeAllyX(fight, 'irelia', time);
   const sx = getBridgeAllyX(fight, 'shen', time);
@@ -387,17 +389,17 @@ export function drawBridgeAllies(
   const karmaAnim: { kind: KarmaAnimKind; progress?: number } =
     allies?.karma.hitFlashTimer && allies.karma.hitFlashTimer > 0
       ? { kind: 'hit' }
-      : karmaCast > 0
-      ? { kind: 'skill', progress: 1 - karmaCast }
-      : run < 1
+      : karmaCast > 0 || karmaShieldCast > 0
+      ? { kind: 'skill', progress: 1 - Math.max(karmaCast, karmaShieldCast) }
+      : run < 1 || allies?.karma.moving
       ? { kind: 'move' }
       : { kind: 'idle' };
-  drawAllyUnit(ctx, 'irelia', allies?.irelia, ix, iFloor, 86, atk > 0, run < 1, showBars, time);
+  drawAllyUnit(ctx, 'irelia', allies?.irelia, ix, iFloor, 86, atk > 0, run < 1 || Boolean(allies?.irelia.moving), showBars, time);
   const shenPose = (allies?.shen.hitFlashTimer ?? 0) > 0
     ? { kind: 'hit' as const, progress: 1 - (allies?.shen.hitFlashTimer ?? 0) / 0.2 }
     : undefined;
-  drawAllyUnit(ctx, 'shen', allies?.shen, sx, sFloor, 88, shield, run < 1, showBars, time, shenPose);
-  drawAllyUnit(ctx, 'karma', allies?.karma, kx, kFloor, 91, karmaCast > 0, run < 1, showBars, time, karmaAnim);
+  drawAllyUnit(ctx, 'shen', allies?.shen, sx, sFloor, 88, shield || time - fight.shenAt < .4, run < 1 || Boolean(allies?.shen.moving), showBars, time, shenPose);
+  drawAllyUnit(ctx, 'karma', allies?.karma, kx, kFloor, 91, karmaCast > 0, run < 1 || Boolean(allies?.karma.moving), showBars, time, karmaAnim);
 
   ctx.save();
   if (karmaCast > 0 && (!allies || !allies.karma.defeated)) {
@@ -484,6 +486,7 @@ export function drawPlayableIonianChampion(
     shenLandingTimer?: number;
     shenRunDistance?: number;
     karmaMantra: boolean;
+    karmaWTether?: { uid: number; remaining: number } | null;
     karmaMantraTether?: { uids: number[]; remaining: number } | null;
     shenEmpowerStacks: number;
     shenDomeTimer: number;
@@ -529,6 +532,18 @@ export function drawPlayableIonianChampion(
     ctx.lineWidth = 5 * (1 - t) + 1.5;
     ctx.beginPath();
     ctx.arc(r.x, r.y, r.radius + (r.maxRadius - r.radius) * t, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Show the actual range boundary, centered on the caster, only while W holds.
+  if (ally === 'karma' && allyState.karmaWTether) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, player.y + player.h / 2, KARMA_TARGET_RANGE.w, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(34, 197, 130, .8)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
     ctx.stroke();
     ctx.restore();
   }

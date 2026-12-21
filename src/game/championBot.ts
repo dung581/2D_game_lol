@@ -83,6 +83,7 @@ export interface ChampionBotState {
   targetLock: number;
   shield: number;
   shieldTimer: number;
+  yoneWShieldRemaining?: number;
   hpPotions: number;
   hpPotionCooldown: number;
   hpPotionRegenTimer: number;

@@ -1,3 +1,5 @@
+import { blockableByBotWindWall } from '../champions/yasuoBotWindWall';
+import { ionianImpactCue, isIonianAudioChampion } from '../ionianGameAudio';
 import { queueKarmaBlast, updateKarmaBlasts } from '../champions/karmaMantraBlast';
 import { refundKarmaMantraOnHit } from '../champions/karmaPassive';
 import { resolveHomingTarget, steerHomingProjectile } from './homingProjectile';
@@ -107,20 +109,21 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
           : undefined);
       if (target) steerHomingProjectile(proj, target, proj.homing.turnRate, dt);
     }
+    const previousX = proj.x, previousY = proj.y;
     proj.x += proj.vx * dt;
     proj.y += proj.vy * dt;
 
     let removed = proj.life <= 0;
 
-    // Keep existing enemy-shot blocking and let a bot's wall catch locked player basics.
-    if (!removed && (!proj.fromPlayer || proj.lockedTargetOnly)) {
+    // Keep player wall behavior; bot walls also catch blockable projectile skills.
+    if (!removed && (!proj.fromPlayer || blockableByBotWindWall(proj))) {
       for (const wall of ctx.windWalls) {
         if (Boolean(wall.owner) !== proj.fromPlayer) continue;
         if (
-          proj.x + proj.radius >= wall.x &&
-          proj.x - proj.radius <= wall.x + wall.w &&
-          proj.y + proj.radius >= wall.y &&
-          proj.y - proj.radius <= wall.y + wall.h
+          (proj.fromPlayer ? Math.max(previousX, proj.x) : proj.x) + proj.radius >= wall.x &&
+          (proj.fromPlayer ? Math.min(previousX, proj.x) : proj.x) - proj.radius <= wall.x + wall.w &&
+          (proj.fromPlayer ? Math.max(previousY, proj.y) : proj.y) + proj.radius >= wall.y &&
+          (proj.fromPlayer ? Math.min(previousY, proj.y) : proj.y) - proj.radius <= wall.y + wall.h
         ) {
           removed = true;
           if (!soundFX.playYasuoSfx('wBlock')) soundFX.playBlockProjectile();
@@ -147,7 +150,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
       const sy = p.y + p.h * 0.45;
       if (Math.hypot(proj.x - sx, proj.y - sy) <= 78 + proj.radius) {
         removed = true;
-        soundFX.playBlockProjectile();
+        if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
         spawnBurst(ctx, proj.x, proj.y, '#93c5fd', 8, 130);
         spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#93c5fd', 0.85);
       }
@@ -158,7 +161,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
         Math.hypot(proj.x - (e.x + e.w / 2), proj.y - (e.y + e.h * .45)) <= 78 + proj.radius);
       if (dome) {
         removed = true;
-        soundFX.playBlockProjectile();
+        if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
         spawnBurst(ctx, proj.x, proj.y, '#93c5fd', 8, 130);
         spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#93c5fd', 0.85);
       }
@@ -225,7 +228,11 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
       ) {
         removed = true;
         const kind = proj.damageKind ?? (proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical');
-        const hit = damagePlayer(ctx, proj.damage, proj.isSkill ? 'skill' : 'basic', proj.sourceName || 'Đạn kẻ địch', 'normal', kind);
+        const ownerChampion = proj.owner?.bot?.champion;
+        const impact = ownerChampion && isIonianAudioChampion(ownerChampion)
+          ? ionianImpactCue(proj.sourceName ?? '', !proj.isSkill) : undefined;
+        const hit = damagePlayer(ctx, proj.damage, proj.isSkill ? 'skill' : 'basic', proj.sourceName || 'Đạn kẻ địch', 'normal', kind,
+          undefined, false, impact && ownerChampion && isIonianAudioChampion(ownerChampion) ? { champion: ownerChampion, impact } : undefined);
         const bot = proj.owner?.bot;
         if (hit !== null && bot) {
           if (proj.markOnHit && bot.ionian) bot.ionian.marked = 3;

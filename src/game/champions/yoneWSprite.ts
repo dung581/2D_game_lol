@@ -4,11 +4,11 @@ export const YONE_W_SPRITE_SRC = `${YONE_ASSETS}/w-diagonal.webp`;
 export const YONE_W_CELL = { width: 512, height: 512, columns: 3 } as const;
 // Per-cell outline registration: midpoint of the contacted feet and the last
 // opaque sole row. Keep the source pixels intact; scale only when rendering.
-const YONE_W_FOOT_PIVOTS = [[240, 454], [225, 454], [219, 454], [201, 453], [199, 453], [249, 453]] as const;
+const YONE_W_FOOT_PIVOTS = [[247, 462], [238, 462], [231, 462], [208, 456], [205, 455], [262, 456]] as const;
 // Match the idle/run head size, not the longest sword/tip bounding box.
 // The shared scale keeps the lower wind-up poses lower; the existing pivots
 // keep the soles registered without per-frame zoom or stretching.
-export const YONE_W_DISPLAY_SCALE = .57 * .44;
+export const YONE_W_DISPLAY_SCALE = .57 * .42;
 export const YONE_W_FRAME_COUNT = 6;
 
 /**
