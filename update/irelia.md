@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Thoại và SFX** | Bật thoại và SFX riêng cho bản web: di chuyển, đánh thường và các kỹ năng có clip tương ứng. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Campaign** | Gặp Yasuo trên Cầu Gió, tham gia hội thoại/chạm trán Atakhan. Có thanh máu riêng và có thể bị boss chọn làm mục tiêu. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Dev** | Thêm Irelia chơi được và làm bot với bộ hình, chân dung và kỹ năng riêng. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Nội tại phối hợp** | E/R đặt dấu để Q có thể lướt tiếp, hồi máu và nối combo. |

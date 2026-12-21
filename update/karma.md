@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Thoại và SFX** | Bật thoại và SFX riêng cho bản web: di chuyển, đánh thường và các kỹ năng có clip tương ứng. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Campaign** | Tham gia trận Atakhan tại Cầu Gió, có hội thoại mở trận và các nhịp hỗ trợ. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Dev** | Thêm Karma chơi được và làm bot: đòn đánh xa, bộ Q/W/E/R, icon và sprite riêng. Căn chân xuống mặt đất. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Chỉ số phép** | Sát thương phép dùng Sức mạnh phép thuật riêng, không còn lấy chung Công kích cho mọi chiêu. |

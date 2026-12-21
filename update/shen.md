@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Thoại và SFX** | Bật thoại và SFX riêng cho bản web: di chuyển, đánh thường và các kỹ năng có clip tương ứng. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Campaign** | Chạy ra hỗ trợ Yasuo tại Cầu Gió, tham gia hội thoại, có thanh máu riêng và có thể bị Atakhan chọn làm mục tiêu. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Campaign kỹ năng** | Che chắn cho người chơi trong trận Atakhan theo nhịp hỗ trợ của trận. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Dev** | Thêm Shen chơi được và làm bot, có ảnh chân dung, icon nội tại/Q/W/E/R cùng bộ hoạt ảnh riêng. |

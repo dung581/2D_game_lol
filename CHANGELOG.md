@@ -2,6 +2,8 @@
 
 ## 21/12/2026
 
+- **Âm thanh:** Bật bộ thoại và SFX của Karma, Shen và Irelia trong bản build web; giữ tiếng mặc định khi thiếu clip.
+
 - **Quy trình commit:** Thêm quy tắc trong `AGENTS.md`: ghi ngày và nội dung sửa vào changelog, đồng thời cập nhật bảng của tướng liên quan trong `update/`.
 
 ## 20/12/2026
