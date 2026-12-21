@@ -30,6 +30,9 @@ const MAX_DECODED_BYTES = 24 * 1024 * 1024;
 const MAX_PENDING_DECODES = 16;
 
 export class SoundFXEngine {
+  // The public build uses the existing SFX fallback; custom clips stay local.
+  playIonianCue(_champion: unknown, _cue: unknown, fallback?: () => void): void { fallback?.(); }
+  playIonianImpact(_champion: unknown, _cue: unknown): boolean { return false; }
   private yoneRClips: Partial<Record<YoneRClipName, HTMLAudioElement>> = {};
   private yoneRVoices: Partial<Record<YoneRVoiceLine, HTMLAudioElement>> = {};
   private lastYoneRVoice?: YoneRVoiceLine;
