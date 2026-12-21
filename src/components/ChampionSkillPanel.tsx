@@ -23,6 +23,12 @@ export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
       detail: skill.detail,
       mantraDetail: skill.mantraDetail,
     })),
+  ] : hud.champion === 'zed' ? [
+    { key: 'Nội tại', name: passive.label, icon: passive.icon, detail: 'Đòn đánh lên mục tiêu dưới 50% máu gây thêm sát thương phép bằng 6% máu tối đa của chúng. Khi Zed và Bóng cùng đánh trúng, hồi 20 Nội năng.' },
+    { key: 'Q', name: 'Phi Tiêu Sắc Lẻm', icon: passive.icon, note: `50 Nội năng · ${cd(hud.maxCdQ)}`, detail: 'Phóng phi tiêu xuyên thẳng theo hướng đang nhìn. Mọi Bóng còn tồn tại cũng phóng phi tiêu cùng hướng.' },
+    { key: 'W', name: 'Phân Thân Bóng Tối', icon: passive.icon, note: `60 Nội năng · ${cd(hud.maxCdW)}`, detail: 'Lần đầu tạo Bóng tồn tại 4,5 giây. Bấm W lần nữa để đổi chỗ với Bóng trong tầm 460.' },
+    { key: 'E', name: 'Đường Kiếm Bóng Tối', icon: passive.icon, note: `50 Nội năng · ${cd(hud.maxCdE)}`, detail: 'Chém vòng tròn quanh Zed và các Bóng. Bóng trúng mục tiêu làm chậm; đòn đánh từ nhiều nguồn chỉ gây sát thương một lần.' },
+    { key: 'R', name: 'Dấu Ấn Tử Thần', icon: passive.icon, note: cd(hud.maxCdR), detail: 'Lao ra sau mục tiêu gần nhất, để lại Bóng R và đặt dấu ấn 3 giây. Dấu ấn phát nổ theo sát thương đã gây; bấm R lần nữa để đổi về Bóng R.' },
   ] : yone ? [
     { key: 'Nội tại', name: passive.label, icon: passive.icon, detail: 'Đòn đánh thường luân phiên hai kiếm: một gây sát thương vật lý, một gây sát thương phép. Cả hai đều có thể chí mạng.' },
     { key: 'Q', name: 'Tử Kiếm', icon: `${YONE_ASSETS}/q.png`, note: `Q1–Q2: ${cd(hud.maxCdQ)} · Q3: ${cd(Q3_MIN_COOLDOWN)}`, detail: `Q1 và Q2: mỗi cú ${damage(YONE_MOVES.qLeft.strike.multiplier)} sát thương vật lý gốc, có thể chí mạng. Trúng hai lần mở Q3: lao tới, hất tung và chí mạng khi trúng; hồi động tác ${vi.format(YONE_Q3_RECOVERY)} giây.` },

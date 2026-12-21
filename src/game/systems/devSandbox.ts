@@ -26,6 +26,7 @@ import { computeChampionStats, knockupEnemy } from './combat';
 import type { GameEngineContext } from './context';
 import { spawnEnemyFromTemplate } from './enemies';
 import { blockYoneSpiritTravel } from './quests';
+import { castZedSkill } from '../champions/zedCombat';
 
 /** The village prop is part of the map, not one of the manually spawned sparring targets. */
 function replaceSandboxTargets(ctx: GameEngineContext, kind?: EnemyKind): void {
@@ -117,6 +118,8 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   const p = ctx.player;
   const cooldowns = champion === 'yone'
     ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, ctx.save.level) }
+    : champion === 'zed'
+    ? { Q: 4.2, W: 9, E: 5.5, R: 16 }
     : isPlayableIonianAlly(champion)
     ? getAllyChampionCooldowns(champion, ctx.save.level)
     : { Q: getChampionQCooldown(champion, ctx.save.level), W: 8.5, E: SWEEPING_BLADE.missCooldown, R: DUELIST_R_COOLDOWN };
@@ -131,6 +134,7 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   p.basicAttackCooldown = 0;
   p.ultTargets = [];
   p.afterimages = [];
+  if (champion === 'zed') { ctx.zed.energy = 200; ctx.zed.shadows = []; ctx.zed.rShadow = null; ctx.zed.passiveCooldowns.clear(); }
 }
 
 function setDevChampionLevel(ctx: GameEngineContext): void {
@@ -209,6 +213,11 @@ export function triggerDevUnitAttack(ctx: GameEngineContext): void {
   if (ctx.dev.selectedUnit === 'yasuo') {
     ctx.dev.yasuoAnimOverride = 'auto';
     tryCastQ(ctx);
+    ctx.emitHud();
+    return;
+  }
+  if (ctx.dev.selectedUnit === 'zed') {
+    castZedSkill(ctx, 'Q');
     ctx.emitHud();
     return;
   }

@@ -3,7 +3,7 @@ import { YasuoAnimName } from './sprites';
 import type { ChampionBotState } from './championBot';
 
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY';
-export type ChampionKind = 'yasuo' | 'yone' | 'karma' | 'shen' | 'irelia';
+export type ChampionKind = 'yasuo' | 'yone' | 'karma' | 'shen' | 'irelia' | 'zed';
 export type CombatSkill = 'Q' | 'W' | 'E' | 'R';
 export type AttackAnimKind = 'basic' | 'q1' | 'q2' | 'q3' | 'eq' | 'w' | 'e' | 'r';
 export type DevUnitKind = ChampionKind | EnemyKind;
@@ -138,6 +138,8 @@ export interface AtakhanAction {
 }
 
 export interface EnemyEntity {
+  zedMark?: { remaining: number; recordedDamage: number };
+  zedHitSources?: Set<string>;
   atakhanAction?: AtakhanAction;
   atakhanMoveIndex?: number;
   atakhanDodgeCd?: number;
@@ -385,6 +387,7 @@ export interface HudSnapshot {
   devDuel: boolean;
   duelPlayerExecuteReady: boolean;
   champion: ChampionKind;
+  zedEnergy?: number;
   yoneShield: number;
   yoneSpiritTimer: number | null;
   yoneRecallTimer: number | null;

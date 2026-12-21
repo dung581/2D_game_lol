@@ -49,6 +49,7 @@ export const BOT_MOVES: Record<ChampionKind, Partial<Record<BotMoveId, BotMove>>
   karma: {},
   shen: {},
   irelia: {},
+  zed: {},
 };
 
 export interface BotAction {

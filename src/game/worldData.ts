@@ -24,10 +24,11 @@ export const CHAMPION_NAMES: Record<ChampionKind, string> = {
   karma: 'Karma',
   shen: 'Shen',
   irelia: 'Irelia',
+  zed: 'Zed',
 };
 
 export function isChampionKind(value: string): value is ChampionKind {
-  return value === 'yasuo' || value === 'yone' || value === 'karma' || value === 'shen' || value === 'irelia';
+  return value === 'yasuo' || value === 'yone' || value === 'karma' || value === 'shen' || value === 'irelia' || value === 'zed';
 }
 
 // Official Riot Data Dragon icons, vendored for local/offline play.
@@ -64,6 +65,7 @@ export const CHAMPION_PASSIVES: Record<ChampionKind, { icon: string; label: stri
   karma: { icon: KARMA_ICONS.passive, label: 'Tụ Hỏa' },
   shen: { icon: SHEN_ICONS.passive, label: 'Kiếm Hồn' },
   irelia: { icon: '/assets/aistudio/image_a3e267bf.png', label: 'Tinh Thần Ionia' },
+  zed: { icon: '/assets/zed-portrait.png', label: 'Khinh Thường Kẻ Yếu' },
 };
 export const YASUO_PASSIVE_COOLDOWN = 11;
 export const Q3_MIN_COOLDOWN = 1.25;
@@ -102,7 +104,8 @@ export function getChampionAttackSpeedScale(champion: ChampionKind, level: numbe
 
 export function getChampionQCooldown(champion: ChampionKind, level: number): number {
   const baseCooldown =
-    champion === 'yone' ? 0.8
+    champion === 'zed' ? 4.2
+    : champion === 'yone' ? 0.8
     : champion === 'karma' ? 3.2
     : champion === 'shen' ? 4.2
     : champion === 'irelia' ? 3.8
@@ -117,6 +120,7 @@ export const CHAMPION_PORTRAITS: Record<ChampionKind, string> = {
   karma: '/assets/aistudio/image_3bef3627.png',
   shen: '/assets/aistudio/image_b3857438.png',
   irelia: '/assets/aistudio/image_a3e267bf.png',
+  zed: '/assets/zed-portrait.png',
 };
 export const DEV_CHAMPION_LEVEL = 30;
 export const YASUO_TORNADO_RECOVERY = 0.25;

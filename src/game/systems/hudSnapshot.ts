@@ -136,6 +136,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     bannerMessage: ctx.bannerMessage,
     tutorialFlags: { ...ctx.tutorialFlags },
     champion,
+    zedEnergy: ctx.zed.energy,
     yoneShield: ctx.yone.shield,
     yoneSpiritTimer: ctx.yone.spirit?.remaining ?? null,
     yoneRecallTimer: ctx.yone.action?.kind === 'eBack' ? ctx.yone.action.duration - ctx.yone.action.elapsed : null,

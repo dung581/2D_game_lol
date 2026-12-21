@@ -372,6 +372,7 @@ export function damageEnemy(
 
   if (e.bot) e.bot.shield -= result.shieldAbsorbed;
   const dmg = result.finalDamage;
+  if (ctx.getChampion() === 'zed' && e.zedMark && dmg > 0) e.zedMark.recordedDamage += e.isDummy ? dmg : Math.min(dmg, e.hp);
   if (e.isBoss && !ctx.dev.isDevMode && (dmg > 0 || result.shieldAbsorbed > 0)) e.bossEngaged = true;
   if (!e.isDummy && (dmg > 0 || result.shieldAbsorbed > 0)) ctx.hudVitalDirty = true;
   if (ctx.yone.spirit) {

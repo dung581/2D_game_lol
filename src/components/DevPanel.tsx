@@ -32,7 +32,7 @@ interface DevPanelProps {
 
 const CHAMPION_ROSTER = Object.keys(CHAMPION_NAMES) as ChampionKind[];
 const ENEMY_UNIT_ORDER: EnemyKind[] = [
-  ...CHAMPION_ROSTER.map(champion => `${champion}_bot` as const),
+  ...CHAMPION_ROSTER.filter(champion => champion !== 'zed').map(champion => `${champion}_bot` as const),
   'dummy',
   'wasteland_stalker',
   'wasteland_scout',
