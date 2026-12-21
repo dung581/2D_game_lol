@@ -154,6 +154,10 @@ test('Atakhan prioritizes nearest unit (player or supporting ally), damages alli
     atakhan.attackCooldown = 0;
 
     const allies = createBridgeAllies(1720, floor, state.time);
+    // Allies keep their real positions after the intro; seed a melee-range formation.
+    allies.irelia.x = 1725;
+    allies.shen.x = 1600;
+    allies.karma.x = 1490;
     // Force run-in completed
     state.bridgeAssist = {
       enemy: atakhan,
@@ -271,10 +275,16 @@ test('living bridge allies keep fighting when Yasuo runs onto the bridge, and At
     state.player.x = 400;
     state.player.y = floor - state.player.h;
     state.player.hp = state.player.maxHp = 500;
+    const bossX = atakhan.x + atakhan.w / 2;
+    allies.irelia.x = bossX - 155;
+    allies.shen.x = bossX - 140;
+    allies.karma.x = bossX - 300;
+    atakhan.aiState = 'windup';
     const hpBeforeAssist = atakhan.hp;
     updateBridgeEncounter(state, 0.016);
-    assert.ok(atakhan.hp < hpBeforeAssist, 'living allies must keep attacking Atakhan while Yasuo retreats');
-    assert.ok(state.bridgeAssist.guardHp > 0, 'living Shen must keep assisting while Yasuo retreats');
+    assert.ok(atakhan.hp < hpBeforeAssist, 'Irelia E can land while Yasuo retreats');
+    assert.ok((allies.irelia.barrier?.amount ?? 0) > 0, 'Shen protects a threatened ally rather than shielding far-away Yasuo');
+    assert.equal(state.bridgeAssist.guardHp, 0, 'no global player shield in regular combat');
 
     // Kill all 3 allies; Atakhan must chase Yasuo even past the 560px leash.
     for (const id of ['irelia', 'shen', 'karma'] as const) {
@@ -473,6 +483,67 @@ test('Karma’s +1 Poro upgrades preserve Dev stock without affecting Story upgr
       assert.equal(engine.upgradeHpPotion().ok, true);
       assert.equal(state.save.hpPotions, count);
       assert.equal(engine.buyPotion('hp').ok, false, 'Story cannot buy over capacity');
+    }
+  });
+});
+
+
+test('Campaign allies chase a relocated Atakhan, use their skills in range, and stay on the deck', () => {
+  withEngine((engine, state) => {
+    engine.loadRegion('ionia_bridge');
+    const region = REGIONS.ionia_bridge;
+    const deck = region.platforms.find((platform) => platform.style === 'bridge')!;
+    state.save.level = 3;
+    state.enemies = [];
+    spawnEnemyFromTemplate(state, -1, 'boss_azakana', 780, region.groundY, 250, 2000);
+    const enemy = state.enemies[0];
+    enemy.bridgeSkirmish = true;
+    enemy.aiState = 'recover';
+    const allies = createBridgeAllies(1720, region.groundY, state.time);
+    Object.assign(allies.irelia, { x: 1670 });
+    Object.assign(allies.shen, { x: 1600 });
+    Object.assign(allies.karma, { x: 1490 });
+    state.bridgeAssist = {
+      enemy, startAt: -10, introX: 1720, allies, opened: true, contributed: true,
+      ireliaAt: -Infinity, shenAt: -Infinity, karmaAt: -Infinity,
+      nextIreliaAt: 0, nextKarmaAt: 0, nextShenAt: 0, slowUntil: 0, guardUntil: 0, guardHp: 0,
+    };
+    state.player.x = 600;
+    const before = enemy.hp;
+    updateBridgeEncounter(state, .05);
+    assert.equal(enemy.hp, before, 'no unlimited-range skill damage');
+    for (const ally of Object.values(allies)) assert.equal(ally.facing, -1);
+    const lines = new Set<string>();
+    for (let i = 0; i < 120; i++) {
+      state.time += .05;
+      updateBridgeEncounter(state, .05);
+      state.floatingTexts.forEach((line: any) => lines.add(line.text));
+    }
+    assert.ok(enemy.hp < before);
+    for (const skill of ['IRELIA · E', 'IRELIA · Q', 'SHEN · E', 'KARMA · Q']) {
+      assert.ok([...lines].some(line => line.startsWith(skill)), skill);
+    }
+    assert.ok(allies.irelia.x < 1050 && allies.shen.x < 1080 && allies.karma.x < 1240);
+    const fight = state.bridgeAssist;
+    fight.contributed = false;
+    enemy.hp = 198;
+    state.time += 10;
+    updateBridgeEncounter(state, .05);
+    assert.equal(enemy.hp, 195, 'allies cannot bypass the required first Yasuo strike');
+    fight.contributed = true;
+    enemy.hp = 104;
+    state.time += 10;
+    updateBridgeEncounter(state, .05);
+    assert.equal(enemy.hp, 101, 'allies never trigger the final retreat');
+    assert.equal(enemy.dead, false);
+    enemy.x = 0;
+    for (let i = 0; i < 120; i++) {
+      state.time += .05;
+      updateBridgeEncounter(state, .05);
+    }
+    for (const ally of Object.values(allies)) {
+      assert.ok(ally.x >= deck.x + ally.w / 2 && ally.x <= deck.x + deck.w - ally.w / 2);
+      assert.equal(ally.y + ally.h, region.groundY);
     }
   });
 });

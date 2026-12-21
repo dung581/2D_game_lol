@@ -1,3 +1,4 @@
+import { advanceIonianMoveAudio, createIonianMoveAudio, type IonianAudioChampion } from './ionianGameAudio';
 import { advanceYasuoMoveAudio, createYasuoMoveAudio } from './yasuoGameAudio';
 import { findMeleeJumpPlan, getLockedBasicTarget, getMeleeApproachVelocity, isBasicTargetable, isMeleeBasicInRange, type MeleeJumpPlan } from './systems/meleeTargeting';
 import { advanceShenRunDistance, SHEN_LANDING_DURATION } from './systems/shenSprites';
@@ -107,6 +108,8 @@ export class YasuoGameEngine {
   private hudSyncTimer = 0;
   private readonly yasuoMoveAudio = createYasuoMoveAudio();
   private readonly yoneMoveAudio = createYoneMoveAudioState();
+  private ionianMoveAudio = createIonianMoveAudio();
+  private ionianMoveChampion?: IonianAudioChampion;
   private readonly offscreenRespawns = new Map<RegionId, GameEngineContext['respawnTimers']>();
 
   private heldKeys = new Set<string>();
@@ -344,6 +347,7 @@ export class YasuoGameEngine {
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     const code = e.code;
+    if (code === 'Tab') return;
     // The title UI owns its shortcuts and native keyboard button activation.
     if (this.state.gameState === 'TITLE_MENU') return;
     // Leave native keyboard activation/scrolling to the pause settings UI.
@@ -389,9 +393,9 @@ export class YasuoGameEngine {
     if (this.state.gameState !== 'PLAYING') return;
     if (this.isManualCombatInput(code)) this.cancelMeleeOrder();
 
-    if (code === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
+    if ((code === 'Backquote' || e.key === String.fromCharCode(96)) && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
         hasBasicTargeting(this.state.getChampion()) &&
-        (this.state.getChampion() === 'karma' || this.state.meleeTargetingEnabled) && !(this.state.dev.isDevMode && this.state.dev.panelOpen)) {
+        !(this.state.dev.isDevMode && this.state.dev.panelOpen)) {
       e.preventDefault();
       if (!e.repeat) {
         const s = this.state;
@@ -579,6 +583,7 @@ export class YasuoGameEngine {
     if (yasuoDefense) Object.assign(this.state.yone, yasuoDefense);
     this.state.duelKnockup = 0;
     this.state.duelRoot = 0;
+    this.state.duelStunTimer = 0;
     this.state.duelStunnedUntilLanding = false;
 
     const p = this.state.player;
@@ -632,7 +637,7 @@ export class YasuoGameEngine {
   public triggerSkillFromUi(skill: CombatSkill | 'HP' | 'INTERACT'): void {
     if (skill !== 'HP' && skill !== 'INTERACT') this.cancelMeleeOrder();
     if (this.state.gameState !== 'PLAYING' || (this.state.bridgeAssist && !this.state.bridgeAssist.opened)) return;
-    if ((this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding) &&
+    if ((this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding || (this.state.duelStunTimer ?? 0) > 0) &&
       (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
       return;
     }
@@ -762,6 +767,15 @@ export class YasuoGameEngine {
       if (cue === 'idle') soundFX.playYasuoSfx(cue);
       if (cue === 'move') soundFX.playYasuoVoice(cue);
     }
+    const movementChampion = this.state.getChampion();
+    if (isPlayableIonianAlly(movementChampion)) {
+      if (movementChampion !== this.ionianMoveChampion) this.ionianMoveAudio = createIonianMoveAudio();
+      this.ionianMoveChampion = movementChampion;
+      if (advanceIonianMoveAudio(this.ionianMoveAudio, dt,
+        wasGrounded && p.onGround && Math.abs(p.x - beforeWalkX) > 8 * dt,
+        this.inputPaused || this.state.dev.panelOpen || this.state.allyChampion.actionTimer > 0 ||
+          p.attackAnimTimer > 0 || p.dashingTimer > 0)) soundFX.playIonianCue(movementChampion, 'move');
+    } else this.ionianMoveChampion = undefined;
     if (this.state.getChampion() === 'shen') {
       const anim = this.state.allyChampion;
       if (!wasGrounded && p.onGround) anim.shenLandingTimer = SHEN_LANDING_DURATION;
@@ -852,6 +866,7 @@ export class YasuoGameEngine {
     const p = this.state.player;
     this.state.duelKnockup = Math.max(0, this.state.duelKnockup - dt);
     this.state.duelRoot = Math.max(0, (this.state.duelRoot ?? 0) - dt);
+    this.state.duelStunTimer = Math.max(0, (this.state.duelStunTimer ?? 0) - dt);
     p.cdQ = Math.max(0, p.cdQ - dt);
     p.cdW = Math.max(0, p.cdW - dt);
     p.cdE = Math.max(0, p.cdE - dt);
@@ -914,7 +929,7 @@ export class YasuoGameEngine {
 
   private handleInputs(dt: number): void {
     const p = this.state.player;
-    if ((this.state.bridgeAssist && !this.state.bridgeAssist.opened) || p.ultTimer > 0 || this.state.yone.action?.kind === 'eBack' || this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding) {
+    if ((this.state.bridgeAssist && !this.state.bridgeAssist.opened) || p.ultTimer > 0 || this.state.yone.action?.kind === 'eBack' || this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding || (this.state.duelStunTimer ?? 0) > 0) {
       return;
     }
 
@@ -1127,7 +1142,7 @@ export class YasuoGameEngine {
       zed: this.state.zed,
       shield: this.state.yone.shield,
       yone: this.state.getChampion() === 'yone'
-        ? { action: this.state.yone.action, spirit: this.state.yone.spirit, shield: this.state.yone.shield }
+        ? { action: this.state.yone.action, spirit: this.state.yone.spirit, shield: this.state.yone.shield, wShieldRemaining: this.state.yone.shieldTimer }
         : undefined,
       rTargets: this.state.getChampion() === 'yasuo' && canCastR(this.state) ? getLastBreathTargets(this.state) : [],
       projectiles: this.state.projectiles,

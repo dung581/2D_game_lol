@@ -33,7 +33,8 @@ export function updateKarmaBlasts(ctx: GameEngineContext, dt: number) {
       const nx = Math.max(p.x, Math.min(x, p.x + p.w));
       const ny = Math.max(p.y, Math.min(y, p.y + p.h));
       if (Math.hypot(nx - x, ny - y) <= radius) {
-        damagePlayer(ctx, damage, 'skill', 'Bot Karma · Q cường hóa · Nổ lần hai', 'normal', 'magic');
+        damagePlayer(ctx, damage, 'skill', 'Bot Karma · Q cường hóa · Nổ lần hai', 'normal', 'magic', false, false,
+          { champion: 'karma', impact: 'mantraQHit' });
       }
       continue;
     }

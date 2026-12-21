@@ -1,3 +1,4 @@
+import { TARGET_RETICLE_SRC } from '../game/systems/targetReticle';
 import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
 import { IONIA_GEAR, type IoniaGear } from '../game/systems/ioniaGear';
@@ -161,9 +162,11 @@ export const GameModals: React.FC<GameModalsProps> = ({
           <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
             <input type="checkbox" role="switch" aria-label="Khóa mục tiêu cận chiến" checked={meleeTargeting}
               onChange={(event) => onMeleeTargeting?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
-            <span><span className="block text-sm text-slate-100">Khóa mục tiêu cận chiến</span>
-              <span className="block text-xs text-slate-400">Tab chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
+            <span className="min-w-0 flex-1"><span className="block text-sm text-slate-100">Khóa mục tiêu cận chiến</span>
+              <span className="block text-xs text-slate-400">Phím ` (dưới Esc) chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
             </span>
+            <span aria-hidden="true" data-target-reticle-preview="" className="ml-auto block size-9 shrink-0 self-center bg-no-repeat"
+              style={{ backgroundImage: `url(${TARGET_RETICLE_SRC})`, backgroundSize: '300% 200%', backgroundPosition: '0% 100%' }} />
           </label>
           <KeyboardControlsGuide champion={hud?.champion ?? 'yasuo'} />
         </details>

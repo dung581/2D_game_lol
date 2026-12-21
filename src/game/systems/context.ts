@@ -136,6 +136,7 @@ export interface GameEngineContext {
   player: PlayerCombatState;
   duelKnockup: number;
   duelRoot?: number;
+  duelStunTimer?: number;
   duelStunnedUntilLanding: boolean;
   coyoteTimer: number;
   jumpBufferTimer: number;

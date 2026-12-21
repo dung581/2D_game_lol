@@ -1,6 +1,16 @@
 # Nhật ký cập nhật
 
+## 21/12/2026
+
+- **Âm thanh:** Bật bộ thoại và SFX của Karma, Shen và Irelia trong bản build web; giữ tiếng mặc định khi thiếu clip.
+
+- **Quy trình commit:** Thêm quy tắc trong `AGENTS.md`: ghi ngày và nội dung sửa vào changelog, đồng thời cập nhật bảng của tướng liên quan trong `update/`.
+
 ## 20/12/2026
+
+### Phím điều khiển
+
+- **Đổi mục tiêu:** Bấm phím dấu huyền (`` ` ``) dưới Esc thay cho Tab. Đổi thủ công vẫn hoạt động khi tắt Khóa mục tiêu cận chiến; Tab giữ chức năng chuyển focus của trình duyệt.
 
 Bản cập nhật ngày 20/12, gồm các thay đổi bổ sung sau commit [`411bc3c`](https://github.com/khanh2142/2D_game_lol/commit/411bc3c).
 

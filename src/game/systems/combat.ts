@@ -1,3 +1,4 @@
+import { ionianImpactCue, isIonianAudioChampion, type IonianAudioChampion, type IonianImpactCue } from '../ionianGameAudio';
 import { yasuoImpactCue } from '../yasuoGameAudio';
 import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
 import { SHEN_HURT_DURATION } from './shenSprites';
@@ -44,14 +45,17 @@ export function computeChampionStats(level: number, champion: ChampionKind, gear
     maxHp: Math.round(CHAMPION_BASE_STATS.hp + delta * CHAMPION_BASE_STATS.hpPerLevel),
     attack: Math.round(CHAMPION_BASE_STATS.attack + delta * CHAMPION_BASE_STATS.attackPerLevel) + bonus.attack,
     magicPower: Math.round(CHAMPION_BASE_STATS.magicPower + delta * CHAMPION_BASE_STATS.magicPowerPerLevel),
-    armor: CHAMPION_BASE_STATS.armor + delta * CHAMPION_BASE_STATS.armorPerLevel + bonus.defense,
-    magicResist: CHAMPION_BASE_STATS.magicResist + delta * CHAMPION_BASE_STATS.magicResistPerLevel + bonus.defense,
+    armor: computePlayerDefense(safeLevel, 'physical', champion) + bonus.defense,
+    magicResist: computePlayerDefense(safeLevel, 'magic', champion) + bonus.defense,
     maxCdQ: Math.max(Q3_MIN_COOLDOWN, getChampionQCooldown(champion, safeLevel)),
   };
 }
 
-export function computePlayerDefense(level: number, kind: DamageKind = 'physical'): number {
+export function computePlayerDefense(level: number, kind: DamageKind = 'physical', champion: ChampionKind = 'yasuo'): number {
   const safeLevel = Math.max(1, level);
+  // Karma is the current ranged mage on the playable roster. Her range
+  // trades off against both base resistance and resistance growth.
+  if (champion === 'karma') return Math.round(16 + (safeLevel - 1) * 0.75);
   const magic = kind === 'magic';
   const base = magic ? CHAMPION_BASE_STATS.magicResist : CHAMPION_BASE_STATS.armor;
   const perLevel = magic ? CHAMPION_BASE_STATS.magicResistPerLevel : CHAMPION_BASE_STATS.armorPerLevel;
@@ -111,9 +115,8 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
 
   if (bot) {
     // Mixed R keeps the same one-hit magic mitigation budget as the old R.
-    const magicHit = kind === 'magic' || splitPhysicalMagic;
-    const botResistance = (magicHit ? CHAMPION_BASE_STATS.magicResist : CHAMPION_BASE_STATS.armor) +
-      Math.max(0, bot.level - 1) * (magicHit ? CHAMPION_BASE_STATS.magicResistPerLevel : CHAMPION_BASE_STATS.armorPerLevel);
+    const resistanceKind = splitPhysicalMagic ? 'magic' : kind;
+    const botResistance = computePlayerDefense(bot.level, resistanceKind, bot.champion);
     incoming = Math.max(1, Math.round(incoming - botResistance * 0.55));
   }
 
@@ -307,7 +310,6 @@ export function knockupEnemy(ctx: GameEngineContext, e: EnemyEntity): void {
 
   if (e.isDummy) {
     e.hitFlashTimer = 0.46;
-    spawnFloatingText(ctx, e.x + e.w / 2, e.y - 44, 'HẤT TUNG!', '#5eead4', 0.92, false, 'status');
   }
 }
 
@@ -340,7 +342,7 @@ export function damageEnemy(
 ): void {
   if (e.bridgeSkirmish && !ctx.bridgeAssist?.opened) return;
   if (hitType === 'basic' && (e.bot?.ionian?.visual.shenDomeTimer ?? 0) > 0) {
-    soundFX.playBlockProjectile();
+    if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
     spawnFloatingText(ctx, e.x + e.w / 2, e.y - 14, 'BẢO HỘ · CHẶN', '#93c5fd', .75);
     return;
   }
@@ -403,7 +405,11 @@ export function damageEnemy(
   if (hitAudio) {
     const cue = ctx.getChampion() === 'yasuo' ? yasuoImpactCue(skillLabel, hitType, result.isCrit,
       e.kind === 'sand_sentinel' ? 'stone' : e.kind === 'noxus_trooper' ? 'metal' : 'flesh') : undefined;
-    if (!cue || !soundFX.playYasuoSfx(cue)) soundFX.playHit(heavyImpact || result.isCrit);
+    const champion = ctx.getChampion();
+    const impact = isIonianAudioChampion(champion) && hitType !== 'echo'
+      ? ionianImpactCue(skillLabel, hitType === 'basic') : undefined;
+    if (!(impact && isIonianAudioChampion(champion) && soundFX.playIonianImpact(champion, impact)) &&
+        (!cue || !soundFX.playYasuoSfx(cue))) soundFX.playHit(heavyImpact || result.isCrit);
   }
 
   if (dmg > 0) {
@@ -486,6 +492,7 @@ export function resetPlayerCombatState(
   resetAllyChampionState(ctx.allyChampion);
 
   ctx.duelKnockup = 0;
+  ctx.duelStunTimer = 0;
   ctx.duelStunnedUntilLanding = false;
   ctx.coyoteTimer = 0;
   ctx.jumpBufferTimer = 0;
@@ -517,6 +524,8 @@ export function damagePlayer(
   kind: DamageKind = 'physical',
   critical = kind === 'crit',
   sameStrike = false,
+  ionianAudio?: { champion: IonianAudioChampion; impact: IonianImpactCue },
+  periodic = false,
 ): number | null {
   const p = ctx.player;
   const champ = ctx.getChampion();
@@ -525,7 +534,7 @@ export function damagePlayer(
 
   const assist = ctx.bridgeAssist;
   if (champ === 'shen' && ctx.allyChampion.shenDomeTimer > 0 && hitType === 'basic' && mode === 'normal') {
-    soundFX.playBlockProjectile();
+    if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
     spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, 'BẢO HỘ · CHẶN', '#93c5fd', 0.85);
     return 0;
   }
@@ -542,7 +551,7 @@ export function damagePlayer(
     hitType,
     mode,
     kind,
-    defense: computePlayerDefense(ctx.save.level, resistanceKind) + ioniaGearBonus(ctx.save.ioniaGear).defense,
+    defense: computePlayerDefense(ctx.save.level, resistanceKind, champ) + ioniaGearBonus(ctx.save.ioniaGear).defense,
     champion: champ,
     passiveCd: p.passiveCd,
     yoneShield: ctx.yone.shield,
@@ -583,9 +592,11 @@ export function damagePlayer(
     p.hitFlashTimer = 0.16;
     if (champ === 'karma') ctx.allyChampion.hurtAnimTimer = 0.48;
     if (champ === 'shen') ctx.allyChampion.hurtAnimTimer = SHEN_HURT_DURATION;
-    if (!unstoppable) p.invulnTimer = 0.55;
-    soundFX.playHurt();
-    addShake(ctx, 6, 0.18);
+    if (!periodic) {
+      if (!unstoppable) p.invulnTimer = 0.55;
+      if (!ionianAudio || !soundFX.playIonianImpact(ionianAudio.champion, ionianAudio.impact)) soundFX.playHurt();
+      addShake(ctx, 6, 0.18);
+    }
     spawnDamageText(ctx, p.x + p.w / 2, p.y - 10, remaining, kind, true, critical);
     spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#ef4444', 8, 130);
   }

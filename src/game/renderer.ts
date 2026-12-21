@@ -1,5 +1,7 @@
+import { AIRBORNE_ICON, drawEnemyControl, STUN_BIRDS_SRC, STUN_ICON } from './systems/stunBirds';
 import { drawKarmaBlast, type KarmaBlast } from './champions/karmaMantraBlast';
 import { drawRangedBasicTarget, isTargetInView, selectRangedBasicTarget } from './systems/rangedBasicTarget';
+import { drawTargetReticle, eraseTargetReticleHistory } from './systems/targetReticle';
 import {
   drawLastBreathMarker,
   drawLastBreathTrail,
@@ -14,6 +16,7 @@ import {
   drawYoneRGround,
   drawYoneSpiritMarks,
   yoneBotPose,
+  type YoneRenderState,
 } from './champions/yoneRenderer';
 import type { BridgeAssist } from './systems/bridgeEncounter';
 import { drawBridgeAllies, drawPlayableIonianChampion, drawVillageShopkeeper } from './systems/ioniaAlliesRenderer';
@@ -54,7 +57,7 @@ import type {
   TornadoProjectile,
   WindWallEntity,
 } from './types';
-import { YONE_ASSETS, YoneAction, YoneSpirit, isYoneExecuteReady } from './yone';
+import { YONE_ASSETS, type YoneSpirit, isYoneExecuteReady } from './yone';
 
 export { selectYasuoAnimFrame };
 
@@ -102,7 +105,7 @@ export interface RenderWorldState {
   champion?: ChampionKind;
   allyChampion?: AllyChampionState;
   zed?: ZedState;
-  yone?: { action: YoneAction | null; spirit: YoneSpirit | null; shield: number };
+  yone?: Omit<YoneRenderState, 'spirit'> & { spirit: YoneSpirit | null };
   shield?: number;
   enemies: EnemyEntity[];
   rangedBasicTargetUid?: number;
@@ -189,8 +192,10 @@ export function renderGameWorld(
 
   const onscreenTargets = world.enemies.filter(e => (!e.bridgeSkirmish || world.bridgeAssist?.opened) &&
     isTargetInView(e, { x: world.cameraX, y: world.cameraY, width: viewW, height: viewH }));
-  const rangedTarget = (world.champion === 'karma' || world.meleeTargetingEnabled) ? selectRangedBasicTarget(world.champion, world.player, onscreenTargets, world.rangedBasicTargetUid,
+  const rangedTarget = (world.champion === 'karma' || world.meleeTargetingEnabled || world.rangedBasicTargetUid !== undefined) ? selectRangedBasicTarget(world.champion, world.player, onscreenTargets, world.rangedBasicTargetUid,
     world.rangedBasicTargetUid === undefined ? undefined : Infinity, true) : undefined;
+  if (!rangedTarget) eraseTargetReticleHistory(ctx);
+  const controlImages = { birds: getCachedImage(STUN_BIRDS_SRC), stun: getCachedImage(STUN_ICON), airborne: getCachedImage(AIRBORNE_ICON) };
   for (const enemy of world.enemies) {
     if (enemy.dead) {
       drawAtakhanRetreat(ctx, enemy, time, region.width, world.cameraX, viewW);
@@ -216,7 +221,10 @@ export function renderGameWorld(
       }
       ctx.closePath(); ctx.fill(); ctx.restore();
     }
-    if (enemy === rangedTarget) drawRangedBasicTarget(ctx, enemy);
+    if (enemy === rangedTarget && !drawTargetReticle(ctx, enemy, time, enemy.uid === world.rangedBasicTargetUid)) {
+      drawRangedBasicTarget(ctx, enemy);
+    }
+    drawEnemyControl(ctx, enemy, time, controlImages);
     if (offset) ctx.restore();
   }
 

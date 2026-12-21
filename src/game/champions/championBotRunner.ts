@@ -1,9 +1,10 @@
+import { botWindWallBounds, predictBotWindWall } from './yasuoBotWindWall';
 import { addYoneWHitEffect, preloadYoneWHitEffect } from './yoneWHitEffect';
 import { BOT_DODGE_COOLDOWN, BOT_DODGE_JUMP_SPEED, shouldDodgeLine, shouldDodgeTornado, shouldSpaceReadyTornado, tornadoEscapeDashDirection } from './botDodge';
 import { updateIonianBot } from './ionianBot';
 import { isPlayableIonianAlly } from './ioniaAlliesCombat';
 import { soundFX } from '../audio';
-import { tornadoOverlapsHeight, yoneRReachesBody } from '../systems/attackGeometry';
+import { yoneRReachesBody } from '../systems/attackGeometry';
 import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
 import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance, damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
@@ -82,13 +83,15 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   const previousShieldTimer = bot.shieldTimer;
   Object.assign(bot, tickChampionShield(bot.shield, bot.shieldTimer, bot.passiveCd, dt,
     bot.champion === 'yasuo' ? YASUO_PASSIVE_COOLDOWN : 0));
+  if (bot.yoneWShieldRemaining) bot.yoneWShieldRemaining = bot.shield > 0
+    ? Math.min(bot.shieldTimer, Math.max(0, bot.yoneWShieldRemaining - dt)) : 0;
   if (previousShield !== bot.shield) ctx.hudVitalDirty = true;
   if (bot.champion === 'yone' && previousShieldTimer > 0 && bot.shieldTimer <= 0) soundFX.playYoneGameSfx('wShieldEnd');
   if (bot.spirit) bot.spirit.remaining = Math.max(0, bot.spirit.remaining - dt);
 
   if (isPlayableIonianAlly(bot.champion)) return updateIonianBot(ctx, e, bot, bot.champion, dt);
 
-  if (e.airborneTimer > 0 || e.stunnedUntilLanding) {
+  if (e.airborneTimer > 0 || e.stunnedUntilLanding || (e.stunTimer ?? 0) > 0) {
     bot.action = null;
     e.vx *= 0.94;
     return false;
@@ -116,6 +119,16 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   if ((ctx.dev.isDevMode && !ctx.dev.enemyAiActive) || (!ctx.dev.isDevMode && distance > 540)) {
     e.vx = 0;
     return false;
+  }
+
+  if (bot.champion === 'yasuo') {
+    const threat = predictBotWindWall(ctx, e, BOT_MOVES.yasuo.w!.at);
+    if (threat?.covered) { e.vx = 0; return false; }
+    if (threat && bot.cooldowns.w <= 0) {
+      e.facing = threat.facing;
+      startBotMove(ctx, e, bot, 'w');
+      return advanceBotMove(ctx, e, bot, dt);
+    }
   }
 
   const playerAction = ctx.yone.action;
@@ -158,16 +171,6 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     return false;
   }
   const opponentAttacking = p.attackAnimTimer > 0 || p.dashingTimer > 0 || ctx.yone.action !== null;
-  const incomingTornado = bot.champion === 'yasuo' ? ctx.tornadoes.find((tor) => {
-    const gap = center - tor.x;
-    return !tor.owner && gap * tor.vx > 0 && Math.abs(gap) <= 265 && tornadoOverlapsHeight(e, tor.y);
-  }) : undefined;
-  if (incomingTornado && ctx.windWalls.some((wall) => wall.owner === e &&
-    (wall.x + wall.w / 2 - incomingTornado.x) * (wall.x + wall.w / 2 - center) <= 0
-  )) {
-    e.vx = 0;
-    return false;
-  }
   if (bot.thinkDelay === 0) {
     bot.thinkDelay = 0.17 + (e.uid % 3) * 0.03;
     const playerOnHigherLevel = dy < -72 && distance < 310;
@@ -182,7 +185,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
       distance,
       height: Math.abs(dy),
       opponentAttacking,
-      projectileInbound: Boolean(incomingTornado),
+      projectileInbound: false,
       opponentAirborne: !p.onGround,
       opponentKnockedUp: ctx.duelKnockup > 0 && !p.onGround && !ctx.duelStunnedUntilLanding,
       opponentInvuln: p.invulnTimer,
@@ -382,10 +385,7 @@ function resolveBotMove(
   }
   if (move === 'w' && yasuo) {
     ctx.windWalls.push({
-      x: ex + facing * 34 - 12,
-      y: e.y + e.h - 121,
-      w: 24,
-      h: 126,
+      ...botWindWallBounds(e, facing),
       facing,
       life: 3.2,
       maxLife: 3.2,
@@ -482,6 +482,7 @@ function resolveBotMove(
   } else if (move === 'w' && !yasuo) {
     bot.shield = Math.round(damage * 0.72);
     bot.shieldTimer = 2;
+    bot.yoneWShieldRemaining = bot.shieldTimer;
     soundFX.playYoneGameSfx('wShield');
     ctx.hudVitalDirty = true;
   }

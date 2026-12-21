@@ -1,3 +1,4 @@
+import { ionianLocalClip, ionianLocalPreload, ionianVoiceCue, isIonianAudioChampion, type IonianAudioCue, type IonianImpactCue, type IonianAudioChampion } from './ionianGameAudio';
 import { DEFAULT_CHANNEL_VOLUME, loadChannelVolume, loadGameVolume, normalizeGameVolume, type AudioChannel } from './settings';
 import { chooseYoneRVoice, YONE_R_VOICE_LINES, type YoneRVoiceLine } from './yoneRVoice';
 
@@ -21,7 +22,7 @@ const STARTUP_CUES = {
   yasuo: ['basicCast', 'qCast', 'wCast', 'eCast', 'wLoop', 'move', 'q1Voice', 'q2Voice', 'q3Voice', 'wVoice', 'eVoice', 'rVoice'],
   yone: ['basicCast', 'qCast', 'wCast', 'eCast', 'firstMove', 'move', 'qVoice', 'q3Voice', 'wVoice'],
 } as const;
-const championClipUrl = (champion: AudioChampion, cue: string, index = 0) =>
+const championClipUrl = (champion: AudioChampion | IonianAudioChampion, cue: string, index = 0) =>
   `/assets/${champion}/game-audio/${cue}-${index}.ogg`;
 const yoneVoiceUrl = (action: 'e' | 'r', line: string) => `/assets/yone/${action}-voice/${line}.ogg`;
 const yoneREffectUrl = (part: string) => `/assets/yone/r-audio/${part}.ogg`;
@@ -166,9 +167,9 @@ export class SoundFXEngine {
     }
   }
 
-  private playBufferedVoice(ctx: AudioContext, buffer: AudioBuffer): boolean {
+  private playBufferedVoice(ctx: AudioContext, buffer: AudioBuffer, trim = 1): boolean {
     this.stopVoice();
-    const voice = this.playBuffer(ctx, buffer, 'voice');
+    const voice = this.playBuffer(ctx, buffer, 'voice', trim);
     if (!voice) return false;
     this.activeBufferedVoice = voice;
     voice.addEventListener('ended', () => {
@@ -177,8 +178,88 @@ export class SoundFXEngine {
     return true;
   }
 
+  private localIonianEnabled(): boolean {
+    return true;
+  }
+
+  private ionianVoiceRequest = 0;
+  private ionianPriorityUntil = 0;
+  private localIonianChampion?: IonianAudioChampion;
+
+  /** Play only in a dev session; keep existing sound when a clip is missing. */
+  public playIonianCue(champion: IonianAudioChampion, cue: IonianAudioCue, fallback: () => void = () => {}): void {
+    if (!this.localIonianEnabled()) { fallback(); return; }
+    const ctx = this.ensureContext();
+    if (!ctx) fallback();
+    if (ctx && this.effectiveVolume('sfx') > 0) {
+      const url = ionianLocalClip(champion, cue, 'sfx');
+      const buffer = url ? this.getBuffer(ctx, url) : undefined;
+      if (!buffer || !this.playBuffer(ctx, buffer, 'sfx', .84)) fallback();
+    }
+
+    const basic = cue === 'basic' || cue === 'empoweredBasic';
+    if (basic && Math.random() >= .28) return;
+    const priority = cue === 'r' && (!this.localIonianChampion || this.localIonianChampion === champion);
+    const clip = ionianVoiceCue(champion, cue) ??
+      (!basic && (cue === 'q' || cue === 'w' || cue === 'e' || cue === 'r')
+        ? ionianVoiceCue(champion, 'basic') : undefined);
+    if (clip) void this.playLocalIonianVoice(champion, clip, priority);
+  }
+
+  private async playLocalIonianVoice(champion: IonianAudioChampion, cue: string, priority: boolean): Promise<void> {
+    if (this.effectiveVolume('voice') === 0) return;
+    const now = Date.now();
+    if (!priority && (this.voiceIsPlaying() || now < this.ionianPriorityUntil)) return;
+    const request = ++this.ionianVoiceRequest;
+    const deadline = now + 950;
+    if (priority) this.ionianPriorityUntil = deadline;
+    try {
+      while (request === this.ionianVoiceRequest && Date.now() < deadline && this.effectiveVolume('voice') > 0) {
+        if (!priority && this.voiceIsPlaying()) return;
+        if (this.playChampionCue(champion, cue, 1, 'voice')) return;
+        await new Promise<void>(resolve => setTimeout(resolve, 55));
+      }
+    } finally {
+      if (priority && request === this.ionianVoiceRequest) this.ionianPriorityUntil = 0;
+    }
+  }
+
+  private recentIonianImpacts = new Map<string, number>();
+
+  /** Replaces the generic impact only when a local original is ready. */
+  public playIonianImpact(champion: IonianAudioChampion, cue: IonianImpactCue): boolean {
+    if (!this.localIonianEnabled()) return false;
+    const url = ionianLocalClip(champion, cue, 'sfx') ??
+      (cue === 'empoweredBasicHit' ? ionianLocalClip(champion, 'basicHit', 'sfx') : undefined);
+    if (!url) return false;
+    if (this.effectiveVolume('sfx') === 0) return true;
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    const buffer = this.getBuffer(ctx, url);
+    if (!buffer || ctx.state !== 'running') return false;
+    const now = ctx.currentTime;
+    if (now - (this.recentIonianImpacts.get(url) ?? -Infinity) < .075) return true;
+    if (!this.playBuffer(ctx, buffer, 'sfx', .84)) return false;
+    this.recentIonianImpacts.set(url, now);
+    return true;
+  }
+
   /** Warm the short gameplay effects before combat begins; do not wait for the first hit. */
   public preloadChampionGameAudio(champion: ChampionKind): void {
+    this.ionianVoiceRequest++;
+    this.ionianPriorityUntil = 0;
+    this.localIonianChampion = isIonianAudioChampion(champion) ? champion : undefined;
+    if (this.localIonianChampion) {
+      if (!this.localIonianEnabled() || this.muted || this.gameVolume === 0) return;
+      const ctx = this.ensureContext();
+      const priority = championClipUrl(this.localIonianChampion, 'rVoice');
+      const clips = ionianLocalPreload(this.localIonianChampion);
+      for (const url of [priority, ...clips.filter(url => url !== priority)]) {
+        if (ctx) void this.warmClip(ctx, url);
+        else if (url.includes('Voice-')) this.getChampionGameClip(url, 'voice');
+      }
+      return;
+    }
     if (champion !== 'yasuo' && champion !== 'yone') return;
     if (this.preloadedChampions.has(champion) || this.muted || this.gameVolume === 0) return;
     this.preloadedChampions.add(champion);
@@ -423,7 +504,7 @@ export class SoundFXEngine {
     return audio;
   }
 
-  private playChampionCue(champion: AudioChampion, cue: string, count: number, channel: AudioChannel,
+  private playChampionCue(champion: AudioChampion | IonianAudioChampion, cue: string, count: number, channel: AudioChannel,
     fallback: () => void = () => {}): boolean {
     if (count <= 0 || this.effectiveVolume(channel) === 0) return false;
     const url = championClipUrl(champion, cue, Math.floor(Math.random() * count));

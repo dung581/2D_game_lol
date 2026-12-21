@@ -51,7 +51,7 @@ export function KeyboardControlsGuide({ champion }: { champion: ChampionKind }) 
         <ControlGroup title="Di chuyển" controls={MOVEMENT} />
         <ControlGroup title={`Chiến đấu · ${CHAMPION_NAMES[champion]}`} controls={[
           ['A', 'Đánh thường'],
-          ['Tab', 'Đổi mục tiêu khi chức năng chọn mục tiêu đang bật'],
+          ['`', 'Đổi mục tiêu khi chức năng chọn mục tiêu đang bật (phím dưới Esc)'],
           ...skills,
           ['1', 'Dùng bình máu Poro'],
         ]} />

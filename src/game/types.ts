@@ -176,6 +176,7 @@ export interface EnemyEntity {
   knockedUpAt: number;
   suspendedTimer: number;
   stunnedUntilLanding: boolean;
+  stunTimer?: number;
   hitFlashTimer: number;
   aiState: 'patrol' | 'chase' | 'windup' | 'attack' | 'recover';
   aiTimer: number;
@@ -374,6 +375,8 @@ export interface HudSnapshot {
     yoneSpiritMaxDuration: number;
     markedByETimer: number;
     crowdControl: 'airborne' | 'stunned' | 'suspended' | null;
+    stunRemaining?: number;
+    airborneRemaining?: number;
   } | null;
   bannerMessage: string | null;
   tutorialFlags: {
@@ -389,10 +392,12 @@ export interface HudSnapshot {
   champion: ChampionKind;
   zedEnergy?: number;
   yoneShield: number;
+  yoneWShieldTimer: number;
   yoneSpiritTimer: number | null;
   yoneRecallTimer: number | null;
   allyChampion?: {
     karmaMantra: boolean;
+    karmaMantraTimer: number;
     shenEmpowerStacks: number;
     shenDomeTimer: number;
     moveBoostTimer: number;

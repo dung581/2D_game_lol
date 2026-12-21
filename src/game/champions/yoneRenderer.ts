@@ -1,4 +1,5 @@
 import { tetherOrbit, tetherPetals } from './yoneTetherMotion';
+import { drawYoneWShield, YONE_W_SHIELD_SRC } from './yoneWShield';
 import { drawYoneSpiritIdle } from './yoneSpiritIdle';
 import { drawYoneRWindTextures, loadYoneRWindTextures } from './yoneRWindTextures';
 import type { BotMoveId, ChampionBotState } from '../championBot';
@@ -20,13 +21,13 @@ import {
   sampleYoneRecall,
 } from '../yone';
 import { YONE_FRAMES } from '../yoneFrames';
-import { getYoneWFrameIndex } from './yoneWSprite';
-import { drawYoneWIdleRig } from './yoneWIdleRig';
+import { drawYoneWSprite, getYoneWFrameIndex, YONE_W_SPRITE_SRC } from './yoneWSprite';
 
 export interface YoneRenderState {
   action: YoneAction | null;
   spirit: YoneSpiritAnchor | null;
   shield: number;
+  wShieldRemaining?: number;
 }
 
 const YONE_Q3_WIND_SRC = `${YONE_ASSETS}/q3-wind.webp`;
@@ -294,9 +295,11 @@ export function drawYone(
   const foot = p.y + p.h;
   const action = yone.action;
   const atlas = getCachedImage(`${YONE_ASSETS}/sprites.webp`);
+  const wSheet = getCachedImage(YONE_W_SPRITE_SRC);
   loadYoneRWindTextures();
   const q3Wind = getCachedImage(YONE_Q3_WIND_SRC);
   const q3GroundWind = getCachedImage(YONE_Q3_GROUND_WIND_SRC);
+  const wShieldSheet = getCachedImage(YONE_W_SHIELD_SRC);
   const q3ReadyGround = getCachedImage(YONE_ASSETS + '/q3-ready-ground.webp');
   const q3Ready = p.qStacks >= 2 && action?.kind !== 'q3';
   const q3ReadyFade = !q3Ready && p.q3ReadyFadeTimer > 0;
@@ -356,7 +359,8 @@ export function drawYone(
     ctx.globalAlpha = 1;
   }
 
-  if (yone.shield > 0) {
+  const hasArtShield = wShieldSheet && drawYoneWShield(ctx, wShieldSheet, yone.shield, yone.wShieldRemaining ?? 0, cx, foot);
+  if (yone.shield > 0 && !hasArtShield) {
     ctx.strokeStyle = '#fb7185';
     ctx.fillStyle = 'rgba(251,113,133,0.14)';
     ctx.lineWidth = 1.5;
@@ -421,10 +425,11 @@ export function drawYone(
     ctx.restore();
   }
   const facing = action?.facing ?? p.facing;
-  if (pose === 'w' && action?.kind === 'w') {
-    drawYoneWIdleRig(ctx, atlas, getYoneWFrameIndex(action.elapsed, action.duration), cx, foot, facing);
+  if (pose === 'w' && action?.kind === 'w' && wSheet) {
+    drawYoneWSprite(ctx, wSheet, getYoneWFrameIndex(action.elapsed, action.duration), cx, foot, facing);
   } else {
-    drawYoneFrame(ctx, atlas, pose, frame, cx, foot, facing);
+    // Keep the model visible if the new sheet is still loading, without flashing the old horizontal sweep.
+    drawYoneFrame(ctx, atlas, pose === 'w' ? 'idle' : pose, pose === 'w' ? 0 : frame, cx, foot, facing);
   }
   ctx.shadowBlur = 0;
   if (q3Ready || q3ReadyFade) {
