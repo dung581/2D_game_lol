@@ -2,6 +2,50 @@
 
 ## 21/12/2026
 
+- **Irelia Q – Giảm tầm:** Tầm ngang từ 310 xuống 300 px cho người chơi và bot. Giữ tầm dọc, độ dài lao hụt và quy tắc hồi Q.
+
+- **Irelia – Giảm sát thương:** Q 130% → 120% Công; W 60–150% → 55–135% Công; E 115% → 105% Sức mạnh phép; R 95% → 85% Công mỗi dao. Dao R bay chậm hơn nhẹ (740 → 720 px/giây), giữ tầm; không đổi hồi chiêu hay hiệu ứng khống chế.
+
+- **Irelia R – Tầm ném và tường kiếm:** Rút hành trình bay khoảng 120 px. Tường chữ U tăng từ 19 lên 23 dao và tồn tại 2 giây. Trúng trực tiếp làm chậm 90% trong 0,5 giây; đứng trong vùng bị làm chậm 50%, không cộng dồn.
+
+- **Irelia R – Bốn dao:** Ngả lấy đà rồi quất tay, phóng bốn dao có sẵn cùng hướng. Chùm dừng ở mục tiêu đầu, nổ tại điểm chạm và bung tường kiếm chữ U từ tâm nổ. Không tạo vùng gây sát thương thứ hai.
+
+- **Irelia R – Hiệu ứng 2.5D:** Dao bay phát sáng; đợt đao trúng lần đầu dựng hàng kiếm chữ U mở về phía người tung, với hàng trước/sau tách theo chiều sâu. Tường chỉ là hiệu ứng, không thêm sát thương, dấu hay va chạm.
+
+- **Irelia W – Đánh dấu:** Nhát chém W trúng đặt dấu đỏ như E/R, để Q tiêu dấu và hồi lại. Không đặt dấu khi đang gồng, chém hụt hoặc bị ngắt gồng. Áp dụng cho người chơi và bot.
+
+- **Irelia – Icon dấu:** Tăng kích thước hiển thị từ 20 lên 26 px và lấy mẫu mịn hơn, giữ khoảng hở với các chữ trạng thái.
+
+- **Irelia – Dấu E/R:** Dùng icon đỏ trên đầu mục tiêu thay chữ Q; chừa khoảng cách với tên, hiệu ứng khống chế, Đang vận và vòng khóa. Không đổi quy tắc gắn dấu hoặc hồi Q.
+
+- **Đang vận:** Bỏ nền và viền trên đầu người vận; giữ icon và chữ xanh. Không đổi thanh trạng thái W của Irelia.
+
+- **Irelia E – Nhịp hiệu ứng:** Hai vệt mở chậm tới giữa rồi tăng tốc và tan cánh hoa. Kéo dài riêng hoạt ảnh; giữ nguyên nhịp chờ E2 và thời điểm tính trúng.
+
+- **Irelia E – Hai vệt cắt:** Tách phần hình thành hai vệt song song ở hai đầu lưỡi kiếm lớn, chạy ngược chiều nhau. Giữ nhịp chờ 0,1 giây và chỉ tính một lần trúng.
+
+- **Đang vận:** Icon và chữ hiện trên đầu người vận W Irelia hoặc R Yone, cả người chơi và bot. Icon W và đếm ngược gồng Irelia trong status bar vẫn giữ như trước.
+
+- **Irelia E:** Thu vòng bốn kiếm ngoài thêm khoảng 9%; sau khi đặt dao thứ hai, chờ 0,1 giây mới phát nhát cắt, sát thương và choáng. Giữ nguyên tầm đặt dao và vùng trúng.
+
+- **Irelia W – Gồng:** Thêm tám pha tóc và vạt áo lay nhẹ trong thế gồng; giữ chân, mặt và động tác chém khi thả.
+
+- **Terrain – Bốn map 2.5D:** Làng Cổ Ionia, Rừng Linh Hồn, Pháo Đài Noxus và Phế Tích Shurima có lớp mặt lát, viền và mặt đứng riêng. Vật liệu Poly Haven CC0; giữ nguyên va chạm, đường đi, vị trí NPC/quái, Đèo Gió và Cầu Gió.
+
+- **Irelia W – Vòng kiếm:** Thu quỹ đạo gồng, bóng kiếm và vệt mờ sát thân thêm 12%; giữ vòng E, tốc quay và kích thước kiếm.
+
+- **Dev – Bot Thử thách:** Luôn chọn cấu hình đã kiểm tốt nhất, không cần đổi link và không có nút chuyển về bot thường. Tập tiếp Yone, Karma và Irelia; Shen giữ cấu hình tốt nhất hiện có. Không đổi Campaign.
+
+- **Irelia – Vệt cắt E:** Dùng sheet mới tám khung với đường sáng thẳng giữa hai dao trước khi cánh hoa rơi. Không đổi âm thanh, vùng trúng hay thời gian chiêu.
+
+- **Yasuo – Bot Dev Thử thách:** Có chế độ tự chọn, ra quyết định sớm hơn, dùng E để bắt kịp đối thủ nếu cùng mặt sàn an toàn và dùng Q khi thấy sơ hở. Không đổi chỉ số, tầm trúng hay Campaign. Đấu kiểm tra hai nhóm riêng: 154 → 169 trận thắng trên 288 trận mỗi cấu hình.
+
+- **Yasuo – Bot Dev thử nghiệm:** Thêm mạng nơ-ron điều chỉnh khoảng cách. Kiểm tra riêng 144 trận mỗi bản, ứng viên thắng 75 so với 77 ở bot mặc định nên chỉ bật bằng tham số thử nghiệm, không thay mặc định.
+
+- **Bot Dev – Tập đấu:** Thử cả năm tướng. Karma bám tầm đánh lâu hơn, Shen chủ động áp sát với E, Yone tận dụng Q thường trước E/W. Irelia giữ mặc định vì ứng viên đổi lợi thế giữa các kèo; Campaign không đổi.
+
+- **Yasuo – Bot Dev thử nghiệm:** Siết khoảng áp sát, giảm nhịp chờ chọn chiêu và bỏ bước lùi tự động khi ở sát địch. Giữ phản xạ né đạn, chặn đạn và chỉ số chiến đấu. Không đổi Campaign.
+
 - **Irelia – Bản thử local:** E dùng vệt hoa đào theo đường nối hai điểm đặt; giữ nguyên vùng trúng. Chưa ghi nhận phát hành.
 
 - **Irelia – Hiệu ứng E:** Thử vệt cắt hoa đào hồng từ ảnh mẫu, chạy dọc theo hai điểm đặt kiếm. Giữ nguyên vùng trúng và âm thanh.

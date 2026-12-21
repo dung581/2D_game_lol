@@ -1,10 +1,12 @@
+import { IRELIA_E_MAGIC_RATIO, IRELIA_Q_ATTACK_RATIO, IRELIA_R_BLADE_ATTACK_RATIO } from './ireliaSkillBalance';
+import { IRELIA_R_BLADE_LAYOUT, IRELIA_R_FLIGHT_SECONDS, IRELIA_R_FLIGHT_SPEED, newIreliaRVolleyVisual } from '../systems/ireliaRVisual';
 import { karmaWireBlocked } from '../systems/karmaWindWall';
-import { IRELIA_E_HALF_RANGE, IRELIA_E_STUN_SECONDS, endIreliaE, ireliaECutHits, placeIreliaE } from '../systems/ireliaE';
-import { ireliaPassiveAttackBonus, ireliaPassiveAttackSpeedMultiplier, newIreliaPassiveCast, recordIreliaPassiveHit, tickIreliaPassive } from './ireliaPassive';
-import { IRELIA_W_COOLDOWN, ireliaWStrikeRatio } from './ireliaWBalance';
+import { IRELIA_E_CUT_DELAY_SECONDS, IRELIA_E_HALF_RANGE, IRELIA_E_STUN_SECONDS, endIreliaE, ireliaECutHits, placeIreliaE } from '../systems/ireliaE';
+import { IRELIA_MARK_SECONDS, ireliaPassiveAttackBonus, ireliaPassiveAttackSpeedMultiplier, newIreliaPassiveCast, recordIreliaPassiveHit, tickIreliaPassive } from './ireliaPassive';
+import { IRELIA_BOT_W_CHANNEL_SECONDS, IRELIA_W_COOLDOWN, ireliaWStrikeRatio } from './ireliaWBalance';
 import { IRELIA_W_ORBIT_SECONDS } from '../systems/ireliaWOrbit';
 import { recordIreliaBasicVisual } from '../systems/ireliaBasicVisual';
-import { getIreliaQFacingAtLanding, getIreliaQLandingX } from './ireliaQ';
+import { getIreliaQFacingAtLanding, getIreliaQLandingX, IRELIA_Q_RANGE_X } from './ireliaQ';
 import { beginIreliaQVisual } from '../systems/ireliaQVisual';
 import { ionianImpactCue, type IonianImpactCue } from '../ionianGameAudio';
 import { soundFX } from '../audio';
@@ -22,18 +24,53 @@ import { healFromKarmaE, KARMA_E, KARMA_MANTRA_E_RADIUS, KARMA_MANTRA_E } from '
 import { advanceKarmaW, KARMA_MANTRA_HOLD_SECONDS, KARMA_MANTRA_W_STUN_SECONDS, KARMA_W_BURST_RATIO, KARMA_W_LINK_SECONDS, KARMA_W_STUN_SECONDS, KARMA_W_TICK_RATIO, tickKarmaMantra, type KarmaWTimeline } from './karmaPassive';
 
 type Move = 'basic' | 'q' | 'w' | 'e' | 'r';
+export interface IonianBotPolicy {
+  approach: number;
+  retreat: number;
+  think: number;
+  prioritizeGapClose: boolean;
+  ireliaCombo?: boolean;
+  holdWForThreat?: boolean;
+  pursueTether?: boolean;
+  preferShieldPunch?: boolean;
+  predictCut?: boolean;
+  nearSkill?: number;
+  smartWindows?: boolean;
+  shenDomeRange?: number;
+  shenHoldR?: boolean;
+}
+export const BASE_IONIAN_BOT_POLICIES: Record<PlayableIonianAlly, Readonly<IonianBotPolicy>> = {
+  karma: { approach: 345, retreat: 235, think: .10, prioritizeGapClose: false },
+  shen: { approach: 76, retreat: 0, think: .10, prioritizeGapClose: false },
+  irelia: { approach: Math.min(76, IRELIA_BOT_BASIC_CAST_REACH - 6), retreat: 0, think: .10, prioritizeGapClose: false },
+};
+// Selected on Dev sparring seeds and checked against a separate holdout set.
+export const DEV_IONIAN_BOT_POLICIES: Readonly<typeof BASE_IONIAN_BOT_POLICIES> = {
+  karma: { ...BASE_IONIAN_BOT_POLICIES.karma, retreat: 160, think: .065 },
+  shen: { ...BASE_IONIAN_BOT_POLICIES.shen, approach: 48, think: .065, prioritizeGapClose: true },
+  irelia: BASE_IONIAN_BOT_POLICIES.irelia,
+};
+// Held-out Dev-only policies. Shen uses the normal policy until a candidate beats it.
+export const CHALLENGE_IONIAN_BOT_POLICIES: Readonly<typeof BASE_IONIAN_BOT_POLICIES> = {
+  karma: { ...DEV_IONIAN_BOT_POLICIES.karma, nearSkill: 140 },
+  shen: DEV_IONIAN_BOT_POLICIES.shen,
+  irelia: { ...DEV_IONIAN_BOT_POLICIES.irelia, think: .08, nearSkill: 42, smartWindows: true, holdWForThreat: true },
+};
 export interface IonianBotState {
   visual: AllyChampionState;
+  policy?: Readonly<IonianBotPolicy>;
   cast?: { move: Move; spent: boolean; facing: 1 | -1; mantra: boolean };
   marked: number;
   tether: number;
   wTimeline?: KarmaWTimeline & { magicPower: number; refunded: boolean };
 }
 const center = (p: { x: number; y: number; w: number; h: number }) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
-const windup: Record<Move, number> = { basic: 0.19, q: 0.25, w: 0.23, e: 0.32, r: 0.34 };
+const windup: Record<Move, number> = { basic: 0.19, q: 0.25, w: IRELIA_BOT_W_CHANNEL_SECONDS, e: 0.32, r: 0.34 };
 
 export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, champ: PlayableIonianAlly, dt: number): boolean {
   const brain = bot.ionian ??= { visual: createInitialAllyChampionState(), marked: 0, tether: 0 };
+  const policies = ctx.dev.isDevMode ? CHALLENGE_IONIAN_BOT_POLICIES : BASE_IONIAN_BOT_POLICIES;
+  const policy = brain.policy ?? policies[champ];
   const v = brain.visual, p = ctx.player;
   if (champ === 'irelia') tickIreliaPassive(v,dt);
   const a = center(e), b = center(p), dx = b.x - a.x, dy = b.y - a.y;
@@ -51,6 +88,27 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   if (v.ringEffect && (v.ringEffect.life -= dt) <= 0) v.ringEffect = null;
   if (brain.tether <= 0 && v.beamEffect && (v.beamEffect.life -= dt) <= 0) v.beamEffect = null;
   brain.marked = Math.max(0, brain.marked - dt);
+  if (champ === 'irelia' && v.ireliaECutDelay !== undefined && v.ireliaECut && e.hp > 0 && p.hp > 0) {
+    v.ireliaECutDelay -= dt;
+    if (v.ireliaECutDelay <= 1e-8) {
+      v.ireliaECutDelay = undefined;
+      const cut = v.ireliaECut;
+      cut.at = ctx.time;
+      soundFX.playIonianCue('irelia', 'e', () => soundFX.playBlockProjectile());
+      if (ireliaECutHits(cut, p)) {
+        const dealt = damagePlayer(ctx,getEnemyOffense(e, 'magic') * IRELIA_E_MAGIC_RATIO,'skill',e.name+' · E','normal','magic',false,false,{champion:'irelia',impact:'eHit'});
+        if (dealt !== null) {
+          brain.marked = 3;
+          ctx.duelStunTimer = Math.max(ctx.duelStunTimer ?? 0, IRELIA_E_STUN_SECONDS);
+          p.vx = 0;
+          p.dashingTimer = 0;
+          ctx.jumpBufferTimer = 0;
+          spawnFloatingText(ctx,b.x,p.y-18,'CHOÁNG!','#bfddff',.75,false,'status');
+          if (dealt > 0) recordIreliaPassiveHit(v,newIreliaPassiveCast(),true);
+        }
+      }
+    }
+  }
   const controlled = e.airborneTimer > 0 || e.stunnedUntilLanding || (e.stunTimer ?? 0) > 0 || (champ === 'irelia' && e.suspendedTimer > 0);
   if (controlled || !ctx.dev.enemyAiActive || ctx.dev.panelOpen || p.hp <= 0) {
     if (champ === 'irelia' && brain.cast?.move === 'w' && !brain.cast.spent) {
@@ -126,26 +184,34 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   const low = e.hp < e.maxHp * .44;
   const aligned = y < 78;
   const vulnerable = p.invulnTimer <= .20;
+  const nearSkill = policy.nearSkill;
 
   if (bot.thinkDelay <= 0) {
-    bot.thinkDelay = 0.10 + (e.uid % 3) * .025;
+    bot.thinkDelay = policy.think + (e.uid % 3) * .025;
     let move: Move | undefined;
     if (champ === 'karma') {
-      if (!v.karmaMantra && cd.r <= 0 && ((cd.e <= 0 && (low || threatened)) || vulnerable && (cd.q <= 0 && d <= 490 || cd.w <= 0 && d <= 235))) move = 'r';
+      if (policy.prioritizeGapClose && !v.karmaMantra && vulnerable && cd.q <= 0 && d <= 500 && cd.r > 0 && !threatened) move = 'q';
+      else if (!v.karmaMantra && cd.r <= 0 && ((cd.e <= 0 && (low || threatened)) || vulnerable && (cd.q <= 0 && d <= 490 || cd.w <= 0 && d <= 235))) move = 'r';
       else if (cd.e <= 0 && (low || threatened || v.karmaMantra && cd.q > .7 && cd.w > .7)) move = 'e';
-      else if (vulnerable && cd.w <= 0 && d <= (v.karmaMantra ? 250 : 275)) move = 'w';
+      else if (policy.preferShieldPunch && v.karmaMantra && vulnerable && cd.q <= 0 && d <= 490) move = 'q';
+      else if (vulnerable && cd.w <= 0 && d <= (nearSkill ?? (v.karmaMantra ? 250 : 275)) &&
+        (!policy.smartWindows || !karmaWireBlocked(ctx.windWalls, a, b, false) && (p.vx * facing <= 45 || d <= 170))) move = 'w';
       else if (vulnerable && cd.q <= 0 && d <= 500) move = 'q';
       else if (vulnerable && cd.basic <= 0 && d <= 460) move = 'basic';
     } else if (champ === 'shen') {
-      if (cd.r <= 0 && (low || vulnerable && d <= 165)) move = 'r';
-      else if (cd.w <= 0 && threatened && v.shenDomeTimer <= 0) move = 'w';
-      else if (vulnerable && cd.e <= 0 && aligned && x >= 105 && x <= 175 && canDash) move = 'e';
+      if (policy.prioritizeGapClose && vulnerable && cd.e <= 0 && aligned && x >= (nearSkill ?? 105) && x <= (policy.smartWindows ? 150 : 175) && canDash) move = 'e';
+      else if (policy.preferShieldPunch && cd.r <= 0 && threatened && d <= 200) move = 'r';
+      else if (cd.r <= 0 && (low || vulnerable && (!policy.shenHoldR || threatened || e.hp < e.maxHp * .72) && d <= (policy.smartWindows ? (bot.shield > e.maxHp * .12 ? 140 : 195) : 165))) move = 'r';
+      else if (cd.w <= 0 && threatened && v.shenDomeTimer <= 0 && (!policy.shenDomeRange || x <= policy.shenDomeRange)) move = 'w';
+      else if (vulnerable && cd.e <= 0 && aligned && x >= (nearSkill ?? 105) && x <= (policy.smartWindows ? 150 : 175) && canDash) move = 'e';
       else if (vulnerable && cd.q <= 0 && d <= 116 && v.shenEmpowerStacks === 0) move = 'q';
       else if (vulnerable && cd.basic <= 0 && x <= 92 && y <= 53) move = 'basic';
     } else {
-      if (vulnerable && cd.q <= 0 && aligned && x <= 300 && canDash && brain.marked > .29) move = 'q';
-      else if (vulnerable && cd.e <= 0 && aligned && x >= 57 && x <= IRELIA_E_HALF_RANGE + p.w / 2 && Math.abs(a.y - b.y) <= p.h / 2 + 16) move = 'e';
-      else if (cd.w <= 0 && aligned && x <= 198 && (threatened || cd.q > .3)) move = 'w';
+      if (vulnerable && cd.q <= 0 && aligned && x <= IRELIA_Q_RANGE_X && canDash && brain.marked > .29) move = 'q';
+      else if (policy.ireliaCombo && vulnerable && brain.marked <= .29 && cd.r <= 0 && aligned && x >= 120 && x <= 355) move = 'r';
+      else if (policy.prioritizeGapClose && vulnerable && cd.q <= 0 && aligned && x >= 130 && x <= 280 && canDash) move = 'q';
+      else if (vulnerable && cd.e <= 0 && aligned && x >= (nearSkill ?? 57) && x <= IRELIA_E_HALF_RANGE + p.w / 2 && Math.abs(a.y - b.y) <= p.h / 2 + 16 && (!policy.predictCut || cutLikely())) move = 'e';
+      else if (cd.w <= 0 && aligned && x <= (policy.smartWindows ? 150 : 198) && (threatened || !policy.holdWForThreat && cd.q > .3)) move = 'w';
       else if (vulnerable && cd.r <= 0 && aligned && x >= 120 && x <= 395) move = 'r';
       else if (vulnerable && cd.q <= 0 && aligned && x >= 88 && x <= 280 && canDash) move = 'q';
       else if (vulnerable && cd.basic <= 0 && x <= IRELIA_BOT_BASIC_CAST_REACH && y <= 53) move = 'basic';
@@ -179,12 +245,22 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     }
   }
 
-  const approachRange = champ === 'karma' ? 345 : champ === 'irelia' ? Math.min(76, IRELIA_BOT_BASIC_CAST_REACH - 6) : 76;
-  const direction = champ === 'karma' && x < 235 && y < 95 ? -facing : x > approachRange || dy < -80 ? facing : 0;
+  const approachRange = policy.approach;
+  const holdTether = champ === 'karma' && policy.pursueTether && brain.tether > 0;
+  const direction = holdTether && x > 280 ? facing
+    : !holdTether && champ === 'karma' && x < policy.retreat && y < 95 ? -facing : x > approachRange || dy < -80 ? facing : 0;
   e.vx = direction && lane && canStepInDirection(region, a.x, e.y + e.h, e.w, direction as 1 | -1, 6)
     ? direction * ENEMY_TEMPLATES[e.kind].speed * (v.moveBoostTimer > 0 ? 1.28 : 1) : 0;
   if (e.onGround && champ === 'shen') v.shenRunDistance = (v.shenRunDistance + Math.abs(e.vx * dt)) % 98;
   return false;
+
+  function cutLikely(): boolean {
+    const first = placeIreliaE(a.x, a.y, facing);
+    const opposite = facing === 1 ? -1 : 1;
+    const estimate = { ...p, x: p.x + p.vx * .18, y: p.onGround ? p.y : p.y + p.vy * .08 };
+    return ireliaECutHits(endIreliaE(first, a.x, a.y, facing, ctx.time), estimate)
+      || ireliaECutHits(endIreliaE(first, a.x, a.y, opposite, ctx.time), estimate);
+  }
 
   function closeWCharge() {
     v.ireliaWHold = undefined;
@@ -230,13 +306,13 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     e.facing = dir;
     const resolves = champ === 'karma'
       ? move === 'r' || move === 'e' || (move === 'w' && d <= 360) || (move === 'q' && d <= 520) || (move === 'basic' && d <= 480)
-      : champ !== 'irelia' || move !== 'q' || (canDash && dx * dir >= -10);
+      : champ !== 'irelia' || move !== 'q' || (canDash && x <= IRELIA_Q_RANGE_X && dx * dir >= -10);
     if (mantra && resolves) {
       v.karmaMantra = false;
       v.karmaMantraTimer = 0;
       cd.r = getAllyChampionCooldowns('karma', bot.level).R;
     }
-    if (resolves) soundFX.playIonianCue(champ, champ === 'shen' && move === 'basic' && v.shenEmpowerStacks > 0 ? 'empoweredBasic' : champ === 'karma' && mantra && move === 'q' ? 'mantraQ'
+    if (resolves && !(champ === 'irelia' && move === 'e')) soundFX.playIonianCue(champ, champ === 'shen' && move === 'basic' && v.shenEmpowerStacks > 0 ? 'empoweredBasic' : champ === 'karma' && mantra && move === 'q' ? 'mantraQ'
       : champ === 'karma' && mantra && move === 'e' ? 'mantraE' : move);
     if (champ === 'karma') {
       if (move === 'r') { v.karmaMantra = true; v.karmaMantraTimer = KARMA_MANTRA_HOLD_SECONDS; ring(78, '#bef264'); }
@@ -309,24 +385,13 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
         const alternate = endIreliaE(first, a.x, a.y, otherFacing, ctx.time);
         if (ireliaECutHits(alternate, p)) { e.facing = otherFacing; cut = alternate; }
       }
-      v.ireliaECut = cut;
+      v.ireliaECut = { ...cut, at: ctx.time + IRELIA_E_CUT_DELAY_SECONDS };
+      v.ireliaECutDelay = IRELIA_E_CUT_DELAY_SECONDS;
       cd.e = getAllyChampionCooldowns('irelia',bot.level).E;
-      if (ireliaECutHits(cut, p)) {
-        const dealt = damagePlayer(ctx,ap * 1.15,'skill',e.name+' · E','normal','magic',false,false,{champion:'irelia',impact:'eHit'});
-        if (dealt !== null) {
-          brain.marked = 3;
-          ctx.duelStunTimer = Math.max(ctx.duelStunTimer ?? 0, IRELIA_E_STUN_SECONDS);
-          p.vx = 0;
-          p.dashingTimer = 0;
-          ctx.jumpBufferTimer = 0;
-          spawnFloatingText(ctx,b.x,p.y-18,'CHOÁNG!','#bfddff',.75,false,'status');
-          if (dealt > 0 && castToken) recordIreliaPassiveHit(v,castToken,true);
-        }
-      }
     }
-    if (move === 'q' && canDash && dx * dir >= -10) {
+    if (move === 'q' && resolves) {
       e.x = landX - e.w / 2;
-      const landed = hit(1.3, false, 310, 105) !== null;
+      const landed = hit(IRELIA_Q_ATTACK_RATIO, false, IRELIA_Q_RANGE_X, 105) !== null;
       const landingFacing = getIreliaQFacingAtLanding(e, p, dir);
       v.ireliaQVisual = beginIreliaQVisual(ctx.time, a.x, e.x + e.w / 2, e.y + e.h, dir, landed ? b : undefined, landingFacing);
       e.facing = landingFacing;
@@ -338,16 +403,18 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     if (move === 'w') {
       const damageRatio = ireliaWStrikeRatio(Math.min(windup.w, v.ireliaWHold ?? 0));
       finishW(dir, x <= 205 && y <= 70 && dx * dir >= -p.w / 2);
-      hit(damageRatio, false, 205, 70);
+      if (hit(damageRatio, false, 205, 70) !== null) brain.marked = IRELIA_MARK_SECONDS;
     }
     if (move === 'basic') {
       const struck = hit(.82, false, IRELIA_BOT_BASIC_HIT_REACH, 55) !== null;
       recordIreliaBasicVisual(v, ctx.time, dir, struck ? b : { x: a.x + dir * 76, y: a.y }, struck);
     }
     if (move === 'r') {
-      for (const angle of [-.26, -.13, 0, .13, .26]) {
-        ctx.projectiles.push({ owner: e, x: a.x + dir * 24, y: a.y, vx: Math.cos(angle) * 740 * dir, vy: Math.sin(angle) * 740,
-          radius: 11, damage: attack * .95, ireliaPassiveCast: castToken, color: '#e0f2fe', glowColor: 'rgba(56,189,248,.9)', fromPlayer: false, life: .72,
+      const ireliaRVolleyVisual = newIreliaRVolleyVisual(dir);
+      for (const blade of IRELIA_R_BLADE_LAYOUT) {
+        ctx.projectiles.push({ owner: e, x: a.x + dir * (24 + blade.x), y: a.y + blade.y,
+          vx: IRELIA_R_FLIGHT_SPEED * dir, vy: 0, ireliaRBladeId: blade.id,
+          radius: 11, damage: attack * IRELIA_R_BLADE_ATTACK_RATIO, ireliaPassiveCast: castToken, ireliaRVolleyVisual, color: '#e0f2fe', glowColor: 'rgba(56,189,248,.9)', fromPlayer: false, life: IRELIA_R_FLIGHT_SECONDS,
           style: 'arrow', damageKind: 'magic', isSkill: true, sourceName: e.name + ' · R', markOnHit: true });
       }
       spawnBurst(ctx, a.x + dir * 26, a.y, '#7dd3fc', 14, 175);

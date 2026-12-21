@@ -1,3 +1,4 @@
+import { getIreliaRMoveScale } from './ireliaRVisual';
 import { IRELIA_BOT_BASIC_CAST_REACH } from '../worldData';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import type { DamageKind, EnemyEntity } from '../types';
@@ -282,7 +283,8 @@ function updateBridgeAllyTactics(ctx: GameEngineContext, fight: BridgeAssist, dt
     const target = clamp(bossX - ally.facing * spec.range, ally);
     // Halt within the comfort band; back away rather than stand under the boss.
     if (Math.abs(distance - spec.range) <= spec.band) return;
-    const step = Math.sign(target - ally.x) * Math.min(Math.abs(target - ally.x), spec.speed * Math.max(0, Math.min(.05, dt)));
+    const walkScale = getIreliaRMoveScale(ctx.slashArcs, ally, ally.x, ally.y + ally.h, true);
+    const step = Math.sign(target - ally.x) * Math.min(Math.abs(target - ally.x), spec.speed * walkScale * Math.max(0, Math.min(.05, dt)));
     ally.x = clamp(ally.x + step, ally);
     ally.moving = Math.abs(step) > .001;
   };

@@ -1,4 +1,4 @@
-import type { Platform, RegionDef, RegionId } from '../types';
+import type { RegionDef, RegionId } from '../types';
 
 type Scene = {
   alpha: number; framing: number; rate: number; fallback: string;
@@ -30,77 +30,6 @@ function poly(ctx: CanvasRenderingContext2D, color: string, points: number[]) {
   for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
   ctx.closePath();
   ctx.fill();
-}
-
-export function drawCampaignGround(ctx: CanvasRenderingContext2D, plat: Platform, regionId: RegionId, cameraX: number, vw: number) {
-  const p = CAMPAIGN_SCENES[regionId];
-  if (!p) return;
-  const { x, y, w, h } = plat;
-  const wood = plat.style === 'wood';
-  const narrow = h <= 32;
-  const left = Math.max(x, cameraX - 20), right = Math.min(x + w, cameraX + vw + 20);
-  if (left >= right) return;
-  const end = x + w;
-  ctx.save();
-  ctx.translate(0, y);
-  // Keep a flat, unbroken landing cue; only the decorative underside has chamfered, weathered edges.
-  const trim = narrow ? 7 : 20;
-  ctx.beginPath();
-  ctx.moveTo(x, 0);
-  ctx.lineTo(end, 0);
-  ctx.lineTo(end, Math.min(h, 6));
-  ctx.lineTo(end - trim * .4, h * .44);
-  ctx.lineTo(end - trim, h);
-  ctx.lineTo(x + trim, h);
-  ctx.lineTo(x + trim * .24, h * .56);
-  ctx.lineTo(x, 6);
-  ctx.closePath();
-  ctx.clip();
-
-  const body = ctx.createLinearGradient(0, 0, 0, h);
-  body.addColorStop(0, wood ? p.trim : p.face);
-  body.addColorStop(.43, wood ? p.face : p.face);
-  body.addColorStop(1, p.shadow);
-  ctx.fillStyle = body;
-  ctx.fillRect(left, 0, right - left, h);
-  const span = wood ? 82 : 117;
-  const first = x + (Math.floor((left - x) / span) - 1) * span;
-  for (let at = first; at < right; at += span) {
-    const n = Math.floor((at + 2048 + x) / 31) % 5;
-    if (wood) {
-      ctx.strokeStyle = p.trim;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(at + 9, 9 + n);
-      ctx.quadraticCurveTo(at + 42, 6 + n, at + 78, 11 + n * .5);
-      ctx.moveTo(at + 24, 15 + n * .4);
-      ctx.quadraticCurveTo(at + 60, 13, at + 82, 18);
-      ctx.stroke();
-      ctx.fillStyle = p.light;
-      ctx.fillRect(at + 4, 7, 1.8, 1.8);
-    } else if (narrow) {
-      poly(ctx, p.layer, [at, 2, at + 73 - n * 4, 2, at + 63, 8 + n, at + 15, 14, at - 7, 11]);
-      poly(ctx, p.shadow, [at + 70, 4, at + 82, 3, at + 77, h * .7, at + 66, h, at + 61, h]);
-    } else {
-      poly(ctx, p.layer, [at - 19, 7, at + 70, 5, at + 95 + n * 3, 34, at + 49, 72, at + 4, 46 + n * 6]);
-      poly(ctx, p.shadow, [at + 81, 9, at + 120, 26, at + 97 - n, 108, at + 61, 146, at + 74, 71, at + 58, 35]);
-      poly(ctx, p.face, [at + 11, 68 + 4 * n, at + 59, 81, at + 73, 120, at + 43, 170, at + 4, 160, at - 5, 115]);
-      ctx.strokeStyle = p.trim;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      ctx.moveTo(at + 8, 52 + n * 4);
-      ctx.lineTo(at + 31, 45 + n * 6);
-      ctx.lineTo(at + 53, 56);
-      ctx.moveTo(at + 18, 119);
-      ctx.lineTo(at + 38, 114 + n * 4);
-      ctx.stroke();
-    }
-  }
-  ctx.fillStyle = wood ? p.trim : p.cap;
-  ctx.fillRect(left, 0, right - left, narrow ? 4 : 6);
-  ctx.fillStyle = p.light;
-  ctx.fillRect(left, 0, right - left, 1.65);
-  ctx.restore();
 }
 
 function lantern(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {

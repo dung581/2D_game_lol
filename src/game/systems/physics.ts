@@ -1,3 +1,4 @@
+import { getIreliaRMoveScale } from './ireliaRVisual';
 import { selectYasuoAnimFrame } from '../champions/yasuoRenderer';
 import { REGIONS, SWEEPING_BLADE } from '../worldData';
 import { computeChampionStats, damageEnemy } from './combat';
@@ -47,7 +48,8 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
   }
 
   const prevX = p.x;
-  p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt)));
+  const walkScale = dashDt > 0 ? 1 : getIreliaRMoveScale(ctx.slashArcs, p, p.x + p.w / 2, p.y + p.h, true);
+  p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt) * walkScale));
 
   if (dashDt > 0) {
     const sweptLeft = Math.min(prevX, p.x);

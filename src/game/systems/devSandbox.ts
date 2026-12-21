@@ -1,3 +1,4 @@
+import { HARD_DEV_YASUO_BOT_POLICY, HARD_DEV_YONE_BOT_POLICY } from '../championBot';
 import { soundFX } from '../audio';
 import { tryCastQ } from '../champions/yasuo';
 import { clearYoneCombat } from '../champions/yoneCombat';
@@ -173,6 +174,10 @@ export function spawnDevEnemyAtFront(ctx: GameEngineContext, kind: EnemyKind): v
     spawned.facing = px >= spawnX ? 1 : -1;
     spawned.attackCooldown = 0;
     if (spawned.bot) {
+      if (ctx.dev.isDevMode) {
+        if (spawned.bot.champion === 'yasuo') spawned.bot.yasuoPolicy = HARD_DEV_YASUO_BOT_POLICY;
+        if (spawned.bot.champion === 'yone') spawned.bot.yonePolicy = HARD_DEV_YONE_BOT_POLICY;
+      }
       spawned.hp = spawned.maxHp = ctx.player.maxHp;
       const stats = computeChampionStats(ctx.save.level, spawned.bot.champion);
       spawned.atk = Math.round(stats.attack * 0.84);

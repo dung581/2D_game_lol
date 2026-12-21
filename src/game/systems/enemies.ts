@@ -1,3 +1,4 @@
+import { getIreliaRMoveScale } from './ireliaRVisual';
 import { cancelRavinePursuit, isRavineMeleePursuer, updateRavinePursuit } from './ravinePursuit';
 import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
 import { updateDevBossDescent } from './devBossMovement';
@@ -206,7 +207,8 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     }
 
     const slow = e.bridgeSkirmish && (ctx.bridgeAssist?.slowUntil ?? 0) > ctx.time ? .62 : 1;
-    e.x += e.vx * dt * slow;
+    const wallSlow = getIreliaRMoveScale(ctx.slashArcs, e, e.x + e.w / 2, e.y + e.h, false);
+    e.x += e.vx * dt * Math.min(slow, wallSlow);
     e.x = Math.max(20, Math.min(region.width - e.w - 20, e.x));
     if (!stunned && groundedSpan && !controlledDevDrop && e.onGround) {
       const clampedX = clampLeftXToSpan(e.x, e.w, groundedSpan);

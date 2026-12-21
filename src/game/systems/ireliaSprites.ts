@@ -88,7 +88,7 @@ const sheetSrc = (kind: IreliaSheet) => `/assets/irelia/model/irelia-${kind}.png
 let warmed = false;
 
 export function drawIreliaSprite(
-  ctx: CanvasRenderingContext2D, pose: IreliaPose, size: number, time: number, vy = 0, defeatAge = 0,
+  ctx: CanvasRenderingContext2D, pose: IreliaPose, size: number, time: number, vy = 0, defeatAge = 0, wHoldElapsed?: number,
 ): boolean {
   if (!warmed) {
     for (const kind of ['idle', 'run', 'jump', 'die'] as const) getCachedImage(sheetSrc(kind));
@@ -109,7 +109,7 @@ export function drawIreliaSprite(
   const scale = size / 1098;
   drawClearIreliaFrame(ctx, model, { sx: 0, sy: 0, sw: model.naturalWidth, sh: model.naturalHeight,
     dx: -651 * scale + (pose === 'hit' ? -2 : pose === 'cast' ? 2 : 0),
-    dy: -1279 * scale, dw: model.naturalWidth * scale, dh: model.naturalHeight * scale });
+    dy: -1279 * scale, dw: model.naturalWidth * scale, dh: model.naturalHeight * scale }, pose === 'cast' ? wHoldElapsed : undefined);
   return true;
 }
 

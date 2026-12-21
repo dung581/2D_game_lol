@@ -1,3 +1,6 @@
+import { drawIreliaRWall } from './systems/ireliaRVisual';
+import { drawIreliaMarkOnPlayer } from './systems/ireliaMarkVisual';
+import { CHANNELING_ICON, drawSkillChannelBadge, enemySkillChannel, type SkillChannel } from './systems/skillChannel';
 import type { DeathGoldPouch } from './types';
 import { drawReferenceRavineRock } from './systems/referenceRavine';
 import { drawReferenceBridge, drawReferenceBridgeBank } from './systems/referenceBridge';
@@ -45,7 +48,8 @@ import {
 } from './systems/worldRenderer';
 import { drawNoxusLavaSparks, drawShurimaSandGust } from './systems/regionAirEffects';
 import { drawIoniaVillageLife } from './systems/ioniaVillageLife';
-import { CAMPAIGN_SCENES, drawCampaignGround, drawCampaignHaze, drawCampaignSetDressing } from './systems/campaignScenery';
+import { drawCampaignHaze, drawCampaignSetDressing } from './systems/campaignScenery';
+import { drawCampaignTerrainDepth } from './systems/campaignTerrainDepth';
 import { drawWindBridgeDeck, windBridgeBodyOffset, windBridgeSurfaceDip, type WindBridge } from './systems/windBridge';
 import type { YasuoAnimName } from './sprites';
 import type {
@@ -106,6 +110,7 @@ export interface RenderWorldState {
   bridgeAssist?: BridgeAssist;
   atakhanTrace?: { x: number; y: number } | null;
   player: RenderPlayerState;
+  playerSkillChannel?: SkillChannel;
   champion?: ChampionKind;
   allyChampion?: AllyChampionState;
   yone?: Omit<YoneRenderState, 'spirit'> & { spirit: YoneSpirit | null };
@@ -172,11 +177,16 @@ export function renderGameWorld(
     }
     else if (isIoniaRavine && drawReferenceRavineRock(ctx, plat, region.platforms.indexOf(plat))) continue;
     else if (isIoniaRavine || region.id === 'ionia_bridge') drawIoniaRavinePlatform(ctx, plat, world.cameraX, viewW, isIoniaRavine);
-    else if (CAMPAIGN_SCENES[region.id]) drawCampaignGround(ctx, plat, region.id, world.cameraX, viewW);
-    else drawPlatform(ctx, plat);
+    else if (!drawCampaignTerrainDepth(ctx, plat, region.id, world.cameraX, viewW)) drawPlatform(ctx, plat);
   }
 
   for (const blast of world.karmaBlasts ?? []) drawKarmaBlast(ctx, blast);
+  const rWalls = world.slashArcs.filter(arc => arc.kind === 'irelia_r_wall' &&
+    arc.x + 180 >= world.cameraX && arc.x - 180 <= world.cameraX + viewW);
+  const rDeckOffset = (wall: SlashArcEffect) => world.windBridge && Math.abs(wall.y - world.windBridge.deck.y) < 6
+    ? windBridgeSurfaceDip(world.windBridge, wall.x) : 0;
+  for (const wall of rWalls) drawIreliaRWall(ctx, wall, 'back', rDeckOffset(wall));
+
 
   const yoneAction = world.yone?.action;
   if (yoneAction?.kind === 'r') {
@@ -307,6 +317,7 @@ export function renderGameWorld(
   }
 
   if (playerDeckOffset) ctx.restore();
+  for (const wall of rWalls) drawIreliaRWall(ctx, wall, 'front', rDeckOffset(wall));
 
   for (const tor of world.tornadoes) {
     drawTornado(ctx, tor, time);
@@ -331,6 +342,18 @@ export function renderGameWorld(
   if (world.enemies.some((enemy) => !enemy.dead && (enemy.bot?.spirit?.damage ?? 0) > 0)) {
     const icon = getCachedImage(`${YONE_ASSETS}/spirit-mark.png`);
     if (icon) ctx.drawImage(icon, world.player.x + world.player.w / 2 - 13, world.player.y - 58, 26, 26);
+  }
+
+  // Draw above the caster in world coordinates, after combat effects.
+  const channelIcon = getCachedImage(CHANNELING_ICON);
+  drawSkillChannelBadge(ctx, world.player, world.playerSkillChannel, playerDeckOffset, channelIcon);
+  drawIreliaMarkOnPlayer(ctx, world.player, world.enemies, playerDeckOffset);
+  for (const enemy of world.enemies) {
+    if (!enemy.bot || enemy.dead || enemy.x + enemy.w < world.cameraX - 120 ||
+        enemy.x > world.cameraX + viewW + 120) continue;
+    const status = enemySkillChannel(enemy);
+    const offset = world.windBridge && status ? windBridgeBodyOffset(world.windBridge, enemy) : 0;
+    drawSkillChannelBadge(ctx, enemy, status, offset, channelIcon);
   }
 
   ctx.restore();

@@ -243,6 +243,13 @@ export const DevPanel: React.FC<DevPanelProps> = ({
               </div>
             </div>
 
+            {selectedEnemyTemplate.botChampion && (
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300" aria-label="Chế độ bot">
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                Bot Thử thách
+              </p>
+            )}
+
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"

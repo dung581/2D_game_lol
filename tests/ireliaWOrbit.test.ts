@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IRELIA_BLADE_AXES } from '../src/game/systems/ireliaBlades';
-import { IRELIA_W_ORBIT_CENTER_Y as CY, IRELIA_W_ORBIT_DEPTH as DEPTH, IRELIA_W_ORBIT_SECONDS as PERIOD, IRELIA_W_ORBIT_RADIUS as R, ireliaWBladeOrbit, ireliaWBladeAfterimage, ireliaWShadowSegments, ireliaWOrbitProgress } from '../src/game/systems/ireliaWOrbit';
+import { IRELIA_W_HELD_ORBIT_SCALE as HELD, IRELIA_W_ORBIT_CENTER_Y as CY, IRELIA_W_ORBIT_DEPTH as DEPTH, IRELIA_W_ORBIT_SECONDS as PERIOD, IRELIA_W_ORBIT_RADIUS as R, ireliaWBladeOrbit, ireliaWBladeAfterimage, ireliaWShadowSegments, ireliaWOrbitProgress } from '../src/game/systems/ireliaWOrbit';
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
 test('W orbit consists of four equally spaced, upright blades throughout a complete rotation', () => {
@@ -63,4 +63,24 @@ test('W dark trails taper behind all four blades, on both sides of the torso', (
     }
   }
   close(ireliaWOrbitProgress('w', 2, 2.75, false, .5)!, 1);
+});
+
+test('held W brings blades, ghosts and dark trail 12% closer without affecting E template', () => {
+  const phase = .37;
+  function compare(original: ReturnType<typeof ireliaWBladeOrbit>[number], tight: typeof original) {
+    close(tight.x, original.x * .88);
+    close(tight.y - CY, (original.y - CY) * .88);
+    assert.equal(tight.heading, original.heading);
+    assert.equal(tight.turn, original.turn);
+    assert.equal(tight.scale, original.scale);
+    assert.equal(tight.front, original.front);
+  }
+  for (const sample of [ireliaWBladeOrbit, ireliaWBladeAfterimage]) {
+    sample(phase).forEach((blade, id) => compare(blade, sample(phase, HELD)[id]));
+  }
+  ireliaWShadowSegments(phase).forEach(({ head, tail }, id) => {
+    const tight = ireliaWShadowSegments(phase, HELD)[id];
+    compare(head, tight.head);
+    compare(tail, tight.tail);
+  });
 });

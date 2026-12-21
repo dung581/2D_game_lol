@@ -1,3 +1,6 @@
+import { IRELIA_MARK_ICON } from './ireliaMarkVisual';
+import { CHANNELING_ICON } from './skillChannel';
+import { getCampaignTerrainMaterial } from './campaignTerrainDepth';
 import { REFERENCE_RAVINE_ASSETS } from './referenceRavine';
 import type { RegionId } from '../types';
 import { yasuoSprites } from '../sprites';
@@ -7,7 +10,7 @@ import { REFERENCE_BRIDGE_ASSETS } from './referenceBridge';
 import type { EntryAsset } from './entryPreparation';
 
 export function getEntryVisuals(region: RegionId, dev: boolean): EntryAsset[] {
-  const images = new Set([REGIONS[region].bgImage, CHAMPION_PORTRAITS.yasuo]);
+  const images = new Set([REGIONS[region].bgImage, CHAMPION_PORTRAITS.yasuo, CHANNELING_ICON, IRELIA_MARK_ICON]);
   if (region === 'wasteland_prologue' || region === 'ionia_bridge') {
     images.add('/assets/terrain/ionia-ravine/rock-face.svg');
     images.add('/assets/terrain/ionia-ravine/moss-cap.svg');
@@ -18,6 +21,8 @@ export function getEntryVisuals(region: RegionId, dev: boolean): EntryAsset[] {
   if (region === 'ionia_bridge') {
     for (const asset of REFERENCE_BRIDGE_ASSETS) images.add(asset);
   }
+  const material = getCampaignTerrainMaterial(region);
+  if (material) images.add(material);
   if (dev || region === 'ionia_village') images.add('/assets/dummy/dummy_chibi_transparent.webp');
   return [
     ...[...images].map((src): EntryAsset => signal => prepareImage(src, signal)),

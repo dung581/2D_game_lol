@@ -76,7 +76,7 @@ function phaseAtDistance(distance: number) {
 
 export function ireliaBladePoses(age: number) {
   const loop = ((age % IRELIA_BLADE_CYCLE) + IRELIA_BLADE_CYCLE) % IRELIA_BLADE_CYCLE;
-  const t = clamp((loop - 1) / 2.55);
+  const t = clamp((loop - 0.5) / 2.55);
   const phase = smoother(t);
   const center = pathPoint(phase);
   const bob = .006 * Math.sin(TAU * loop / IRELIA_BLADE_CYCLE);
@@ -140,6 +140,16 @@ function getBladeSprites() {
   return sprites;
 }
 
+const BLADE_DRAW_RATIO = .00195;
+
+export function ireliaBladeVerticalSpan(id: number, size: number, scale: number, turn: number, stretch = 1) {
+  const [, , w, h, mask] = SOURCE[id];
+  const sin = Math.sin(turn), cos = Math.cos(turn);
+  const factor = size * BLADE_DRAW_RATIO * scale * stretch;
+  const ys = mask.map(([x, y]) => ((x - w / 2) * sin + (y - h / 2) * cos) * factor);
+  return { top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
 export function drawIreliaBlades(
   ctx: CanvasRenderingContext2D, poses: ReturnType<typeof ireliaBladePoses>, size: number, front: boolean, verticalStretch = 1,
 ): void {
@@ -149,7 +159,7 @@ export function drawIreliaBlades(
     if (pose.front !== front) continue;
     const image = blades[pose.id];
     // Keep the supplied silhouette proportions; mirror only with the character.
-    const scale = size * .00195 * pose.scale;
+    const scale = size * BLADE_DRAW_RATIO * pose.scale;
     const w = image.width * scale, h = image.height * scale;
     ctx.save();
     ctx.translate(pose.x * size, pose.y * size);
@@ -159,4 +169,44 @@ export function drawIreliaBlades(
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
+}
+
+let glowingSprites: (HTMLCanvasElement | undefined)[] = [];
+/** Reuses the isolated blade silhouette, recolored blue-white only for R. */
+export function drawIreliaGlowingBlade(ctx: CanvasRenderingContext2D, id: number, x: number, y: number, length: number, heading: number) {
+  const source = getBladeSprites()?.[id];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.shadowColor = '#859aff';
+  ctx.shadowBlur = 7;
+  if (source) {
+    let glow = glowingSprites[id];
+    if (!glow) {
+      glow = document.createElement('canvas');
+      glow.width = source.width; glow.height = source.height;
+      const scratch = glow.getContext('2d');
+      if (scratch) {
+        scratch.drawImage(source, 0, 0);
+        scratch.globalCompositeOperation = 'source-in';
+        const steel = scratch.createLinearGradient(0,0,glow.width,0);
+        steel.addColorStop(0,'#8299fa'); steel.addColorStop(.46,'#eef4ff');
+        steel.addColorStop(.60,'#9bb7ff'); steel.addColorStop(1,'#fbffff');
+        scratch.fillStyle = steel;
+        scratch.fillRect(0,0,glow.width,glow.height);
+        glowingSprites[id] = glow;
+      }
+    }
+    const image = glowingSprites[id] ?? source;
+    const scale = length / Math.hypot(image.width, image.height);
+    const w = image.width * scale, h = image.height * scale;
+    ctx.rotate(heading - IRELIA_BLADE_AXES[id]);
+    ctx.drawImage(image, -w/2, -h/2, w,h);
+  } else {
+    // Small light silhouette while the original blade art decodes.
+    ctx.rotate(heading);
+    ctx.fillStyle = '#e3edff';
+    ctx.beginPath(); ctx.moveTo(length*.52,0); ctx.lineTo(-length*.21,-length*.11);
+    ctx.lineTo(-length*.5,0); ctx.lineTo(-length*.21,length*.11); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
 }

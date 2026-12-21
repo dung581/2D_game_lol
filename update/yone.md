@@ -4,6 +4,9 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Trạng thái R** | Hiện icon và chữ Đang vận trên đầu trong nhịp chuẩn bị R; ẩn khi bắt đầu lao. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách** | Áp sát tới 50 px thay vì 72 px; chọn chiêu thường xuyên hơn và giữ E đến khi gặp khoảng cách phù hợp. Không đổi chỉ số hay kỹ năng. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot tập đấu** | Khoảng dừng áp sát 110 → 72 px, bỏ lùi thụ động khi đã sát. Q1/Q2 đúng tầm được ưu tiên trước E/W; giữ phản xạ né và luật R. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **W hoạt ảnh** | Thêm bộ chém chéo hai kiếm; có các lượt chỉnh tông màu/tỉ lệ rồi chuyển sang dựng hai kiếm trên bộ dáng Idle gốc. |
 | 20/12/2026 | Main | 🛠️ **Sửa lỗi** | **W trúng đòn** | Phát sprite va chạm chỉ ở mục tiêu thực sự trúng. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **HUD Q3** | Hiện thời gian còn giữ Q3; bộ đếm dùng chung chỉ hiển thị số. |

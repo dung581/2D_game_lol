@@ -1,3 +1,5 @@
+import { GRAVITY } from '../systems/physics';
+import { inferYasuoNeuralSpacing } from './yasuoNeuralSpacing';
 import { botWindWallBounds, predictBotWindWall } from './yasuoBotWindWall';
 import { addYoneWHitEffect, preloadYoneWHitEffect } from './yoneWHitEffect';
 import { BOT_DODGE_COOLDOWN, BOT_DODGE_JUMP_SPEED, shouldDodgeLine, shouldDodgeTornado, shouldSpaceReadyTornado, tornadoEscapeDashDirection } from './botDodge';
@@ -5,7 +7,7 @@ import { updateIonianBot } from './ionianBot';
 import { isPlayableIonianAlly } from './ioniaAlliesCombat';
 import { soundFX } from '../audio';
 import { yoneRReachesBody } from '../systems/attackGeometry';
-import { BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
+import { BASELINE_YASUO_BOT_POLICY, BASELINE_YONE_BOT_POLICY, BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove } from '../championBot';
 import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance, damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
 import { canStepInDirection, getWalkableSpanAt } from '../systems/terrainAwareness';
@@ -170,9 +172,20 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     e.vx = canRetreat ? retreatDir * ENEMY_TEMPLATES[e.kind].speed : 0;
     return false;
   }
+  const policy = bot.champion === 'yasuo' ? bot.yasuoPolicy ?? BASELINE_YASUO_BOT_POLICY : bot.yonePolicy ?? BASELINE_YONE_BOT_POLICY;
   const opponentAttacking = p.attackAnimTimer > 0 || p.dashingTimer > 0 || ctx.yone.action !== null;
   if (bot.thinkDelay === 0) {
-    bot.thinkDelay = 0.17 + (e.uid % 3) * 0.03;
+    const yasuoPlan = ctx.dev.isDevMode ? bot.yasuoPolicy : undefined;
+    const playerActionSpec = playerAction && (playerAction.kind === 'q3' || playerAction.kind === 'r')
+      ? YONE_MOVES[playerAction.kind].strike : undefined;
+    const opening = !!(playerAction && playerActionSpec && playerAction.elapsed > playerActionSpec.at + 0.07)
+      || (p.attackAnimTimer > 0 && p.attackAnimTimer < 0.12);
+    const playerCenter = p.x + p.w / 2;
+    const sameLane = !!botSpan && p.onGround && e.onGround && Math.abs(p.y + p.h - e.y - e.h) < 10 &&
+      playerCenter >= botSpan.minCenter && playerCenter <= botSpan.maxCenter;
+    const interceptTime = 0.18 + distance / YASUO_TORNADO.speed;
+    const futureDy = p.onGround ? dy : dy + p.vy * interceptTime + 0.5 * GRAVITY * interceptTime * interceptTime;
+    bot.thinkDelay = policy.thinkPeriod + (e.uid % 3) * 0.03;
     const playerOnHigherLevel = dy < -72 && distance < 310;
     if (bot.jumpCooldown <= 0 && e.onGround && playerOnHigherLevel) {
       bot.jumpCooldown = 0.30;
@@ -185,6 +198,11 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
       distance,
       height: Math.abs(dy),
       opponentAttacking,
+      safeDashLane: !!yasuoPlan?.closeGap && sameLane,
+      opponentOpening: opening,
+      opponentGrounded: p.onGround,
+      opponentForwardSpeed: p.vx * facing,
+      tornadoInterceptHeight: sameLane ? 0 : futureDy,
       projectileInbound: false,
       opponentAirborne: !p.onGround,
       opponentKnockedUp: ctx.duelKnockup > 0 && !p.onGround && !ctx.duelStunnedUntilLanding,
@@ -201,8 +219,12 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   const speed = ENEMY_TEMPLATES[e.kind].speed;
   if (!e.onGround && bot.jumpCooldown > 1.35) return false;
   const canTradeBasic = bot.cooldowns.q > 0.14 && bot.cooldowns.basic <= 0.20;
-  const spacing = canTradeBasic ? 72 : bot.champion === 'yone' ? 110 : 96;
-  const desiredVx = distance > spacing ? facing * speed : distance < 55 && opponentAttacking ? -facing * speed * 0.7 : 0;
+  const neural = bot.champion === 'yasuo' && ctx.dev.isDevMode ? bot.yasuoPolicy?.neuralSpacing : undefined;
+  const spacing = canTradeBasic ? 72 : neural ? inferYasuoNeuralSpacing(neural, {
+    distance, height: Math.abs(dy), closingSpeed: (e.vx - p.vx) * facing, opponentAttacking,
+    qAvailable: bot.cooldowns.q <= 0, healthAdvantage: e.hp / e.maxHp - p.hp / p.maxHp,
+  }, policy.pursuitSpacing) : policy.pursuitSpacing;
+  const desiredVx = distance > spacing ? facing * speed : distance < policy.retreatBefore && opponentAttacking ? -facing * speed * 0.7 : 0;
   if (desiredVx !== 0 && botSpan) {
     const moveDir: 1 | -1 = desiredVx > 0 ? 1 : -1;
     e.vx = canStepInDirection(region, center, e.y + e.h, e.w, moveDir, 4) ? desiredVx : 0;

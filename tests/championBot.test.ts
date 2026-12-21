@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseBotMove, createChampionBot } from '../src/game/championBot';
+import { HARD_DEV_YASUO_BOT_POLICY, chooseBotMove, createChampionBot } from '../src/game/championBot';
 
 function baseSituation(overrides: Partial<Parameters<typeof chooseBotMove>[1]> = {}) {
   return {
@@ -118,4 +118,24 @@ test('Yone holds R against a normal jump or an exposed attack and prioritizes Q3
   assert.equal(chooseBotMove(bot, baseSituation({ distance: 200, opponentAttacking: true })), 'q3');
   assert.equal(chooseBotMove(bot, baseSituation({ distance: 200, opponentAirborne: true, opponentKnockedUp: true })), 'r');
   assert.notEqual(chooseBotMove(bot, baseSituation({ distance: 200, opponentKnockedUp: true, opponentInvuln: 0.6 })), 'r');
+});
+
+test('hard Yasuo can use E to close against a retreat only with safe footing', () => {
+  const bot = createChampionBot('yasuo', 30);
+  const situation = baseSituation({ distance: 230, height: 0, opponentForwardSpeed: 295, safeDashLane: true });
+  assert.equal(chooseBotMove(bot, situation), undefined);
+  bot.yasuoPolicy = HARD_DEV_YASUO_BOT_POLICY;
+  assert.equal(chooseBotMove(bot, situation), 'e');
+  assert.equal(chooseBotMove(bot, { ...situation, safeDashLane: false }), undefined);
+  assert.equal(chooseBotMove(bot, { ...situation, opponentKnockedUp: true }), 'r');
+});
+
+test('hard Yasuo capitalizes on a visible opening without changing the normal Q reach', () => {
+  const bot = createChampionBot('yasuo', 30);
+  bot.cooldowns.e = 2;
+  bot.yasuoPolicy = HARD_DEV_YASUO_BOT_POLICY;
+  const situation = baseSituation({ distance: 138, opponentOpening: true });
+  assert.equal(chooseBotMove(bot, situation), 'q1');
+  assert.equal(chooseBotMove(bot, { ...situation, opponentOpening: false }), undefined);
+  assert.equal(chooseBotMove(bot, { ...situation, opponentInvuln: 0.5 }), undefined);
 });

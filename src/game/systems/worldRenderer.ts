@@ -1,3 +1,4 @@
+import { drawIreliaRProjectile } from './ireliaRVisual';
 import { drawYoneWHitEffect } from '../champions/yoneWHitEffect';
 import type {
   DropItem,
@@ -340,6 +341,7 @@ export function drawHealingEffect(
 }
 
 export function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: number): void {
+  if (proj.ireliaRVolleyVisual) { drawIreliaRProjectile(ctx, proj); return; }
   ctx.save();
   ctx.translate(proj.x, proj.y);
 
@@ -378,6 +380,7 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, 
 }
 
 export function drawSlashArc(ctx: CanvasRenderingContext2D, arc: SlashArcEffect): void {
+  if (arc.kind === 'irelia_r_wall') return;
   if (arc.kind === 'yone_w_hit') {
     drawYoneWHitEffect(ctx, arc);
     return;

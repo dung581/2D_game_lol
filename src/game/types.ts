@@ -1,3 +1,4 @@
+import type { IreliaRVolleyVisual } from './systems/ireliaRVisual';
 import type { IreliaPassiveCast } from './champions/ireliaPassive';
 import type { ProjectileHoming } from './systems/homingProjectile';
 import { YasuoAnimName } from './sprites';
@@ -228,6 +229,8 @@ export interface Projectile {
   hitIds?: Set<number>;
   markOnHit?: boolean;
   ireliaPassiveCast?: IreliaPassiveCast;
+  ireliaRVolleyVisual?: IreliaRVolleyVisual;
+  ireliaRBladeId?: 0 | 1 | 2 | 3;
 }
 
 export interface TornadoProjectile {
@@ -262,7 +265,10 @@ export interface SlashArcEffect {
   life: number;
   maxLife: number;
   color: string;
-  kind: 'q_thrust' | 'q_spin' | 'e_dash' | 'r_slash' | 'yone_w_hit';
+  kind: 'q_thrust' | 'q_spin' | 'e_dash' | 'r_slash' | 'yone_w_hit' | 'irelia_r_wall';
+  /** Contact height of Vanguard’s Edge before the wall fans out. */
+  ireliaRImpactY?: number;
+  ireliaRSlow?: { hostile: boolean; hitTarget: object };
   /** Optional moving target of an impact sprite (not part of combat geometry). */
   target?: { x: number; y: number; w: number; h: number };
 }

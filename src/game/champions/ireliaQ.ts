@@ -1,3 +1,4 @@
+export const IRELIA_Q_RANGE_X = 300;
 export const IRELIA_Q_STOP_GAP = 5;
 export const IRELIA_Q_MISS_DISTANCE = 180;
 

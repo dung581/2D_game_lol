@@ -1,11 +1,13 @@
+import { IRELIA_E_MAGIC_RATIO, IRELIA_Q_ATTACK_RATIO, IRELIA_R_BLADE_ATTACK_RATIO } from './ireliaSkillBalance';
+import { IRELIA_R_BLADE_LAYOUT, IRELIA_R_FLIGHT_SECONDS, IRELIA_R_FLIGHT_SPEED, IRELIA_R_PLAYER_WINDUP, newIreliaRVolleyVisual } from '../systems/ireliaRVisual';
 import { karmaWireBlocked } from '../systems/karmaWindWall';
-import { IRELIA_E_STUN_SECONDS, endIreliaE, ireliaECutHits, ireliaELineBounds, placeIreliaE, type IreliaECut, type IreliaEPlacement } from '../systems/ireliaE';
+import { IRELIA_E_CUT_DELAY_SECONDS, IRELIA_E_STUN_SECONDS, endIreliaE, ireliaECutHits, ireliaELineBounds, placeIreliaE, type IreliaECut, type IreliaEPlacement } from '../systems/ireliaE';
 import { IRELIA_MARK_SECONDS, ireliaPassiveAttackBonus, ireliaPassiveAttackSpeedMultiplier, newIreliaPassiveCast, tickIreliaPassive, type IreliaPassiveCast } from './ireliaPassive';
 import { IRELIA_W_COOLDOWN, IRELIA_W_MAX_HOLD, ireliaWStrikeRatio } from './ireliaWBalance';
 import type { IreliaWFinish } from '../systems/ireliaWFinish';
 import { IRELIA_W_ORBIT_SECONDS } from '../systems/ireliaWOrbit';
 import { recordIreliaBasicVisual, type IreliaBasicSwing, type IreliaBasicVisual } from '../systems/ireliaBasicVisual';
-import { getIreliaQFacingAtLanding, getIreliaQLandingX, IRELIA_Q_MISS_DISTANCE } from './ireliaQ';
+import { getIreliaQFacingAtLanding, getIreliaQLandingX, IRELIA_Q_MISS_DISTANCE, IRELIA_Q_RANGE_X } from './ireliaQ';
 import { beginIreliaQVisual, sampleIreliaQVisual, type IreliaQVisual } from '../systems/ireliaQVisual';
 import { aimMeleeBasicAttack, getLockedBasicTarget, isBasicTargetable } from '../systems/meleeTargeting';
 import { grantBridgeAllyShield } from '../systems/bridgeEncounter';
@@ -57,9 +59,11 @@ export interface AllyChampionState {
   ireliaQVisual?: IreliaQVisual;
   ireliaEPlacement?: IreliaEPlacement;
   ireliaECut?: IreliaECut;
+  ireliaECutDelay?: number;
   ireliaWHold?: number;
   ireliaWReleased?: boolean;
   ireliaWFinish?: IreliaWFinish;
+  ireliaRLaunch?: { remaining: number; facing: 1 | -1; attack: number };
   ireliaNextBasic?: IreliaBasicSwing;
   ireliaBasicVisual?: IreliaBasicVisual;
   dashHitIds: Set<number>;
@@ -108,10 +112,11 @@ export function resetAllyChampionState(state: AllyChampionState): void {
   state.ireliaPassiveStacks = state.ireliaPassiveRemaining = 0;
   state.ireliaDashTimer = 0;
   state.ireliaQVisual = undefined;
-  state.ireliaEPlacement = state.ireliaECut = undefined;
+  state.ireliaEPlacement = state.ireliaECut = state.ireliaECutDelay = undefined;
   state.ireliaWHold = undefined;
   state.ireliaWReleased = undefined;
   state.ireliaWFinish = undefined;
+  state.ireliaRLaunch = undefined;
   state.ireliaNextBasic = undefined;
   state.ireliaBasicVisual = undefined;
   state.dashHitIds.clear();
@@ -175,9 +180,9 @@ export const ALLY_CHAMPION_SKILLS: Record<PlayableIonianAlly, {
     passiveDetail: 'Kỹ năng gây sát thương cho 1 cộng dồn mỗi lần tung, tối đa 4. Mỗi cộng dồn cho +6 Công và +5% tốc đánh trong 6 giây. Kỹ năng hoặc đòn đánh thường gây sát thương lên boss, tướng hoặc bù nhìn làm mới 6 giây.',
     skills: [
       { key: 'Q', name: 'Đâm Kiếm', label: 'Đâm Kiếm', icon: IRELIA_ICONS.q, detail: 'Lao nhanh tới mục tiêu phía trước, gây sát thương vật lý và hồi 6% máu tối đa. Ưu tiên mục tiêu có dấu Đâm Xuyên gần nhất trong tầm. Trúng mục tiêu có dấu thì tiêu dấu và không mất hồi chiêu. Hạ gục cũng đặt lại Q. Địch không dấu sống sót hoặc lao hụt vẫn tính hồi chiêu.' },
-      { key: 'W', name: 'Vũ Điệu Thách Thức', label: 'Thách Thức', icon: IRELIA_ICONS.w, detail: 'Giữ tối đa 2,75 giây. Khi gồng giảm 80% sát thương vật lý và phép, 40% sát thương chuẩn; không tạo khiên. Nhát chém tăng từ 60% đến 150% Công theo thời gian giữ. Hồi 10 giây sau khi W kết thúc.' },
+      { key: 'W', name: 'Vũ Điệu Thách Thức', label: 'Thách Thức', icon: IRELIA_ICONS.w, detail: 'Giữ tối đa 2,75 giây. Khi gồng giảm 80% sát thương vật lý và phép, 40% sát thương chuẩn; không tạo khiên. Nhát chém tăng từ 55% đến 135% Công theo thời gian giữ. Hồi 10 giây sau khi W kết thúc.' },
       { key: 'E', name: 'Bước Nhảy Hoàn Vũ', label: 'Hoàn Vũ', icon: IRELIA_ICONS.e, detail: 'Dao đầu đặt cách 200 px theo hướng đang nhìn, dao hai cách 170 px theo hướng lúc kích hoạt. Dao hai tự đặt sau 2 giây nếu không bấm lại. Đường nối hai dao gây sát thương phép, choáng 1 giây và đặt dấu Đâm Xuyên riêng lên từng mục tiêu trúng.' },
-      { key: 'R', name: 'Thanh Kiếm Tiên Phong', label: 'Tiên Phong', icon: IRELIA_ICONS.r, detail: 'Phóng loạt 5 lưỡi kiếm băng xuyên phá hình quạt, gây sát thương phép và đặt dấu Đâm Xuyên riêng lên từng mục tiêu trúng.' },
+      { key: 'R', name: 'Thanh Kiếm Tiên Phong', label: 'Tiên Phong', icon: IRELIA_ICONS.r, detail: 'Phóng 4 lưỡi kiếm cùng hướng, gây sát thương phép và đặt dấu Đâm Xuyên lên mục tiêu đầu tiên trúng. Mục tiêu bị làm chậm 90% trong 0,5 giây; địch trong tường kiếm chữ U bị làm chậm 50%. Tường tồn tại 2 giây; hai mức không cộng dồn.' },
     ],
   },
 };
@@ -302,7 +307,7 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
   if (!isPlayableIonianAlly(champ)) return;
   const p = ctx.player;
   const state = ctx.allyChampion;
-  if (p.basicAttackCooldown > 0 || p.hp <= 0 || state.ireliaWHold !== undefined) return;
+  if (p.basicAttackCooldown > 0 || p.hp <= 0 || state.ireliaWHold !== undefined || state.ireliaRLaunch !== undefined) return;
 
   const target = selectRangedBasicTarget(champ, p, ctx.enemies, ctx.rangedBasicTargetUid, undefined, true);
   if (champ === 'karma' && !target) return;
@@ -404,7 +409,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
   if (!isPlayableIonianAlly(champ)) return;
   const p = ctx.player;
   const state = ctx.allyChampion;
-  if (p.hp <= 0 || state.ireliaWHold !== undefined) return;
+  if (p.hp <= 0 || state.ireliaWHold !== undefined || state.ireliaRLaunch !== undefined) return;
 
   const stats = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear);
   const px = p.x + p.w / 2;
@@ -413,7 +418,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
 
   if (skill === 'Q' && p.cdQ > 0) return;
   if (skill === 'W' && p.cdW > 0) return;
-  if (skill === 'E' && p.cdE > 0) return;
+  if (skill === 'E' && (p.cdE > 0 || state.ireliaECutDelay !== undefined)) return;
   if (skill === 'R' && p.cdR > 0) return;
 
   // --- KARMA ---
@@ -648,7 +653,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
   if (champ === 'irelia') {
     const attack = stats.attack + ireliaPassiveAttackBonus(state.ireliaPassiveStacks);
     if (skill === 'Q') {
-      const { target, missAim } = findIreliaQTarget(ctx, 310, 140);
+      const { target, missAim } = findIreliaQTarget(ctx, IRELIA_Q_RANGE_X, 140);
       const cooldown = getEffectiveCd(ctx, cds.Q);
       const wasMarked = (target?.ireliaMarkTimer ?? 0) > 0;
       const previousDash = state.ireliaQVisual && sampleIreliaQVisual(state.ireliaQVisual, ctx.time);
@@ -672,7 +677,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
         ctx.emitHud();
         return;
       }
-      damageEnemy(ctx, target, attack * 1.3, wasMarked, false, 'Q Đâm Kiếm', 'skill', 'physical', (dead) => handleEnemyDeath(ctx, dead), false, {ireliaPassive:newIreliaPassiveCast()});
+      damageEnemy(ctx, target, attack * IRELIA_Q_ATTACK_RATIO, wasMarked, false, 'Q Đâm Kiếm', 'skill', 'physical', (dead) => handleEnemyDeath(ctx, dead), false, {ireliaPassive:newIreliaPassiveCast()});
       const resetCd = wasMarked || target.dead;
       if (wasMarked) target.ireliaMarkTimer = 0;
       const heal = Math.round(p.maxHp * 0.06);
@@ -704,7 +709,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       state.actionTimer = state.actionDuration = .42;
       state.actionKind = 'e';
       if (state.ireliaEPlacement) {
-        finishIreliaE(ctx,state.ireliaEPlacement);
+        placeSecondIreliaE(ctx,state.ireliaEPlacement);
       } else {
         soundFX.playIonianCue('irelia', 'eplace', () => soundFX.playDash());
         state.ireliaEPlacement = placeIreliaE(px,py,p.facing);
@@ -715,41 +720,59 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
 
     if (skill === 'R') {
       p.cdR = getEffectiveCd(ctx, cds.R);
-      state.actionTimer = 0.5;
+      state.actionTimer = state.actionDuration = .50;
       state.actionKind = 'r';
-      soundFX.playIonianCue(champ, 'r', () => soundFX.playLevelUp());
-      addShake(ctx, 6, 0.16);
-      const angles = [-0.26, -0.13, 0, 0.13, 0.26];
-      const ireliaPassiveCast = newIreliaPassiveCast();
-      for (const ang of angles) {
-        const speed = 740;
-        ctx.projectiles.push({
-          x: px + p.facing * 24,
-          y: py,
-          vx: Math.cos(ang) * speed * p.facing,
-          vy: Math.sin(ang) * speed,
-          radius: 11,
-          damage: attack * 0.95,
-          ireliaPassiveCast,
-          color: '#e0f2fe',
-          glowColor: 'rgba(56, 189, 248, 0.9)',
-          fromPlayer: true,
-          life: 0.72,
-          style: 'arrow',
-          isSkill: true,
-          sourceName: 'R Thanh Kiếm Tiên Phong',
-          damageKind: 'magic',
-          piercing: true,
-          markOnHit: true,
-          hitIds: new Set<number>(),
-        });
-      }
-      spawnBurst(ctx, px + p.facing * 26, py, '#7dd3fc', 20, 190);
+      state.ireliaRLaunch = { remaining: IRELIA_R_PLAYER_WINDUP, facing: p.facing, attack };
       spawnFloatingText(ctx, px, p.y - 26, 'THANH KIẾM TIÊN PHONG!', '#bae6fd', 0.95, false, 'status');
       ctx.emitHud();
     }
   }
 }
+
+function tickIreliaRLaunch(ctx: GameEngineContext, dt: number): void {
+  const state = ctx.allyChampion, p = ctx.player, launch = state.ireliaRLaunch;
+  if (!launch) return;
+  if (p.hp <= 0 || ctx.duelKnockup > 0 || ctx.duelStunnedUntilLanding || (ctx.duelStunTimer ?? 0) > 0 || (ctx.duelRoot ?? 0) > 0) {
+    state.ireliaRLaunch = undefined;
+    if (state.actionKind === 'r') { state.actionTimer = 0; state.actionKind = 'none'; }
+    return;
+  }
+  launch.remaining -= dt;
+  if (launch.remaining > 1e-8) return;
+  state.ireliaRLaunch = undefined;
+  const { facing, attack } = launch;
+  p.facing = facing;
+  const px = p.x + p.w / 2, py = p.y + p.h * .44;
+  soundFX.playIonianCue('irelia', 'r', () => soundFX.playLevelUp());
+  addShake(ctx, 6, 0.16);
+  const ireliaRVolleyVisual = newIreliaRVolleyVisual(facing);
+  const ireliaPassiveCast = newIreliaPassiveCast();
+  for (const blade of IRELIA_R_BLADE_LAYOUT) {
+    ctx.projectiles.push({
+      x: px + facing * (24 + blade.x),
+      y: py + blade.y,
+      vx: IRELIA_R_FLIGHT_SPEED * facing,
+      vy: 0,
+      ireliaRBladeId: blade.id,
+      radius: 11,
+      damage: attack * IRELIA_R_BLADE_ATTACK_RATIO,
+      ireliaPassiveCast, ireliaRVolleyVisual,
+      color: '#e0f2fe',
+      glowColor: 'rgba(56, 189, 248, 0.9)',
+      fromPlayer: true,
+      life: IRELIA_R_FLIGHT_SECONDS,
+      style: 'arrow',
+      isSkill: true,
+      sourceName: 'R Thanh Kiếm Tiên Phong',
+      damageKind: 'magic',
+      piercing: false,
+      markOnHit: true,
+      hitIds: new Set<number>(),
+    });
+  }
+  spawnBurst(ctx, px + facing * 26, py, '#7dd3fc', 20, 190);
+}
+
 
 function getKarmaTetherTargets(ctx: GameEngineContext): EnemyEntity[] {
   const p = ctx.player;
@@ -805,25 +828,35 @@ function releaseIreliaW(ctx: GameEngineContext, heldSeconds = 0): void {
   soundFX.playIonianCue('irelia', 'w', () => soundFX.playSlash());
   const minX = p.facing === 1 ? px - 24 : px - 205;
   const maxX = p.facing === 1 ? px + 205 : px + 24;
-  const hits = hitEnemiesInBox(ctx, minX, maxX, p.y - 24, p.y + p.h + 16, Math.floor((stats.attack + ireliaPassiveAttackBonus(state.ireliaPassiveStacks)) * ireliaWStrikeRatio(heldSeconds)), 'W Vũ Điệu Thách Thức', 'physical', 'skill', { heavy: true, fixedRatio: true, ireliaPassive: newIreliaPassiveCast() });
+  const hits = hitEnemiesInBox(ctx, minX, maxX, p.y - 24, p.y + p.h + 16, Math.floor((stats.attack + ireliaPassiveAttackBonus(state.ireliaPassiveStacks)) * ireliaWStrikeRatio(heldSeconds)), 'W Vũ Điệu Thách Thức', 'physical', 'skill', { heavy: true, fixedRatio: true, ireliaMark: true, ireliaPassive: newIreliaPassiveCast() });
   recordIreliaWFinish(ctx, hits);
   state.ireliaWHold = undefined;
   spawnBurst(ctx, px + p.facing * 90, py, '#7dd3fc', 14, 150);
   ctx.emitHud();
 }
 
-function finishIreliaE(ctx: GameEngineContext, first: IreliaEPlacement): void {
+function placeSecondIreliaE(ctx: GameEngineContext, first: IreliaEPlacement): void {
   const state = ctx.allyChampion;
-  // Clear before damage: the input and timer cannot finish the same cast.
   state.ireliaEPlacement = undefined;
   const p = ctx.player;
-  const cut = endIreliaE(first, p.x + p.w / 2, p.y + p.h * .44, p.facing, ctx.time);
-  state.ireliaECut = cut;
-  ctx.player.cdE = getEffectiveCd(ctx, ALLY_CHAMPION_COOLDOWNS.irelia.E);
+  state.ireliaECut = endIreliaE(first, p.x + p.w / 2, p.y + p.h * .44, p.facing, ctx.time + IRELIA_E_CUT_DELAY_SECONDS);
+  state.ireliaECutDelay = IRELIA_E_CUT_DELAY_SECONDS;
+  p.cdE = getEffectiveCd(ctx, ALLY_CHAMPION_COOLDOWNS.irelia.E);
+  ctx.emitHud();
+}
+
+function tickIreliaECut(ctx: GameEngineContext, dt: number): void {
+  const state = ctx.allyChampion;
+  const cut = state.ireliaECut;
+  if (state.ireliaECutDelay === undefined || !cut) return;
+  state.ireliaECutDelay -= dt;
+  if (state.ireliaECutDelay > 1e-8) return;
+  state.ireliaECutDelay = undefined;
+  cut.at = ctx.time;
   const {left,right,top,bottom} = ireliaELineBounds(cut);
   const {magicPower} = computeChampionStats(ctx.save.level,'irelia',ctx.save.ioniaGear);
   soundFX.playIonianCue('irelia','e',()=>soundFX.playBlockProjectile());
-  hitEnemiesInBox(ctx,left,right,top,bottom,magicPower * 1.15,
+  hitEnemiesInBox(ctx,left,right,top,bottom,magicPower * IRELIA_E_MAGIC_RATIO,
     'E Bước Nhảy Hoàn Vũ','magic','skill',
     {heavy:true,stunSec:IRELIA_E_STUN_SECONDS,ireliaMark:true,filter: enemy => ireliaECutHits(cut, enemy),ireliaPassive:newIreliaPassiveCast()});
   ctx.emitHud();
@@ -834,8 +867,13 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number, ire
   const state = ctx.allyChampion;
   if (champ === 'irelia') {
     tickIreliaPassive(state,dt);
-    if (state.ireliaEPlacement && (state.ireliaEPlacement.remaining -= dt) <= 0) {
-      finishIreliaE(ctx,state.ireliaEPlacement);
+    tickIreliaRLaunch(ctx, dt);
+    if (state.ireliaECutDelay !== undefined) tickIreliaECut(ctx, dt);
+    else if (state.ireliaEPlacement && (state.ireliaEPlacement.remaining -= dt) <= 1e-8) {
+      const first = state.ireliaEPlacement;
+      const overshoot = Math.max(0, -first.remaining);
+      placeSecondIreliaE(ctx, first);
+      if (overshoot > 0) tickIreliaECut(ctx, overshoot);
     }
   }
   const holdingW = state.ireliaWHold !== undefined;

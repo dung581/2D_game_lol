@@ -4,6 +4,10 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách mặc định** | Chọn Yasuo trong Dev là dùng bản Thử thách, không cần tham số URL; Campaign không đổi. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách** | Nhịp xem xét hành động 0,135 → 0,060 giây (chưa cộng độ trễ theo bot); cho phép bắt đầu E từ xa hơn trên cùng mặt sàn và tận dụng sơ hở bằng Q. Không đổi quãng lướt hay tầm trúng; bật trực tiếp trong mục Độ khó bot của Dev. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot nơ-ron** | Thử mạng 6→6→1 học chọn cự ly. Bot mặc định giữ nguyên; ứng viên chỉ bật bằng `?neuralYasuo=1`. Không đổi phòng thủ, chỉ số hay Campaign. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot tập đấu** | Khoảng dừng khi áp sát 96 → 66 px; nhịp quyết định cơ bản 0,17 → 0,135 giây. Bỏ lùi tự động ở cự ly sát, giữ các phản xạ phòng thủ và mọi chỉ số. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Thoại và SFX** | Bổ sung giọng tướng cùng tiếng Q chọc/trúng, W dựng/chặn đạn, E lướt và từng nhịp R. |
 | 20/12/2026 | Main | 🛠️ **Sửa lỗi** | **Âm thanh mobile** | Nạp và giải mã âm thanh theo luồng khởi động để giảm hụt tiếng và phát muộn trên Safari. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **HUD Q3** | Hiện thời gian còn giữ được Q3; bộ đếm dùng chung chỉ hiển thị số. |

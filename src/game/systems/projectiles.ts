@@ -1,3 +1,4 @@
+import { placeIreliaRVisual } from './ireliaRVisual';
 import { IRELIA_MARK_SECONDS, recordIreliaPassiveHit } from '../champions/ireliaPassive';
 import { blockableByBotWindWall } from '../champions/yasuoBotWindWall';
 import { ionianImpactCue, isIonianAudioChampion } from '../ionianGameAudio';
@@ -88,6 +89,11 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
   const p = ctx.player;
   for (let i = ctx.projectiles.length - 1; i >= 0; i--) {
     const proj = ctx.projectiles[i];
+    const rVolley = proj.ireliaRVolleyVisual;
+    if (rVolley?.wallPlaced) {
+      ctx.projectiles.splice(i,1);
+      continue;
+    }
     proj.life -= dt;
     const lock = proj.lockedTargetOnly ? proj.homing?.target : undefined;
     if (lock?.kind === 'enemy' && !ctx.enemies.some(e => e.uid === lock.uid && !e.dead && e.hp > 0)) {
@@ -171,11 +177,13 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
     // Player-owned projectiles hit enemies (Karma basic/Q/Mantra, Irelia R blades)
     if (!removed && proj.fromPlayer) {
       const kind = proj.damageKind ?? (proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical');
-      for (const e of ctx.enemies) {
+      const ordered = rVolley ? [...ctx.enemies].sort((a,b) => rVolley.facing > 0 ? a.x - b.x : b.x + b.w - a.x - a.w) : ctx.enemies;
+      for (const e of ordered) {
         if (e.dead || proj.hitIds?.has(e.uid) || (lock?.kind === 'enemy' && e.uid !== lock.uid)) continue;
+        if (rVolley && e.bridgeSkirmish && !ctx.bridgeAssist?.opened) continue;
         if (
-          proj.x + proj.radius >= e.x &&
-          proj.x - proj.radius <= e.x + e.w &&
+          (rVolley ? Math.max(previousX,proj.x) : proj.x) + proj.radius >= e.x &&
+          (rVolley ? Math.min(previousX,proj.x) : proj.x) - proj.radius <= e.x + e.w &&
           proj.y + proj.radius >= e.y &&
           proj.y - proj.radius <= e.y + e.h
         ) {
@@ -206,12 +214,15 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
             break;
           }
           if (proj.markOnHit && (!e.bridgeSkirmish || ctx.bridgeAssist?.opened)) e.ireliaMarkTimer = IRELIA_MARK_SECONDS;
+          if (rVolley) placeIreliaRVisual(ctx.slashArcs, rVolley, e, { x:rVolley.facing > 0 ? Math.max(previousX,e.x) : Math.min(previousX,e.x+e.w), y:proj.y });
+          const rBladeHits = rVolley ? ctx.projectiles.filter(candidate => candidate.ireliaRVolleyVisual === rVolley &&
+            candidate.life > 0 && candidate.y + candidate.radius >= e.y && candidate.y - candidate.radius <= e.y + e.h).length : 1;
           damageEnemy(
-            ctx, e, proj.damage, false, Boolean(proj.isSkill),
+            ctx, e, proj.damage * Math.max(1,rBladeHits), false, Boolean(proj.isSkill),
             proj.sourceName || 'Kỹ năng', proj.isSkill ? 'skill' : 'basic', kind,
             (deadEnemy) => handleEnemyDeath(ctx, deadEnemy), false, {ireliaPassive:proj.ireliaPassiveCast}
           );
-          if (!proj.piercing) {
+          if (rVolley || !proj.piercing) {
             removed = true;
             break;
           }
@@ -222,8 +233,8 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
     // Hit Player
     if (!removed && !proj.fromPlayer && p.hp > 0) {
       if (
-        proj.x + proj.radius >= p.x &&
-        proj.x - proj.radius <= p.x + p.w &&
+        (rVolley ? Math.max(previousX,proj.x) : proj.x) + proj.radius >= p.x &&
+        (rVolley ? Math.min(previousX,proj.x) : proj.x) - proj.radius <= p.x + p.w &&
         proj.y + proj.radius >= p.y &&
         proj.y - proj.radius <= p.y + p.h
       ) {
@@ -238,6 +249,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
         if (hit !== null && hit > 0 && proj.ireliaPassiveCast && bot?.champion === 'irelia' && bot.ionian) {
           recordIreliaPassiveHit(bot.ionian.visual,proj.ireliaPassiveCast,true);
         }
+        if (hit !== null && rVolley) placeIreliaRVisual(ctx.slashArcs, rVolley, p, { x:rVolley.facing > 0 ? Math.max(previousX,p.x) : Math.min(previousX,p.x+p.w), y:proj.y }, true);
         if (hit !== null && bot) {
           if (proj.markOnHit && bot.ionian) bot.ionian.marked = IRELIA_MARK_SECONDS;
           if (proj.refundKarmaMantraOnHit && bot.cooldowns.r > 0) bot.cooldowns.r = Math.max(0, bot.cooldowns.r - .75);
@@ -263,6 +275,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
           removed = true;
           const kind = proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical';
           damageBridgeAlly(ctx, id, proj.damage, kind);
+          if (rVolley) placeIreliaRVisual(ctx.slashArcs, rVolley, { x:left, y:ally.y, w:ally.w, h:ally.h }, proj, true, ally);
           break;
         }
       }
@@ -271,6 +284,11 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
     if (removed) {
       ctx.projectiles.splice(i, 1);
     }
+  }
+  // Some siblings may already have advanced earlier in this frame. Remove
+  // those too, so no flying blade can be drawn beyond the explosion.
+  for (let i=ctx.projectiles.length-1;i>=0;i--) {
+    if (ctx.projectiles[i].ireliaRVolleyVisual?.wallPlaced) ctx.projectiles.splice(i,1);
   }
 }
 

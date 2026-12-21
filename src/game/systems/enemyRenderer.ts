@@ -1,5 +1,5 @@
-import { targetReticleSize } from './targetReticle';
-import { IRELIA_MARK_SECONDS } from '../champions/ireliaPassive';
+import { drawIreliaE } from './ireliaE';
+import { drawIreliaMark } from './ireliaMarkVisual';
 import { enemyControlStatus } from './stunBirds';
 import { drawChampionBot } from '../champions/botRenderer';
 import type { EnemyEntity } from '../types';
@@ -193,6 +193,10 @@ export function drawEnemy(
   }
   if (e.bot) {
     drawChampionBot(ctx, e, e.bot, time);
+    if (e.bot.champion === 'irelia' && !e.dead && e.hp > 0) {
+      const visual = e.bot.ionian?.visual;
+      drawIreliaE(ctx, time, 88, visual?.ireliaEPlacement, visual?.ireliaECut, visual?.ireliaECutDelay !== undefined);
+    }
   } else {
     drawEnemyBody(ctx, e, bob, time);
   }
@@ -254,23 +258,7 @@ export function drawEnemy(
     ctx.restore();
   }
 
-  const ireliaMark = e.ireliaMarkTimer ?? 0;
-  if (ireliaMark > 0) {
-    // A compact badge above and beside the health bar, away from the body reticle.
-    const x = cx + 35;
-    // Above the maximum rotated bounds of the target-reticle sprite, even for large bosses.
-    const y = Math.min(e.y + bob - 29, e.y + e.h * .46 - targetReticleSize(e) * Math.SQRT1_2 - 13);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y);
-    ctx.closePath();
-    ctx.fillStyle = '#281934'; ctx.fill();
-    ctx.strokeStyle = '#f7a8db'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = '#fff0f8'; ctx.font = '700 9px Georgia, serif'; ctx.textAlign = 'center';
-    ctx.fillText('Q', x, y + 3);
-    ctx.fillStyle = '#e693d4'; ctx.fillRect(x - 6, y + 9, 12 * Math.min(1, ireliaMark / IRELIA_MARK_SECONDS), 1.5);
-    ctx.restore();
-  }
+  drawIreliaMark(ctx, e, bob);
 
   if (e.markedByETimer > 0) {
     const markX = cx + Math.max(e.w / 2, 24) + 5;

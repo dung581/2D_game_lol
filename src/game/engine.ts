@@ -1,3 +1,4 @@
+import { playerSkillChannel } from './systems/skillChannel';
 import { recordDeathGold, resolveDeathGoldFooting, type DeathGoldFooting } from './systems/deathGold';
 import { advanceIonianMoveAudio, createIonianMoveAudio, type IonianAudioChampion } from './ionianGameAudio';
 import { advanceYasuoMoveAudio, createYasuoMoveAudio } from './yasuoGameAudio';
@@ -1216,6 +1217,7 @@ export class YasuoGameEngine {
         afterimages: p.afterimages,
         devYasuoAnimOverride: this.state.dev.isDevMode ? this.state.dev.yasuoAnimOverride : 'auto',
       },
+      playerSkillChannel: playerSkillChannel(this.state),
       enemies: this.state.enemies,
       rangedBasicTargetUid: this.state.rangedBasicTargetUid,
       meleeTargetingEnabled: this.state.meleeTargetingEnabled,

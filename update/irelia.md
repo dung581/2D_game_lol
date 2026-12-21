@@ -4,6 +4,21 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tầm Q** | Tầm ngang 310 → 300 px cho người chơi và bot. |
+| 21/12/2026 | Bản vá | 🔴 **Nerf** | **Q / W / E / R** | Q 120% Công, W 55–135% Công, E 105% Sức mạnh phép, R 85% Công mỗi dao. Tốc độ bay R còn 720 px/giây, giữ tầm. |
+| 21/12/2026 | Bản vá | 🟢 **Buff** / 🔴 **Nerf** | **Tường R** | Chùm dao bay ngắn hơn khoảng 120 px; tường 23 dao kéo dài 2 giây. Trúng trực tiếp làm chậm 90% trong 0,5 giây, vùng chữ U làm chậm 50%, không cộng dồn. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **R chụm dao** | Ngả rồi quất tay để phóng bốn dao sẵn có, bay cùng hướng. Chùm dừng ở điểm trúng đầu; tường chữ U bung từ điểm nổ, không gây thêm sát thương. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **R 2.5D** | Dùng lại lưỡi kiếm, thêm ánh xanh tím và vòng chữ U hai lớp sau lần trúng đầu. Giữ cơ chế đạn, sát thương và dấu R. |
+| 21/12/2026 | Bản vá | 🟢 **Buff** | **W đặt dấu** | Chém W trúng đặt dấu đỏ cho từng mục tiêu, Q tiêu dấu để hồi lại. Không đổi sát thương hay thời gian gồng. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Kích thước icon dấu** | Tăng icon E/R từ 20 lên 26 px, giữ khoảng hở với các chữ trên đầu mục tiêu. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Icon dấu E/R** | Bỏ chữ Q, dùng icon đỏ trên đầu mục tiêu và tách khỏi các dòng trạng thái. Không đổi cách cộng dồn hoặc đặt lại Q. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Nhịp vệt cắt E** | Mỗi vệt đi chậm tới giữa khoảng 0,28 giây rồi tăng tốc phần còn lại; không lùi thời điểm gây sát thương hay choáng. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Hai vệt cắt E** | Vệt trên X → Y, vệt dưới Y → X theo hai đầu lưỡi lớn. Giữ nguyên nhát cắt gây sát thương, choáng và độ trễ. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **E và nhãn vận sức** | Vòng kiếm ngoài thu thêm khoảng 9%. E2 hiện đủ hai dao rồi chờ 0,1 giây mới cắt; W đang gồng hiện icon và chữ Đang vận trên đầu; giữ nguyên icon W và đếm giờ ở status bar. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Dáng gồng W** | Thêm tám pha tóc và vạt áo phấp phới, cố định chân và thân; không đổi hoạt ảnh khi thả W. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Vòng kiếm W** | Thu quỹ đạo gồng và vệt bóng 12%; giữ nguyên vòng E, độ dài kiếm, tốc quay và cơ chế. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách** | Giữ W chờ đòn và dùng E ngay cả ở cự ly gần hơn; không đổi tầm trúng hay hành vi của người chơi. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Vệt cắt E mới** | Thay đúng sheet tám khung: vệt sáng thẳng giữa hai dao, sau đó cánh hoa rơi. Âm thanh và cơ chế giữ nguyên. |
 | 21/12/2026 | Thử local | 🔵 **Cập nhật** | **Vệt cắt E** | Dải hoa đào 8 khung chạy theo đường E1 → E2; giữ nguyên vùng trúng và âm thanh. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Vệt cắt E** | Dùng sprite hoa đào hồng 8 khung, xoay theo góc E1 → E2. Không đổi vị trí kiếm, sát thương hoặc choáng. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Âm thanh E** | Tách tiếng tung kiếm E1, tiếng cắt E2 và tiếng trúng. Áp dụng cả Irelia bot, giữ nguyên hiệu ứng hình. |
@@ -24,12 +39,14 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tầm Q** | Tầm ngang 310 → 300 px cho người chơi và bot. |
 | 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tầm đặt E2** | 200 → 170 px theo hướng Irelia đang nhìn, kể cả kích hoạt tự động. Dao E1 vẫn 200 px. |
 
 ## Bản cập nhật 21/12/2026
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tầm Q** | Tầm ngang 310 → 300 px cho người chơi và bot. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Đâm Xuyên (E/R → Q)** | E và R đặt dấu riêng lên từng địch trúng. Q ưu tiên địch có dấu gần nhất trong tầm dù khóa mục tiêu khác; tiêu dấu và không mất hồi chiêu; hạ gục cũng đặt lại Q, mục tiêu không dấu còn sống hoặc hụt vẫn hồi chiêu. Nếu không có dấu trong tầm, Q theo mục tiêu đang khóa; khóa ngoài tầm thì chỉ lao hụt về hướng đó. Bỏ dừng hình khi nối chuỗi Q. Biểu tượng Q nằm lệch khỏi vòng khóa. |
 | 21/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Nội tại và bù nhìn** | Đánh trúng bù nhìn làm mới thời gian nội tại như khi trúng tướng. |
 | 21/12/2026 | Bản vá | 🟢 **Buff** | **Nội tại và E tự kích hoạt** | Công mỗi tầng +3 → +6, tốc đánh mỗi tầng giữ +5%. Sau 2 giây chưa bấm lại, E tự đặt dao theo vị trí và hướng hiện tại rồi cắt như E2 thường. |
@@ -37,6 +54,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tầm Q** | Tầm ngang 310 → 300 px cho người chơi và bot. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Hiển thị nội tại** | Chỉ hiện số tầng hiện có, không kèm /4; giới hạn vẫn là 4. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **E hai dao** | Đặt dao trước rồi bấm lại trong 3 giây để đặt dao đối diện. Đường cắt ngang gây sát thương phép, choáng 1 giây, đánh dấu và chỉ cộng 1 tầng nội tại khi trúng. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Nội tại Tinh Thần Ionia** | +1 tầng mỗi kỹ năng gây sát thương, tối đa 4; mỗi tầng +3 Công và +5% tốc đánh trong 6 giây. Kỹ năng hoặc đánh thường trúng boss/tướng làm mới thời gian. |
