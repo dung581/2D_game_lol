@@ -1,5 +1,9 @@
 # Nhật ký cập nhật
 
+## 21/12/2026
+
+- **Quy trình commit:** Thêm quy tắc trong `AGENTS.md`: ghi ngày và nội dung sửa vào changelog, đồng thời cập nhật bảng của tướng liên quan trong `update/`.
+
 ## 20/12/2026
 
 ### Phím điều khiển
