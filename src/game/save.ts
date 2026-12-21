@@ -1,3 +1,4 @@
+import { sanitizeDeathGoldPouch } from './systems/deathGold';
 import { PlayerSaveData } from './types';
 import { PORO_POTION_BASE_HEAL_PERCENT, PORO_POTION_MAX_HEAL_PERCENT, REGIONS, getPoroPotionCapacity } from './worldData';
 
@@ -40,10 +41,12 @@ export function loadSaveData(): PlayerSaveData | null {
     const healPercent = typeof parsed.hpPotionHealPercent === 'number' && Number.isFinite(parsed.hpPotionHealPercent)
       ? Math.max(PORO_POTION_BASE_HEAL_PERCENT, Math.min(PORO_POTION_MAX_HEAL_PERCENT, Math.floor(parsed.hpPotionHealPercent)))
       : PORO_POTION_BASE_HEAL_PERCENT;
-    const { bridgeWaveKills, ...stored } = parsed;
+    const { bridgeWaveKills, deathGoldPouch, ...stored } = parsed;
+    const safePouch = sanitizeDeathGoldPouch(deathGoldPouch);
     return {
       ...base,
       ...stored,
+      ...(safePouch ? { deathGoldPouch: safePouch } : {}),
       firstPotionGranted: typeof parsed.firstPotionGranted === 'boolean'
         ? parsed.firstPotionGranted
         : (typeof parsed.questIndex === 'number' && parsed.questIndex > 0) ||

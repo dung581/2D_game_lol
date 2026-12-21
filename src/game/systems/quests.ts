@@ -1,3 +1,4 @@
+import { getNearbyDeathGold, recoverDeathGold } from './deathGold';
 import { soundFX } from '../audio';
 import type { EnemyEntity, Portal, RegionId, NpcId } from '../types';
 import {
@@ -40,6 +41,8 @@ export function useHpPotion(ctx: GameEngineContext): void {
 }
 
 export function buyPotion(ctx: GameEngineContext, type: 'hp'): { ok: boolean; message: string } {
+  const combatLock = getNpcCombatLockReason(ctx);
+  if (combatLock) return { ok: false, message: combatLock };
   if (type !== 'hp' || !ctx.save.firstPotionGranted) {
     return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
   }
@@ -62,6 +65,8 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'): { ok: boolean; me
 }
 
 export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message: string } {
+  const combatLock = getNpcCombatLockReason(ctx);
+  if (combatLock) return { ok: false, message: combatLock };
   if (ctx.save.currentRegion !== 'ionia_village' || !ctx.save.firstPotionGranted) {
     return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia trước.' };
   }
@@ -85,10 +90,19 @@ export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message:
   return { ok: true, message: `Bình máu hồi ${next.healPercent}% HP trong 6 giây${bonus}!` };
 }
 
+function getActiveEncounter(ctx: GameEngineContext): EnemyEntity | undefined {
+  if (ctx.dev.isDevMode && !ctx.dev.enemyAiActive) return undefined;
+  return ctx.enemies.find(e => !e.dead && !e.isDummy &&
+    (e.isBoss ? e.bossEngaged : Boolean(e.bot && e.botEngaged)));
+}
+
 export function getBossTravelLockReason(ctx: GameEngineContext): string | undefined {
-  if (ctx.dev.isDevMode) return undefined;
-  const boss = ctx.enemies.find((enemy) => enemy.isBoss && enemy.bossEngaged && !enemy.dead);
-  return boss ? `Đang giao chiến với ${boss.name}. Hạ boss để chuyển vùng.` : undefined;
+  const enemy = getActiveEncounter(ctx);
+  return enemy ? `Đang giao chiến với ${enemy.name}. Hạ ${enemy.isBoss ? 'boss' : 'bot tướng'} để chuyển vùng.` : undefined;
+}
+
+function getNpcCombatLockReason(ctx: GameEngineContext): string | undefined {
+  return getActiveEncounter(ctx) ? 'Đang giao chiến. Không thể nói chuyện hay mở cửa hàng NPC.' : undefined;
 }
 
 export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: boolean; message: string } {
@@ -119,7 +133,7 @@ export function canOpenAreliaShop(ctx: GameEngineContext): boolean {
 }
 
 export function finishAreliaIntro(ctx: GameEngineContext): boolean {
-  if (ctx.dev.isDevMode || ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village') return false;
+  if (getNpcCombatLockReason(ctx) || ctx.dev.isDevMode || ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village') return false;
   if (!grantFirstPoroPotions(ctx.save)) return false;
   soundFX.playPotion();
   ctx.showBanner('Karma đã tặng bạn 2 Bình máu Poro!');
@@ -189,8 +203,12 @@ export function tryInteract(ctx: GameEngineContext): void {
     return;
   }
 
+  if (recoverDeathGold(ctx)) return;
+
   for (const npc of region.npcs) {
     if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
+      const combatLock = getNpcCombatLockReason(ctx);
+      if (combatLock) { ctx.showBanner(combatLock); return; }
       soundFX.playUiClick();
       const needsIntro = npc.id === 'merchant_arelia' && !ctx.dev.isDevMode && !ctx.save.firstPotionGranted;
       ctx.callbacks.onOpenNpc(npc.id, needsIntro);
@@ -229,8 +247,13 @@ export function getNearbyInteraction(
     return { prompt: '[F] Điều tra dấu Hoa Hồng Đen', npcId: null };
   }
 
+  const pouch = getNearbyDeathGold(ctx);
+  if (pouch) return { prompt: `[F] Nhặt lại ${pouch.amount} vàng`, npcId: null };
+
   for (const npc of region.npcs) {
     if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
+      const combatLock = getNpcCombatLockReason(ctx);
+      if (combatLock) return { prompt: combatLock, npcId: null };
       return { prompt: `[F] Nói chuyện với ${npc.name}`, npcId: npc.id };
     }
   }
@@ -260,7 +283,7 @@ export function grantExp(ctx: GameEngineContext, amount: number): void {
     ctx.save.exp -= ctx.save.expToNext;
     ctx.save.level += 1;
     ctx.save.expToNext = Math.round(ctx.save.expToNext * 1.38 + 40);
-    ctx.recalcPlayerStats(true);
+    ctx.recalcPlayerStats();
     soundFX.playLevelUp();
     spawnFloatingText(ctx, ctx.player.x + ctx.player.w / 2, ctx.player.y - 42, `LÊN CẤP ${ctx.save.level}!`, '#fde047', 1.35);
     spawnBurst(ctx, ctx.player.x + ctx.player.w / 2, ctx.player.y + ctx.player.h / 2, '#fde047', 24, 220);
@@ -271,8 +294,12 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
   const q = QUESTS[ctx.save.questIndex];
   if (!q) return;
 
-  ctx.save.gold += q.rewardGold;
-  grantExp(ctx, q.rewardExp * (REGION_EXP_MULTIPLIER[ctx.save.currentRegion] ?? 1));
+  const isRavineQuest = q.id === 'q_tutorial_wasteland';
+  if (!isRavineQuest || !ctx.save.ravineQuestRewardClaimed) {
+    ctx.save.gold += q.rewardGold;
+    grantExp(ctx, q.rewardExp * (REGION_EXP_MULTIPLIER[ctx.save.currentRegion] ?? 1));
+    if (isRavineQuest) ctx.save.ravineQuestRewardClaimed = true;
+  }
 
   if (q.unlocksRegion && !ctx.save.unlockedRegions.includes(q.unlocksRegion)) {
     ctx.save.unlockedRegions.push(q.unlocksRegion);
@@ -418,12 +445,13 @@ export function respawnInVillage(ctx: GameEngineContext, onStartDevDuel: (kind: 
   soundFX.playPortal();
   resetPlayerCombatState(ctx);
   ctx.recalcPlayerStats(true);
-  const targetRegion = getStoryRespawnRegion(ctx.save.unlockedRegions);
+  const retryRavine = !ctx.dev.isDevMode && ctx.save.currentRegion === 'wasteland_prologue';
+  const targetRegion = retryRavine ? 'wasteland_prologue' : getStoryRespawnRegion(ctx.save.unlockedRegions);
   ctx.loadRegion(targetRegion);
   ctx.setGameState('PLAYING');
   ctx.showBanner(
-    targetRegion === 'ionia_village'
-      ? 'Hồi sinh tại Làng Cổ Ionia'
+    retryRavine ? 'Đèo Gió · Thử lại từ đầu, giữ nguyên cấp và kinh nghiệm'
+      : targetRegion === 'ionia_village' ? 'Hồi sinh tại Làng Cổ Ionia'
       : 'Hồi sinh tại Đèo Gió Hoang Vắng'
   );
 }

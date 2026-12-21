@@ -1,12 +1,13 @@
+import { IRELIA_PASSIVE_SECONDS } from '../game/champions/ireliaPassive';
 import { AIRBORNE_ICON, STUN_ICON } from '../game/systems/stunBirds';
 import { Backpack, ChevronDown, Eye, Link2, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
-  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, KARMA_ICONS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS,
+  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, KARMA_ICONS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS, IRELIA_ICONS,
   SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN,
 } from '../game/worldData';
-import { ALLY_CHAMPION_SKILLS, SHEN_Q_EMPOWER_STACKS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
+import { ALLY_CHAMPION_SKILLS, IRELIA_W_MAX_HOLD, SHEN_Q_EMPOWER_STACKS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 import { YONE_W_SHIELD_DURATION } from '../game/champions/yoneWShield';
 import { KARMA_MANTRA_HOLD_SECONDS } from '../game/champions/karmaPassive';
@@ -43,6 +44,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTouchKey,
 }) => {
   const mantraSeconds = hud.champion === 'karma' ? hud.allyChampion?.karmaMantraTimer ?? 0 : 0;
+  const ireliaWRemaining = hud.champion === 'irelia' ? hud.allyChampion?.ireliaWHoldRemaining ?? 0 : 0;
   const mantraActive = mantraSeconds > 0;
   const mantraLock = mantraActive ? 'R đang khóa. Dùng chiêu cường hóa hoặc đợi hết thời gian để R bắt đầu hồi.' : undefined;
   const isYone = hud.champion === 'yone';
@@ -104,7 +106,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
             <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
-              <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} />
+              <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
               {q3Seconds > 0 && (
                 <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
                   <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
@@ -121,6 +123,17 @@ export const GameHud: React.FC<GameHudProps> = ({
                   title="Khiên W của Yone"
                   description="Hấp thụ sát thương cho đến khi khiên bị phá hoặc hết thời gian."
                   borderClass="border-rose-700"
+                />
+              )}
+              {ireliaWRemaining > 0 && (
+                <TimedStatusIcon
+                  src={IRELIA_ICONS.w}
+                  remaining={ireliaWRemaining}
+                  maxDuration={IRELIA_W_MAX_HOLD}
+                  title="Đang gồng W Irelia"
+                  description="Thả W để chém hoặc chờ hết thời gian."
+                  borderClass="border-sky-300/80"
+                  precision={1}
                 />
               )}
               {mantraActive && (
@@ -438,7 +451,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           const qStacks = hud.champion === 'shen' ? hud.allyChampion?.shenEmpowerStacks : hud.qStacks;
           const maxQStacks = hud.champion === 'shen' ? SHEN_Q_EMPOWER_STACKS : 2;
           const wHighlight = mantraActive || (hud.champion === 'shen' && (hud.allyChampion?.shenDomeTimer ?? 0) > 0);
-          const eHighlight = mantraActive || (isYone && spiritActive);
+          const eHighlight = mantraActive || (isYone && spiritActive) || (hud.champion === 'irelia' && (hud.allyChampion?.ireliaERecastRemaining ?? 0) > 0);
           const rHighlight = !mantraActive && hud.rReadyAirborne;
           const hpTitle = potionUnlocked
             ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
@@ -480,6 +493,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       right: 100,
                       bottom: 60,
                       onClick: () => onTriggerSkill('W'),
+                      onHoldChange: hud.champion === 'irelia' ? down => onTouchKey('KeyW', down) : undefined,
                     },
                     {
                       hotkey: 'E',
@@ -549,6 +563,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                   maxCd={hud.maxCdW}
                   highlight={wHighlight}
                   onClick={() => onTriggerSkill('W')}
+                  onHoldChange={hud.champion === 'irelia' ? down => onTouchKey('KeyW', down) : undefined}
+                  titleText={hud.champion === 'irelia' ? 'Giữ W hoặc giữ biểu tượng, thả để chém (tối đa 2,75 giây)' : undefined}
                   iconSrc={wIcon}
                 />
                 <SkillSlot
@@ -670,29 +686,31 @@ function StatusCountdownBadge({ remaining, precision = 0 }: { remaining: number;
   );
 }
 
-function TimedStatusIcon({ src, remaining, maxDuration, title, description, borderClass }: {
+function TimedStatusIcon({ src, remaining, maxDuration, title, description, borderClass, precision = 0 }: {
   src: string;
   remaining: number;
   maxDuration: number;
   title: string;
   description: string;
   borderClass: string;
+  precision?: 0 | 1;
 }) {
   return (
     <StatusTooltip label={title} detail={`${description} Còn ${remaining.toFixed(1)} giây.`}>
       <span className={`relative block h-6 w-6 overflow-hidden border ${borderClass}`}>
         <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
         <CooldownClock cd={remaining} maxCd={maxDuration} />
-        <StatusCountdownBadge remaining={remaining} />
+        <StatusCountdownBadge remaining={remaining} precision={precision} />
       </span>
     </StatusTooltip>
   );
 }
 
-function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0 }: { champion: HudSnapshot['champion']; cd: number; maxCd: number; shieldWindow?: number }) {
+function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0, ireliaStacks = 0, ireliaRemaining = 0 }: { champion: HudSnapshot['champion']; cd: number; maxCd: number; shieldWindow?: number; ireliaStacks?: number; ireliaRemaining?: number }) {
   const passive = CHAMPION_PASSIVES[champion];
   const inShieldWindow = champion === 'yasuo' && shieldWindow > 0;
-  const remaining = champion === 'yasuo' ? (inShieldWindow ? shieldWindow : cd) : 0;
+  const isIrelia = champion === 'irelia';
+  const remaining = champion === 'yasuo' ? (inShieldWindow ? shieldWindow : cd) : isIrelia ? ireliaRemaining : 0;
   const detail = champion === 'yasuo'
     ? (inShieldWindow ? `Pha khiên còn ${remaining.toFixed(1)} giây; sau đó mới bắt đầu hồi.`
       : remaining > 0 ? `Hồi sau ${remaining.toFixed(1)} giây.`
@@ -704,8 +722,9 @@ function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0 }: { champion: Hu
     <StatusTooltip label={passive.label} detail={detail}>
       <span className="relative block h-6 w-6 overflow-hidden border border-slate-600">
         <img src={passive.icon} alt="" className="h-full w-full object-cover" />
-        <CooldownClock cd={remaining} maxCd={inShieldWindow ? 1.25 : maxCd} />
-        <StatusCountdownBadge remaining={remaining} />
+        <CooldownClock cd={remaining} maxCd={isIrelia ? IRELIA_PASSIVE_SECONDS : inShieldWindow ? 1.25 : maxCd} />
+        {isIrelia && ireliaStacks > 0 && <span className="absolute right-0 top-0 z-10 bg-slate-900 text-[8px] leading-none text-amber-200">{ireliaStacks}</span>}
+        <StatusCountdownBadge remaining={remaining} precision={isIrelia ? 1 : 0} />
       </span>
     </StatusTooltip>
   );
@@ -725,6 +744,7 @@ interface SkillSlotProps {
   iconFallback?: string;
   titleText?: string;
   onClick: () => void;
+  onHoldChange?: (down: boolean) => void;
   iconSrc?: string;
 }
 
@@ -742,14 +762,35 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   iconFallback,
   titleText,
   onClick,
+  onHoldChange,
   iconSrc,
 }) => {
   const onCd = cd > 0;
+  const activePointer = useRef<number | null>(null);
+  const release = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (activePointer.current !== event.pointerId) return;
+    activePointer.current = null;
+    onHoldChange?.(false);
+  };
 
   return (
     <button
       type="button"
-      onClick={onClick}
+      onPointerDown={onHoldChange ? event => {
+        if (disabled || event.button !== 0 || activePointer.current !== null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        activePointer.current = event.pointerId;
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        onHoldChange(true);
+      } : undefined}
+      onPointerUp={onHoldChange ? release : undefined}
+      onPointerCancel={onHoldChange ? release : undefined}
+      onLostPointerCapture={onHoldChange ? release : undefined}
+      onClick={event => {
+        // Pointer gestures already cast through the held-key path; retain keyboard activation.
+        if (!onHoldChange || event.detail === 0) onClick();
+      }}
       onContextMenu={(e) => e.preventDefault()}
       disabled={disabled}
       title={lockReason ?? titleText ?? label}
@@ -764,6 +805,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
         <img
           src={iconSrc}
           alt={label}
+          draggable={false}
           referrerPolicy="no-referrer"
           className="absolute inset-0 h-full w-full object-cover brightness-95 transition-transform duration-150"
         />

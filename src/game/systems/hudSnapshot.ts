@@ -1,7 +1,9 @@
+import { isChampionTarget } from './targetKind';
+import { ireliaPassiveAttackBonus, ireliaPassiveAttackSpeedMultiplier } from '../champions/ireliaPassive';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import { canCastR, getLastBreathTargets } from '../champions/yasuo';
 import type { HudSnapshot } from '../types';
-import { CHAMPION_BASE_STATS, REGIONS, REGION_MIN_LEVEL, getChampionBasicAttackTime, getPoroPotionCapacity } from '../worldData';
+import { getChampionMoveSpeed, REGIONS, REGION_MIN_LEVEL, getChampionBasicAttackTime, getPoroPotionCapacity } from '../worldData';
 import { computeChampionStats } from './combat';
 import { YONE_EXECUTE_HP_RATIO, YONE_SPIRIT_DURATION, isYoneExecuteReady } from '../yone';
 import type { GameEngineContext } from './context';
@@ -52,18 +54,19 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     (e) => !e.dead &&
       Math.hypot(e.x + e.w / 2 - px, e.y + e.h / 2 - py) <= 720
   );
-  const nearbyHudTargets = nearbyEnemies.filter(e => e.isBoss || e.bot || e.isDummy);
+  const nearbyHudTargets = nearbyEnemies.filter(e => e.isBoss || isChampionTarget(e));
   const byDistance = (a: (typeof nearbyEnemies)[number], b: (typeof nearbyEnemies)[number]) =>
     Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px);
   const hasControl = (e: (typeof ctx.enemies)[number]) => isStunned(e) || e.airborneTimer > 0;
   const activeBossEntity =
     nearbyEnemies.find(e => e.uid === ctx.rangedBasicTargetUid && hasControl(e)) ??
     nearbyHudTargets.find(e => !e.isDummy) ??
-    nearbyHudTargets.sort(byDistance)[0] ??
-    nearbyEnemies.filter(hasControl).sort(byDistance)[0];
+    nearbyEnemies.filter(hasControl).sort(byDistance)[0] ??
+    nearbyHudTargets.sort(byDistance)[0];
 
   const nearby = getNearbyInteraction(ctx);
   const computedStats = computeChampionStats(ctx.save.level, champion, ctx.save.ioniaGear);
+  const ireliaStacks = champion === 'irelia' ? ctx.allyChampion?.ireliaPassiveStacks ?? 0 : 0;
 
   return {
     hp: Math.ceil(p.hp),
@@ -72,15 +75,16 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     passiveMaxCd: p.passiveMaxCd,
     yasuoShieldWindow: ctx.getChampion() === 'yasuo' ? ctx.yone.shieldTimer : 0,
     level: ctx.save.level,
-    attackDamage: computedStats.attack,
+    attackDamage: computedStats.attack + ireliaPassiveAttackBonus(ireliaStacks),
     magicPower: computedStats.magicPower,
     armor: computedStats.armor,
     magicResist: computedStats.magicResist,
-    attackSpeed: 1 / getChampionBasicAttackTime(champion, ctx.save.level),
-    moveSpeed: CHAMPION_BASE_STATS.moveSpeed,
+    attackSpeed: ireliaPassiveAttackSpeedMultiplier(ireliaStacks) / getChampionBasicAttackTime(champion, ctx.save.level),
+    moveSpeed: getChampionMoveSpeed(champion),
     exp: ctx.save.exp,
     expToNext: ctx.save.expToNext,
     gold: ctx.save.gold,
+    deathGoldAmount: ctx.dev.isDevMode ? undefined : ctx.save.deathGoldPouch?.amount,
     hpPotions: ctx.save.hpPotions,
     firstPotionGranted: ctx.save.firstPotionGranted,
     hpPotionHealPercent: ctx.save.hpPotionHealPercent,
@@ -154,6 +158,10 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     allyChampion: {
       karmaMantra: ctx.allyChampion.karmaMantra,
       karmaMantraTimer: ctx.allyChampion.karmaMantraTimer,
+      ireliaERecastRemaining: champion === 'irelia' ? ctx.allyChampion.ireliaEPlacement?.remaining : undefined,
+      ireliaPassiveStacks: ireliaStacks,
+      ireliaPassiveRemaining: ireliaStacks > 0 ? ctx.allyChampion.ireliaPassiveRemaining : undefined,
+      ireliaWHoldRemaining: champion === 'irelia' && ctx.allyChampion.ireliaWHold !== undefined ? ctx.allyChampion.actionTimer : undefined,
       shenEmpowerStacks: ctx.allyChampion.shenEmpowerStacks,
       shenDomeTimer: ctx.allyChampion.shenDomeTimer,
       moveBoostTimer: ctx.allyChampion.moveBoostTimer,

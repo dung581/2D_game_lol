@@ -31,6 +31,8 @@ test('new game starts at level 1, climbs the ravine with single jumps, then cros
 
     p.y = REGIONS.wasteland_prologue.height + 32;
     engine.update(dt);
+    assert.equal(state.gameState, 'GAME_OVER');
+    engine.respawnInVillage();
     assert.equal(p.y + p.h, 1120);
     assert.equal(p.hp, p.maxHp);
 

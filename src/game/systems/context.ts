@@ -150,6 +150,7 @@ export interface GameEngineContext {
   nextEnemyUid: number;
   rangedBasicTargetUid?: number;
   meleeTargetingEnabled?: boolean;
+  autoAttackOnFocus?: boolean;
   enemies: EnemyEntity[];
   respawnTimers: Array<{ spawnIndex: number; timer: number }>;
   projectiles: Projectile[];

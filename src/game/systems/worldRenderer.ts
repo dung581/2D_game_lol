@@ -39,14 +39,16 @@ export function drawSkyAndBackdrop(
     : null);
   if (bgImg) {
     const imgAspect = bgImg.width / bgImg.height;
-    const drawH = Math.max(viewH * 1.05, 760);
+    const referenceRoute = ravine || windBridge;
+    const drawH = Math.max(viewH * 1.05, 760, referenceRoute ? (viewW + 56) / imgAspect : 0);
     const drawW = drawH * imgAspect;
     const parallaxX = -(cameraX * 0.28) % drawW;
     ctx.save();
     ctx.globalAlpha = scene?.alpha ?? (windBridge ? 0.87 : ravine ? 0.76 : 0.52);
     if (panoramic) {
       // Mirror adjacent panorama tiles so the ridgelines meet at either edge.
-      const offset = Math.max(0, drawW - viewW) * (scene?.framing ?? (windBridge ? 0.28 : 0.4)) + cameraX * (scene?.rate ?? (windBridge ? 0.30 : 0.22));
+      const drift = Math.max(0, drawW - viewW) * (scene?.framing ?? (windBridge ? 0.28 : 0.4)) + cameraX * (scene?.rate ?? (windBridge ? 0.30 : 0.22));
+      const offset = referenceRoute ? Math.min(Math.max(0, drawW - viewW), drift) : drift;
       const firstTile = Math.floor(offset / drawW);
       for (let tile = firstTile, x = firstTile * drawW - offset; x < viewW; tile++, x += drawW) {
         if (tile % 2 === 0) ctx.drawImage(bgImg, x, viewH - drawH, drawW, drawH);
@@ -409,6 +411,24 @@ export function drawSlashArc(ctx: CanvasRenderingContext2D, arc: SlashArcEffect)
     ctx.arc(0, 0, arc.radius, -Math.PI * 0.75, Math.PI * 0.75);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+export function drawDeathGoldPouch(ctx: CanvasRenderingContext2D, x: number, floorY: number, time: number): void {
+  ctx.save();
+  ctx.translate(x, floorY - 11);
+  ctx.fillStyle = 'rgba(18, 13, 8, .45)';
+  ctx.beginPath(); ctx.ellipse(0, 8, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#935324'; ctx.strokeStyle = '#fbca66'; ctx.lineWidth = 1.8;
+  ctx.shadowColor = '#f8b633'; ctx.shadowBlur = 8 + Math.sin(time * 4) * 3;
+  ctx.beginPath();
+  ctx.moveTo(-4, -6); ctx.lineTo(-8, -13); ctx.quadraticCurveTo(0, -16, 8, -13); ctx.lineTo(4, -6);
+  ctx.bezierCurveTo(18, 5, 10, 12, 0, 11); ctx.bezierCurveTo(-10, 12, -18, 5, -4, -6);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.beginPath(); ctx.moveTo(-5, -6); ctx.lineTo(5, -6); ctx.stroke();
+  ctx.fillStyle = '#ffe091';
+  ctx.beginPath(); ctx.arc(0, 3, 3.2, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 

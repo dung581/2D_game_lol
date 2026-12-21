@@ -1,3 +1,4 @@
+import { cancelRavinePursuit, isRavineMeleePursuer, updateRavinePursuit } from './ravinePursuit';
 import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
 import { updateDevBossDescent } from './devBossMovement';
 import { RANGED_BASIC_TURN_RATE } from './rangedBasicTarget';
@@ -103,14 +104,20 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       cancelAtakhanAttack(e);
       e.suspendedTimer -= dt;
       e.devDrop = undefined;
+      cancelRavinePursuit(e);
+      e.aggroAlert = false;
       if (e.bot) e.bot.action = null;
       e.vx = 0;
       e.vy = 0;
       continue;
     }
 
-    if (!ctx.dev.isDevMode && e.kind === 'boss_yone' &&
-        Math.hypot(px - (e.x + e.w / 2), py - (e.y + e.h / 2)) < 460) e.bossEngaged = true;
+    if (e.isBoss && e.bot) {
+      const detectionRange = e.kind === 'boss_yone' ? 460 : 480;
+      e.aggroAlert = ctx.player.hp > 0 && (!ctx.dev.isDevMode || ctx.dev.enemyAiActive) &&
+        Math.hypot(px - (e.x + e.w / 2), py - (e.y + e.h / 2)) < detectionRange;
+      if (e.aggroAlert && e.kind === 'boss_yone') e.bossEngaged = true;
+    }
     const controlledDevDrop = updateDevBossDescent(ctx, e);
     if (!controlledDevDrop && e.bot && updateChampionBot(ctx, e, e.bot, dt)) continue;
 
@@ -129,10 +136,20 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       ? onHomeLedge && px >= e.patrolMinX && px <= e.patrolMaxX && Math.abs(ey - py) < 55
       : !start || Math.abs(ey - py) < 74;
 
+    const ravinePursuer = isRavineMeleePursuer(ctx, e);
+    let ravineChasing = false;
+    const aiActive = ctx.player.hp > 0 && (!ctx.dev.isDevMode || ctx.dev.enemyAiActive);
+    if (!aiActive) e.aggroAlert = false;
+    else if (!e.bot && !e.isDummy && !ravinePursuer && e.kind !== 'boss_azakana') {
+      const committed = e.aiState === 'windup' || e.aiState === 'recover';
+      e.aggroAlert = (distToPlayer <= 480 && canChase) || Boolean(committed && e.aggroAlert);
+    }
     const timedStun = (e.stunTimer ?? 0) > 0;
     if (timedStun) e.vx = 0;
     const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding || timedStun;
-    if (!controlledDevDrop && !e.bot && !e.isDummy && !stunned) {
+    if (ctx.dev.isDevMode && e.devPracticeMinion && !stunned) {
+      e.vx = 0;
+    } else if (!controlledDevDrop && !e.bot && !e.isDummy && !stunned) {
       if (e.kind === 'boss_azakana') {
         updateAtakhanCombat(ctx, e, dt);
       } else if (e.aiState === 'windup') {
@@ -153,8 +170,10 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       } else if (ctx.dev.isDevMode && !ctx.dev.enemyAiActive) {
         e.facing = px >= ex ? 1 : -1;
         e.vx = 0;
-      } else if (distToPlayer <= 480 && canChase) {
-        if (e.isBoss && !ctx.dev.isDevMode) e.bossEngaged = true;
+      } else if (ravinePursuer && (ravineChasing = updateRavinePursuit(ctx, e, dt))) {
+        // The ravine AI planned its own movement and landing.
+      } else if (!ravinePursuer && distToPlayer <= 480 && canChase) {
+        if (e.isBoss) e.bossEngaged = true;
         e.facing = px >= ex ? 1 : -1;
         if (distToPlayer <= tmpl.attackRange && e.attackCooldown <= 0) {
           e.aiState = 'windup';
@@ -182,20 +201,21 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       }
     } else if (!e.bot && stunned) {
       cancelAtakhanAttack(e);
+      cancelRavinePursuit(e);
       e.vx *= 0.94;
     }
 
     const slow = e.bridgeSkirmish && (ctx.bridgeAssist?.slowUntil ?? 0) > ctx.time ? .62 : 1;
     e.x += e.vx * dt * slow;
     e.x = Math.max(20, Math.min(region.width - e.w - 20, e.x));
-    if (!stunned && groundedSpan && !controlledDevDrop) {
+    if (!stunned && groundedSpan && !controlledDevDrop && e.onGround) {
       const clampedX = clampLeftXToSpan(e.x, e.w, groundedSpan);
       if (clampedX !== e.x) {
         e.x = clampedX;
         e.vx = 0;
       }
     }
-    if (!stunned && onHomeLedge) {
+    if (!stunned && onHomeLedge && !ravineChasing && (!ravinePursuer || e.aiState === 'patrol')) {
       const center = e.x + e.w / 2;
       const safe = Math.max(e.patrolMinX, Math.min(e.patrolMaxX, center));
       if (center !== safe) {
@@ -236,6 +256,8 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       e.airborneTimer = 0;
       e.stunnedUntilLanding = false;
       e.devDrop = undefined;
+      cancelRavinePursuit(e);
+      e.aggroAlert = false;
       e.aiState = 'patrol';
     }
   }

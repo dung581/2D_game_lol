@@ -2,13 +2,13 @@ import type { ChampionKind } from './types';
 
 export type IonianAudioChampion = Extract<ChampionKind, 'karma' | 'shen' | 'irelia'>;
 export type IonianImpactCue = 'basicHit' | 'empoweredBasicHit' | 'qHit' | 'mantraQHit' | 'wHit' | 'eHit' | 'rHit';
-export type IonianAudioCue = IonianImpactCue | 'mantraQ' | 'mantraE' | 'move' | 'basic' | 'empoweredBasic' | 'q' | 'w' | 'e' | 'r';
+export type IonianAudioCue = IonianImpactCue | 'mantraQ' | 'mantraE' | 'move' | 'basic' | 'empoweredBasic' | 'q' | 'w' | 'wcharge' | 'eplace' | 'e' | 'r';
 type LocalChannel = 'sfx' | 'voice';
 
 const packs = {
   karma: { sfx: ['basic', 'basicHit', 'q', 'w', 'e', 'r', 'qHit', 'wHit', 'mantraQ', 'mantraQHit', 'mantraE'], voice: ['move', 'basic', 'q', 'w', 'e', 'r'] },
   shen: { sfx: ['basic', 'basicHit', 'empoweredBasic', 'empoweredBasicHit', 'q', 'w', 'wHit', 'e', 'r'], voice: ['move', 'basic', 'w', 'e', 'r'] },
-  irelia: { sfx: ['basic', 'basicHit', 'q', 'qHit', 'w', 'wHit', 'e', 'eHit', 'r', 'rHit'], voice: ['move', 'basic', 'q', 'e', 'r'] },
+  irelia: { sfx: ['basic', 'basicHit', 'q', 'qHit', 'wcharge', 'w', 'wHit', 'eplace', 'e', 'eHit', 'r', 'rHit'], voice: ['move', 'basic', 'q', 'wcharge', 'w', 'e', 'r'] },
 } as const satisfies Record<IonianAudioChampion, Record<LocalChannel, readonly IonianAudioCue[]>>;
 
 export function isIonianAudioChampion(champion: ChampionKind): champion is IonianAudioChampion {

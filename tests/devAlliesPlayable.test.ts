@@ -1,7 +1,7 @@
 import { getLastBreathTargets } from "../src/game/champions/yasuo";
 import { tryCastYoneSkill, updateYoneCombat } from "../src/game/champions/yoneCombat";
 import { updatePlayerPhysics } from '../src/game/systems/physics';
-import { REGIONS } from '../src/game/worldData';
+import { ENEMY_TEMPLATES, REGIONS, getChampionBasicAttackTime } from '../src/game/worldData';
 import { DevPanel } from '../src/components/DevPanel';
 import { GameModals } from '../src/components/GameModals';
 import { TitleScreen } from '../src/components/TitleScreen';
@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { YasuoGameEngine } from '../src/game/engine';
 import { soundFX } from '../src/game/audio';
-import { damageEnemy, damagePlayer, knockupEnemy } from '../src/game/systems/combat';
+import { computeChampionStats, damageEnemy, damagePlayer, knockupEnemy } from '../src/game/systems/combat';
 import { updateProjectiles, updateTornadoes } from '../src/game/systems/projectiles';
 import { selectDevUnit, startDevMode } from '../src/game/systems/devSandbox';
 import { ALLY_CHAMPION_SKILLS, createInitialAllyChampionState, tryBasicAttackAllyChampion, tryCastAllyChampionSkill, updateAllyChampionCombat } from '../src/game/champions/ioniaAlliesCombat';
@@ -69,6 +69,54 @@ test('Dev Mode switches cleanly between Karma, Shen, and Irelia with proper HUD 
     selectDevUnit(state, 'yasuo');
     assert.equal(state.allyChampion.karmaMantra, false);
     assert.equal(state.getChampion(), 'yasuo');
+  });
+});
+
+test('Karma moves at 295 with the existing E multiplier and the same proportional bot nerf', () => {
+  withDevEngine((engine, state) => {
+    selectDevUnit(state, 'karma');
+    engine.setTouchKey('ArrowRight', true);
+    engine.handleInputs(1 / 60);
+    assert.equal(state.player.vx, 295);
+    assert.equal(buildHudSnapshot(state).moveSpeed, 295);
+    state.allyChampion.moveBoostTimer = 1;
+    engine.handleInputs(1 / 60);
+    assert.equal(state.player.vx, 295 * 1.28);
+    selectDevUnit(state, 'yasuo');
+    engine.setTouchKey('ArrowRight', true);
+    engine.handleInputs(1 / 60);
+    assert.equal(state.player.vx, 320);
+    assert.equal(buildHudSnapshot(state).moveSpeed, 320);
+    assert.equal(ENEMY_TEMPLATES.karma_bot.speed / ENEMY_TEMPLATES.yasuo_bot.speed, 295 / 320);
+  });
+});
+
+test('Karma and her Dev bot share the slower basic attack interval', () => {
+  withDevEngine((engine, state) => {
+    selectDevUnit(state, 'karma');
+    state.save.level = 1;
+    const dummy = state.enemies[0];
+    dummy.x = state.player.x + 150;
+    dummy.y = state.player.y;
+    tryBasicAttackAllyChampion(state);
+    assert.equal(state.player.basicAttackCooldown, 1.05);
+    assert.equal(buildHudSnapshot(state).attackSpeed, 1 / 1.05);
+    assert.equal(getChampionBasicAttackTime('karma', 30), 0.905);
+    assert.equal(getChampionBasicAttackTime('yasuo', 1), 0.9);
+
+    engine.selectDevUnit('karma_bot');
+    state.dev.panelOpen = false;
+    state.dev.enemyAiActive = true;
+    state.player.invulnTimer = 0;
+    const e = state.enemies[0];
+    e.x = state.player.x + 150;
+    e.y = state.player.y;
+    e.onGround = true;
+    e.bot.thinkDelay = 0;
+    e.bot.level = 1;
+    Object.assign(e.bot.cooldowns, { q: 8, w: 8, e: 8, r: 8, basic: 0 });
+    updateIonianBot(state, e, e.bot, 'karma', 0.01);
+    assert.equal(e.bot.cooldowns.basic, 1.05);
   });
 });
 
@@ -182,8 +230,12 @@ test('Irelia kit: E marks target, Q resets CD on marked enemy and heals, R fires
     state.player.facing = 1;
 
     tryCastAllyChampionSkill(state, 'E');
-    assert.ok(dummy.markedByETimer > 0, 'Irelia E should mark enemy');
-    assert.ok(dummy.suspendedTimer > 0, 'Irelia E should suspend enemy');
+    assert.equal(dummy.ireliaMarkTimer ?? 0, 0);
+    state.player.facing = -1;
+    tryCastAllyChampionSkill(state, 'E');
+    state.player.facing = 1;
+    assert.ok(dummy.ireliaMarkTimer > 0, 'Irelia E should mark enemy');
+    assert.equal(dummy.stunTimer, 1, 'Irelia E should stun enemy');
 
     state.player.hp = Math.floor(state.player.maxHp * 0.6);
     const hpBeforeQ = state.player.hp;
@@ -191,15 +243,17 @@ test('Irelia kit: E marks target, Q resets CD on marked enemy and heals, R fires
     assert.equal(state.player.cdQ, 0, 'Irelia Q should reset CD when hitting marked target');
     assert.ok(state.player.hp > hpBeforeQ, 'Irelia Q should heal on hit');
 
-    // R fires 5 piercing blades that mark enemies
+    assert.equal(state.player.facing, -1, 'Irelia turns back toward the Q target');
+
+    // Place the dummy ahead of the new facing direction before checking R.
     state.projectiles = [];
-    dummy.markedByETimer = 0;
-    dummy.x = state.player.x + 120;
+    dummy.ireliaMarkTimer = 0;
+    dummy.x = state.player.x + 120 * state.player.facing;
     tryCastAllyChampionSkill(state, 'R');
     assert.equal(state.projectiles.length, 5);
     assert.ok(state.projectiles.every((p: any) => p.piercing && p.markOnHit));
     for (let i = 0; i < 20; i++) updateProjectiles(state, 1 / 60);
-    assert.ok(dummy.markedByETimer > 0, 'Irelia R blades should mark enemy on hit');
+    assert.ok(dummy.ireliaMarkTimer > 0, 'Irelia R blades should mark enemy on hit');
   });
 });
 
@@ -1032,6 +1086,85 @@ test('Shen bot responds to an attack with a dome and blocks basic damage', () =>
   });
 });
 
+test('Irelia A keeps its existing hit and cooldown, then alternates even on a whiff', () => {
+  withDevEngine((_engine, s) => {
+    selectDevUnit(s, 'irelia');
+    const p = s.player, enemy = s.enemies[0];
+    p.facing = 1;
+    p.basicAttackCooldown = 0;
+    Object.assign(enemy, { x: p.x + 64, y: p.y });
+    const hp = enemy.hp;
+    tryBasicAttackAllyChampion(s);
+    assert.ok(enemy.hp < hp && p.basicAttackCooldown > 0);
+    assert.equal(s.allyChampion.ireliaBasicVisual.swing, 'down');
+    assert.equal(s.allyChampion.ireliaBasicVisual.hit, true);
+    tryBasicAttackAllyChampion(s);
+    assert.equal(s.allyChampion.ireliaBasicVisual.swing, 'down');
+    p.basicAttackCooldown = 0;
+    s.enemies.length = 0;
+    tryBasicAttackAllyChampion(s);
+    assert.equal(s.allyChampion.ireliaBasicVisual.swing, 'up');
+    assert.equal(s.allyChampion.ireliaBasicVisual.hit, false);
+  });
+});
+
+test('Irelia player Q keeps instant gameplay and records the old position for rendering', () => {
+  withDevEngine((_engine, s) => {
+    selectDevUnit(s, 'irelia');
+    const p = s.player, e = s.enemies[0];
+    Object.assign(e, { x: p.x + 170, y: p.y, ireliaMarkTimer: 2 });
+    Object.assign(p, { facing: 1, hp: p.maxHp - 250, cdQ: 0 });
+    const before = p.x + p.w / 2, hp = p.hp, enemyHp = e.hp;
+    tryCastAllyChampionSkill(s, 'Q');
+    assert.ok(p.x + p.w / 2 > before + 75);
+    assert.equal(p.x, e.x + e.w + 5);
+    assert.equal(p.facing, -1);
+    assert.ok(e.hp < enemyHp);
+    assert.equal(p.hp, hp + Math.round(p.maxHp * .06));
+    assert.equal(p.cdQ, 0);
+    assert.equal(e.ireliaMarkTimer, 0);
+    const renderDash = s.allyChampion.ireliaQVisual;
+    assert.equal(renderDash.fromX, before);
+    assert.equal(renderDash.toX, p.x + p.w / 2);
+    assert.equal(renderDash.startedAt, s.time);
+  });
+});
+
+test('Irelia Q crosses left and faces the unmarked survivor without resetting', () => {
+  withDevEngine((_engine, s) => {
+    selectDevUnit(s, 'irelia');
+    s.dev.noCooldown = false;
+    const p = s.player, e = s.enemies[0];
+    p.facing = -1;
+    p.cdQ = 0;
+    Object.assign(e, { x: p.x - 170, y: p.y, hp: 1e6, maxHp: 1e6 });
+    tryCastAllyChampionSkill(s, 'Q');
+    assert.equal(p.x + p.w + 5, e.x);
+    assert.ok(p.cdQ > 0);
+    assert.equal(p.facing, 1);
+    assert.equal(s.allyChampion.ireliaQVisual.direction, -1);
+    assert.equal(s.allyChampion.ireliaQVisual.landingFacing, 1);
+  });
+});
+
+test('Irelia Q without a target dashes ahead and starts cooldown without a hit', () => {
+  withDevEngine((_engine, s) => {
+    selectDevUnit(s, 'irelia');
+    s.dev.noCooldown = false;
+    s.enemies.length = 0;
+    const p = s.player;
+    p.cdQ = 0;
+    p.facing = 1;
+    p.hp -= 150;
+    const { x, y, hp } = p;
+    tryCastAllyChampionSkill(s, 'Q');
+    assert.ok(p.cdQ > 0);
+    assert.deepEqual([p.x, p.y, p.hp, p.facing], [x + 180, y, hp, 1]);
+    assert.equal(s.allyChampion.ireliaQVisual.impact, undefined);
+    assert.equal(s.allyChampion.actionKind, 'q');
+  });
+});
+
 test('Irelia bot marks with E and resets Q after consuming the mark', () => {
   withDevEngine((engine, s) => {
     engine.selectDevUnit('irelia_bot');
@@ -1047,7 +1180,9 @@ test('Irelia bot marks with E and resets Q after consuming the mark', () => {
       p.invulnTimer = Math.max(0, p.invulnTimer - 1 / 60);
     }
     assert.ok(marked && dashed);
-    assert.ok(Math.abs(e.x - p.x) < 24);
+    assert.equal(e.x + e.w + 5, p.x);
+    assert.equal(e.facing, 1);
+    assert.equal(e.bot.ionian.visual.ireliaQVisual.toX, e.x + e.w / 2);
   });
 });
 
@@ -1084,6 +1219,7 @@ test('locked melee skills face a target behind the player without issuing a purs
     s.dev.panelOpen = false;
     const p = s.player, e = s.enemies[0];
     Object.assign(e, { x: p.x - 130, y: p.y });
+    s.enemies = [e];
     p.facing = 1;
     engine.handleKeyDown({ code: 'Backquote', preventDefault() {} });
     assert.equal(s.rangedBasicTargetUid, e.uid);
@@ -1534,5 +1670,933 @@ test('Karma bot E only shields itself; Mantra E heals living allied bots, never 
     assert.equal(defeated.bot.shield, 0);
     assert.equal(p.hp, humanHp);
     assert.equal(state.yone.shield, 0);
+  });
+});
+
+test('Irelia W is held by keyboard or touch, releases early once, and auto-releases at 2.75s', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s, 'irelia');
+    s.dev.panelOpen = false;
+    const p = s.player, enemy = s.enemies[0];
+    p.facing = 1;
+    Object.assign(enemy, { x: p.x + 70, y: p.y });
+    const oldHp = enemy.hp;
+    // The touch HUD feeds the same held-key path as keyboard.
+    engine.setTouchKey('KeyW', true);
+    engine.handleInputs(.01);
+    assert.equal(s.allyChampion.ireliaWHold, 0);
+    assert.equal(s.yone.shield, 0);
+    assert.equal(p.cdW, 0);
+    assert.equal(enemy.hp, oldHp);
+    updateAllyChampionCombat(s,.8,true);
+    assert.equal(enemy.hp, oldHp);
+    engine.setTouchKey('KeyW', false);
+    updateAllyChampionCombat(s,.01,engine.isIreliaWHeld());
+    assert.equal(s.allyChampion.ireliaWHold, undefined);
+    assert.ok(enemy.hp < oldHp);
+    const hpAfterFirst = enemy.hp;
+    updateAllyChampionCombat(s,.3,false);
+    assert.equal(enemy.hp, hpAfterFirst);
+
+    p.cdW = 0;
+    tryCastAllyChampionSkill(s,'W',true);
+    updateAllyChampionCombat(s,2.74,true);
+    assert.equal(enemy.hp, hpAfterFirst);
+    assert.ok(s.allyChampion.actionTimer > 0);
+    updateAllyChampionCombat(s,.01,true);
+    assert.equal(s.allyChampion.ireliaWHold, undefined);
+    assert.ok(enemy.hp < hpAfterFirst);
+    const hpAfterSecond = enemy.hp;
+    updateAllyChampionCombat(s,.5,true);
+    assert.equal(enemy.hp, hpAfterSecond);
+  });
+});
+
+test('Irelia W tap still hits immediately and a cancelled hold does not fire on resume', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s,'irelia');
+    const p = s.player, enemy = s.enemies[0];
+    p.facing = 1;
+    Object.assign(enemy, {x:p.x+70,y:p.y});
+    const hp = enemy.hp;
+    engine.triggerSkillFromUi('W');
+    assert.ok(enemy.hp < hp);
+    const after = enemy.hp;
+    p.cdW = 0;
+    tryCastAllyChampionSkill(s,'W',true);
+    engine.setInputPaused(true);
+    assert.equal(s.allyChampion.ireliaWHold, undefined);
+    engine.setInputPaused(false);
+    updateAllyChampionCombat(s,3,false);
+    assert.equal(enemy.hp, after);
+  });
+});
+
+test('Irelia HUD W and physical W can overlap without a premature or duplicated release', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s, 'irelia');
+    s.dev.panelOpen = false;
+    const p = s.player, enemy = s.enemies[0];
+    p.facing = 1;
+    Object.assign(enemy, {x:p.x+70,y:p.y});
+    const hp = enemy.hp;
+    engine.handleKeyDown({code:'KeyW', key:'w', target:null, repeat:false, preventDefault(){}});
+    engine.handleInputs(.01);
+    assert.equal(s.allyChampion.ireliaWHold, 0);
+    engine.setTouchKey('KeyW', true);
+    engine.handleKeyUp({code:'KeyW'});
+    updateAllyChampionCombat(s,.25,engine.isIreliaWHeld());
+    assert.equal(s.allyChampion.ireliaWHold, .25);
+    assert.equal(enemy.hp, hp);
+    engine.setTouchKey('KeyW', false);
+    assert.equal(engine.isIreliaWHeld(), false);
+    updateAllyChampionCombat(s,.01,engine.isIreliaWHeld());
+    assert.equal(s.allyChampion.ireliaWHold, undefined);
+    assert.ok(enemy.hp < hp);
+    const remaining = enemy.hp;
+    updateAllyChampionCombat(s,2.75,engine.isIreliaWHeld());
+    assert.equal(enemy.hp, remaining);
+  });
+});
+
+test('Irelia W finish plays once on early release, full hold, stun, root, or knockup and clears status', () => {
+  for (const ending of ['release','timeout','stun','root','knockup'] as const) withDevEngine((_engine,s) => {
+    selectDevUnit(s, 'irelia');
+    const p = s.player, enemy = s.enemies[0];
+    p.facing = 1;
+    Object.assign(enemy,{x:p.x+70,y:p.y});
+    const hp = enemy.hp;
+    Object.assign(window, {matchMedia: () => ({matches:false})});
+    const render = () => renderToStaticMarkup(createElement(GameHud, {hud:buildHudSnapshot(s),muted:true} as ComponentProps<typeof GameHud>));
+    tryCastAllyChampionSkill(s,'W',true);
+    updateAllyChampionCombat(s,1.25,true);
+    assert.equal(buildHudSnapshot(s).allyChampion?.ireliaWHoldRemaining,1.5);
+    assert.match(render(), /Đang gồng W Irelia[\s\S]*?data-status-countdown=""[^>]*>1,5<\/span>/);
+    if (ending === 'stun') s.duelStunTimer = .8;
+    if (ending === 'root') s.duelRoot = .8;
+    if (ending === 'knockup') s.duelKnockup = .8;
+    updateAllyChampionCombat(s,ending === 'timeout' ? 1.5 : .01,ending !== 'release');
+    const fx = s.allyChampion.ireliaWFinish;
+    assert.ok(fx, ending);
+    assert.equal(fx.aim.x,enemy.x + enemy.w / 2,ending);
+    assert.equal(buildHudSnapshot(s).allyChampion?.ireliaWHoldRemaining,undefined);
+    assert.doesNotMatch(render(), /Đang gồng W Irelia/);
+    assert.equal(enemy.hp < hp, ending === 'release' || ending === 'timeout', ending);
+    const after = enemy.hp;
+    updateAllyChampionCombat(s,.1,true);
+    assert.equal(enemy.hp,after);
+    assert.equal(s.allyChampion.ireliaWFinish,fx);
+  });
+});
+
+test('Irelia W guards only during its hold with no shield and starts a ten second cooldown at either end', () => {
+  withDevEngine((_engine, s) => {
+    selectDevUnit(s,'irelia');
+    const p=s.player;
+    const sample=(kind:'physical'|'magic'|'true')=>{
+      p.hp=p.maxHp;p.invulnTimer=0;
+      return damagePlayer(s,100,'skill','Thử W','normal',kind)!;
+    };
+    const normal = (['physical','magic','true'] as const).map(sample);
+    assert.equal(normal[2],100,'true damage bypasses normal resistance');
+    tryCastAllyChampionSkill(s,'W',true);
+    assert.equal(s.yone.shield,0);
+    assert.equal(s.yone.shieldTimer,0);
+    updateAllyChampionCombat(s,1,true);
+    assert.equal(p.cdW,0);
+    assert.deepEqual((['physical','magic','true'] as const).map(sample),
+      [Math.round(normal[0]*.2),Math.round(normal[1]*.2),60]);
+    updateAllyChampionCombat(s,.01,false);
+    assert.equal(p.cdW,10);
+    assert.deepEqual((['physical','magic','true'] as const).map(sample),normal);
+    p.cdW=0;
+    tryCastAllyChampionSkill(s,'W',true);
+    s.duelStunTimer=.5;
+    updateAllyChampionCombat(s,.01,true);
+    assert.equal(p.cdW,10);
+    assert.equal(sample('true'),100);
+  });
+});
+
+test('Irelia W short to full charge scales from .60 to 1.50 Attack even with offensive bonuses', () => {
+  const dealt:number[] = [];
+  for (const charge of [0,1.375,2.75]) withDevEngine((_engine,s)=>{
+    selectDevUnit(s,'irelia');
+    const p=s.player,enemy=s.enemies[0];
+    const attack=computeChampionStats(s.save.level,'irelia',s.save.ioniaGear).attack;
+    p.facing=1;
+    p.armorPenTimer=1;
+    Object.assign(enemy,{x:p.x+80,y:p.y});
+    tryCastAllyChampionSkill(s,'W',true);
+    if (charge>0) updateAllyChampionCombat(s,charge,true);
+    if (charge<2.75) updateAllyChampionCombat(s,0,false);
+    const expected=Math.floor(attack*(.6+.9*charge/2.75));
+    assert.equal(s.dev.lastDamageDealt,expected);
+    assert.ok(s.dev.lastDamageDealt<=attack*1.5);
+    assert.equal(p.cdW,10);
+    dealt.push(s.dev.lastDamageDealt);
+  });
+  assert.ok(dealt[0]<dealt[1]&&dealt[1]<dealt[2]);
+});
+
+test('Irelia bot guards without a shield during windup and starts cooldown when the attack resolves', () => {
+  withDevEngine((engine,s)=>{
+    engine.selectDevUnit('yasuo');
+    engine.selectDevUnit('irelia_bot');
+    const e=s.enemies[0],p=s.player,bot=e.bot;
+    s.dev.panelOpen=false;
+    s.dev.enemyAiActive=true;
+    p.invulnTimer=0; e.x=p.x+90;e.y=p.y;e.onGround=true;
+    Object.assign(bot.cooldowns,{q:3,w:0,e:3,r:3,basic:3});
+    bot.thinkDelay=0;
+    const hit=()=>{damageEnemy(s,e,100,false,false,'Thử khiên','skill','true',undefined,false,{allowRandomCrit:false});return s.dev.lastDamageDealt;};
+    assert.equal(hit(),100);
+    updateIonianBot(s,e,bot,'irelia',.01);
+    assert.equal(bot.ionian.cast?.move,'w');
+    assert.equal(bot.cooldowns.w,0);
+    assert.equal(hit(),60);
+    updateIonianBot(s,e,bot,'irelia',.24);
+    assert.equal(bot.cooldowns.w,10);
+    assert.equal(bot.shield,0);
+    assert.equal(hit(),100);
+  });
+});
+
+test('Irelia passive counts one W cast across targets, caps at four, refreshes on elite hit and expires', () => {
+  withDevEngine((_engine, s) => {
+    selectDevUnit(s,'irelia');
+    const p=s.player, first=s.enemies[0], v=s.allyChampion;
+    p.facing=1;
+    Object.assign(first,{x:p.x+67,y:p.y,isBoss:false,isDummy:false,hp:10000});
+    const second={...first,uid:first.uid+743,x:p.x+103};
+    s.enemies.push(second);
+    const base=buildHudSnapshot(s);
+    tryCastAllyChampionSkill(s,'W');
+    assert.equal(v.ireliaPassiveStacks,1);
+    assert.equal(v.ireliaPassiveRemaining,6);
+    assert.ok(first.hp<10000&&second.hp<10000);
+    updateAllyChampionCombat(s,2);
+    assert.equal(v.ireliaPassiveRemaining,4);
+    p.basicAttackCooldown=0;
+    tryBasicAttackAllyChampion(s);
+    assert.equal(v.ireliaPassiveRemaining,4,'small enemies do not refresh on basic attack');
+    assert.equal(v.ireliaPassiveStacks,1);
+    first.isBoss=true;
+    p.basicAttackCooldown=0;
+    tryBasicAttackAllyChampion(s);
+    assert.equal(v.ireliaPassiveRemaining,6);
+    assert.equal(v.ireliaPassiveStacks,1,'boss basic refreshes; does not add a stack');
+    for(let i=0;i<5;i++){p.cdW=0;tryCastAllyChampionSkill(s,'W');}
+    assert.equal(v.ireliaPassiveStacks,4);
+    assert.equal(v.ireliaPassiveRemaining,6);
+    const hud=buildHudSnapshot(s);
+    assert.equal(hud.attackDamage,base.attackDamage+24);
+    assert.ok(Math.abs(hud.attackSpeed-base.attackSpeed*1.2)<1e-8);
+    p.basicAttackCooldown=0;
+    tryBasicAttackAllyChampion(s);
+    assert.ok(Math.abs(p.basicAttackCooldown-1/hud.attackSpeed)<1e-8);
+    updateAllyChampionCombat(s,6);
+    assert.equal(v.ireliaPassiveStacks,0);
+    assert.equal(buildHudSnapshot(s).attackDamage,base.attackDamage);
+  });
+});
+
+test('Irelia R shares a single stack token across all five blades and a missed W adds none', () => {
+  withDevEngine((_engine,s)=>{
+    selectDevUnit(s,'irelia');
+    const p=s.player, v=s.allyChampion, enemy=s.enemies[0];
+    p.facing=1;
+    Object.assign(enemy,{x:p.x+350,y:p.y,hp:10000});
+    tryCastAllyChampionSkill(s,'W');
+    assert.equal(v.ireliaPassiveStacks,0);
+    tryCastAllyChampionSkill(s,'R');
+    assert.equal(v.ireliaPassiveStacks,0);
+    assert.equal(s.projectiles.length,5);
+    assert.equal(new Set(s.projectiles.map((d:any)=>d.ireliaPassiveCast)).size,1);
+    for(const d of s.projectiles){d.x=enemy.x+enemy.w/2;d.y=enemy.y+enemy.h/2;}
+    updateProjectiles(s,0);
+    assert.equal(v.ireliaPassiveStacks,1);
+    assert.equal(v.ireliaPassiveRemaining,6);
+    assert.ok(enemy.hp<10000);
+  });
+});
+
+test('Irelia E keeps the first knife fixed, places E2 at the new facing and gives only one stack', () => {
+  withDevEngine((_engine,s)=>{
+    selectDevUnit(s,'irelia');
+    const p=s.player, front=s.enemies[0], v=s.allyChampion;
+    p.facing=1;
+    const originalX=p.x+p.w/2;
+    Object.assign(front,{x:originalX+90,y:p.y,hp:10000,stunTimer:0,ireliaMarkTimer:0});
+    const rear={...front,uid:front.uid+1001,x:originalX-120};
+    const above={...front,uid:front.uid+1002,x:originalX+70,y:p.y-200};
+    const beyond={...front,uid:front.uid+1003,x:originalX+240};
+    const outOfNewReach={...front,uid:front.uid+1004,x:originalX-165,w:20};
+    s.enemies=[front,rear,above,beyond,outOfNewReach];
+    tryCastAllyChampionSkill(s,'E');
+    assert.equal(p.cdE,0);
+    assert.equal(v.ireliaEPlacement.x1,originalX+200);
+    assert.equal(buildHudSnapshot(s).allyChampion?.ireliaERecastRemaining,2);
+    assert.ok(s.enemies.every((e:any)=>e.hp===10000&&e.stunTimer===0));
+    p.x+=55;p.facing=-1;
+    tryCastAllyChampionSkill(s,'E');
+    assert.equal(p.cdE,7);
+    assert.equal(v.ireliaECut.x1,originalX+200);
+    assert.equal(v.ireliaECut.x2,originalX+55-170);
+    assert.equal(buildHudSnapshot(s).allyChampion?.ireliaERecastRemaining,undefined);
+    for(const e of [front,rear]){
+      assert.ok(e.hp<10000);
+      assert.equal(e.stunTimer,1);
+      assert.equal(e.suspendedTimer,0);
+      assert.equal(e.ireliaMarkTimer,3);
+    }
+    assert.equal(v.ireliaPassiveStacks,1);
+    for(const e of [above,beyond,outOfNewReach]){assert.equal(e.hp,10000);assert.equal(e.stunTimer,0);}
+  });
+});
+
+test('Irelia E plays placement once and a separate cut once, for both manual and automatic E2', () => {
+  const saved = soundFX.playIonianCue;
+  const cues: string[] = [];
+  soundFX.playIonianCue = (champion, cue) => { if (champion === 'irelia') cues.push(cue); };
+  try {
+    for (const auto of [false, true]) withDevEngine((_engine,s) => {
+      cues.length = 0;
+      selectDevUnit(s, 'irelia');
+      s.enemies = [];
+      tryCastAllyChampionSkill(s, 'E');
+      assert.deepEqual(cues, ['eplace']);
+      if (auto) updateAllyChampionCombat(s, 2);
+      else tryCastAllyChampionSkill(s, 'E');
+      updateAllyChampionCombat(s, .2);
+      assert.deepEqual(cues, ['eplace', 'e']);
+    });
+  } finally { soundFX.playIonianCue = saved; }
+});
+
+test('E auto-cuts exactly once at 2s, including while Irelia holds W', () => {
+  withDevEngine((_engine,s)=>{
+    selectDevUnit(s,'irelia');
+    const p=s.player,e=s.enemies[0],v=s.allyChampion;
+    p.facing=1;
+    Object.assign(e,{x:p.x+85,y:p.y,hp:10000});
+    tryCastAllyChampionSkill(s,'E');
+    updateAllyChampionCombat(s,1.99);
+    assert.equal(v.ireliaECut,undefined);
+    assert.equal(e.hp,10000);
+    p.facing=-1;
+    tryCastAllyChampionSkill(s,'W',true);
+    updateAllyChampionCombat(s,.011,true);
+    assert.equal(v.ireliaECut?.x2,p.x+p.w/2-170);
+    assert.ok(v.ireliaECut);
+    assert.equal(v.ireliaEPlacement,undefined);
+    assert.equal(v.actionKind,'w');
+    assert.ok(v.ireliaWHold > 0);
+    assert.equal(v.ireliaPassiveStacks,1);
+    assert.equal(p.cdE,7);
+    assert.equal(e.stunTimer,1);
+    const hp=e.hp;
+    assert.ok(hp<10000);
+    updateAllyChampionCombat(s,.12,true);
+    assert.equal(e.hp,hp);
+  });
+});
+
+test('Irelia passive badge shows the current stack number without /4', () => {
+  withDevEngine((_engine,s)=>{
+    selectDevUnit(s,'irelia');
+    Object.assign(window,{matchMedia:()=>({matches:false})});
+    s.allyChampion.ireliaPassiveStacks=4;
+    s.allyChampion.ireliaPassiveRemaining=4.5;
+    const html=renderToStaticMarkup(createElement(GameHud,{hud:buildHudSnapshot(s),muted:true} as ComponentProps<typeof GameHud>));
+    assert.match(html,/text-amber-200">4<\/span>/);
+    assert.doesNotMatch(html,/>4\/4<\/span>/);
+  });
+});
+
+test('Irelia E1 follows her current facing even when an enemy behind her is locked', () => {
+  for (const facing of [-1, 1] as const) withDevEngine((engine, s) => {
+    selectDevUnit(s, 'irelia');
+    s.dev.panelOpen = false;
+    engine.setMeleeTargetingEnabled(true);
+    const p = s.player, e = s.enemies[0];
+    Object.assign(e, { x: p.x - facing * 130, y: p.y });
+    p.facing = facing;
+    s.rangedBasicTargetUid = e.uid;
+    const center = p.x + p.w / 2;
+    engine.triggerSkillFromUi('E');
+    assert.equal(p.facing, facing);
+    assert.equal(s.allyChampion.ireliaEPlacement.x1, center + facing * 200);
+    assert.equal(s.rangedBasicTargetUid, e.uid);
+  });
+});
+
+test('Irelia E2 can face the same way at a new height; the diagonal cut misses an enemy inside its broad box but off its actual line', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s, 'irelia');
+    const p = s.player, dummy = s.enemies[0], v = s.allyChampion;
+    p.facing = 1;
+    engine.triggerSkillFromUi('E');
+    const first = { ...v.ireliaEPlacement };
+    p.x += 250;
+    p.y -= 180;
+    Object.assign(dummy, { x: first.x1 + 110, y: first.y1 - 114, w: 22, h: 32, hp: 10000, stunTimer: 0 });
+    const offLine = { ...dummy, uid: dummy.uid + 710, x: first.x1 + 28, y: first.y1 - 177 };
+    s.enemies.push(offLine);
+    engine.triggerSkillFromUi('E');
+    assert.deepEqual(v.ireliaECut, { x1:first.x1, y1:first.y1, x2:first.x1+220, y2:p.y+p.h*.44, at:s.time });
+    assert.equal(dummy.stunTimer, 1);
+    assert.equal(offLine.stunTimer, 0);
+    assert.equal(offLine.hp, 10000);
+  });
+});
+
+test('Irelia E travels from an airborne first knife down to a grounded second knife', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s, 'irelia');
+    const p = s.player, target = s.enemies[0], v = s.allyChampion;
+    const groundY = p.y;
+    p.facing = 1;
+    p.y -= 190;
+    p.onGround = false;
+    engine.triggerSkillFromUi('E');
+    const first = { ...v.ireliaEPlacement };
+    p.y = groundY;
+    p.x += 30; // E2 is 30 px shorter; step forward to align both knives.
+    p.onGround = true;
+    Object.assign(target, { x: first.x1 - 12, y: first.y1 + 60, w: 24, h: 32, hp: 10000, stunTimer: 0 });
+    engine.triggerSkillFromUi('E');
+    assert.equal(v.ireliaECut.x1, v.ireliaECut.x2);
+    assert.ok(v.ireliaECut.y2 > v.ireliaECut.y1);
+    assert.equal(v.ireliaECut.y2, p.y + p.h * .44);
+    assert.equal(target.stunTimer, 1);
+  });
+});
+
+test('Dev training dummy counts as a champion for Irelia passive refresh on an actual basic hit', () => {
+  withDevEngine((_engine, s) => {
+    s.enemies = [];
+    selectDevUnit(s, 'irelia');
+    const dummy = s.enemies[0], p = s.player, v = s.allyChampion;
+    assert.equal(dummy.isDummy, true);
+    assert.equal(dummy.isBoss, false);
+    assert.equal(dummy.bot, undefined);
+    Object.assign(dummy, { x:p.x+65, y:p.y, hp:10000 });
+    p.facing = 1;
+    v.ireliaPassiveStacks = 2;
+    v.ireliaPassiveRemaining = 0.7;
+    tryBasicAttackAllyChampion(s);
+    assert.equal(v.ireliaPassiveRemaining, 6);
+    assert.equal(v.ireliaPassiveStacks, 2);
+    assert.equal(dummy.isDummy, true);
+    assert.equal(dummy.bot, undefined);
+  });
+});
+
+test('Irelia can chain Q through ten marked targets without hitstop, even with an unmarked target locked', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s, 'irelia');
+    const p = s.player, base = s.enemies[0];
+    p.x = 350;
+    p.facing = 1;
+    const marked = Array.from({ length: 10 }, (_, i) => ({
+      ...base, uid: base.uid + i + 100, isDummy: false, isBoss: false,
+      x: p.x + 100 + 78 * i, y: p.y, w: 38, hp: 10000, ireliaMarkTimer: 3,
+    }));
+    const notMarked = { ...marked[0], uid: base.uid + 500, x:p.x + 70, ireliaMarkTimer: 0 };
+    s.enemies = [notMarked,...marked];
+    s.rangedBasicTargetUid = notMarked.uid;
+    for (let i = 0; i < marked.length; i++) {
+      engine.triggerSkillFromUi('Q');
+      assert.equal(marked[i].ireliaMarkTimer, 0, `hit nearest remaining mark #${i}`);
+      assert.ok(marked[i].hp < 10000);
+      assert.equal(p.cdQ, 0);
+      assert.equal(s.hitstopTimer, 0);
+      assert.equal(notMarked.hp, 10000);
+      if (i === 1) {
+        assert.equal(s.allyChampion.ireliaQVisual.chained, true);
+        assert.ok(s.allyChampion.ireliaQVisual.fromX < marked[0].x,
+          'an immediate second Q starts at the currently displayed position, not the previous physics endpoint');
+      }
+      s.time += .055;
+    }
+  });
+});
+
+test('Irelia Q resets on unmarked kills, but not on an unmarked survivor or in empty space', () => {
+  for (const kind of ['kill', 'survivor', 'empty']) withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    const p=s.player, target=s.enemies[0];
+    p.facing=1;
+    Object.assign(target,{ x:p.x+110, y:p.y, hp:kind==='kill'?1:10000, isDummy:false, ireliaMarkTimer:0 });
+    if(kind==='empty') s.enemies=[];
+    engine.triggerSkillFromUi('Q');
+    if(kind==='kill'){assert.equal(target.dead,true);assert.equal(p.cdQ,0);}
+    else assert.ok(p.cdQ>0);
+  });
+});
+
+test('one Irelia R pierces several enemies and puts a separate mark on each', () => {
+  withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    const p=s.player, base=s.enemies[0];
+    p.facing=1;
+    const a={...base, uid:base.uid+20, x:p.x+155, y:p.y, hp:10000};
+    const b={...a, uid:base.uid+21};
+    const outside={...a, uid:base.uid+22, y:p.y+150};
+    s.enemies=[a,b,outside];
+    engine.triggerSkillFromUi('R');
+    const projectile=s.projectiles.find((projectile:any)=>projectile.markOnHit);
+    assert.ok(projectile);
+    projectile.x=a.x+a.w/2;projectile.y=a.y+a.h/2;
+    updateProjectiles(s,0);
+    assert.equal(a.ireliaMarkTimer,3);
+    assert.equal(b.ireliaMarkTimer,3);
+    assert.equal(outside.ireliaMarkTimer,undefined);
+    assert.equal(a.markedByETimer,0,'Irelia mark is not Yasuo dash lockout');
+  });
+});
+
+test('Dev practice row supports 10 or 15 one-HP stationary minions, and a real Q kill chain, with the village dummy in the middle', () => {
+  withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    for (const count of [10,15] as const) {
+      engine.spawnDevPracticeLine(count);
+      const village = REGIONS.ionia_village, p = s.player;
+      const row = s.enemies.filter((e:any) => e.devPracticeMinion);
+      const dummy = s.enemies.find((e:any) => e.isDummy && e.spawnIndex >= 0);
+      assert.equal(dummy.x+dummy.w/2, Math.floor(village.width/2));
+      assert.equal(row.length,count);
+      assert.ok(row.every((e:any) => e.onGround && e.hp===1 && e.maxHp===1 && !e.isDummy));
+      assert.ok(row.every((e:any,i:number) => i===0 || e.x-row[i-1].x===72));
+      assert.ok(row[count-1].x+row[count-1].w < village.width-20);
+      assert.equal(s.dev.noCooldown,false);
+      s.dev.enemyAiActive=true;
+      s.dev.panelOpen=false;
+      const before = row.map((e:any)=>e.x);
+      for(let i=0;i<85;i++)updateEnemies(s,1/60);
+      assert.deepEqual(row.map((e:any)=>e.x),before);
+      assert.ok(row.every((e:any)=>e.aiState==='patrol'));
+      for(let i=0;i<count;i++){
+        engine.triggerSkillFromUi('Q');
+        assert.equal(row[i].dead,true,`Q killed minion ${i+1} of ${count}`);
+        assert.equal(p.cdQ,0);
+        s.time += .12;
+      }
+      assert.equal(dummy.dead,false);
+    }
+  });
+});
+
+test('a marked target outside Irelia Q range does not pull her or consume its mark', () => {
+  withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    const p=s.player, target=s.enemies[0];
+    p.facing=1;
+    p.x=800;
+    s.enemies=[target];
+    Object.assign(target,{x:p.x-600, y:p.y, ireliaMarkTimer:3});
+    const hp=target.hp, before=p.x;
+    engine.triggerSkillFromUi('Q');
+    assert.equal(p.x,before-180,'dashes toward the distant mark despite initially facing right');
+    assert.equal(p.facing,-1);
+    assert.equal(target.hp,hp);
+    assert.equal(target.ireliaMarkTimer,3);
+    assert.ok(p.cdQ>0);
+  });
+});
+
+test('Irelia Q obeys focus when all marked targets are out of range, and never swaps an out-of-range focus for a closer unmarked enemy', () => {
+  for (const farFocus of [false,true]) withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    const p=s.player, base=s.enemies[0];
+    p.x=520; p.facing=1;
+    s.cameraX=0; s.cameraY=0;
+    const close={...base,uid:base.uid+10,x:p.x+86,y:p.y,hp:10000,isDummy:false,ireliaMarkTimer:0};
+    const focus={...close,uid:base.uid+11,x:p.x+(farFocus?420:200)};
+    const remote={...close,uid:base.uid+12,x:p.x-471,ireliaMarkTimer:3};
+    s.enemies=[close,focus,remote];
+    s.rangedBasicTargetUid=focus.uid;
+    const start=p.x;
+    engine.triggerSkillFromUi('Q');
+    assert.equal(close.hp,10000);
+    assert.equal(remote.hp,10000);
+    assert.equal(remote.ireliaMarkTimer,3);
+    if(farFocus){assert.equal(p.x,start+180);assert.equal(focus.hp,10000);}
+    else assert.ok(focus.hp<10000);
+    assert.ok(p.cdQ>0);
+  });
+});
+
+test('backtick immediately turns the player toward each new focus without auto-pursuit', () => {
+  for (const champion of ['yasuo','yone','irelia','shen','karma'] as const) withDevEngine((engine,s)=>{
+    selectDevUnit(s,champion);
+    s.dev.panelOpen=false;
+    engine.setMeleeTargetingEnabled(false);
+    s.cameraX=0; s.cameraY=0;
+    const p=s.player, e=s.enemies[0], start=p.x;
+    Object.assign(e,{ x:start-96, y:p.y });
+    const right={...e,uid:e.uid+99,x:start+174};
+    s.enemies=[e,right]; s.rangedBasicTargetUid=right.uid; p.facing=1;
+    const press=()=>engine.handleKeyDown({code:'Backquote',preventDefault(){}});
+    press();
+    assert.equal(s.rangedBasicTargetUid,e.uid,champion);
+    assert.equal(p.facing,-1,champion);
+    assert.equal(p.x,start,champion);
+    assert.equal(engine.meleeAttackOrder,undefined);
+    press();
+    assert.equal(s.rangedBasicTargetUid,right.uid,champion);
+    assert.equal(p.facing,1,champion);
+    assert.equal(p.x,start,champion);
+  });
+});
+
+test('focusing an elevated target turns only by its horizontal offset and never moves the player', () => {
+  for (const offset of [-120,0,120]) withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    s.dev.panelOpen=false; s.cameraX=0; s.cameraY=0;
+    const p=s.player, target=s.enemies[0], startY=p.y;
+    p.facing=1;
+    Object.assign(target,{ x:p.x+(p.w-target.w)/2+offset, y: p.y-220 });
+    s.enemies=[target];
+    engine.handleKeyDown({code:'Backquote',preventDefault(){}});
+    assert.equal(s.rangedBasicTargetUid,target.uid);
+    assert.equal(p.facing,offset<0?-1:1);
+    assert.equal(p.y,startY);
+    assert.equal(engine.meleeAttackOrder,undefined);
+  });
+});
+
+test('backtick then one tap of A pursues the selected upper ledge target and attacks', () => {
+  withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    s.dev.panelOpen=false;
+    engine.setMeleeTargetingEnabled(false);
+    s.cameraX=0; s.cameraY=0;
+    const region=REGIONS.ionia_village, saved=region.platforms;
+    const p=s.player, target=s.enemies[0];
+    try {
+      region.platforms=[
+        { x:55, y:700, w:200, h:45, oneWay:true },
+        { x:335, y:620, w:235, h:45, oneWay:true },
+      ];
+      Object.assign(p,{x:186,y:700-p.h,onGround:true,vx:0,vy:0,facing:-1});
+      Object.assign(target,{x:391,y:620-target.h,onGround:true,hp:10000});
+      s.enemies=[target];
+      const down=(code:string)=>engine.handleKeyDown({code,preventDefault(){}});
+      down('Backquote');
+      assert.equal(s.rangedBasicTargetUid,target.uid);
+      assert.equal(p.facing,1);
+      down('KeyA');
+      engine.handleKeyUp({code:'KeyA'});
+      let jumped=false;
+      for(let i=0;i<190&&!p.basicAttackCooldown;i++){
+        engine.handleInputs(1/60);
+        updatePlayerPhysics(s,1/60);
+        engine.justPressedKeys.clear();
+        jumped ||= !p.onGround;
+      }
+      assert.ok(jumped);
+      assert.equal(p.y+p.h,620);
+      assert.ok(target.hp<10000);
+      assert.equal(engine.meleeAttackOrder,undefined);
+    } finally {
+      region.platforms=saved;
+    }
+  });
+});
+
+test('optional auto-attack on focus is off by default and a new key-selected target keeps getting hit until canceled', () => {
+  withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    s.dev.panelOpen=false;
+    s.cameraX=0; s.cameraY=0;
+    const p=s.player, target=s.enemies[0];
+    Object.assign(p,{x:400,y:REGIONS.ionia_village.groundY-p.h,onGround:true});
+    Object.assign(target,{x:680,y:p.y,hp:10000,isDummy:false});
+    s.enemies=[target];
+    const press=()=>engine.handleKeyDown({code:'Backquote',preventDefault(){}});
+    assert.equal(s.autoAttackOnFocus,false);
+    press();
+    assert.equal(engine.meleeAttackOrder,undefined);
+    engine.setAutoAttackOnFocus(true);
+    s.rangedBasicTargetUid=undefined;
+    press();
+    assert.equal(engine.meleeAttackOrder.uid,target.uid);
+    for(let i=0;i<150&&!p.basicAttackCooldown;i++){
+      engine.handleInputs(1/60); updatePlayerPhysics(s,1/60);
+      engine.justPressedKeys.clear();
+    }
+    assert.ok(target.hp<10000);
+    const firstHP = target.hp;
+    assert.equal(engine.meleeAttackOrder.uid,target.uid);
+    press();
+    assert.equal(engine.meleeAttackOrder.uid,target.uid);
+    const dt = 1/60;
+    for (let i = 0; i < 150 && target.hp === firstHP; i++) {
+      p.basicAttackCooldown = Math.max(0, p.basicAttackCooldown - dt);
+      p.attackAnimTimer = Math.max(0, p.attackAnimTimer - dt);
+      engine.handleInputs(dt);
+      updatePlayerPhysics(s, dt);
+      engine.justPressedKeys.clear();
+    }
+    assert.ok(target.hp < firstHP, 'another hit lands without pressing A');
+    engine.handleKeyDown({code:'ArrowLeft',preventDefault(){}});
+    assert.equal(engine.meleeAttackOrder,undefined,'manual movement cancels auto-attack');
+    engine.handleKeyUp({code:'ArrowLeft'});
+    press();
+    assert.equal(engine.meleeAttackOrder.uid,target.uid,'deliberate refocus can restart the attack');
+    const menu=renderToStaticMarkup(createElement(GameModals,{
+      gameState:'PAUSED',activeModal:null,hud:buildHudSnapshot(s),autoAttackOnFocus:true,
+    } as ComponentProps<typeof GameModals>));
+    assert.match(menu,/aria-label="Tự đánh khi đổi mục tiêu"[^>]*checked/);
+  });
+});
+
+test('auto-focus attack uses Karma ranged reach without changing ordinary manual attack behavior', () => {
+  withDevEngine((engine,s)=>{
+    selectDevUnit(s,'karma');
+    s.dev.panelOpen=false; s.cameraX=0;s.cameraY=0;
+    const p=s.player,target=s.enemies[0];
+    Object.assign(p,{x:380,y:REGIONS.ionia_village.groundY-p.h,onGround:true});
+    Object.assign(target,{x:p.x+590,y:p.y,hp:10000});
+    s.enemies=[target];
+    engine.setAutoAttackOnFocus(true);
+    engine.handleKeyDown({code:'Backquote',preventDefault(){}});
+    assert.equal(engine.meleeAttackOrder.uid,target.uid);
+    const oldX=p.x;
+    for(let i=0;i<150&&!p.basicAttackCooldown;i++){
+      engine.handleInputs(1/60); updatePlayerPhysics(s,1/60);
+      engine.justPressedKeys.clear();
+    }
+    assert.ok(p.x>oldX && p.x<oldX+280,'Karma approaches, then shoots from range');
+    assert.ok(s.projectiles.length>0);
+    assert.equal(engine.meleeAttackOrder.uid,target.uid);
+    target.dead = true;
+    p.attackAnimTimer = 0;
+    engine.handleInputs(1/60);
+    assert.equal(engine.meleeAttackOrder,undefined,'a dead target cancels the order');
+  });
+});
+
+test('Yasuo Wind Wall blocks Karma bot W pulses and stun only while crossing the still-active wire', () => {
+  for (const empowered of [false,true]) for (const clearsEarly of [false,true]) withDevEngine((engine,s)=>{
+    engine.selectDevUnit('karma_bot');
+    s.dev.panelOpen=false;
+    const p=s.player,e=s.enemies[0], bot=e.bot;
+    Object.assign(e,{x:p.x+169,y:p.y+p.h-e.h,onGround:true});
+    p.facing=1;
+    p.passiveCd=99;
+    bot.thinkDelay=5;
+    updateIonianBot(s,e,bot,'karma',.016);
+    const brain=bot.ionian;
+    brain.visual.karmaMantra=empowered;
+    brain.visual.karmaMantraTimer=10;
+    Object.assign(bot.cooldowns,{q:30,w:0,e:30,r:30,basic:30});
+    bot.thinkDelay=0;
+    updateIonianBot(s,e,bot,'karma',.016);
+    updateIonianBot(s,e,bot,'karma',.33);
+    assert.ok(brain.tether>0);
+    engine.triggerSkillFromUi('W');
+    assert.equal(s.windWalls.length,1);
+    const before = s.dev.totalDamageTaken;
+    updateIonianBot(s,e,bot,'karma',empowered?.34:.46);
+    assert.ok(brain.tether>0,'a blocked wire remains live');
+    assert.ok(brain.visual.beamEffect,'the link is still visible');
+    assert.equal(s.dev.totalDamageTaken,before);
+    assert.equal(s.duelStunTimer,0);
+    if(clearsEarly) s.windWalls=[];
+    if(!empowered && clearsEarly){
+      updateIonianBot(s,e,bot,'karma',.45);
+      const ticks=s.dev.damageLogs.filter((entry:any)=>entry.sourceName.includes('W Dây'));
+      assert.equal(ticks.length,1,'do not replay the pulse that the wall had blocked');
+    }
+    updateIonianBot(s,e,bot,'karma',2);
+    assert.equal(brain.tether,0);
+    assert.equal(s.duelStunTimer,clearsEarly?(empowered?1.5:.75):0);
+    if(!clearsEarly) assert.equal(s.dev.totalDamageTaken,before);
+  });
+});
+
+test('Wind Wall can protect just one target from Karma empowered W', () => {
+  withDevEngine((_engine,s)=>{
+    s.enemies=[];
+    selectDevUnit(s,'karma');
+    const p=s.player,guarded=s.enemies[0],other={...guarded,uid:guarded.uid+900};
+    Object.assign(guarded,{x:p.x+170,y:p.y,stunTimer:0});
+    Object.assign(other,{x:p.x-155,y:p.y,stunTimer:0});
+    s.enemies.push(other);
+    s.windWalls=[{x:p.x+p.w+30,y:p.y-20,w:26,h:p.h+40,life:2,maxLife:2,facing:-1,owner:guarded}];
+    tryCastAllyChampionSkill(s,'R');
+    tryCastAllyChampionSkill(s,'W');
+    assert.equal(s.allyChampion.karmaMantraTether.uids.length,2);
+    updateAllyChampionCombat(s,.76);
+    assert.equal(guarded.stunTimer,0);
+    assert.equal(other.stunTimer,1.5);
+  });
+});
+
+test('A immediately faces the locked target behind the player even before it can attack', () => {
+  withDevEngine((engine,s)=>{
+    selectDevUnit(s,'irelia');
+    s.dev.panelOpen=false;
+    s.cameraX=0; s.cameraY=0;
+    const p=s.player, target=s.enemies[0];
+    p.x=631; p.facing=1; p.onGround=true; p.basicAttackCooldown=1;
+    Object.assign(target,{x:350,y:p.y-205});
+    s.enemies=[target]; s.rangedBasicTargetUid=target.uid;
+    engine.handleKeyDown({code:'KeyA',preventDefault(){}});
+    engine.handleInputs(1/60);
+    assert.equal(p.facing,-1);
+    assert.equal(p.basicAttackCooldown,1);
+    assert.equal(s.rangedBasicTargetUid,target.uid);
+  });
+});
+
+test('locked melee auto-attack descends onto the selected enemy ledge in the real ravine', () => {
+  for (const [high, startX, low] of [[844, 850, 928], [520, 1580, 634]] as const) withDevEngine((engine, s) => {
+    engine.startNewGame();
+    const p = s.player;
+    const target = s.enemies.find((e: any) => e.y + e.h === low)!;
+    const region = REGIONS.wasteland_prologue;
+    target.hp = target.maxHp = 10000;
+    target.attackCooldown = 999;
+    target.stunTimer = 60; // Isolate the route to a stationary lower target.
+    s.enemies = [target];
+    Object.assign(p, {x:startX, y:high-p.h, onGround:true, vx:0, vy:0});
+    s.cameraX = Math.max(0, startX-420);
+    s.cameraY = Math.max(0, high-410);
+    assert.equal(s.save.currentRegion, region.id);
+    engine.setAutoAttackOnFocus(true);
+    engine.handleKeyDown({code:'Backquote',preventDefault(){}});
+    assert.equal(s.rangedBasicTargetUid,target.uid);
+    const landings: number[] = [];
+    for (let i=0; i<270 && target.hp===10000; i++) {
+      engine.update(1/60);
+      if (p.onGround && landings.at(-1)!==p.y+p.h) landings.push(p.y+p.h);
+    }
+    assert.ok(target.hp < 10000, `failed to attack from ${high} to ${low}; landings: ${landings.join(',')}`);
+    assert.equal(p.y+p.h, target.y+target.h);
+    assert.equal(s.gameState,'PLAYING');
+  });
+});
+
+test('auto-attack does not settle on the upper ledge just because melee reach overlaps the lower target', () => {
+  withDevEngine((engine, s) => {
+    selectDevUnit(s,'irelia');
+    s.dev.panelOpen = false;
+    const p = s.player, target = s.enemies[0], region = REGIONS.ionia_village;
+    const saved = region.platforms;
+    try {
+      region.platforms = [{x:100,y:700,w:440,h:70},{x:360,y:650,w:250,h:35}];
+      Object.assign(p,{x:425,y:650-p.h,onGround:true,vx:0,vy:0});
+      Object.assign(target,{x:382,y:700-target.h,onGround:true,hp:10000,maxHp:10000,isDummy:false});
+      s.enemies = [target];
+      s.cameraX = s.cameraY = 0;
+      engine.setAutoAttackOnFocus(true);
+      engine.handleKeyDown({code:'Backquote',preventDefault(){}});
+      for (let i=0;i<210 && target.hp===10000;i++) engine.update(1/60);
+      assert.ok(target.hp < 10000);
+      assert.equal(p.y+p.h,700,'the first damaging hit must be delivered on the lower ledge');
+    } finally { region.platforms=saved; }
+  });
+});
+
+test('Đèo Gió: switching from an already attacked enemy to a lower target closes in and lands real hits on B', () => {
+  withDevEngine((engine,s) => {
+    engine.startNewGame();
+    const p=s.player;
+    const a=s.enemies.find((e:any)=>e.y+e.h===844)!;
+    const b=s.enemies.find((e:any)=>e.y+e.h===928)!;
+    for (const e of [a,b]) Object.assign(e,{hp:10000,maxHp:10000,stunTimer:60});
+    Object.assign(p,{x:902,y:844-p.h,onGround:true});
+    s.enemies=[a,b]; s.cameraX=420;s.cameraY=430;
+    engine.setAutoAttackOnFocus(true);
+    s.rangedBasicTargetUid=b.uid;
+    const press=()=>engine.handleKeyDown({code:'Backquote',preventDefault(){}});
+    press();
+    assert.equal(s.rangedBasicTargetUid,a.uid);
+    for(let i=0;i<120&&a.hp===10000;i++)engine.update(1/60);
+    assert.ok(a.hp<10000);
+    press();
+    assert.equal(s.rangedBasicTargetUid,b.uid);
+    for(let i=0;i<280&&b.hp===10000;i++)engine.update(1/60);
+    assert.ok(b.hp<10000);
+    assert.equal(p.y+p.h,b.y+b.h);
+    const bHp=b.hp;
+    for(let i=0;i<100;i++)engine.update(1/60);
+    assert.ok(b.hp<bHp,'second target continues taking damage after the first hit');
+  });
+});
+
+test('Irelia W plays the charge once and the slash once for release, timeout or interruption', () => {
+  const charge = soundFX.playIreliaWCharge, cue = soundFX.playIonianCue;
+  const played: string[] = [];
+  soundFX.playIreliaWCharge = () => { played.push('charge'); };
+  soundFX.playIonianCue = (champ, name) => { if (champ === 'irelia' && name === 'w') played.push('slash'); };
+  try {
+    for (const reason of ['release','timeout','stun','tap','cancel'] as const) withDevEngine((engine,s)=>{
+      selectDevUnit(s,'irelia');
+      played.length = 0;
+      tryCastAllyChampionSkill(s,'W',reason !== 'tap');
+      if (reason !== 'tap') assert.deepEqual([...played], ['charge']);
+      if (reason === 'release') {
+        for (let i=0; i<6; i++) updateAllyChampionCombat(s,.1,true);
+        assert.deepEqual([...played],['charge']);
+        updateAllyChampionCombat(s,.01,false);
+      }
+      if (reason === 'timeout') updateAllyChampionCombat(s,3,true);
+      if (reason === 'stun') { s.duelStunTimer = 1; updateAllyChampionCombat(s,.01,true); }
+      if (reason === 'cancel') engine.setGameState('PAUSED');
+      updateAllyChampionCombat(s,.1,false);
+      assert.deepEqual([...played],reason === 'tap' ? ['slash'] : reason === 'cancel' ? ['charge'] : ['charge','slash']);
+    });
+  } finally { soundFX.playIreliaWCharge = charge; soundFX.playIonianCue = cue; }
+});
+
+test('Irelia basic hits at 80 px but misses at 85 px; auto-approach recognizes the same reach', () => {
+  withDevEngine((engine,s) => {
+    selectDevUnit(s,'irelia');
+    s.dev.panelOpen=false; s.dev.enemyAiActive=false;
+    const p=s.player, e=s.enemies[0], floor=REGIONS.ionia_village.groundY;
+    Object.assign(p,{x:360,y:floor-p.h,onGround:true,facing:1});
+    Object.assign(e,{x:p.x+p.w/2+85,y:floor-e.h,onGround:true,isDummy:false,hp:10000,maxHp:10000});
+    s.enemies=[e];
+    tryBasicAttackAllyChampion(s);
+    assert.equal(e.hp,10000,'old range no longer hits');
+    p.basicAttackCooldown=p.attackAnimTimer=0;
+    e.x=p.x+p.w/2+80;
+    tryBasicAttackAllyChampion(s);
+    assert.ok(e.hp<10000,'exact new edge still hits');
+    p.basicAttackCooldown=p.attackAnimTimer=0;
+    e.hp=10000;
+    e.x=p.x+p.w/2+86;
+    s.cameraX=s.cameraY=0;
+    engine.setAutoAttackOnFocus(true);
+    engine.handleKeyDown({code:'Backquote',preventDefault(){}});
+    const startX=p.x;
+    for(let i=0;i<90 && e.hp===10000;i++)engine.update(1/60);
+    assert.ok(p.x>startX,'auto attack steps into the shorter range');
+    assert.ok(e.hp<10000);
+  });
+});
+
+test('Irelia bot steps in past the old movement threshold before starting her shorter basic attack', () => {
+  withDevEngine((engine,s) => {
+    engine.selectDevUnit('irelia_bot');
+    s.dev.panelOpen=false;
+    s.dev.enemyAiActive=true;
+    const p=s.player,e=s.enemies[0],floor=REGIONS.ionia_village.groundY;
+    p.invulnTimer=0;
+    Object.assign(p,{x:950,y:floor-p.h,onGround:true});
+    Object.assign(e,{x:p.x+p.w/2-75-e.w/2,y:floor-e.h,onGround:true});
+    const startX=e.x;
+    Object.assign(e.bot.cooldowns,{q:99,w:99,e:99,r:99,basic:0});
+    e.bot.thinkDelay=0;
+    updateEnemies(s,1/60);
+    assert.ok(e.x>startX,'near but outside the new reach, so keep approaching');
+    assert.equal(e.bot.ionian?.cast,undefined);
+    for (let i=0;i<60 && !e.bot.ionian?.cast;i++) updateEnemies(s,1/60);
+    assert.equal(e.bot.ionian?.cast?.move,'basic');
   });
 });

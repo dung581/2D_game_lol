@@ -1,3 +1,4 @@
+import { IRELIA_BOT_BASIC_CAST_REACH } from '../worldData';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import type { DamageKind, EnemyEntity } from '../types';
 import type { GameEngineContext } from './context';
@@ -251,7 +252,7 @@ export function updateBridgeEncounter(ctx: GameEngineContext, dt = 0) {
 }
 
 const formation = {
-  irelia: { range: 104, speed: 214, band: 24 },
+  irelia: { range: IRELIA_BOT_BASIC_CAST_REACH, speed: 214, band: 24 },
   shen: { range: 135, speed: 182, band: 24 },
   karma: { range: 315, speed: 207, band: 44 },
 } satisfies Record<BridgeAllyId, { range: number; speed: number; band: number }>;

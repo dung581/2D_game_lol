@@ -1,3 +1,4 @@
+import { IRELIA_MARK_SECONDS, recordIreliaPassiveHit } from '../champions/ireliaPassive';
 import { blockableByBotWindWall } from '../champions/yasuoBotWindWall';
 import { ionianImpactCue, isIonianAudioChampion } from '../ionianGameAudio';
 import { queueKarmaBlast, updateKarmaBlasts } from '../champions/karmaMantraBlast';
@@ -193,22 +194,22 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
               const tx = target.x + target.w / 2;
               const ty = target.y + target.h / 2;
               if (Math.hypot(tx - proj.x, ty - proj.y) <= proj.splashRadius + Math.max(target.w, target.h) * 0.35) {
-                if (proj.markOnHit) target.markedByETimer = Math.max(target.markedByETimer, 3.0);
+                if (proj.markOnHit && (!target.bridgeSkirmish || ctx.bridgeAssist?.opened)) target.ireliaMarkTimer = IRELIA_MARK_SECONDS;
                 damageEnemy(
                   ctx, target, proj.damage, false, Boolean(proj.isSkill),
                   proj.sourceName || 'Kỹ năng', proj.isSkill ? 'skill' : 'basic', kind,
-                  (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+                  (deadEnemy) => handleEnemyDeath(ctx, deadEnemy), false, {ireliaPassive:proj.ireliaPassiveCast}
                 );
               }
             }
             removed = true;
             break;
           }
-          if (proj.markOnHit) e.markedByETimer = Math.max(e.markedByETimer, 3.0);
+          if (proj.markOnHit && (!e.bridgeSkirmish || ctx.bridgeAssist?.opened)) e.ireliaMarkTimer = IRELIA_MARK_SECONDS;
           damageEnemy(
             ctx, e, proj.damage, false, Boolean(proj.isSkill),
             proj.sourceName || 'Kỹ năng', proj.isSkill ? 'skill' : 'basic', kind,
-            (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+            (deadEnemy) => handleEnemyDeath(ctx, deadEnemy), false, {ireliaPassive:proj.ireliaPassiveCast}
           );
           if (!proj.piercing) {
             removed = true;
@@ -234,8 +235,11 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
         const hit = damagePlayer(ctx, proj.damage, proj.isSkill ? 'skill' : 'basic', proj.sourceName || 'Đạn kẻ địch', 'normal', kind,
           undefined, false, impact && ownerChampion && isIonianAudioChampion(ownerChampion) ? { champion: ownerChampion, impact } : undefined);
         const bot = proj.owner?.bot;
+        if (hit !== null && hit > 0 && proj.ireliaPassiveCast && bot?.champion === 'irelia' && bot.ionian) {
+          recordIreliaPassiveHit(bot.ionian.visual,proj.ireliaPassiveCast,true);
+        }
         if (hit !== null && bot) {
-          if (proj.markOnHit && bot.ionian) bot.ionian.marked = 3;
+          if (proj.markOnHit && bot.ionian) bot.ionian.marked = IRELIA_MARK_SECONDS;
           if (proj.refundKarmaMantraOnHit && bot.cooldowns.r > 0) bot.cooldowns.r = Math.max(0, bot.cooldowns.r - .75);
         }
         if (proj.karmaMantraBlastDamage) {

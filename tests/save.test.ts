@@ -124,3 +124,12 @@ test('loadSaveData normalizes legacy saves missing firstPotionGranted and clamps
   assert.equal(clampedLow.hpPotionHealPercent, PORO_POTION_BASE_HEAL_PERCENT);
   assert.equal(clampedLow.hpPotions, 0);
 });
+
+test('loadSaveData preserves the latest recoverable gold pouch', () => {
+  const data = createInitialSave();
+  data.deathGoldPouch = { regionId: 'wasteland_prologue', x: 680, y: 928, amount: 44 };
+  writeSaveData(data);
+  assert.deepEqual(loadSaveData()?.deathGoldPouch, data.deathGoldPouch);
+  writeSaveData({ ...data, deathGoldPouch: { ...data.deathGoldPouch, y: 1425 } });
+  assert.equal(loadSaveData()?.deathGoldPouch, undefined);
+});

@@ -1,3 +1,6 @@
+import { isChampionTarget } from './targetKind';
+import { recordIreliaPassiveHit, type IreliaPassiveCast } from '../champions/ireliaPassive';
+import { ireliaWGuardMultiplier } from '../champions/ireliaWBalance';
 import { ionianImpactCue, isIonianAudioChampion, type IonianAudioChampion, type IonianImpactCue } from '../ionianGameAudio';
 import { yasuoImpactCue } from '../yasuoGameAudio';
 import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
@@ -26,6 +29,7 @@ export const DAMAGE_COLORS: Record<DamageKind, string> = {
   physical: '#ffffff',
   magic: '#5ab9ff',
   crit: '#ff643c',
+  true: '#e9e3ff',
 };
 
 export interface ChampionComputedStats {
@@ -52,6 +56,7 @@ export function computeChampionStats(level: number, champion: ChampionKind, gear
 }
 
 export function computePlayerDefense(level: number, kind: DamageKind = 'physical', champion: ChampionKind = 'yasuo'): number {
+  if (kind === 'true') return 0;
   const safeLevel = Math.max(1, level);
   // Karma is the current ranged mage on the playable roster. Her range
   // trades off against both base resistance and resistance growth.
@@ -79,6 +84,7 @@ export interface OutgoingDamageInput {
     shield: number;
     shieldTimer?: number;
     maxHp?: number;
+    ireliaWHolding?: boolean;
   };
   bypassShield?: boolean;
 }
@@ -110,14 +116,18 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
 
   const critChance = armorPenActive ? 0.5 : getChampionCritChance(attackerLevel);
   const critRoll = allowRandomCrit ? (randomValue ?? Math.random()) : 1;
-  const isCrit = forceCrit || (allowRandomCrit && hitType !== 'echo' && critRoll < critChance);
-  let incoming = Math.round(rawDamage * (isCrit ? CRITICAL_DAMAGE_MULTIPLIER : 1) * (armorPenActive ? 1.2 : 1));
+  const isCrit = kind !== 'true' && (forceCrit || (allowRandomCrit && hitType !== 'echo' && critRoll < critChance));
+  let incoming = Math.round(rawDamage * (isCrit ? CRITICAL_DAMAGE_MULTIPLIER : 1) * (armorPenActive && kind !== 'true' ? 1.2 : 1));
 
-  if (bot) {
+  if (bot && kind !== 'true') {
     // Mixed R keeps the same one-hit magic mitigation budget as the old R.
     const resistanceKind = splitPhysicalMagic ? 'magic' : kind;
     const botResistance = computePlayerDefense(bot.level, resistanceKind, bot.champion);
     incoming = Math.max(1, Math.round(incoming - botResistance * 0.55));
+  }
+
+  if (bot?.champion === 'irelia' && bot.ireliaWHolding && !(hitType === 'echo' && bypassShield)) {
+    incoming = Math.round(incoming * ireliaWGuardMultiplier(hitType === 'echo' ? 'true' : kind));
   }
 
   const passiveShield = !bypassShield && bot?.champion === 'yasuo' && bot.passiveCd <= 0 && !(bot.shieldTimer && bot.shieldTimer > 0) && incoming > 0
@@ -153,6 +163,7 @@ export interface IncomingDamageInput {
   yoneShield: number;
   shieldTimer?: number;
   maxHp?: number;
+  ireliaWHolding?: boolean;
 }
 
 export interface IncomingDamageResult {
@@ -175,11 +186,15 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
     yoneShield,
     shieldTimer = 0,
     maxHp = 0,
+    ireliaWHolding = false,
   } = input;
 
-  const mitigated = mode === 'normal'
+  let mitigated = mode === 'normal' && kind !== 'true'
     ? Math.max(4, Math.round(rawAtk - defense * 0.55))
     : Math.round(rawAtk);
+  if (champion === 'irelia' && ireliaWHolding && mode !== 'execute') {
+    mitigated = Math.round(mitigated * ireliaWGuardMultiplier(mode === 'echo' ? 'true' : kind));
+  }
 
   let remaining = mitigated;
   let note = mode === 'execute' ? 'Kết liễu' : kind === 'crit' ? 'Chí mạng' : 'Trúng trực tiếp';
@@ -337,8 +352,8 @@ export function damageEnemy(
   kind: DamageKind = 'physical',
   onDeath?: (enemy: EnemyEntity) => void,
   bypassShield = false,
-  { allowRandomCrit = true, splitPhysicalMagic = false, hitAudio = true }:
-    { allowRandomCrit?: boolean; splitPhysicalMagic?: boolean; hitAudio?: boolean } = {}
+  { allowRandomCrit = true, splitPhysicalMagic = false, hitAudio = true, applyArmorPenBonus = true, ireliaPassive }:
+    { allowRandomCrit?: boolean; splitPhysicalMagic?: boolean; hitAudio?: boolean; applyArmorPenBonus?: boolean; ireliaPassive?: IreliaPassiveCast | 'basic' } = {}
 ): void {
   if (e.bridgeSkirmish && !ctx.bridgeAssist?.opened) return;
   if (hitType === 'basic' && (e.bot?.ionian?.visual.shenDomeTimer ?? 0) > 0) {
@@ -351,11 +366,12 @@ export function damageEnemy(
     forceCrit,
     hitType,
     kind,
-    armorPenActive: ctx.player.armorPenTimer > 0,
+    armorPenActive: applyArmorPenBonus && ctx.player.armorPenTimer > 0,
     attackerLevel: ctx.save.level,
     allowRandomCrit,
     splitPhysicalMagic,
-    bot: e.bot ? { ...e.bot, maxHp: e.maxHp } : undefined,
+    bot: e.bot ? { ...e.bot, maxHp: e.maxHp, ireliaWHolding: e.bot.ionian?.visual.ireliaWHold !== undefined &&
+      !(e.airborneTimer > 0 || e.suspendedTimer > 0 || e.stunnedUntilLanding || (e.stunTimer ?? 0) > 0) } : undefined,
     bypassShield,
   });
 
@@ -374,7 +390,14 @@ export function damageEnemy(
 
   if (e.bot) e.bot.shield -= result.shieldAbsorbed;
   const dmg = result.finalDamage;
-  if (e.isBoss && !ctx.dev.isDevMode && (dmg > 0 || result.shieldAbsorbed > 0)) e.bossEngaged = true;
+  if (dmg > 0 && ireliaPassive && ctx.getChampion() === 'irelia' && ctx.allyChampion) {
+    recordIreliaPassiveHit(ctx.allyChampion,ireliaPassive,e.isBoss || isChampionTarget(e));
+  }
+  if (!e.isDummy && !e.dead && (dmg > 0 || result.shieldAbsorbed > 0) &&
+      (!ctx.dev.isDevMode || ctx.dev.enemyAiActive)) {
+    if (e.isBoss) e.bossEngaged = true;
+    if (e.bot) e.botEngaged = true;
+  }
   if (!e.isDummy && (dmg > 0 || result.shieldAbsorbed > 0)) ctx.hudVitalDirty = true;
   if (ctx.yone.spirit) {
     const dealt = e.isDummy ? dmg : Math.min(dmg, e.hp);
@@ -556,6 +579,8 @@ export function damagePlayer(
     yoneShield: ctx.yone.shield,
     shieldTimer: ctx.yone.shieldTimer,
     maxHp: p.maxHp,
+    ireliaWHolding: champ === 'irelia' && ctx.allyChampion?.ireliaWHold !== undefined &&
+      !(ctx.duelKnockup > 0 || ctx.duelStunnedUntilLanding || (ctx.duelStunTimer ?? 0) > 0 || (ctx.duelRoot ?? 0) > 0),
   });
 
   if (result.passiveTriggered) {

@@ -1,3 +1,5 @@
+import { targetReticleSize } from './targetReticle';
+import { IRELIA_MARK_SECONDS } from '../champions/ireliaPassive';
 import { enemyControlStatus } from './stunBirds';
 import { drawChampionBot } from '../champions/botRenderer';
 import type { EnemyEntity } from '../types';
@@ -252,6 +254,24 @@ export function drawEnemy(
     ctx.restore();
   }
 
+  const ireliaMark = e.ireliaMarkTimer ?? 0;
+  if (ireliaMark > 0) {
+    // A compact badge above and beside the health bar, away from the body reticle.
+    const x = cx + 35;
+    // Above the maximum rotated bounds of the target-reticle sprite, even for large bosses.
+    const y = Math.min(e.y + bob - 29, e.y + e.h * .46 - targetReticleSize(e) * Math.SQRT1_2 - 13);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y);
+    ctx.closePath();
+    ctx.fillStyle = '#281934'; ctx.fill();
+    ctx.strokeStyle = '#f7a8db'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#fff0f8'; ctx.font = '700 9px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('Q', x, y + 3);
+    ctx.fillStyle = '#e693d4'; ctx.fillRect(x - 6, y + 9, 12 * Math.min(1, ireliaMark / IRELIA_MARK_SECONDS), 1.5);
+    ctx.restore();
+  }
+
   if (e.markedByETimer > 0) {
     const markX = cx + Math.max(e.w / 2, 24) + 5;
     const markY = e.y + bob - 17;
@@ -266,12 +286,15 @@ export function drawEnemy(
     ctx.restore();
   }
 
-  if (!enemyControlStatus(e) && e.aiState === 'windup') {
+  if (!e.isDummy && !e.devPracticeMinion && (e.aggroAlert || (!enemyControlStatus(e) && e.aiState === 'windup'))) {
     ctx.save();
     ctx.font = '700 14px "Beaufort for LoL", Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillText('!', cx, e.y + bob - 26);
+    ctx.fillStyle = e.aiState === 'windup' ? '#fb923c' : '#fbbf24';
+    ctx.strokeStyle = 'rgba(15, 18, 24, .9)';
+    ctx.lineWidth = 3;
+    ctx.strokeText('!', cx, e.y + bob - 39);
+    ctx.fillText('!', cx, e.y + bob - 39);
     ctx.restore();
   }
   if (e.bot) {

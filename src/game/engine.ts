@@ -1,9 +1,10 @@
+import { recordDeathGold, resolveDeathGoldFooting, type DeathGoldFooting } from './systems/deathGold';
 import { advanceIonianMoveAudio, createIonianMoveAudio, type IonianAudioChampion } from './ionianGameAudio';
 import { advanceYasuoMoveAudio, createYasuoMoveAudio } from './yasuoGameAudio';
-import { findMeleeJumpPlan, getLockedBasicTarget, getMeleeApproachVelocity, isBasicTargetable, isMeleeBasicInRange, type MeleeJumpPlan } from './systems/meleeTargeting';
+import { findMeleeJumpPlan, getLockedBasicTarget, getMeleeApproachVelocity, canAttackFromApproach, isBasicTargetable, isMeleeBasicInRange, type MeleeJumpPlan } from './systems/meleeTargeting';
 import { advanceShenRunDistance, SHEN_LANDING_DURATION } from './systems/shenSprites';
 import { advanceYoneMoveAudio, createYoneMoveAudioState } from './yoneGameAudio';
-import { loadMeleeTargeting } from './settings';
+import { loadAutoAttackOnFocus, loadMeleeTargeting } from './settings';
 import { cycleRangedBasicTarget, hasBasicTargeting, selectRangedBasicTarget } from './systems/rangedBasicTarget';
 import { bridgeCleared } from './systems/bridgeWave';
 import { soundFX } from './audio';
@@ -24,6 +25,7 @@ import {
   updateYoneCombat,
 } from './champions/yoneCombat';
 import {
+  cancelIreliaW,
   createInitialAllyChampionState,
   isPlayableIonianAlly,
   resetAllyChampionState,
@@ -44,6 +46,7 @@ import {
   setDevConfig,
   setDevPanelOpen,
   setDevYasuoAnim,
+  spawnDevPracticeLine,
   spawnDevSelectedEnemy,
   startDevDuel,
   startDevMode,
@@ -57,7 +60,6 @@ import {
   canUseSecondJump,
   DOUBLE_JUMP_SPEED,
   JUMP_SPEED,
-  MOVE_SPEED,
   updateCamera,
   updatePlayerPhysics,
 } from './systems/physics';
@@ -93,7 +95,7 @@ import {
   PlayerSaveData,
   RegionId,
 } from './types';
-import { REGIONS } from './worldData';
+import { REGIONS, getChampionMoveSpeed } from './worldData';
 
 export type EngineCallbacks = GameEngineCallbacks;
 
@@ -115,9 +117,10 @@ export class YasuoGameEngine {
   private justPressedKeys = new Set<string>();
   private inputPaused = false;
   private windBridge?: WindBridge;
+  private lastDeathGoldFooting?: DeathGoldFooting;
   private ambientMotes: Array<{ x: number; y: number; size: number; speedX: number; speedY: number; phase: number }> = [];
 
-  private meleeAttackOrder: { uid: number; jump?: MeleeJumpPlan } | undefined;
+  private meleeAttackOrder: { uid: number; repeat?: boolean; jump?: MeleeJumpPlan } | undefined;
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
     this.canvas = canvas;
@@ -164,6 +167,7 @@ export class YasuoGameEngine {
       coyoteTimer: 0,
       jumpBufferTimer: 0,
       meleeTargetingEnabled: loadMeleeTargeting(),
+      autoAttackOnFocus: loadAutoAttackOnFocus(),
       cameraX: 0,
       cameraY: 0,
       shakeTimer: 0,
@@ -274,6 +278,7 @@ export class YasuoGameEngine {
   };
 
   private handleWindowBlur = (): void => {
+    cancelIreliaW(this.state);
     this.cancelMeleeOrder();
     this.heldKeys.clear();
     this.justPressedKeys.clear();
@@ -307,11 +312,18 @@ export class YasuoGameEngine {
   public setInputPaused(paused: boolean): void {
     this.inputPaused = paused;
     if (paused) {
+      cancelIreliaW(this.state);
       soundFX.setYasuoWindWallActive(false);
       this.cancelMeleeOrder();
       this.heldKeys.clear();
       this.justPressedKeys.clear();
     }
+  }
+
+  private faceBasicTarget(target: Pick<GameEngineContext['enemies'][number], 'x' | 'w'>): void {
+    const p = this.state.player;
+    const dx = target.x + target.w / 2 - (p.x + p.w / 2);
+    if (dx !== 0) p.facing = dx > 0 ? 1 : -1;
   }
 
   private cancelMeleeOrder(): void {
@@ -320,7 +332,7 @@ export class YasuoGameEngine {
   }
 
   private isManualCombatInput(code: string): boolean {
-    return ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'MobileDrop', 'KeyQ', 'KeyW', 'KeyE', 'KeyR'].includes(code);
+    return ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'MobileDrop', 'KeyQ', 'KeyW', 'IreliaPointerW', 'KeyE', 'KeyR'].includes(code);
   }
 
   private handleAttackPointer = (e: PointerEvent): void => {
@@ -397,11 +409,19 @@ export class YasuoGameEngine {
       e.preventDefault();
       if (!e.repeat) {
         const s = this.state;
-        this.cancelMeleeOrder();
+        const previous = s.rangedBasicTargetUid;
         s.rangedBasicTargetUid = cycleRangedBasicTarget(s.getChampion(), s.player,
-          s.enemies.filter(e => isBasicTargetable(s, e)), s.rangedBasicTargetUid, {
+          s.enemies.filter(e => isBasicTargetable(s, e)), previous, {
             x: s.cameraX, y: s.cameraY, width: s.getViewportSize().viewW, height: s.getViewportSize().viewH,
           });
+        const focused = s.enemies.find(enemy => enemy.uid === s.rangedBasicTargetUid);
+        if (s.rangedBasicTargetUid !== previous || !focused) this.cancelMeleeOrder();
+        if (focused) {
+          if (s.autoAttackOnFocus && !this.meleeAttackOrder?.repeat && (!s.bridgeAssist || s.bridgeAssist.opened)) {
+            this.meleeAttackOrder = { uid: focused.uid, repeat: true };
+          }
+          this.faceBasicTarget(focused);
+        }
       }
       return;
     }
@@ -433,7 +453,7 @@ export class YasuoGameEngine {
   }
 
   public setGameState(state: GameScreenState): void {
-    if (state !== 'PLAYING') soundFX.setYasuoWindWallActive(false);
+    if (state !== 'PLAYING') { cancelIreliaW(this.state); soundFX.setYasuoWindWallActive(false); }
     this.cancelMeleeOrder();
     if (state === 'TITLE_MENU' && this.state.dev.isDevMode) {
       this.state.dev.isDevMode = false;
@@ -505,6 +525,12 @@ export class YasuoGameEngine {
   }
   public selectDevUnit(unit: DevUnitKind): void { selectDevUnit(this.state, unit); }
   public spawnDevSelectedEnemy(): void { spawnDevSelectedEnemy(this.state); }
+  public spawnDevPracticeLine(count: 10 | 15): void {
+    if (!this.state.dev.isDevMode) return;
+    spawnDevPracticeLine(this.state, count);
+    this.cancelMeleeOrder();
+    updateCamera(this.state, 1);
+  }
   public clearDevEnemies(): void { clearDevEnemies(this.state); }
   public triggerDevUnitAttack(): void { triggerDevUnitAttack(this.state); }
   public triggerDevUnitAirborne(): void { triggerDevUnitAirborne(this.state); }
@@ -513,8 +539,32 @@ export class YasuoGameEngine {
   public setDevPanelOpen(open: boolean): void { setDevPanelOpen(this.state, open); }
   public resetDevPlayerState(): void { resetDevPlayerState(this.state); }
   public clearDevLogs(): void { clearDevLogs(this.state); }
+  private resetRavineAttempt(): void {
+    const { save } = this.state;
+    if (this.state.dev.isDevMode || save.currentRegion !== 'wasteland_prologue') return;
+    if (!save.unlockedRegions.includes('ionia_bridge') && save.questIndex <= 1) {
+      // The exit is not reached yet: require the tutorial kills again, without paying its reward twice.
+      if (save.questIndex === 1) save.ravineQuestRewardClaimed = true;
+      save.questIndex = 0;
+      save.questKills = 0;
+      this.state.tutorialFlags = { moved: false, qTornado: false, windWall: false, dash: false, ult: false };
+      this.state.persistSave();
+    }
+    this.state.respawnTimers = [];
+    this.offscreenRespawns.delete('wasteland_prologue');
+  }
+
   public respawnInVillage(): void {
+    const retryRavine = !this.state.dev.isDevMode && this.state.save.currentRegion === 'wasteland_prologue';
+    this.resetRavineAttempt();
     respawnInVillage(this.state, (kind) => startDevDuel(this.state, kind));
+    if (retryRavine) {
+      const p = this.state.player;
+      p.onGround = true;
+      p.jumpsLeft = 2;
+      p.facing = 1;
+      updateCamera(this.state, 1);
+    }
     if (this.state.getChampion() === 'yone') {
       soundFX.playYoneGameSfx('respawn');
       soundFX.playYoneGameVoice('respawnVoice', true);
@@ -567,7 +617,7 @@ export class YasuoGameEngine {
     this.state.bridgeAssist = undefined;
     this.state.rangedBasicTargetUid = undefined;
     const deck = regionId === 'ionia_bridge' ? region.platforms.find((p) => p.style === 'bridge') : undefined;
-    this.windBridge = deck ? createWindBridge(deck) : undefined;
+    this.windBridge = deck ? createWindBridge(deck, 52) : undefined;
     this.state.save.currentRegion = regionId;
     if (!this.state.save.unlockedRegions.includes(regionId)) {
       this.state.save.unlockedRegions.push(regionId);
@@ -587,6 +637,7 @@ export class YasuoGameEngine {
     const p = this.state.player;
     p.x = spawnOverride ? spawnOverride.x : region.spawnX;
     p.y = (spawnOverride ? spawnOverride.y : region.spawnY) - p.h;
+    this.lastDeathGoldFooting = resolveDeathGoldFooting(regionId, p.x + p.w / 2, p.y + p.h);
     p.vx = 0;
     p.vy = 0;
     p.dashingTimer = 0;
@@ -632,7 +683,12 @@ export class YasuoGameEngine {
     }
   }
 
-  public triggerSkillFromUi(skill: CombatSkill | 'HP' | 'INTERACT'): void {
+  public setAutoAttackOnFocus(enabled: boolean): void {
+    this.state.autoAttackOnFocus = enabled;
+    if (!enabled) this.cancelMeleeOrder();
+  }
+
+  public triggerSkillFromUi(skill: CombatSkill | 'HP' | 'INTERACT', holdIreliaW = false): void {
     if (skill !== 'HP' && skill !== 'INTERACT') this.cancelMeleeOrder();
     if (this.state.gameState !== 'PLAYING' || (this.state.bridgeAssist && !this.state.bridgeAssist.opened)) return;
     if ((this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding || (this.state.duelStunTimer ?? 0) > 0) &&
@@ -640,7 +696,9 @@ export class YasuoGameEngine {
       return;
     }
     const champ = this.state.getChampion();
-    if (champ !== 'karma' && skill !== 'HP' && skill !== 'INTERACT') {
+    if (champ === 'irelia' && this.state.allyChampion.ireliaWHold !== undefined && skill !== 'HP') return;
+    const keepsFacing = champ === 'irelia' && skill === 'E';
+    if (!keepsFacing && champ !== 'karma' && skill !== 'HP' && skill !== 'INTERACT') {
       const target = getLockedBasicTarget(this.state);
       const p = this.state.player;
       const gap = target ? target.x + target.w / 2 - p.x - p.w / 2 : 0;
@@ -651,7 +709,7 @@ export class YasuoGameEngine {
       return;
     }
     if (isPlayableIonianAlly(champ) && (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
-      tryCastAllyChampionSkill(this.state, skill);
+      tryCastAllyChampionSkill(this.state, skill, holdIreliaW);
       return;
     }
     if (skill === 'Q') tryCastQ(this.state);
@@ -662,7 +720,14 @@ export class YasuoGameEngine {
     else if (skill === 'INTERACT') tryInteract(this.state);
   }
 
+  private isIreliaWHeld(): boolean {
+    return this.heldKeys.has('KeyW') || this.heldKeys.has('IreliaPointerW');
+  }
+
   public setTouchKey(code: string, down: boolean): void {
+    if (code === 'KeyW' && (this.state.getChampion() === 'irelia' || this.heldKeys.has('IreliaPointerW'))) {
+      code = 'IreliaPointerW';
+    }
     if (down) {
       if (this.isManualCombatInput(code)) this.cancelMeleeOrder();
       if (!this.heldKeys.has(code)) {
@@ -723,6 +788,7 @@ export class YasuoGameEngine {
     const p = this.state.player;
     if (p.hp <= 0) {
       if (p.defeatTimer === 0) {
+        recordDeathGold(this.state, this.lastDeathGoldFooting);
         if (this.state.getChampion() === 'yone') {
           soundFX.playYoneGameSfx('death');
           soundFX.playYoneGameVoice('deathVoice', true);
@@ -739,15 +805,20 @@ export class YasuoGameEngine {
       updateCamera(this.state, dt);
       this.justPressedKeys.clear();
       if (p.defeatTimer >= 0.85) {
+        this.resetRavineAttempt();
         this.setGameState('GAME_OVER');
       }
       return;
     }
 
+    if (p.onGround) {
+      this.lastDeathGoldFooting = resolveDeathGoldFooting(this.state.save.currentRegion, p.x + p.w / 2, p.y + p.h)
+        ?? this.lastDeathGoldFooting;
+    }
     this.updateCooldowns(dt);
     this.handleInputs(dt);
     if (this.state.getChampion() === 'yone') updateYoneCombat(this.state, dt);
-    else if (isPlayableIonianAlly(this.state.getChampion())) updateAllyChampionCombat(this.state, dt);
+    else if (isPlayableIonianAlly(this.state.getChampion())) updateAllyChampionCombat(this.state, dt, this.isIreliaWHeld());
     const wasGrounded = p.onGround;
     const beforeWalkX = p.x;
     const approachSpeed = this.windBridge && !wasGrounded ? Math.max(0, p.vy) : 0;
@@ -784,7 +855,15 @@ export class YasuoGameEngine {
     }
     const region = REGIONS[this.state.save.currentRegion];
     if (region.resetOnFall && p.y > region.height + 12) {
-      // Retry traversal without a death penalty or resetting the quest.
+      if (!this.state.dev.isDevMode && region.id === 'wasteland_prologue') {
+        recordDeathGold(this.state, this.lastDeathGoldFooting);
+        p.hp = 0;
+        resetPlayerCombatState(this.state);
+        this.resetRavineAttempt();
+        this.setGameState('GAME_OVER');
+        return;
+      }
+      // Other regions and Dev keep the existing traversal retry.
       p.x = region.spawnX;
       p.y = region.spawnY - p.h;
       p.vx = p.vy = p.dashingTimer = 0;
@@ -904,6 +983,7 @@ export class YasuoGameEngine {
 
     for (const enemy of this.state.enemies) {
       enemy.markedByETimer = Math.max(0, enemy.markedByETimer - dt);
+      if (enemy.ireliaMarkTimer) enemy.ireliaMarkTimer = Math.max(0, enemy.ireliaMarkTimer - dt);
     }
 
     if (p.qStacks > 0) {
@@ -925,6 +1005,7 @@ export class YasuoGameEngine {
 
   private handleInputs(dt: number): void {
     const p = this.state.player;
+    if (this.state.getChampion() === 'irelia' && this.state.allyChampion.ireliaWHold !== undefined) return;
     if ((this.state.bridgeAssist && !this.state.bridgeAssist.opened) || p.ultTimer > 0 || this.state.yone.action?.kind === 'eBack' || this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding || (this.state.duelStunTimer ?? 0) > 0) {
       return;
     }
@@ -963,7 +1044,7 @@ export class YasuoGameEngine {
         this.state.tutorialFlags.moved = true;
         p.facing = moveDir as 1 | -1;
         const speedBoost = this.state.allyChampion.moveBoostTimer > 0 ? 1.28 : 1;
-        p.vx = moveDir * MOVE_SPEED * speedBoost;
+        p.vx = moveDir * getChampionMoveSpeed(this.state.getChampion()) * speedBoost;
       } else {
         p.vx *= Math.pow(0.001, dt);
         if (Math.abs(p.vx) < 8) p.vx = 0;
@@ -993,11 +1074,12 @@ export class YasuoGameEngine {
     }
 
     if (this.justPressedKeys.has('KeyQ')) this.triggerSkillFromUi('Q');
-    if (this.justPressedKeys.has('KeyW')) this.triggerSkillFromUi('W');
+    if (this.justPressedKeys.has('KeyW') || (this.state.getChampion() === 'irelia' && this.justPressedKeys.has('IreliaPointerW')))
+      this.triggerSkillFromUi('W', true);
     if (this.justPressedKeys.has('KeyE')) this.triggerSkillFromUi('E');
     if (this.justPressedKeys.has('KeyR')) this.triggerSkillFromUi('R');
     const manualMove = left || right || down || jumpPressed || this.justPressedKeys.has('MobileDrop');
-    const skillPressed = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].some(code => this.justPressedKeys.has(code));
+    const skillPressed = ['KeyQ', 'KeyW', 'IreliaPointerW', 'KeyE', 'KeyR'].some(code => this.justPressedKeys.has(code));
     this.handleBasicAttackInput(dt, manualMove || rooted, skillPressed);
     if (this.justPressedKeys.has('Digit1')) useHpPotion(this.state);
     if (this.justPressedKeys.has('KeyF') || this.justPressedKeys.has('Enter')) tryInteract(this.state);
@@ -1019,22 +1101,27 @@ export class YasuoGameEngine {
     if (skillPressed) { this.cancelMeleeOrder(); return; }
     if (manualMove) this.meleeAttackOrder = undefined;
     const target = getLockedBasicTarget(s);
-    if (champ !== 'karma' && target && pressed && !manualMove) this.meleeAttackOrder = { uid: target.uid };
+    if (target && pressed) this.faceBasicTarget(target);
+    if (champ !== 'karma' && target && pressed && !manualMove && this.meleeAttackOrder?.uid !== target.uid) {
+      this.meleeAttackOrder = { uid: target.uid };
+    }
 
     const order = this.meleeAttackOrder;
     if (order) {
+      const moveSpeed = getChampionMoveSpeed(champ);
       if (p.dashingTimer > 0 || p.attackAnimTimer > 0 || p.wAnimTimer > 0 || s.yone.action) return;
       if (order.jump?.launched && !p.onGround) {
         const gap = order.jump.landingX - (p.x + p.w / 2);
-        p.vx = Math.max(-MOVE_SPEED, Math.min(MOVE_SPEED, gap / Math.max(dt, 1e-6)));
+        p.vx = Math.max(-moveSpeed, Math.min(moveSpeed, gap / Math.max(dt, 1e-6)));
         return;
       }
       if (!target || target.uid !== order.uid) { this.cancelMeleeOrder(); return; }
       if (!p.onGround) return;
       if (order.jump?.launched) order.jump = undefined;
-      if (isMeleeBasicInRange(champ, p, target)) {
+      if (canAttackFromApproach(s, p, target)) {
         p.vx = 0;
-        if (this.fireBasicAttack()) this.meleeAttackOrder = undefined;
+        this.faceBasicTarget(target);
+        if (this.fireBasicAttack() && !order.repeat) this.meleeAttackOrder = undefined;
         return;
       }
 
@@ -1042,7 +1129,7 @@ export class YasuoGameEngine {
       if (walk !== undefined) {
         order.jump = undefined;
         p.vx = walk;
-        if (walk) p.facing = walk > 0 ? 1 : -1;
+        if (walk && !pressed) p.facing = walk > 0 ? 1 : -1;
         return;
       }
       if (order.jump && Math.abs(order.jump.launchY - (p.y + p.h)) > 1) order.jump = undefined;
@@ -1050,14 +1137,14 @@ export class YasuoGameEngine {
       if (!plan) { this.cancelMeleeOrder(); return; }
       const gap = plan.launchX - (p.x + p.w / 2);
       if (Math.abs(gap) > 0.75) {
-        p.vx = Math.max(-MOVE_SPEED, Math.min(MOVE_SPEED, gap / Math.max(dt, 1e-6)));
-        p.facing = gap >= 0 ? 1 : -1;
+        p.vx = Math.max(-moveSpeed, Math.min(moveSpeed, gap / Math.max(dt, 1e-6)));
+        if (!pressed) p.facing = gap > 0 ? 1 : -1;
         return;
       }
       plan.launched = true;
       const travel = plan.landingX - (p.x + p.w / 2);
-      p.vx = Math.max(-MOVE_SPEED, Math.min(MOVE_SPEED, travel / Math.max(dt, 1e-6)));
-      p.facing = travel >= 0 ? 1 : -1;
+      p.vx = Math.max(-moveSpeed, Math.min(moveSpeed, travel / Math.max(dt, 1e-6)));
+      if (travel !== 0 && !pressed) p.facing = travel > 0 ? 1 : -1;
       p.vy = plan.dropThrough ? 0 : -JUMP_SPEED;
       if (plan.dropThrough) {
         p.dropThroughTimer = 0.24;
@@ -1145,6 +1232,7 @@ export class YasuoGameEngine {
       windWalls: this.state.windWalls,
       slashArcs: this.state.slashArcs,
       drops: this.state.drops,
+      deathGold: this.state.dev.isDevMode ? undefined : this.state.save.deathGoldPouch,
       particles: this.state.particles,
       floatingTexts: this.state.floatingTexts,
       portalLockReason: (portal) => getPortalLockReason(this.state, portal),

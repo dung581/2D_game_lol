@@ -4,6 +4,9 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tốc đánh thường** | Cấp 1: 0,90 → 1,05 giây giữa hai đòn, cho người chơi và bot. Giữ mức tăng theo cấp. |
+| 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tốc chạy** | Người chơi 320 → 295; bot giảm theo cùng tỷ lệ. Giữ nguyên buff tốc từ E. |
+| 21/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **W và Tường Gió** | Dây vẫn giữ thời lượng; trong lúc vướng tường, tick, nổ và choáng không áp dụng. Khi đường dây thông trước lúc hết W, hiệu lực trở lại mà không bù tick. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Thoại và SFX** | Bật thoại và SFX riêng cho bản web: di chuyển, đánh thường và các kỹ năng có clip tương ứng. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Campaign** | Tham gia trận Atakhan tại Cầu Gió, có hội thoại mở trận và các nhịp hỗ trợ. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Dev** | Thêm Karma chơi được và làm bot: đòn đánh xa, bộ Q/W/E/R, icon và sprite riêng. Căn chân xuống mặt đất. |

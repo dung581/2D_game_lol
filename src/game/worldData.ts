@@ -47,6 +47,14 @@ export const SHEN_ICONS = {
   e: `${SHEN_ICON_ROOT}/e.png`,
   r: `${SHEN_ICON_ROOT}/r.png`,
 } as const;
+const IRELIA_ICON_ROOT = '/assets/irelia/icons';
+export const IRELIA_ICONS = {
+  passive: `${IRELIA_ICON_ROOT}/passive.png`,
+  q: `${IRELIA_ICON_ROOT}/q.png`,
+  w: `${IRELIA_ICON_ROOT}/w.png`,
+  e: `${IRELIA_ICON_ROOT}/e.png`,
+  r: `${IRELIA_ICON_ROOT}/r.png`,
+} as const;
 const STAT_ICON_ROOT = '/assets/stat-icons';
 export const CHAMPION_STAT_ICONS = {
   health: `${STAT_ICON_ROOT}/health.png`,
@@ -63,11 +71,16 @@ export const CHAMPION_PASSIVES: Record<ChampionKind, { icon: string; label: stri
   yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },
   karma: { icon: KARMA_ICONS.passive, label: 'Tụ Hỏa' },
   shen: { icon: SHEN_ICONS.passive, label: 'Kiếm Hồn' },
-  irelia: { icon: '/assets/aistudio/image_a3e267bf.png', label: 'Tinh Thần Ionia' },
+  irelia: { icon: IRELIA_ICONS.passive, label: 'Tinh Thần Ionia' },
 };
 export const YASUO_PASSIVE_COOLDOWN = 11;
 export const Q3_MIN_COOLDOWN = 1.25;
 export const DUELIST_R_COOLDOWN = 14;
+
+export const IRELIA_BASIC_REACH = 80;
+// Other Irelia actors check center-to-center instead of a hitbox edge.
+export const IRELIA_BOT_BASIC_CAST_REACH = IRELIA_BASIC_REACH - 6;
+export const IRELIA_BOT_BASIC_HIT_REACH = IRELIA_BASIC_REACH + 2;
 
 export const CHAMPION_BASE_STATS = {
   hp: 500,
@@ -88,12 +101,16 @@ export const CHAMPION_BASE_STATS = {
   moveSpeed: 320,
 } as const;
 
-export function getChampionBasicAttackTime(_champion: ChampionKind, level: number): number {
+export function getChampionMoveSpeed(champion: ChampionKind): number {
+  return champion === 'karma' ? 295 : CHAMPION_BASE_STATS.moveSpeed;
+}
+
+export function getChampionBasicAttackTime(champion: ChampionKind, level: number): number {
   const intervalMs = Math.max(
     CHAMPION_BASE_STATS.minAttackIntervalMs,
     CHAMPION_BASE_STATS.attackIntervalMs - (Math.max(1, level) - 1) * CHAMPION_BASE_STATS.attackIntervalPerLevelMs
   );
-  return intervalMs / 1000;
+  return (intervalMs + (champion === 'karma' ? 150 : 0)) / 1000;
 }
 
 export function getChampionAttackSpeedScale(champion: ChampionKind, level: number): number {
@@ -229,7 +246,7 @@ const DUEL_BOT = {
 export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   yasuo_bot: { ...DUEL_BOT, name: 'Bot Yasuo', botChampion: 'yasuo', accentColor: '#67e8f9' },
   yone_bot: { ...DUEL_BOT, name: 'Bot Yone', botChampion: 'yone', accentColor: '#fb7185' },
-  karma_bot: { ...DUEL_BOT, name: 'Bot Karma', botChampion: 'karma', attackType: 'ranged', attackRange: 480, accentColor: '#6ee7b7' },
+  karma_bot: { ...DUEL_BOT, name: 'Bot Karma', botChampion: 'karma', speed: DUEL_BOT.speed * getChampionMoveSpeed('karma') / CHAMPION_BASE_STATS.moveSpeed, attackType: 'ranged', attackRange: 480, accentColor: '#6ee7b7' },
   shen_bot: { ...DUEL_BOT, name: 'Bot Shen', botChampion: 'shen', accentColor: '#a5b4fc' },
   irelia_bot: { ...DUEL_BOT, name: 'Bot Irelia', botChampion: 'irelia', accentColor: '#7dd3fc' },
   wasteland_stalker: {
@@ -798,7 +815,10 @@ function extendRegionRoute(base: RegionDef): RegionDef {
     style: platform,
   }));
   const spawns = base.spawns.map((spawn) => {
-    const offset = moveX(spawn.x) - spawn.x;
+    // Put the permanent training dummy in the middle of the extended village, not past the added section.
+    const offset = base.id === 'ionia_village' && spawn.kind === 'dummy'
+      ? Math.floor((base.width + extra) / 2) - spawn.x
+      : moveX(spawn.x) - spawn.x;
     return {
       ...spawn,
       x: spawn.x + offset,

@@ -1,3 +1,8 @@
+import { drawIreliaE, type IreliaECut, type IreliaEPlacement } from './ireliaE';
+import { drawIreliaWFinish, ireliaWFinishBodyIndex, sampleIreliaWFinish, type IreliaWFinish } from './ireliaWFinish';
+import { drawIreliaBasicArc, ireliaBasicBladeFormation, sampleIreliaBasicVisual, type IreliaBasicPose, type IreliaBasicVisual } from './ireliaBasicVisual';
+import { drawIreliaBasicBody, drawIreliaBodyFrame, prewarmIreliaBasicBody, type IreliaBodyFrameIndex } from './ireliaBasicSheets';
+import { drawIreliaQPetals, drawIreliaQVisual, ireliaQBladeFormation, sampleIreliaQVisual, type IreliaQVisual } from './ireliaQVisual';
 import { KARMA_TARGET_RANGE } from './rangedBasicTarget';
 import { drawShenRunFabric } from './shenRunFabric';
 import { KARMA_MANTRA_W_DELAY, KARMA_MANTRA_W_RADIUS } from '../champions/ioniaAlliesCombat';
@@ -14,10 +19,14 @@ import {
   type BridgeAssist,
 } from './bridgeEncounter';
 import { getCachedImage } from './imageCache';
+import { IRELIA_W_AFTERIMAGE_ALPHA, IRELIA_W_BLADE_LENGTH, drawIreliaWShadow, ireliaWShadowSegments, ireliaWBladeAfterimage, ireliaWBladeOrbit, ireliaWOrbitProgress } from './ireliaWOrbit';
+import { drawIreliaBlades, ireliaBladeAge, ireliaBladePoses } from './ireliaBlades';
+import { drawIreliaSprite, ireliaDefeatAge, selectIreliaPose } from './ireliaSprites';
 
 export type IonianAlly = 'irelia' | 'shen' | 'karma';
 export type KarmaAnimKind = 'idle' | 'move' | 'jump' | 'attack' | 'skill' | 'hit';
 const ROOT = '/assets/ionia-allies';
+const IRELIA_BODY_SIZE = 88;
 let shenSheetsPreloaded = false;
 
 export const KARMA_SHEETS: Record<KarmaAnimKind, { src: string; bodyHeight: number; fps: number }> = {
@@ -203,6 +212,7 @@ export function drawIonianModel(
   facing: number, active: boolean, bob = 0, running = false, time = 0,
   karmaAnim?: { kind: KarmaAnimKind; progress?: number; frame?: number; speed?: number },
   shenAirborneClearance?: number,
+  irelia?: { onGround?: boolean; vy?: number; hit?: boolean; defeatAge?: number; owner?: object; thrust?: number; bladeLead?: number; wOrbit?: number; wFinishing?: boolean; wFinishBody?: IreliaBodyFrameIndex; basic?: { pose: IreliaBasicPose; x: number; y: number } },
 ) {
   const resolvedKarmaKind: KarmaAnimKind = karmaAnim?.kind ?? (running ? 'move' : active ? 'skill' : 'idle');
   const frameIndex = getKarmaFrameIndex(resolvedKarmaKind, time, karmaAnim?.progress);
@@ -217,7 +227,7 @@ export function drawIonianModel(
   const shenPose = ally === 'shen' ? karmaAnim ?? { kind: running ? 'move' : active ? 'skill' : 'idle' } as const : undefined;
   const shenDef = shenPose && SHEN_SHEETS[shenPose.kind];
   const shenSheet = shenDef && getCachedImage(shenDef.src);
-  const strip = karmaSheet || shenSheet ? null : getCachedImage(`${ROOT}/${ally}.webp`);
+  const strip = ally === 'irelia' || karmaSheet || shenSheet ? null : getCachedImage(`${ROOT}/${ally}.webp`);
   const color = ally === 'irelia' ? '#82cef0' : ally === 'karma' ? '#aaf6be' : '#6f87d4';
   const groundOffset = ally === 'karma' ? 3 : 0;
   ctx.save();
@@ -226,7 +236,47 @@ export function drawIonianModel(
   ctx.beginPath(); ctx.ellipse(0, groundOffset ? 1.5 : .6, size * .27, size * (groundOffset ? .04 : .027), 0, 0, Math.PI * 2); ctx.fill();
   ctx.translate(0, bob);
   ctx.scale(facing, 1);
-  if (karmaSheet && karmaSheetDef) {
+  const orbit = ally === 'irelia' && irelia?.defeatAge === undefined && !irelia?.wFinishing
+    ? ireliaBladePoses(irelia?.owner ? ireliaBladeAge(irelia.owner, time) : time)
+    : undefined;
+  const thrust = irelia?.thrust ?? 0;
+  const bladeLead = irelia?.bladeLead ?? thrust;
+  const basic = irelia?.basic;
+  const blades = irelia?.wOrbit !== undefined ? ireliaWBladeOrbit(irelia.wOrbit)
+    : orbit && bladeLead > 0 ? ireliaQBladeFormation(orbit, bladeLead)
+    : orbit && basic ? ireliaBasicBladeFormation(orbit, basic.pose, basic.x, basic.y) : orbit;
+  const afterimage = irelia?.wOrbit !== undefined ? ireliaWBladeAfterimage(irelia.wOrbit) : undefined;
+  const drawWAfterimage = (front: boolean) => {
+    if (!afterimage) return;
+    ctx.save();
+    ctx.globalAlpha *= IRELIA_W_AFTERIMAGE_ALPHA;
+    drawIreliaBlades(ctx, afterimage, size, front, IRELIA_W_BLADE_LENGTH);
+    ctx.restore();
+  };
+  const wBladeLength = irelia?.wOrbit !== undefined ? IRELIA_W_BLADE_LENGTH : 1;
+  const wShadow = irelia?.wOrbit !== undefined ? ireliaWShadowSegments(irelia.wOrbit) : undefined;
+  if (wShadow) drawIreliaWShadow(ctx, wShadow, size, false);
+  drawWAfterimage(false);
+  if (blades) drawIreliaBlades(ctx, blades, size, false, wBladeLength);
+  const drawIreliaBody = () => {
+    prewarmIreliaBasicBody();
+    if (thrust > .06) {
+      ctx.save();
+      ctx.transform(1, 0, -.31 * thrust, 1 - .19 * thrust, 0, 0);
+      const drawn = drawIreliaSprite(ctx, thrust > .23 ? 'run' : 'idle', size,
+        thrust > .23 ? (2.25 + Number(thrust > .88)) / 12 : time);
+      ctx.restore();
+      return drawn;
+    }
+    if (irelia?.wFinishBody !== undefined && drawIreliaBodyFrame(ctx, size, 'up', irelia.wFinishBody)) return true;
+    if (basic && drawIreliaBasicBody(ctx, size, basic.pose.direction > 0 ? 'down' : 'up', basic.pose.p)) return true;
+    return drawIreliaSprite(ctx, selectIreliaPose({
+      defeatAge: irelia?.defeatAge, hit: irelia?.hit, active, onGround: irelia?.onGround, running,
+    }), size, time, irelia?.vy, irelia?.defeatAge);
+  };
+  if (ally === 'irelia' && drawIreliaBody()) {
+    // Irelia uses the new model only; the legacy strip is never requested.
+  } else if (karmaSheet && karmaSheetDef) {
     const frame = KARMA_FRAMES[poseKind][frameIndex];
     const scale = size / karmaSheetDef.bodyHeight;
     const drawW = frame.sw * scale;
@@ -256,6 +306,9 @@ export function drawIonianModel(
     ctx.beginPath(); ctx.roundRect(-14, -size * .72, 28, size * .66, 8); ctx.fillStyle = color; ctx.fill();
     ctx.beginPath(); ctx.arc(0, -size * .8, 12, 0, Math.PI * 2); ctx.fill();
   }
+  if (wShadow) drawIreliaWShadow(ctx, wShadow, size, true);
+  drawWAfterimage(true);
+  if (blades) drawIreliaBlades(ctx, blades, size, true, wBladeLength);
   ctx.restore();
 }
 
@@ -317,17 +370,19 @@ function drawAllyUnit(
 ) {
   const defeated = Boolean(ally && (ally.defeated || ally.hp <= 0));
   const hitFlash = Boolean(ally && ally.hitFlashTimer > 0);
+  const defeatAge = id === 'irelia' && ally ? ireliaDefeatAge(ally, defeated, time) : undefined;
   ctx.save();
   if (defeated) {
-    ctx.globalAlpha = 0.32;
-    drawIonianModel(ctx, id, x, floor + 4, size, 1, false, 0, false, time, karmaAnim);
+    ctx.globalAlpha = defeatAge === undefined ? 0.32 : Math.max(0.32, 1 - defeatAge);
+    drawIonianModel(ctx, id, x, id === 'irelia' ? floor : floor + 4, size,
+      id === 'irelia' ? ally?.facing ?? 1 : 1, false, 0, false, time, karmaAnim, undefined, { defeatAge });
     ctx.restore();
     return;
   }
   if (hitFlash) {
     ctx.filter = 'brightness(1.55)';
   }
-  drawIonianModel(ctx, id, x, floor, size, ally?.facing ?? 1, active, 0, running, time, karmaAnim);
+  drawIonianModel(ctx, id, x, floor, size, ally?.facing ?? 1, active, 0, running, time, karmaAnim, undefined, { hit: hitFlash, owner: ally });
   ctx.restore();
   if (ally?.barrier && ally.barrier.amount > 0 && time < ally.barrier.expiresAt) {
     ctx.save();
@@ -362,7 +417,7 @@ function speech(ctx: CanvasRenderingContext2D, x: number, y: number, speaker: st
 export function drawVillageShopkeeper(ctx: CanvasRenderingContext2D, npc: NpcDef, playerX: number, time = 0) {
   if (npc.id === 'elder_souma') return false;
   const ally = npc.id === 'merchant_shen' ? 'shen' : npc.id === 'merchant_irelia' ? 'irelia' : 'karma';
-  drawIonianModel(ctx, ally, npc.x, npc.y, 94, playerX >= npc.x ? 1 : -1, false, 0, false, time);
+  drawIonianModel(ctx, ally, npc.x, npc.y, ally === 'irelia' ? IRELIA_BODY_SIZE : 94, playerX >= npc.x ? 1 : -1, false, 0, false, time, undefined, undefined, { owner: npc });
   ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 13px Georgia'; ctx.fillStyle = '#aeeadf'; ctx.fillText(npc.name, npc.x, npc.y - 102); ctx.restore();
   return true;
 }
@@ -483,6 +538,13 @@ export function drawPlayableIonianChampion(
     actionDuration: number;
     actionKind: 'none' | 'basic' | 'q' | 'w' | 'e' | 'r';
     hurtAnimTimer: number;
+    ireliaQVisual?: IreliaQVisual;
+    ireliaEPlacement?: IreliaEPlacement;
+    ireliaECut?: IreliaECut;
+    ireliaWHold?: number;
+    ireliaWReleased?: boolean;
+    ireliaWFinish?: IreliaWFinish;
+    ireliaBasicVisual?: IreliaBasicVisual;
     shenLandingTimer?: number;
     shenRunDistance?: number;
     karmaMantra: boolean;
@@ -503,8 +565,21 @@ export function drawPlayableIonianChampion(
   const floor = player.y + player.h;
   const running = player.onGround && Math.abs(player.vx) > 22;
   const active = allyState.actionTimer > 0;
-  const size = ally === 'karma' ? 91 : ally === 'shen' ? 90 : 88;
-  const bob = ally !== 'irelia' ? 0 : running ? Math.sin(time * 16) * 2.5 : 0;
+  const size = ally === 'karma' ? 91 : ally === 'shen' ? 90 : IRELIA_BODY_SIZE;
+  const wFinish = ally === 'irelia' && player.defeatTimer <= 0 ? allyState.ireliaWFinish : undefined;
+  const wHome = { x: cx, y: floor };
+  const wFinishPoses = wFinish ? sampleIreliaWFinish(wFinish, time, size, wHome) : undefined;
+  const wOrbit = ally === 'irelia'
+    ? ireliaWOrbitProgress(allyState.actionKind, allyState.actionTimer, allyState.actionDuration, player.defeatTimer > 0, allyState.ireliaWHold, allyState.ireliaWReleased)
+    : undefined;
+  const q = ally === 'irelia' && player.defeatTimer <= 0 &&
+    (allyState.actionKind === 'q' || allyState.actionKind === 'none') ? allyState.ireliaQVisual : undefined;
+  const dash = q ? sampleIreliaQVisual(q, time) : undefined;
+  const swing = !dash && ally === 'irelia' && player.defeatTimer <= 0 &&
+    (allyState.actionKind === 'basic' || allyState.actionKind === 'none') ? allyState.ireliaBasicVisual : undefined;
+  const basic = swing ? sampleIreliaBasicVisual(swing, time) : undefined;
+  const wFinishBody = wFinish && !dash && !basic && (allyState.actionKind === 'w' || allyState.actionKind === 'none')
+    ? ireliaWFinishBodyIndex(wFinish, time) : undefined;
   const actionProgress = allyState.actionDuration > 0
     ? 1 - Math.max(0, Math.min(1, allyState.actionTimer / allyState.actionDuration))
     : 0;
@@ -629,9 +704,22 @@ export function drawPlayableIonianChampion(
   if (player.defeatTimer > 0) ctx.globalAlpha = Math.max(0.2, 1 - player.defeatTimer);
   if (player.hitFlashTimer > 0) ctx.filter = 'brightness(1.55)';
   const shenPose = ally === 'shen' ? selectShenPose({ ...player, vy: player.vy ?? 0 }, allyState) : undefined;
-  drawIonianModel(ctx, ally, cx, floor, size, player.facing, active, bob, running, time,
-    shenPose ?? karmaAnim, shenAirborneClearance);
+  if (q) drawIreliaQPetals(ctx, q, time, size);
+  if (q && dash) drawIreliaQVisual(ctx, q, dash, size);
+  if (swing && basic) drawIreliaBasicArc(ctx, basic, swing.aim.x, swing.aim.y, size);
+  drawIonianModel(ctx, ally, cx + (dash?.offsetX ?? 0), floor, size, dash?.facing ?? basic?.facing ?? (wFinishBody !== undefined ? wFinish?.facing : undefined) ?? player.facing,
+    active && (ally !== 'irelia' || allyState.actionKind !== 'q'), 0, running, time,
+    shenPose ?? karmaAnim, shenAirborneClearance, {
+      onGround: player.onGround, vy: player.vy, hit: player.hitFlashTimer > 0 || allyState.hurtAnimTimer > 0,
+      defeatAge: player.defeatTimer > 0 ? player.defeatTimer : undefined, owner: allyState, thrust: dash?.lean, bladeLead: dash?.bladeLead, wOrbit, wFinishing: !!wFinishPoses, wFinishBody,
+      basic: swing && basic ? { pose: basic,
+        x: Math.min(1.65, Math.max(.34, (swing.aim.x - cx) * swing.facing / size)),
+        y: Math.max(-1.30, Math.min(-.25, (swing.aim.y - floor) / size)),
+      } : undefined,
+    });
   ctx.restore();
+  if (ally === 'irelia' && player.defeatTimer <= 0) drawIreliaE(ctx,time,size,allyState.ireliaEPlacement,allyState.ireliaECut);
+  if (wFinish && wFinishPoses) drawIreliaWFinish(ctx, wFinish, wFinishPoses, size, wHome);
 
   if (shenBlades.length) drawShenQBlades(ctx, shenBlades, false);
 

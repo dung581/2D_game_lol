@@ -25,7 +25,7 @@ import { YONE_COOLDOWNS } from '../yone';
 import { computeChampionStats, knockupEnemy } from './combat';
 import type { GameEngineContext } from './context';
 import { spawnEnemyFromTemplate } from './enemies';
-import { blockYoneSpiritTravel } from './quests';
+import { blockYoneSpiritTravel, getBossTravelLockReason } from './quests';
 
 /** The village prop is part of the map, not one of the manually spawned sparring targets. */
 function replaceSandboxTargets(ctx: GameEngineContext, kind?: EnemyKind): void {
@@ -181,6 +181,34 @@ export function spawnDevEnemyAtFront(ctx: GameEngineContext, kind: EnemyKind): v
   }
 }
 
+export function spawnDevPracticeLine(ctx: GameEngineContext, count: 10 | 15): void {
+  if (!ctx.dev.isDevMode) return;
+  const amount = count === 15 ? 15 : 10;
+  const village = REGIONS.ionia_village;
+  const mid = Math.floor(village.width / 2);
+  const first = mid + 170;
+  const spacing = 72;
+  ctx.loadRegion(village.id, { x: mid + 66, y: village.groundY });
+  replaceSandboxTargets(ctx);
+  resetDevPlayerState(ctx);
+  ctx.player.facing = 1;
+  ctx.player.onGround = true;
+  ctx.player.jumpsLeft = 2;
+  // Exercise real reset rules instead of Dev's general 'no cooldown' switch.
+  ctx.dev.noCooldown = false;
+  for (let i = 0; i < amount; i++) {
+    const x = first + spacing * i;
+    spawnEnemyFromTemplate(ctx, -1, 'wasteland_stalker', x, village.groundY, x, x);
+    const minion = ctx.enemies[ctx.enemies.length - 1];
+    minion.name = 'Lính tập';
+    minion.hp = minion.maxHp = 1;
+    minion.atk = minion.expReward = minion.goldReward = 0;
+    minion.devPracticeMinion = true;
+  }
+  ctx.showBanner(`Bài tập Dev · ${amount} lính đứng yên, 1 máu mỗi con`);
+  ctx.emitHud();
+}
+
 export function spawnDevSelectedEnemy(ctx: GameEngineContext): void {
   if (!ctx.dev.isDevMode) return;
   const selected = ctx.dev.selectedUnit;
@@ -219,10 +247,10 @@ export function triggerDevUnitAttack(ctx: GameEngineContext): void {
     return;
   }
 
-  let targets = ctx.enemies.filter((e) => !e.dead && !e.isDummy && e.kind === ctx.dev.selectedUnit);
+  let targets = ctx.enemies.filter((e) => !e.dead && !e.isDummy && !e.devPracticeMinion && e.kind === ctx.dev.selectedUnit);
   if (targets.length === 0) {
     spawnDevEnemyAtFront(ctx, ctx.dev.selectedUnit);
-    targets = ctx.enemies.filter((e) => !e.dead && !e.isDummy && e.kind === ctx.dev.selectedUnit);
+    targets = ctx.enemies.filter((e) => !e.dead && !e.isDummy && !e.devPracticeMinion && e.kind === ctx.dev.selectedUnit);
   }
 
   const px = ctx.player.x + ctx.player.w / 2;
@@ -318,8 +346,12 @@ export function setDevConfig(
     ctx.dev.enemyAiActive = opts.enemyAiActive;
   }
   if (opts.regionId && opts.regionId !== ctx.save.currentRegion && !blockYoneSpiritTravel(ctx)) {
-    ctx.loadRegion(opts.regionId, { x: 640, y: REGIONS[opts.regionId].groundY });
-    replaceSandboxTargets(ctx, isChampionKind(ctx.dev.selectedUnit) ? undefined : ctx.dev.selectedUnit);
+    const lock = getBossTravelLockReason(ctx);
+    if (lock) ctx.showBanner(lock);
+    else {
+      ctx.loadRegion(opts.regionId, { x: 640, y: REGIONS[opts.regionId].groundY });
+      replaceSandboxTargets(ctx, isChampionKind(ctx.dev.selectedUnit) ? undefined : ctx.dev.selectedUnit);
+    }
   }
   ctx.emitHud();
 }

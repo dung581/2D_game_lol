@@ -1,3 +1,4 @@
+import type { IreliaPassiveCast } from './champions/ireliaPassive';
 import type { ProjectileHoming } from './systems/homingProjectile';
 import { YasuoAnimName } from './sprites';
 import type { ChampionBotState } from './championBot';
@@ -104,6 +105,13 @@ export interface QuestDef {
   unlocksRegion?: RegionId;
 }
 
+export interface DeathGoldPouch {
+  regionId: RegionId;
+  x: number;
+  y: number;
+  amount: number;
+}
+
 export interface PlayerSaveData {
   level: number;
   exp: number;
@@ -118,6 +126,8 @@ export interface PlayerSaveData {
   questKills: number;
   totalKills: number;
   bossesDefeated: EnemyKind[];
+  deathGoldPouch?: DeathGoldPouch;
+  ravineQuestRewardClaimed?: boolean;
   bridgeAtakhanCleared?: boolean;
   bridgeWaveKills?: number[];
   ioniaGear?: { blade?: boolean; guard?: boolean };
@@ -146,12 +156,16 @@ export interface EnemyEntity {
   spawnIndex: number;
   kind: EnemyKind;
   name: string;
-  /** Transient per-spawn campaign encounter flag. */
+  /** Transient per-spawn boss encounter flag. */
   bossEngaged?: boolean;
+  aggroAlert?: boolean;
+  /** Set by an attack against/by a champion bot, never for a dummy. */
+  botEngaged?: boolean;
   /** Campaign level, snapshotted when this enemy spawns. */
   level?: number;
   isBoss: boolean;
   isDummy: boolean;
+  devPracticeMinion?: boolean;
   bot?: ChampionBotState;
   x: number;
   y: number;
@@ -182,6 +196,7 @@ export interface EnemyEntity {
   telegraphDuration: number;
   attackType: 'melee' | 'ranged' | 'leap' | 'summon';
   markedByETimer: number;
+  ireliaMarkTimer?: number;
   dead: boolean;
   retreatTime?: number;
   bridgeSkirmish?: boolean;
@@ -212,6 +227,7 @@ export interface Projectile {
   piercing?: boolean;
   hitIds?: Set<number>;
   markOnHit?: boolean;
+  ireliaPassiveCast?: IreliaPassiveCast;
 }
 
 export interface TornadoProjectile {
@@ -277,7 +293,7 @@ export interface Particle {
   gravity: number;
 }
 
-export type DamageKind = 'physical' | 'magic' | 'crit';
+export type DamageKind = 'physical' | 'magic' | 'crit' | 'true';
 
 export interface FloatingText {
   x: number;
@@ -350,6 +366,7 @@ export interface HudSnapshot {
   totalKills: number;
   bossesDefeated: EnemyKind[];
   nearbyPrompt: string | null;
+  deathGoldAmount?: number;
   bossTravelLockReason?: string;
   openingHint?: string;
   atakhanTracePending?: boolean;
@@ -395,6 +412,10 @@ export interface HudSnapshot {
   allyChampion?: {
     karmaMantra: boolean;
     karmaMantraTimer: number;
+    ireliaWHoldRemaining?: number;
+    ireliaERecastRemaining?: number;
+    ireliaPassiveStacks?: number;
+    ireliaPassiveRemaining?: number;
     shenEmpowerStacks: number;
     shenDomeTimer: number;
     moveBoostTimer: number;

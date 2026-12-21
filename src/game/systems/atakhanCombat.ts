@@ -149,6 +149,7 @@ function resolveAttack(ctx: GameEngineContext, e: EnemyEntity, a: AtakhanAction)
 export function updateAtakhanCombat(ctx: GameEngineContext, e: EnemyEntity, dt: number): void {
   if (e.dead || ctx.player.hp <= 0 || (ctx.dev.isDevMode && (ctx.dev.panelOpen || !ctx.dev.enemyAiActive))) {
     cancelAtakhanAttack(e);
+    e.aggroAlert = false;
     e.vx = 0;
     return;
   }
@@ -164,6 +165,7 @@ export function updateAtakhanCombat(ctx: GameEngineContext, e: EnemyEntity, dt: 
 
   const a = e.atakhanAction;
   if (a) {
+    e.aggroAlert = a.targetRef?.kind === 'player';
     e.vx = 0;
     e.facing = a.facing;
     a.elapsed += dt;
@@ -203,14 +205,15 @@ export function updateAtakhanCombat(ctx: GameEngineContext, e: EnemyEntity, dt: 
     }
   }
   const target = selectAtakhanTarget(ctx, e);
-  if (!target) { e.vx = 0; return; }
+  if (!target) { e.aggroAlert = false; e.vx = 0; return; }
   const dx = target.x - (e.x + e.w / 2);
   const dy = target.y - (e.y + e.h / 2);
   e.facing = dx >= 0 ? 1 : -1;
   e.aiState = 'chase';
   const ignoreLeash = Boolean(e.bridgeSkirmish && areAllBridgeAlliesDefeated(ctx.bridgeAssist));
+  e.aggroAlert = target.kind === 'player' && (ignoreLeash || target.dist <= 560);
   if ((!ignoreLeash && Math.hypot(dx, dy) > 560) || !e.onGround) { e.vx = 0; return; }
-  if (!ctx.dev.isDevMode) e.bossEngaged = true;
+  e.bossEngaged = true;
   const close = Math.abs(dx) <= 155 && Math.abs(dy) <= 100;
   const kind = close ? 'cleave' : RANGED_ROTATION[(e.atakhanMoveIndex ?? 0) % RANGED_ROTATION.length];
   const inRange = Math.abs(dx) < (kind === 'cleave' ? 155 : 460) && Math.abs(dy) < 240;

@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import { YasuoGameEngine } from '../src/game/engine';
 import { soundFX } from '../src/game/audio';
 import { damagePlayer } from '../src/game/systems/combat';
-import { handleEnemyDeath, respawnInVillage } from '../src/game/systems/quests';
+import { getNearbyInteraction, handleEnemyDeath, respawnInVillage } from '../src/game/systems/quests';
 import { updateDrops, updateProjectiles } from '../src/game/systems/projectiles';
 import { beginAtakhanAttack, selectAtakhanTarget, updateAtakhanCombat } from '../src/game/systems/atakhanCombat';
 import { createBridgeAllies, updateBridgeEncounter } from '../src/game/systems/bridgeEncounter';
 import { resolveHomingTarget } from '../src/game/systems/homingProjectile';
 import { spawnEnemyFromTemplate } from '../src/game/systems/enemies';
 import { REGIONS } from '../src/game/worldData';
+import { deathGoldPercent, sanitizeDeathGoldPouch } from '../src/game/systems/deathGold';
 
 function withEngine(run: (engine: any, state: any) => void) {
   const windowBefore = globalThis.window;
@@ -545,5 +546,116 @@ test('Campaign allies chase a relocated Atakhan, use their skills in range, and 
       assert.ok(ally.x >= deck.x + ally.w / 2 && ally.x <= deck.x + deck.w - ally.w / 2);
       assert.equal(ally.y + ally.h, region.groundY);
     }
+  });
+});
+
+test('dying in Đèo Gió resets the attempt, preserves progression, and never pays the intro quest twice', () => {
+  for (const cause of ['fall', 'combat']) withEngine((engine, state) => {
+    engine.startNewGame();
+    const region = REGIONS.wasteland_prologue;
+    const killFirst = (count: number) => {
+      for (const enemy of state.enemies.filter((e: { attackType: string }) => e.attackType === 'melee').slice(0, count)) {
+        handleEnemyDeath(state, enemy);
+      }
+    };
+    const fullQuest = cause === 'combat';
+    killFirst(fullQuest ? 3 : 2);
+    assert.equal(state.save.questIndex, fullQuest ? 1 : 0);
+    assert.equal(state.save.questKills, fullQuest ? 0 : 2);
+    const { level, exp, expToNext, gold, totalKills } = state.save;
+    state.player.x = 1370;
+    if (cause === 'fall') {
+      state.player.y = region.height + 32;
+      engine.update(0.05);
+    } else {
+      damagePlayer(state, 9999, 'skill', 'Quái', 'execute');
+      for (let i = 0; i < 20; i++) engine.update(0.05);
+    }
+    assert.equal(state.gameState, 'GAME_OVER', cause);
+    assert.equal(state.save.questIndex, 0);
+    assert.equal(state.save.questKills, 0);
+
+    engine.respawnInVillage();
+    assert.equal(state.gameState, 'PLAYING');
+    assert.equal(state.save.currentRegion, region.id);
+    assert.equal(state.player.x, region.spawnX);
+    assert.equal(state.player.y + state.player.h, region.spawnY);
+    assert.equal(state.player.hp, state.player.maxHp);
+    assert.equal(state.save.level, level);
+    assert.equal(state.save.exp, exp);
+    assert.equal(state.save.expToNext, expToNext);
+    const lostGold = Math.floor(gold * deathGoldPercent(level) / 100);
+    assert.equal(state.save.gold, gold - lostGold);
+    assert.equal(state.save.deathGoldPouch.amount, lostGold);
+    assert.equal(state.save.totalKills, totalKills);
+    assert.equal(state.respawnTimers.length, 0);
+    assert.equal(state.drops.length, 0);
+    assert.equal(state.enemies.filter((enemy: { dead: boolean }) => !enemy.dead).length, region.spawns.length);
+    assert.ok(state.enemies.every((enemy: { hp: number; maxHp: number }) => enemy.hp === enemy.maxHp));
+
+    killFirst(3);
+    assert.equal(state.save.questIndex, 1);
+    assert.equal(state.save.gold, gold - lostGold + (fullQuest ? 0 : 90));
+  });
+});
+
+test('death gold scales from 20 to 30 percent and caps after level 26', () => {
+  assert.deepEqual([1,5,6,10,11,16,21,25,26,80].map(deathGoldPercent),[20,20,22,22,24,26,28,28,30,30]);
+});
+
+test('only the latest death pouch remains; it survives travel and can be collected exactly once', () => {
+  withEngine((engine, state) => {
+    const p = state.player;
+    state.save.level = 11; state.save.gold = 500;
+    const die = (center: number) => {
+      const floor = REGIONS.ionia_village.groundY;
+      Object.assign(p,{x:center-p.w/2,y:floor-p.h,onGround:true,hp:0});
+      for (let i=0;i<70;i++) engine.update(1/60);
+      assert.equal(state.gameState,'GAME_OVER');
+    };
+    engine.loadRegion('ionia_village');
+    die(660);
+    assert.equal(state.save.gold,380);
+    assert.equal(state.save.deathGoldPouch.amount,120);
+    engine.respawnInVillage();
+    die(920);
+    assert.equal(state.save.gold,289);
+    assert.deepEqual(state.save.deathGoldPouch,{regionId:'ionia_village',x:920,y:REGIONS.ionia_village.groundY,amount:91});
+    assert.deepEqual(sanitizeDeathGoldPouch(JSON.parse(JSON.stringify(state.save.deathGoldPouch))),state.save.deathGoldPouch);
+    assert.equal(sanitizeDeathGoldPouch({...state.save.deathGoldPouch,y:20}),undefined);
+    engine.respawnInVillage();
+    engine.loadRegion('ionia_forest');
+    engine.loadRegion('ionia_village');
+    const standAt = (center: number) => Object.assign(p,{x:center-p.w/2,y:REGIONS.ionia_village.groundY-p.h,onGround:true});
+    standAt(660);
+    engine.triggerSkillFromUi('INTERACT');
+    assert.equal(state.save.gold,289,'old pouch is permanently forfeited');
+    standAt(920);
+    assert.match(getNearbyInteraction(state).prompt!,/Nhặt lại 91 vàng/);
+    engine.triggerSkillFromUi('INTERACT');
+    assert.equal(state.save.gold,380);
+    assert.equal(state.save.deathGoldPouch,undefined);
+    engine.triggerSkillFromUi('INTERACT');
+    assert.equal(state.save.gold,380,'cannot redeem the same pouch twice');
+  });
+});
+
+test('falling leaves the pouch on the last safe ledge; Dev defeat does not touch gold', () => {
+  withEngine((engine, state) => {
+    const p = state.player, region = REGIONS.wasteland_prologue;
+    state.save.gold = 250;
+    Object.assign(p,{x:660-p.w/2,y:928-p.h,onGround:true});
+    engine.update(1/60);
+    Object.assign(p,{x:540,y:region.height+25,onGround:false});
+    engine.update(1/60);
+    assert.equal(state.gameState,'GAME_OVER');
+    assert.deepEqual(state.save.deathGoldPouch,{regionId:region.id,x:660,y:928,amount:50});
+    engine.respawnInVillage();
+    engine.startDevMode();
+    const gold = state.save.gold;
+    p.hp = 0;
+    for(let i=0;i<70;i++) engine.update(1/60);
+    assert.equal(state.save.gold,gold);
+    assert.equal(state.save.deathGoldPouch,undefined);
   });
 });

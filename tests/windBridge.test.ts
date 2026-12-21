@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createWindBridge, updateWindBridge, windBridgeBodyOffset, windBridgeDip } from '../src/game/systems/windBridge';
+import { createWindBridge, updateWindBridge, windBridgeBodyOffset, windBridgeDip, windBridgeSurfaceDip } from '../src/game/systems/windBridge';
 import { YasuoGameEngine } from '../src/game/engine';
 import { soundFX } from '../src/game/audio';
 import { REGIONS } from '../src/game/worldData';
@@ -82,4 +82,16 @@ test('real engine landing transfers fall speed to bridge drawing, but leaves pla
     soundFX.setMuted(muted);
     Object.assign(globalThis, { window: oldWindow, Image: oldImage });
   }
+});
+
+test('reference suspension deck visibly sags at rest without moving its anchors or collision plane', () => {
+  const bridge = createWindBridge(deck,52);
+  assert.equal(windBridgeSurfaceDip(bridge,deck.x),0);
+  assert.equal(windBridgeSurfaceDip(bridge,deck.x+deck.w),0);
+  assert.equal(windBridgeSurfaceDip(bridge,center),52);
+  assert.equal(windBridgeBodyOffset(bridge,standing),52);
+  assert.equal(standing.y+standing.h,deck.y);
+  assert.equal(windBridgeBodyOffset(bridge,{...standing,onGround:false}),0);
+  updateWindBridge(bridge,standing,dt,700);
+  assert.ok(windBridgeSurfaceDip(bridge,center)>52);
 });

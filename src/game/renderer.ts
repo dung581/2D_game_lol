@@ -1,3 +1,6 @@
+import type { DeathGoldPouch } from './types';
+import { drawReferenceRavineRock } from './systems/referenceRavine';
+import { drawReferenceBridge, drawReferenceBridgeBank } from './systems/referenceBridge';
 import { AIRBORNE_ICON, drawEnemyControl, STUN_BIRDS_SRC, STUN_ICON } from './systems/stunBirds';
 import { drawKarmaBlast, type KarmaBlast } from './champions/karmaMantraBlast';
 import { drawRangedBasicTarget, isTargetInView, selectRangedBasicTarget } from './systems/rangedBasicTarget';
@@ -19,14 +22,16 @@ import {
   type YoneRenderState,
 } from './champions/yoneRenderer';
 import type { BridgeAssist } from './systems/bridgeEncounter';
-import { drawBridgeAllies, drawPlayableIonianChampion, drawVillageShopkeeper } from './systems/ioniaAlliesRenderer';
+import { drawBridgeAllies, drawIonianModel, drawPlayableIonianChampion, drawVillageShopkeeper } from './systems/ioniaAlliesRenderer';
 import { isPlayableIonianAlly, type AllyChampionState } from './champions/ioniaAlliesCombat';
 import { drawAtakhanAttack, drawAtakhanRetreat, drawAtakhanTrace } from './systems/atakhanRenderer';
 import { drawEnemy } from './systems/enemyRenderer';
+import { IRELIA_DEFEAT_SECONDS, ireliaDefeatAge } from './systems/ireliaSprites';
 import { getCachedImage } from './systems/imageCache';
 import { drawIoniaRavineMist, drawIoniaRavinePlatform } from './systems/ioniaRavineRenderer';
 import {
   drawAmbientMotes,
+  drawDeathGoldPouch,
   drawDrop,
   drawFloatingTexts,
   drawHealingEffect,
@@ -41,7 +46,7 @@ import {
 import { drawNoxusLavaSparks, drawShurimaSandGust } from './systems/regionAirEffects';
 import { drawIoniaVillageLife } from './systems/ioniaVillageLife';
 import { CAMPAIGN_SCENES, drawCampaignGround, drawCampaignHaze, drawCampaignSetDressing } from './systems/campaignScenery';
-import { drawWindBridgeDeck, windBridgeBodyOffset, windBridgeDip, type WindBridge } from './systems/windBridge';
+import { drawWindBridgeDeck, windBridgeBodyOffset, windBridgeSurfaceDip, type WindBridge } from './systems/windBridge';
 import type { YasuoAnimName } from './sprites';
 import type {
   AttackAnimKind,
@@ -115,6 +120,7 @@ export interface RenderWorldState {
   windWalls: WindWallEntity[];
   slashArcs: SlashArcEffect[];
   drops: DropItem[];
+  deathGold?: DeathGoldPouch;
   particles: Particle[];
   floatingTexts: FloatingText[];
   portalLockReason: (portal: RegionDef['portals'][number]) => string | undefined;
@@ -148,9 +154,23 @@ export function renderGameWorld(
   ctx.translate(-Math.round(world.cameraX - world.shakeX), -Math.round(world.cameraY - world.shakeY));
 
   drawCampaignSetDressing(ctx, region, world.cameraX, viewW, time);
+  const paintedBridgeBanks = new Set<(typeof region.platforms)[number]>();
+  if (region.id === 'ionia_bridge' && world.windBridge) {
+    for (const bank of region.platforms) {
+      if (bank === world.windBridge.deck ||
+          bank.x + bank.w < world.cameraX - 140 || bank.x > world.cameraX + viewW + 140) continue;
+      if (drawReferenceBridgeBank(ctx, bank, bank.x === 0)) paintedBridgeBanks.add(bank);
+    }
+  }
   for (const plat of region.platforms) {
     if (plat.x + plat.w < world.cameraX - 80 || plat.x > world.cameraX + viewW + 80) continue;
-    if (world.windBridge?.deck === plat) drawWindBridgeDeck(ctx, world.windBridge, world.cameraX, viewW);
+    if (world.windBridge?.deck === plat) {
+      if (!drawReferenceBridge(ctx, world.windBridge, world.cameraX, viewW))
+        drawWindBridgeDeck(ctx, world.windBridge, world.cameraX, viewW);
+    } else if (paintedBridgeBanks.has(plat)) {
+      continue;
+    }
+    else if (isIoniaRavine && drawReferenceRavineRock(ctx, plat, region.platforms.indexOf(plat))) continue;
     else if (isIoniaRavine || region.id === 'ionia_bridge') drawIoniaRavinePlatform(ctx, plat, world.cameraX, viewW, isIoniaRavine);
     else if (CAMPAIGN_SCENES[region.id]) drawCampaignGround(ctx, plat, region.id, world.cameraX, viewW);
     else drawPlatform(ctx, plat);
@@ -180,6 +200,12 @@ export function renderGameWorld(
     if (region.id !== 'ionia_village' || !drawVillageShopkeeper(ctx, npc, playerX, time)) drawNpc(ctx, npc, time, playerX);
   }
 
+  if (world.deathGold?.regionId === region.id) {
+    const pouch = world.deathGold;
+    const dy = world.windBridge && Math.abs(pouch.y - world.windBridge.deck.y) < 6
+      ? windBridgeSurfaceDip(world.windBridge, pouch.x) : 0;
+    drawDeathGoldPouch(ctx, pouch.x, pouch.y + dy, time);
+  }
   for (const drop of world.drops) {
     drawDrop(ctx, drop, time);
   }
@@ -195,6 +221,18 @@ export function renderGameWorld(
   if (!rangedTarget) eraseTargetReticleHistory(ctx);
   const controlImages = { birds: getCachedImage(STUN_BIRDS_SRC), stun: getCachedImage(STUN_ICON), airborne: getCachedImage(AIRBORNE_ICON) };
   for (const enemy of world.enemies) {
+    if (enemy.bot?.champion === 'irelia') {
+      const defeatAge = ireliaDefeatAge(enemy, enemy.dead, time);
+      if (defeatAge !== undefined && defeatAge < IRELIA_DEFEAT_SECONDS + 0.15) {
+        const x = enemy.x + enemy.w / 2;
+        const floor = enemy.y + enemy.h + (world.windBridge ? windBridgeBodyOffset(world.windBridge, enemy) : 0);
+        ctx.save();
+        ctx.globalAlpha *= Math.max(0, 1 - Math.max(0, defeatAge - IRELIA_DEFEAT_SECONDS) / 0.15);
+        drawIonianModel(ctx, 'irelia', x, floor, 88, enemy.facing, false, 0, false, time,
+          undefined, undefined, { defeatAge });
+        ctx.restore();
+      }
+    }
     if (enemy.dead) {
       drawAtakhanRetreat(ctx, enemy, time, region.width, world.cameraX, viewW);
       continue;
@@ -237,7 +275,7 @@ export function renderGameWorld(
   if (world.bridgeAssist) {
     const bridge = world.windBridge;
     drawBridgeAllies(ctx, world.bridgeAssist, time, world.cameraX, viewW, world.player, region.groundY,
-      bridge ? (x) => windBridgeDip(bridge, x) : undefined);
+      bridge ? (x) => windBridgeSurfaceDip(bridge, x) : undefined);
   }
 
   const playerDeckOffset = world.windBridge ? windBridgeBodyOffset(world.windBridge, world.player) : 0;

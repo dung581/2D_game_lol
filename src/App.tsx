@@ -10,7 +10,7 @@ import { ActiveModalType, GameModals } from './components/GameModals';
 import { TitleScreen } from './components/TitleScreen';
 import { soundFX } from './game/audio';
 import { YasuoGameEngine } from './game/engine';
-import { loadMeleeTargeting, saveChannelVolume, saveGameVolume, saveMeleeTargeting, type AudioChannel } from './game/settings';
+import { loadAutoAttackOnFocus, loadMeleeTargeting, saveAutoAttackOnFocus, saveChannelVolume, saveGameVolume, saveMeleeTargeting, type AudioChannel } from './game/settings';
 import { loadSaveData } from './game/save';
 import { YasuoAnimName } from './game/sprites';
 import { DevUnitKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
@@ -114,6 +114,12 @@ export default function App() {
     setMeleeTargeting(enabled);
     saveMeleeTargeting(enabled);
     engineRef.current?.setMeleeTargetingEnabled(enabled);
+  };
+  const [autoAttackOnFocus, setAutoAttackOnFocus] = useState(loadAutoAttackOnFocus);
+  const handleAutoAttackOnFocus = (enabled: boolean) => {
+    setAutoAttackOnFocus(enabled);
+    saveAutoAttackOnFocus(enabled);
+    engineRef.current?.setAutoAttackOnFocus(enabled);
   };
   const handleOpenNearbyShop = useCallback(() => {
     if (introOpen.current) return;
@@ -360,6 +366,7 @@ export default function App() {
           hud={hud}
           onSelectUnit={(unit: DevUnitKind) => engineRef.current?.selectDevUnit(unit)}
           onSpawnUnit={() => engineRef.current?.spawnDevSelectedEnemy()}
+          onSpawnPracticeLine={(count) => engineRef.current?.spawnDevPracticeLine(count)}
           onClearUnits={() => engineRef.current?.clearDevEnemies()}
           onTriggerAttack={() => engineRef.current?.triggerDevUnitAttack()}
           onTriggerSkill={handleTriggerSkill}
@@ -392,6 +399,8 @@ export default function App() {
         onChannelVolume={handleChannelVolume}
         meleeTargeting={meleeTargeting}
         onMeleeTargeting={handleMeleeTargeting}
+        autoAttackOnFocus={autoAttackOnFocus}
+        onAutoAttackOnFocus={handleAutoAttackOnFocus}
         onCloseModal={() => setActiveModal(null)}
         onResume={handleResume}
         onRestart={handleRestart}

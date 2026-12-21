@@ -517,6 +517,7 @@ export interface RadialSkillConfig {
   right: number;
   bottom: number;
   onClick: () => void;
+  onHoldChange?: (down: boolean) => void;
 }
 
 const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) => {
@@ -527,9 +528,10 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
   const angle = onCd && skill.maxCd > 0 ? Math.min(1, skill.cd / skill.maxCd) * 360 : 0;
 
   const release = useCallback(() => {
+    if (pointerIdRef.current !== null) skill.onHoldChange?.(false);
     pointerIdRef.current = null;
     setPressed(false);
-  }, []);
+  }, [skill.onHoldChange]);
 
   return (
     <div
@@ -540,13 +542,14 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
         type="button"
         // Fire immediately on pointerdown so skills work reliably during multi-touch joystick drag on iOS/Android
         onPointerDown={(e) => {
-          if (skill.disabled) return;
+          if (skill.disabled || pointerIdRef.current !== null) return;
           e.preventDefault();
           e.stopPropagation();
           pointerIdRef.current = e.pointerId;
           e.currentTarget.setPointerCapture?.(e.pointerId);
           setPressed(true);
-          skill.onClick();
+          if (skill.onHoldChange) skill.onHoldChange(true);
+          else skill.onClick();
         }}
         onPointerUp={(e) => {
           if (pointerIdRef.current === e.pointerId) release();

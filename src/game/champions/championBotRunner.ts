@@ -243,6 +243,7 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
     : null;
   const minEndX = dashSpan ? dashSpan.minCenter - e.w / 2 : 20;
   const maxEndX = dashSpan ? dashSpan.maxCenter - e.w / 2 : region.width - e.w - 20;
+  if (move !== 'recall' && !(move === 'w' && bot.champion === 'yasuo')) e.botEngaged = true;
   bot.action = {
     move,
     spec,

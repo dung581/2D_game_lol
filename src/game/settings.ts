@@ -8,6 +8,16 @@ export function saveMeleeTargeting(on: boolean): void {
   catch { /* Storage is optional; the setting still works for this session. */ }
 }
 
+const AUTO_ATTACK_ON_FOCUS_KEY = 'yasuo-game:auto-attack-on-focus';
+export function loadAutoAttackOnFocus(): boolean {
+  try { return globalThis.localStorage?.getItem(AUTO_ATTACK_ON_FOCUS_KEY) === 'on'; }
+  catch { return false; }
+}
+export function saveAutoAttackOnFocus(on: boolean): void {
+  try { globalThis.localStorage?.setItem(AUTO_ATTACK_ON_FOCUS_KEY, on ? 'on' : 'off'); }
+  catch { /* Keep working when storage is unavailable. */ }
+}
+
 export const DEFAULT_GAME_VOLUME = .55;
 export const DEFAULT_CHANNEL_VOLUME = { sfx: .05, voice: .20 } as const;
 export type AudioChannel = keyof typeof DEFAULT_CHANNEL_VOLUME;

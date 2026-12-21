@@ -11,6 +11,7 @@ interface DevPanelProps {
   hud: HudSnapshot;
   onSelectUnit: (unit: DevUnitKind) => void;
   onSpawnUnit: () => void;
+  onSpawnPracticeLine: (count: 10 | 15) => void;
   onClearUnits: () => void;
   onTriggerAttack: () => void;
   onTriggerSkill: (skill: CombatSkill) => void;
@@ -80,6 +81,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
   hud,
   onSelectUnit,
   onSpawnUnit,
+  onSpawnPracticeLine,
   onClearUnits,
   onTriggerAttack,
   onTriggerSkill,
@@ -415,6 +417,19 @@ export const DevPanel: React.FC<DevPanelProps> = ({
             </div>
           </div>
         )}
+
+        <fieldset className="border-t border-slate-800 pt-2" aria-label="Hàng lính tập 1 máu">
+          <legend className="pr-2 text-[11px] font-semibold text-teal-200">Hàng lính tập · 1 máu</legend>
+          <p className="mb-1.5 text-[10px] text-slate-400">Làng Ionia · Lính đứng yên, dùng hồi chiêu thật</p>
+          <div className="flex gap-2">
+            {([10, 15] as const).map((count) => (
+              <button key={count} type="button" className="h-8 flex-1 cursor-pointer border border-slate-700 bg-slate-900 text-xs text-teal-200 hover:border-teal-400"
+                onClick={() => { onSpawnPracticeLine(count); setCollapsed(true); }}>
+                {count} lính
+              </button>
+            ))}
+          </div>
+        </fieldset>
 
         {/* 3. Playback Speed, Toggles & Arena */}
         <div className="border-t border-slate-800 pt-3 space-y-2">

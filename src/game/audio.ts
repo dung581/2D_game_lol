@@ -186,20 +186,33 @@ export class SoundFXEngine {
   private ionianPriorityUntil = 0;
   private localIonianChampion?: IonianAudioChampion;
 
-  /** Play only in a dev session; keep existing sound when a clip is missing. */
+  private playIreliaSfxMedia(url: string, fallback: () => void): boolean {
+    const clip = this.getChampionGameClip(url, 'sfx');
+    if (!clip || clip.readyState < 2) return false;
+    try {
+      clip.currentTime = 0;
+      void clip.play().catch(fallback);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Play the buffered clip first, then fall back to media or a synthesized cue. */
   public playIonianCue(champion: IonianAudioChampion, cue: IonianAudioCue, fallback: () => void = () => {}): void {
     if (!this.localIonianEnabled()) { fallback(); return; }
     const ctx = this.ensureContext();
-    if (!ctx) fallback();
-    if (ctx && this.effectiveVolume('sfx') > 0) {
+    if (this.effectiveVolume('sfx') > 0) {
       const url = ionianLocalClip(champion, cue, 'sfx');
-      const buffer = url ? this.getBuffer(ctx, url) : undefined;
-      if (!buffer || !this.playBuffer(ctx, buffer, 'sfx', .84)) fallback();
+      const buffer = ctx && url ? this.getBuffer(ctx, url) : undefined;
+      const buffered = ctx && buffer && this.playBuffer(ctx, buffer, 'sfx', .84);
+      if (!buffered && !(champion === 'irelia' && url && this.playIreliaSfxMedia(url, fallback))) fallback();
     }
 
     const basic = cue === 'basic' || cue === 'empoweredBasic';
     if (basic && Math.random() >= .28) return;
-    const priority = cue === 'r' && (!this.localIonianChampion || this.localIonianChampion === champion);
+    const priority = (cue === 'r' || (champion === 'irelia' && (cue === 'wcharge' || cue === 'w'))) &&
+      (!this.localIonianChampion || this.localIonianChampion === champion);
     const clip = ionianVoiceCue(champion, cue) ??
       (!basic && (cue === 'q' || cue === 'w' || cue === 'e' || cue === 'r')
         ? ionianVoiceCue(champion, 'basic') : undefined);
@@ -234,12 +247,11 @@ export class SoundFXEngine {
     if (!url) return false;
     if (this.effectiveVolume('sfx') === 0) return true;
     const ctx = this.ensureContext();
-    if (!ctx) return false;
-    const buffer = this.getBuffer(ctx, url);
-    if (!buffer || ctx.state !== 'running') return false;
-    const now = ctx.currentTime;
-    if (now - (this.recentIonianImpacts.get(url) ?? -Infinity) < .075) return true;
-    if (!this.playBuffer(ctx, buffer, 'sfx', .84)) return false;
+    const now = Date.now();
+    if (now - (this.recentIonianImpacts.get(url) ?? -Infinity) < 75) return true;
+    const buffer = ctx && this.getBuffer(ctx, url);
+    if (!(ctx && buffer && this.playBuffer(ctx, buffer, 'sfx', .84)) &&
+        !(champion === 'irelia' && this.playIreliaSfxMedia(url, () => this.playHit(cue === 'wHit')))) return false;
     this.recentIonianImpacts.set(url, now);
     return true;
   }
@@ -254,7 +266,10 @@ export class SoundFXEngine {
       const ctx = this.ensureContext();
       const priority = championClipUrl(this.localIonianChampion, 'rVoice');
       const clips = ionianLocalPreload(this.localIonianChampion);
-      for (const url of [priority, ...clips.filter(url => url !== priority)]) {
+      const readySfx = this.localIonianChampion === 'irelia'
+        ? (['wcharge', 'w', 'wHit', 'eplace', 'e', 'eHit'] as const).map(cue => ionianLocalClip('irelia', cue, 'sfx')!) : [];
+      for (const url of readySfx) this.getChampionGameClip(url, 'sfx');
+      for (const url of new Set([...readySfx, priority, ...clips])) {
         if (ctx) void this.warmClip(ctx, url);
         else if (url.includes('Voice-')) this.getChampionGameClip(url, 'voice');
       }
@@ -445,6 +460,15 @@ export class SoundFXEngine {
     this.playNoiseBurst(0.24, 1500, 0.11);
     this.playTone(390, 580, 0.22, 'sine', 0.08);
     this.playTone(585, 780, 0.22, 'triangle', 0.06, 0.05);
+  }
+
+  /** Charge has its own short blade cue plus voice, at any passive stack count. */
+  public playIreliaWCharge(): void {
+    this.playIonianCue('irelia', 'wcharge', () => {
+      this.playNoiseBurst(0.25, 2250, .095);
+      this.playTone(315, 565, .25, 'triangle', .08);
+      this.playTone(710, 1060, .21, 'sine', .06, .045);
+    });
   }
 
   public playBlockProjectile(): void {

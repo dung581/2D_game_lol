@@ -55,6 +55,8 @@ interface GameModalsProps {
   onChannelVolume?: (channel: AudioChannel, value: number) => void;
   meleeTargeting?: boolean;
   onMeleeTargeting?: (enabled: boolean) => void;
+  autoAttackOnFocus?: boolean;
+  onAutoAttackOnFocus?: (enabled: boolean) => void;
   onCloseModal: () => void;
   onResume: () => void;
   onRestart: () => void;
@@ -131,6 +133,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onChannelVolume,
   meleeTargeting = false,
   onMeleeTargeting,
+  autoAttackOnFocus = false,
+  onAutoAttackOnFocus,
   onCloseModal,
   onResume,
   onRestart,
@@ -168,6 +172,13 @@ export const GameModals: React.FC<GameModalsProps> = ({
             <span aria-hidden="true" data-target-reticle-preview="" className="ml-auto block size-9 shrink-0 self-center bg-no-repeat"
               style={{ backgroundImage: `url(${TARGET_RETICLE_SRC})`, backgroundSize: '300% 200%', backgroundPosition: '0% 100%' }} />
           </label>
+          <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
+            <input type="checkbox" role="switch" aria-label="Tự đánh khi đổi mục tiêu" checked={autoAttackOnFocus}
+              onChange={(event) => onAutoAttackOnFocus?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
+            <span className="min-w-0 flex-1"><span className="block text-sm text-slate-100">Tự đánh khi đổi mục tiêu</span>
+              <span className="block text-xs text-slate-400">Bấm dấu huyền để áp sát và đánh thường liên tục vào mục tiêu mới. Di chuyển hoặc dùng chiêu để hủy.</span>
+            </span>
+          </label>
           <KeyboardControlsGuide champion={hud?.champion ?? 'yasuo'} />
         </details>
         <div className="flex flex-col gap-3">
@@ -191,12 +202,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
   }
 
   if (gameState === 'GAME_OVER') {
-    const checkpoint = getStoryRespawnRegion(hud.unlockedRegions);
+    const retryRavine = !hud.isDevMode && hud.regionId === 'wasteland_prologue';
+    const checkpoint = retryRavine ? 'wasteland_prologue' : getStoryRespawnRegion(hud.unlockedRegions);
     return (
       <ModalShell title={`${CHAMPION_NAMES[hud.champion]} Đã Gục Ngã`}>
         <p className="mb-4 text-sm text-slate-300">
-          {hud.devDuel ? 'Bắt đầu lại kèo đấu với bot hiện tại.' : `Hồi sinh tại ${REGIONS[checkpoint].name}, giữ nguyên trang bị và cấp độ hiện tại.`}
+          {hud.devDuel ? 'Bắt đầu lại kèo đấu với bot hiện tại.' : retryRavine ? 'Thử lại từ đầu Đèo Gió. Quái xuất hiện lại; cấp độ, kinh nghiệm và trang bị được giữ nguyên.' : `Hồi sinh tại ${REGIONS[checkpoint].name}, giữ nguyên trang bị và cấp độ hiện tại.`}
         </p>
+        {!hud.isDevMode && Boolean(hud.deathGoldAmount) && (
+          <p className="mb-4 text-sm text-amber-300">
+            Rơi {hud.deathGoldAmount} vàng. Quay lại nhấn F để nhặt. Chết thêm lần nữa trước khi nhặt sẽ mất túi này.
+          </p>
+        )}
         <div className="mb-6 flex items-center gap-4 text-xs text-slate-400 font-mono-num">
           <span>Cấp {hud.level}</span>
           <span aria-hidden="true">·</span>
@@ -210,7 +227,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             onClick={onRespawn}
             className="h-11 flex-1 bg-teal-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-teal-400 whitespace-nowrap cursor-pointer"
           >
-            {hud.devDuel ? 'Đấu lại' : checkpoint === 'ionia_village' ? 'Hồi Sinh Tại Làng' : 'Hồi Sinh Tại Đèo Gió'}
+            {hud.devDuel ? 'Đấu lại' : retryRavine ? 'Thử Lại Đèo Gió' : checkpoint === 'ionia_village' ? 'Hồi Sinh Tại Làng' : 'Hồi Sinh Tại Đèo Gió'}
           </button>
           <button
             type="button"

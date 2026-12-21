@@ -2,7 +2,112 @@
 
 ## 21/12/2026
 
+- **Irelia – Bản thử local:** E dùng vệt hoa đào theo đường nối hai điểm đặt; giữ nguyên vùng trúng. Chưa ghi nhận phát hành.
+
+- **Irelia – Hiệu ứng E:** Thử vệt cắt hoa đào hồng từ ảnh mẫu, chạy dọc theo hai điểm đặt kiếm. Giữ nguyên vùng trúng và âm thanh.
+
+- **Irelia – Âm thanh E:** Thêm tiếng tung kiếm gốc cho E1; E2 dùng tiếng cắt, kể cả lúc tự kích hoạt. Tiếng trúng địch vẫn tách riêng.
+
+- **Irelia – Hiệu ứng E:** Thu vòng ngoài và vệt bóng thêm 10% so với bản trước. Tốc độ và tầm kỹ năng giữ nguyên.
+
+- **Irelia – Hiệu ứng E:** Thu vòng ngoài sát vào thêm 25% so với bản trước; giữ nguyên tốc độ và tầm chiêu.
+
+- **Irelia – Hiệu ứng E:** Kiếm giữa tự xoay 0,8 giây/vòng; quỹ đạo bốn kiếm ngoài thu 20%, không đổi tầm kỹ năng.
+
+- **Irelia – Sửa hiệu ứng E:** Kiếm giữa giữ đúng góc dựng của kiếm ngoài và tự xoay theo trục dọc 1 giây/vòng, không lộn đầu.
+
+- **Irelia – Hiệu ứng E:** Kiếm lớn đứng nguyên ở tâm và tự xoay 1 giây/vòng; bốn kiếm ngoài vẫn 0,5 giây/vòng. Không đổi tiếng hoặc tầm chiêu.
+
+- **Irelia – Sửa hiệu ứng E:** Dùng đúng vòng kiếm từ W: bốn kiếm giữ thẳng, đi trước/sau tâm và có bóng mờ. Âm thanh và đường cắt giữ nguyên.
+
+- **Irelia – Âm thanh W:** Tiếng kiếm gốc và tiếng hét riêng khi gồng/thả, không yêu cầu tầng nội tại.
+
+- **Irelia – Hiệu ứng E:** Mỗi điểm đặt có một kiếm lớn ở tâm và bốn kiếm nhỏ xoay quanh cùng chiều. Không đổi đường cắt hoặc tầm chiêu.
+
+- **Irelia – Buff nhẹ:** Nới tầm đánh thường 75 → 80 px sau khi chơi thử. Tầm kỹ năng giữ nguyên.
+
+- **Irelia – Nerf:** Giảm tầm đánh thường xuống 75 px, kể cả tự áp sát. Bot và đồng minh giảm tương ứng; không đổi tầm kỹ năng.
+
+- **Irelia W – Âm thanh:** Thêm tiếng kiếm lúc bắt đầu gồng; giữ tiếng chém khi thả hoặc hết thời gian, và phát khi hiện nhát chém kết thúc do khống chế. Không phát lại khi giữ nút.
+
+- **Irelia – Nerf E2:** Dao thứ hai đặt cách 170 px thay vì 200 px, kể cả khi tự đặt. E1 giữ 200 px.
+
+- **Tín hiệu phát hiện:** Quái và boss ở mọi bản đồ hiện dấu ! trên đầu khi phát hiện và đuổi theo người chơi, màu cam khi chuẩn bị ra đòn; không áp dụng cho bù nhìn.
+
+- **Campaign – Rơi vàng khi chết:** Mất 20% vàng đang mang, tăng 2 điểm phần trăm mỗi 5 cấp, tối đa 30%. Quay lại nhấn F để nhặt túi vàng. Chết thêm lần nữa trước khi nhặt thì túi cũ biến mất. Rơi vào vực để túi trên bậc an toàn gần nhất đã đứng; Dev không bị trừ vàng.
+
+- **Đèo Gió – Nerf quái cận chiến:** Tầm phát hiện 620 → 540 px. Chỉ đuổi lên/xuống một bậc liền kề có chỗ đáp an toàn; không bỏ qua nhiều bậc. Xạ thủ giữ nguyên.
+
+- **Đèo Gió – AI quái cận chiến:** Tăng tầm phát hiện lên 620 px; biết nhảy lên và xuống bậc đã kiểm tra chỗ đáp, không lao theo nhân vật xuống vực. Xạ thủ giữ nguyên. Kiểm tra đổi khóa A → B và tự đánh khi B ở bậc dưới.
+
+- **Tự đánh cận chiến:** Tìm đường đáp xuống đúng bậc quái đang đứng thay vì dừng trên bậc chồng hình; không lao xuống vực nếu không có chỗ đáp an toàn. Tướng đánh xa vẫn giữ tầm từ bậc khác.
+
+- **Lên cấp:** Tăng máu tối đa nhưng giữ nguyên máu hiện tại, không tự hồi đầy.
+
+- **Đèo Gió – Sửa lỗi hình ảnh:** Bỏ sọc ngang do kéo giãn ở đỉnh đèo gần hai xạ thủ; không đổi va chạm.
+
+- **Tự đánh khi đổi mục tiêu:** Đánh thường liên tục lên mục tiêu đã khóa theo hồi đòn; ngừng khi mục tiêu chết, mất khóa hoặc người chơi di chuyển/dùng chiêu.
+
+- **Đèo Gió – Địa hình:** Dùng bộ mỏm đá phủ rêu và hậu cảnh khe núi đã duyệt. Giữ nguyên vị trí đáp, va chạm và tuyến nhảy; không đổi Cầu Gió.
+
+- **Khóa khi giao chiến:** Đang đấu boss hoặc bot tướng thì không thể nói chuyện, mở shop NPC hay chuyển vùng qua cổng và bản đồ. Hạ đối thủ sẽ mở khóa; quái thường và bù nhìn không kích hoạt khóa.
+
+- **Karma – Nerf:** Thời gian giữa hai đòn đánh thường cấp 1 tăng từ 0,90 lên 1,05 giây, áp dụng cho người chơi và bot. Giữ mức tăng tốc đánh theo cấp.
+
+- **Karma – Nerf:** Tốc chạy cơ bản 320 → 295; bot giảm cùng tỷ lệ. Không đổi buff tốc từ E hay hiệu ứng khống chế.
+
+- **Karma W / Tường Gió:** Dây không bị hủy khi qua tường, nhưng mọi tick, sát thương nổ và choáng bị chặn trong lúc tường cắt ngang dây. Hết chắn thì hiệu lực trở lại nếu W còn thời gian, không bù các tick đã chặn.
+
+- **Đổi mục tiêu:** Bấm dấu huyền quay mặt ngay về mục tiêu mới; bấm A khi đang khóa cũng ưu tiên quay mặt về phía mục tiêu. Tùy chọn Tự đánh khi đổi mục tiêu mặc định tắt; bật sẽ áp sát an toàn và tự đánh, không cần A. Di chuyển hoặc dùng chiêu hủy lệnh.
+
+- **Dev và Làng Ionia:** Thêm hàng 10 hoặc 15 lính đứng yên, mỗi con 1 máu, để tập kỹ năng với hồi chiêu thật. Đưa bù nhìn cố định ra giữa làng ở Campaign và Dev.
+
+- **Irelia – Đâm Xuyên:** E và R đặt dấu riêng lên từng địch trúng. Q luôn ưu tiên địch có dấu gần nhất trong tầm, tiêu dấu để không mất hồi chiêu; hạ gục cũng đặt lại Q, địch không dấu còn sống hoặc hụt vẫn hồi chiêu. Nếu không có dấu trong tầm, Q theo mục tiêu đang khóa; khóa ngoài tầm thì chỉ lao hụt về hướng đó. Chuỗi Q nối vị trí hiển thị và không dừng hình khi ăn dấu. Dấu Q hiển thị lệch khỏi vòng khóa mục tiêu.
+
+- **Bù nhìn Dev:** Tính như mục tiêu dạng tướng khi kiểm tra nội tại Irelia, nhưng vẫn đứng yên và giữ cơ chế tập luyện.
+
+- **Cầu Gió:** Dùng mỹ thuật cầu treo đã duyệt: mặt ván có thớ gỗ, võng sẵn ở giữa, dây neo liền vào hai bờ và bệ đá nối với đầu ván. Giữ độ nhún khi đáp và va chạm, đường đi, quái như cũ.
+
+- **Đèo Gió:** Rơi vực hoặc bị hạ gục thì thử lại từ chân đèo, toàn bộ quái xuất hiện lại. Chưa qua Cầu Gió thì làm lại mục tiêu dọn đường; giữ nguyên cấp, XP, vàng và trang bị đã có. Phần thưởng hoàn thành nhiệm vụ mở đường chỉ nhận một lần.
+
+- **Irelia:** Nội tại tăng từ +3 lên +6 Công mỗi tầng, giữ +5% tốc đánh. E tự đặt dao thứ hai theo vị trí và hướng nhìn hiện tại, rồi cắt sau 2 giây nếu người chơi không bấm lại.
+
+- **Nội tại Irelia:** Badge chỉ hiện số tầng hiện có (1–4), không hiện dạng x/4.
+
+- **Irelia E:** Dao đầu đặt 200 px theo hướng Irelia đang nhìn, không tự xoay theo mục tiêu khóa. Dao hai cũng đặt cách 200 px theo vị trí và hướng tại thời điểm E2. E2 cắt theo đoạn nối giữa hai dao, kể cả khi lệch độ cao, choáng 1 giây và giữ dấu cho Q; chỉ cộng một tầng nội tại mỗi nhát cắt. Hồi chiêu bắt đầu sau khi bấm E2 hoặc khi E tự cắt sau 2 giây.
+
+- **Nội tại Irelia:** Mỗi lần tung kỹ năng gây sát thương cộng 1 tầng, tối đa 4. Mỗi tầng +3 Công và +5% tốc đánh, duy trì 6 giây. Kỹ năng hoặc đánh thường gây sát thương lên boss/tướng làm mới thời gian. Hiện số tầng và thời gian ở thanh trạng thái.
+
+- **Irelia W:** Hồi 10 giây sau khi kết thúc gồng. Bỏ khiên; chỉ trong lúc gồng giảm 80% sát thương vật lý/phép và 40% sát thương chuẩn. Sát thương chém tăng theo thời gian giữ, từ 60% đến tối đa 150% Công; không chí mạng. Giữ nguyên hoạt ảnh.
+
+- **Irelia W:** Sau nhát chém xuống, bốn kiếm nối đuôi vòng qua phía xa của địch, bay về Irelia rồi mới tan. Đường về chỉ là hiệu ứng, không thêm sát thương hay kéo dài hoạt ảnh thân.
+
+- **Irelia W:** Sửa chiều lưỡi khi kết thúc W; đồng bộ tư thế dồn chân, hạ người chém xuống và hồi dáng với cung kiếm. Không đổi quỹ đạo hay cơ chế.
+
+- **Irelia W:** Cú kết thúc đổi từ bốn vệt thẳng thành bốn kiếm nối đuôi trên cùng một cung 11h → 4h, mỗi kiếm xoay ngang theo đoạn cong của nó. Không đổi bộ đếm hay cơ chế.
+
+- **Irelia W:** Khi thả W, hết giờ hoặc bị khống chế ngắt, bốn kiếm chém chéo từ 11 giờ xuống 4 giờ theo hướng đánh. Nếu bị ngắt chỉ hiện hiệu ứng, không gây sát thương. Thanh trạng thái hiển thị icon W và số giây gồng còn lại đến một chữ số thập phân.
+
+- **Irelia W:** Vòng kiếm tăng từ 0,75 xuống 0,5 giây/vòng, thêm vệt bóng đen mờ tách lớp trước/sau theo từng kiếm. Giữ nguyên cơ chế W.
+
+- **Irelia W:** Tăng tốc vòng kiếm từ 1 xuống 0,75 giây/vòng; kéo dài kiếm và bóng mờ thêm 15% theo chiều dọc, giữ nguyên bề ngang và cơ chế.
+
+- **Irelia W:** Vòng kiếm tăng lên 1 giây/vòng. Giữ bằng phím W hoặc giữ trực tiếp biểu tượng W trên HUD máy tính và cảm ứng; thả sớm thì chém, tối đa 2,75 giây.
+
+- **Irelia W:** Tăng tốc vòng kiếm ngang bụng từ 1,8 xuống 1,4 giây/vòng và thêm lớp bóng mờ bốn kiếm chạy theo sau. Không đổi thời gian giữ W hay cơ chế.
+
+- **Irelia W:** Người chơi giữ W tối đa 2,75 giây trên bàn phím hoặc nút cảm ứng, thả sớm thì chém ngay. Bốn kiếm quay chậm, theo vòng dẹt ngang bụng; giữ nguyên sát thương, khiên và hồi chiêu.
+
+- **Irelia:** Tăng nét chi tiết mặt, tóc và giáp khi thu nhỏ; căn sprite theo điểm ảnh vật lý để tránh nhòe do lấy mẫu lần hai. Giữ nguyên hình, hoạt ảnh và hiệu ứng kiếm.
+
+- **Irelia:** Thay model cũ bằng bộ sprite mới cho nhân vật, bot và NPC. Nối hoạt ảnh đứng, chạy, nhảy và ngã gục; giữ nguyên chiêu, hiệu ứng chiến đấu, tầm đánh và hitbox.
+
+- **Irelia:** Thêm bốn lưỡi kiếm đậu sát phía sau đầu, chừa một khe nhỏ. Bốn kiếm nối đuôi theo vòng thấp-ra-trước rồi vòng cao về sau; từng lưỡi xoay ngang theo góc cong tại vị trí của nó và xòe gọn lại khi về; không đổi sát thương hoặc hitbox.
 - **Âm thanh:** Bật bộ thoại và SFX của Karma, Shen và Irelia trong bản build web; giữ tiếng mặc định khi thiếu clip.
+- **Irelia A:** Dựng lại hai đòn theo video tham chiếu: xoay chém ngang hạ gối và chém chéo hạ trọng tâm rồi đứng lên. Mỗi đòn có 8 khung toàn thân; bốn kiếm vẫn vẽ riêng. Tăng độ nét nhẹ riêng model Irelia khi thu nhỏ; không đổi tốc đánh, tầm hay sát thương.
+- **Irelia Q:** Có mục tiêu thì lao sang bên kia địch rồi quay mặt lại lúc đến nơi. Không có mục tiêu vẫn lao theo hướng nhìn và vào hồi chiêu bình thường, không gây sát thương hay hồi máu.
+- **Irelia:** Q Đâm Kiếm có tư thế hạ người lao, bốn kiếm chia hai cặp, vọt ra trước theo vệt trắng ngọc viền hồng; kéo dài nhịp lao thêm 10%, giảm độ giật ở nhịp đầu và để hoa đào rơi lại sau lưng; không đổi sát thương, tầm, hồi máu hoặc điều kiện reset Q. Model NPC Irelia dùng cùng tỉ lệ với bản chơi được.
+- **Irelia:** Dùng icon nội tại và Q/W/E/R của Liên Minh (Riot Data Dragon 16.24.1). Giữ nguyên avatar, tên và cơ chế kỹ năng.
 
 - **Quy trình commit:** Thêm quy tắc trong `AGENTS.md`: ghi ngày và nội dung sửa vào changelog, đồng thời cập nhật bảng của tướng liên quan trong `update/`.
 
