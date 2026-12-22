@@ -1,3 +1,4 @@
+import { drawKarmaQFireball } from './karmaQVisual';
 import { drawIreliaRProjectile } from './ireliaRVisual';
 import { drawYoneWHitEffect } from '../champions/yoneWHitEffect';
 import type {
@@ -341,6 +342,7 @@ export function drawHealingEffect(
 }
 
 export function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: number): void {
+  if (drawKarmaQFireball(ctx, proj, time)) return;
   if (proj.ireliaRVolleyVisual) { drawIreliaRProjectile(ctx, proj); return; }
   ctx.save();
   ctx.translate(proj.x, proj.y);

@@ -1,3 +1,8 @@
+import { prewarmKarmaQFireballs } from './karmaQVisual';
+import { KARMA_MANTRA_HOLD_SECONDS } from '../champions/karmaPassive';
+import { drawKarmaRGroundEffect, prewarmKarmaRGroundEffect } from './karmaRGroundVisual';
+import { drawKarmaEShield, prewarmKarmaEShield } from './karmaEShieldVisual';
+import type { KarmaEShieldVisual } from '../champions/karmaShield';
 import { drawIreliaRBody, ireliaRBodyPose } from './ireliaRBody';
 import { drawIreliaE, type IreliaECut, type IreliaEPlacement } from './ireliaE';
 import { drawIreliaWFinish, ireliaWFinishBodyIndex, sampleIreliaWFinish, type IreliaWFinish } from './ireliaWFinish';
@@ -6,7 +11,8 @@ import { drawIreliaBasicBody, drawIreliaBodyFrame, prewarmIreliaBasicBody, type 
 import { drawIreliaQPetals, drawIreliaQVisual, ireliaQBladeFormation, sampleIreliaQVisual, type IreliaQVisual } from './ireliaQVisual';
 import { KARMA_TARGET_RANGE } from './rangedBasicTarget';
 import { drawShenRunFabric } from './shenRunFabric';
-import { KARMA_MANTRA_W_DELAY, KARMA_MANTRA_W_RADIUS } from '../champions/ioniaAlliesCombat';
+import { KARMA_MANTRA_W_RADIUS } from '../champions/ioniaAlliesCombat';
+import { KARMA_W_LINK_SECONDS } from '../champions/karmaPassive';
 import { getShenAirborneAnchor, getShenFrame, getShenRunLayers, selectShenPose, SHEN_SHEETS, SHEN_RUN_LEGS_SRC, type ShenPose } from './shenSprites';
 import type { EnemyEntity, NpcDef } from '../types';
 import {
@@ -218,6 +224,7 @@ export function drawIonianModel(
   const resolvedKarmaKind: KarmaAnimKind = karmaAnim?.kind ?? (running ? 'move' : active ? 'skill' : 'idle');
   const frameIndex = getKarmaFrameIndex(resolvedKarmaKind, time, karmaAnim?.progress);
   const poseKind = resolveKarmaPose(resolvedKarmaKind, frameIndex);
+  if (ally === 'karma') prewarmKarmaQFireballs();
   const karmaSheetDef = ally === 'karma' ? KARMA_SHEETS[poseKind] : null;
   const karmaSheet = karmaSheetDef ? getCachedImage(karmaSheetDef.src) : null;
   if (ally === 'shen' && !shenSheetsPreloaded) {
@@ -386,7 +393,9 @@ function drawAllyUnit(
   }
   drawIonianModel(ctx, id, x, floor, size, ally?.facing ?? 1, active, 0, running, time, karmaAnim, undefined, { hit: hitFlash, owner: ally });
   ctx.restore();
-  if (ally?.barrier && ally.barrier.amount > 0 && time < ally.barrier.expiresAt) {
+  const shield = ally?.barrier && time < ally.barrier.expiresAt ? ally.barrier.amount : 0;
+  const drawnShield = drawKarmaEShield(ctx, ally?.karmaEShieldVisual, shield, time, x, floor, size);
+  if (shield > 0 && !drawnShield) {
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(x, floor - size * 0.48, size * 0.34, size * 0.47, 0, 0, Math.PI * 2);
@@ -551,6 +560,8 @@ export function drawPlayableIonianChampion(
     shenLandingTimer?: number;
     shenRunDistance?: number;
     karmaMantra: boolean;
+    karmaMantraTimer?: number;
+    karmaEShieldVisual?: KarmaEShieldVisual;
     karmaWTether?: { uid: number; remaining: number } | null;
     karmaMantraTether?: { uids: number[]; remaining: number } | null;
     shenEmpowerStacks: number;
@@ -569,6 +580,7 @@ export function drawPlayableIonianChampion(
   const running = player.onGround && Math.abs(player.vx) > 22;
   const active = allyState.actionTimer > 0;
   const size = ally === 'karma' ? 91 : ally === 'shen' ? 90 : IRELIA_BODY_SIZE;
+  if (ally === 'karma') prewarmKarmaEShield();
   const wFinish = ally === 'irelia' && player.defeatTimer <= 0 ? allyState.ireliaWFinish : undefined;
   const wHome = { x: cx, y: floor };
   const wFinishPoses = wFinish ? sampleIreliaWFinish(wFinish, time, size, wHome) : undefined;
@@ -630,7 +642,7 @@ export function drawPlayableIonianChampion(
   const tether = allyState.karmaMantraTether;
   if (ally === 'karma' && tether && tether.uids.length) {
     const y = player.y + player.h / 2;
-    const progress = 1 - Math.max(0, tether.remaining / KARMA_MANTRA_W_DELAY);
+    const progress = 1 - Math.max(0, tether.remaining / KARMA_W_LINK_SECONDS);
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, y, KARMA_MANTRA_W_RADIUS, 0, Math.PI * 2);
@@ -673,19 +685,13 @@ export function drawPlayableIonianChampion(
     ctx.restore();
   }
 
-  // Karma Mantra aura
-  if (ally === 'karma' && allyState.karmaMantra) {
-    ctx.save();
-    ctx.translate(cx, player.y + player.h * 0.45);
-    ctx.rotate(time * 3.4);
-    ctx.strokeStyle = '#4ade80';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([12, 8]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 44, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
+  // Ground ring follows armed Mantra, not an independent cosmetic timer.
+  if (ally === 'karma') {
+    prewarmKarmaRGroundEffect();
+    if (allyState.karmaMantra && player.defeatTimer <= 0) {
+      const elapsed = KARMA_MANTRA_HOLD_SECONDS - (allyState.karmaMantraTimer ?? KARMA_MANTRA_HOLD_SECONDS);
+      drawKarmaRGroundEffect(ctx, cx, floor, size, elapsed);
+    }
   }
 
   // Karma speed boost trail
@@ -740,8 +746,10 @@ export function drawPlayableIonianChampion(
     ctx.restore();
   }
 
-  // Generic shield outline
-  if (shield > 0) {
+  const drawnShield = ally === 'karma' && player.defeatTimer <= 0 &&
+    drawKarmaEShield(ctx, allyState.karmaEShieldVisual, shield, time, cx, floor, size);
+  // Generic shield outline, also used while the new sprite loads.
+  if (shield > 0 && !drawnShield) {
     ctx.save();
     ctx.globalAlpha = 0.65;
     ctx.strokeStyle = ally === 'karma' ? '#6ee7b7' : ally === 'shen' ? '#93c5fd' : '#7dd3fc';

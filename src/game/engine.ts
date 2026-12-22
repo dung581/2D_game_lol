@@ -1,3 +1,4 @@
+import { CHAMPION_RESOURCE, newCombatResource, updateResource } from './systems/combatResource';
 import { playerSkillChannel } from './systems/skillChannel';
 import { recordDeathGold, resolveDeathGoldFooting, type DeathGoldFooting } from './systems/deathGold';
 import { advanceIonianMoveAudio, createIonianMoveAudio, type IonianAudioChampion } from './ionianGameAudio';
@@ -585,6 +586,9 @@ export class YasuoGameEngine {
   private recalcPlayerStats(restoreFull = false): void {
     const stats = computeChampionStats(this.state.save.level, this.state.getChampion());
     const p = this.state.player;
+    const resource = newCombatResource(CHAMPION_RESOURCE[this.state.getChampion()], this.state.save.level);
+    if (!restoreFull && resource && p.resource?.kind === resource.kind) resource.current = Math.min(resource.max, p.resource.current);
+    p.resource = resource;
     p.maxHp = stats.maxHp;
     p.maxCdQ = stats.maxCdQ;
     if (restoreFull) {
@@ -821,6 +825,10 @@ export class YasuoGameEngine {
         ?? this.lastDeathGoldFooting;
     }
     this.updateCooldowns(dt);
+    // Mana does not refill just by waiting in Ionia Village.
+    if (this.state.save.currentRegion !== 'ionia_village' || p.resource?.kind !== 'mana') {
+      updateResource(p.resource, dt);
+    }
     this.handleInputs(dt);
     if (this.state.getChampion() === 'yone') updateYoneCombat(this.state, dt);
     else if (isPlayableIonianAlly(this.state.getChampion())) updateAllyChampionCombat(this.state, dt, this.isIreliaWHeld());
@@ -1000,7 +1008,7 @@ export class YasuoGameEngine {
     }
 
     const region = REGIONS[this.state.save.currentRegion];
-    if (region.isSafeZone && !this.state.enemies.some((enemy) => enemy.bot && !enemy.dead)) {
+    if (region.id !== 'ionia_village' && region.isSafeZone && !this.state.enemies.some((enemy) => enemy.bot && !enemy.dead)) {
       p.hp = Math.min(p.maxHp, p.hp + 18 * dt);
     }
 

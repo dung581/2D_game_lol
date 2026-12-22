@@ -1,3 +1,6 @@
+import { SkillResourceCost, type SkillResourceCostValue } from './SkillResourceCost';
+import { championSkillCost, RESOURCE_STYLE, type ResourceMeter } from '../game/systems/combatResource';
+import type { CombatSkill } from '../game/types';
 import { IRELIA_PASSIVE_SECONDS } from '../game/champions/ireliaPassive';
 import { AIRBORNE_ICON, STUN_ICON } from '../game/systems/stunBirds';
 import { Backpack, ChevronDown, Eye, Link2, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
@@ -100,11 +103,12 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
 
           <div className="w-28 sm:w-36 md:w-40 space-y-1">
-            <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-slate-200 font-mono-num">
-              <span>HP{hud.yoneShield > 0 && <span className="ml-1 text-white">+{Math.ceil(hud.yoneShield)}</span>}</span>
-              <span>{hud.hp}/{hud.maxHp}</span>
+            <div className="space-y-1">
+              <VitalCaption label={<>HP{hud.yoneShield > 0 && <span className="ml-1 text-white">+{Math.ceil(hud.yoneShield)}</span>}</>}
+                value={`${hud.hp}/${hud.maxHp}`} />
+              <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
             </div>
-            <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
+            {hud.resource && <CombatResourceBar resource={hud.resource} />}
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
               {q3Seconds > 0 && (
@@ -180,13 +184,10 @@ export const GameHud: React.FC<GameHudProps> = ({
         <div className="hidden sm:flex flex-col items-center gap-2 max-w-md text-center">
           {activeBoss && (
             <div key={activeBoss.uid} className="w-48 lg:w-64 bg-[#090f1c]/92 border border-rose-500/60 px-2.5 py-1.5">
-              <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-rose-200 font-mono-num">
-                <span>{activeBoss.name}{activeBoss.level !== undefined && <span className="ml-1 text-amber-300">Lv.{activeBoss.level}</span>}</span>
-                <span className="whitespace-nowrap">
-                  {activeBoss.isDummy ? '∞/∞' : `${Math.ceil(activeBoss.hp)}/${Math.ceil(activeBoss.maxHp)}`}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{Math.ceil(activeBoss.shield)}</span>}
-                </span>
-              </div>
+              <div className="mb-1"><VitalCaption boss label={<>{activeBoss.name}{activeBoss.level !== undefined && <span className="ml-1 text-amber-300">Lv.{activeBoss.level}</span>}</>}
+                value={<>{activeBoss.isDummy ? '∞/∞' : `${Math.ceil(activeBoss.hp)}/${Math.ceil(activeBoss.maxHp)}`}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{Math.ceil(activeBoss.shield)}</span>}</>} /></div>
               <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} infinite={activeBoss.isDummy} />
+              {activeBoss.resource && <CombatResourceBar boss resource={activeBoss.resource} />}
               {(activeBoss.isDummy || activeBoss.champion || activeBoss.hpPotionRegenTimer > 0 || activeBoss.shield > 0 ||
                 activeBoss.yoneSpiritTimer !== null || activeBoss.markedByETimer > 0 || activeBoss.crowdControl) && (
                 <div className="mt-1 flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái kẻ địch">
@@ -457,6 +458,18 @@ export const GameHud: React.FC<GameHudProps> = ({
             ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
             : 'Ô vật phẩm trống · Gặp Karma ở Làng Cổ Ionia';
 
+          const costBadge = (skill: CombatSkill): SkillResourceCostValue | undefined => {
+            if (!hud.resource || (skill === 'W' && ireliaWRemaining > 0) || (skill === 'R' && mantraActive)) return;
+            const amount = championSkillCost(hud.champion, skill, (hud.allyChampion?.ireliaERecastRemaining ?? 0) > 0);
+            return amount > 0 ? { kind: hud.resource.kind, amount } : undefined;
+          };
+          const qCost = costBadge('Q'), wCost = costBadge('W'), eCost = costBadge('E'), rCost = costBadge('R');
+          const resourceLock = (cost?: SkillResourceCostValue) => {
+            if (!cost || !hud.resource || hud.resource.current >= cost.amount) return;
+            return `Không đủ ${RESOURCE_STYLE[cost.kind].label} (${hud.resource.current}/${cost.amount})`;
+          };
+          const qLock = resourceLock(qCost), wLock = resourceLock(wCost), eLock = resourceLock(eCost);
+          const rLock = mantraLock ?? resourceLock(rCost);
           if (showTouchControls) {
             return (
               <div className="flex w-full items-end justify-between gap-2">
@@ -471,6 +484,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                     {
                       hotkey: 'Q',
                       label: qLabel,
+                      resourceCost: qCost,
+                      disabled: Boolean(qLock),
+                      lockReason: qLock,
                       cd: hud.cdQ,
                       maxCd: hud.maxCdQ,
                       highlight: qHighlight,
@@ -485,6 +501,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                     {
                       hotkey: 'W',
                       label: wLabel,
+                      resourceCost: wCost,
+                      disabled: Boolean(wLock),
+                      lockReason: wLock,
                       cd: hud.cdW,
                       maxCd: hud.maxCdW,
                       highlight: wHighlight,
@@ -498,10 +517,12 @@ export const GameHud: React.FC<GameHudProps> = ({
                     {
                       hotkey: 'E',
                       label: eLabel,
+                      resourceCost: eCost,
                       cd: hud.cdE,
                       maxCd: hud.maxCdE,
                       highlight: eHighlight,
-                      disabled: isYone && recallActive,
+                      disabled: Boolean(eLock) || (isYone && recallActive),
+                      lockReason: eLock,
                       iconSrc: eIcon,
                       size: 48,
                       right: 62,
@@ -511,11 +532,12 @@ export const GameHud: React.FC<GameHudProps> = ({
                     {
                       hotkey: 'R',
                       label: rLabel,
+                      resourceCost: rCost,
                       cd: hud.cdR,
                       maxCd: hud.maxCdR,
                       highlight: rHighlight,
-                      disabled: mantraActive,
-                      lockReason: mantraLock,
+                      disabled: Boolean(rLock),
+                      lockReason: rLock,
                       iconSrc: rIcon,
                       size: 50,
                       right: 4,
@@ -548,6 +570,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <SkillSlot
                   hotkey="Q"
                   label={qLabel}
+                  resourceCost={qCost}
+                  disabled={Boolean(qLock)}
+                  lockReason={qLock}
                   cd={hud.cdQ}
                   maxCd={hud.maxCdQ}
                   highlight={qHighlight}
@@ -559,6 +584,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <SkillSlot
                   hotkey="W"
                   label={wLabel}
+                  resourceCost={wCost}
+                  disabled={Boolean(wLock)}
+                  lockReason={wLock}
                   cd={hud.cdW}
                   maxCd={hud.maxCdW}
                   highlight={wHighlight}
@@ -570,21 +598,24 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <SkillSlot
                   hotkey="E"
                   label={eLabel}
+                  resourceCost={eCost}
                   cd={hud.cdE}
                   maxCd={hud.maxCdE}
                   highlight={eHighlight}
-                  disabled={isYone && recallActive}
+                  disabled={Boolean(eLock) || (isYone && recallActive)}
+                  lockReason={eLock}
                   onClick={() => onTriggerSkill('E')}
                   iconSrc={eIcon}
                 />
                 <SkillSlot
                   hotkey="R"
                   label={rLabel}
+                  resourceCost={rCost}
                   cd={hud.cdR}
                   maxCd={hud.maxCdR}
                   highlight={rHighlight}
-                  disabled={mantraActive}
-                  lockReason={mantraLock}
+                  disabled={Boolean(rLock)}
+                  lockReason={rLock}
                   onClick={() => onTriggerSkill('R')}
                   iconSrc={rIcon}
                 />
@@ -609,36 +640,79 @@ export const GameHud: React.FC<GameHudProps> = ({
   );
 };
 
-function HealthBar({ hp, maxHp, shield, executeReady = false, infinite = false }: {
+function VitalCaption({ label, value, boss = false, color }: {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  boss?: boolean;
+  color?: string;
+}) {
+  return (
+    <div className={`flex items-center justify-between font-mono-num ${boss
+      ? 'gap-2 text-[11px] font-semibold text-rose-200'
+      : 'gap-1 text-[10px] font-medium text-slate-200'}`} style={color ? { color } : undefined}>
+      <span>{label}</span>
+      <span className="whitespace-nowrap">{value}</span>
+    </div>
+  );
+}
+
+function CombatResourceBar({ resource, boss = false }: { resource: ResourceMeter; boss?: boolean }) {
+  const { label, color } = RESOURCE_STYLE[resource.kind];
+  return (
+    <div className={`space-y-1 ${boss ? 'mt-1' : ''}`} data-combat-resource={resource.kind}>
+      <VitalCaption boss={boss} label={label} value={`${resource.current}/${resource.max}`} color={color} />
+      <VitalMeter value={resource.current} capacity={resource.max} label={label} color={color} />
+    </div>
+  );
+}
+
+function HealthBar({ hp, maxHp, shield, executeReady, infinite }: {
   hp: number;
   maxHp: number;
   shield: number;
   executeReady?: boolean;
   infinite?: boolean;
 }) {
-  // Keep the shield as a segment to the right of HP. If HP + shield exceeds
-  // max HP, scale both segments together so the bar remains inside its frame.
-  const visualMax = Math.max(1, maxHp, hp + shield);
+  return <VitalMeter value={hp} capacity={maxHp} shield={shield} executeReady={executeReady} infinite={infinite}
+    label="Máu" suffix="HP" ariaValueText={infinite ? 'Máu vô hạn' : undefined} />;
+}
+
+function VitalMeter({ value, capacity, label, suffix = label, color, shield = 0, executeReady = false,
+  infinite = false, ariaValueText }: {
+  value: number;
+  capacity: number;
+  label: string;
+  suffix?: string;
+  color?: string;
+  shield?: number;
+  executeReady?: boolean;
+  infinite?: boolean;
+  ariaValueText?: string;
+}) {
+  // Keep a shield segment to the right of HP without overflowing the frame.
+  const visualMax = Math.max(1, capacity, value + shield);
   const width = (amount: number) => `${Math.max(0, Math.min(100, (amount / visualMax) * 100))}%`;
-  const hpWidth = width(hp);
+  const current = Math.ceil(Math.max(0, value));
+  const max = Math.ceil(capacity);
+  const fillWidth = width(value);
   const shieldWidth = width(shield);
   const tween = 'transition-[width,left,opacity] duration-200 ease-out motion-reduce:transition-none';
   return (
     <div
       role="meter"
-      aria-label="Máu"
-      aria-valuenow={infinite ? 1 : Math.ceil(Math.max(0, hp))}
-      aria-valuemax={infinite ? 1 : Math.ceil(maxHp)}
-      aria-valuetext={infinite ? 'Máu vô hạn' : `${Math.ceil(Math.max(0, hp))}/${Math.ceil(maxHp)} HP${shield > 0 ? `, ${Math.ceil(shield)} giáp ảo` : ''}`}
+      aria-label={label}
+      aria-valuenow={infinite ? 1 : current}
+      aria-valuemax={infinite ? 1 : max}
+      aria-valuetext={ariaValueText ?? `${current}/${max} ${suffix}${shield > 0 ? `, ${Math.ceil(shield)} giáp ảo` : ''}`}
       className={`relative h-2.5 w-full overflow-hidden border bg-slate-950 ${
         executeReady ? 'border-rose-300 motion-safe:animate-pulse' : 'border-slate-700/80'
       }`}
     >
-      <div aria-hidden="true" className={`absolute left-0 top-0 bottom-px ${executeReady ? 'bg-rose-300' : 'bg-red-500'} ${tween}`}
-        style={{ width: hpWidth }} />
+      <div aria-hidden="true" className={`absolute left-0 top-0 bottom-px ${executeReady ? 'bg-rose-300' : color ? '' : 'bg-red-500'} ${tween}`}
+        style={{ width: fillWidth, backgroundColor: color }} />
       {shield > 0 && (
         <div aria-hidden="true" className={`absolute top-0 bottom-px bg-slate-100 ${tween}`}
-          style={{ left: hpWidth, width: shieldWidth }} />
+          style={{ left: fillWidth, width: shieldWidth }} />
       )}
     </div>
   );
@@ -741,6 +815,7 @@ interface SkillSlotProps {
   stacks?: number;
   maxStacks?: number;
   quantity?: number;
+  resourceCost?: SkillResourceCostValue;
   iconFallback?: string;
   titleText?: string;
   onClick: () => void;
@@ -759,6 +834,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   stacks,
   maxStacks,
   quantity,
+  resourceCost,
   iconFallback,
   titleText,
   onClick,
@@ -794,7 +870,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
       onContextMenu={(e) => e.preventDefault()}
       disabled={disabled}
       title={lockReason ?? titleText ?? label}
-      aria-label={lockReason ?? (label ? `${label} (${hotkey})` : undefined)}
+      aria-label={lockReason ?? (label ? `${label} (${hotkey})` : titleText ?? hotkey)}
       className={`relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 touch-manipulation select-none flex-col items-center justify-end overflow-hidden border transition-all duration-100 cursor-pointer active:scale-95 disabled:cursor-default disabled:active:scale-100 ${
         highlight
           ? 'border-teal-300 shadow-[0_0_12px_rgba(94,234,212,0.45)]'
@@ -804,7 +880,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
       {iconSrc ? (
         <img
           src={iconSrc}
-          alt={label}
+          alt=""
           draggable={false}
           referrerPolicy="no-referrer"
           className="absolute inset-0 h-full w-full object-cover brightness-95 transition-transform duration-150"
@@ -825,12 +901,8 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
           {quantity}
         </span>
       )}
-      {label && (
-        <span className="relative z-10 w-full truncate bg-[#070b14]/82 py-0.5 text-center text-[9px] font-medium leading-none text-slate-100 sm:text-[10px]">
-          {label}
-        </span>
-      )}
 
+      <SkillResourceCost cost={resourceCost} />
       <CooldownClock cd={cd} maxCd={maxCd} />
       {lockReason && (
         <span aria-hidden="true" className="absolute inset-0 z-30 grid place-items-center bg-slate-950/70 text-xl font-black text-rose-300">×</span>

@@ -1,5 +1,65 @@
 # Nhật ký cập nhật
 
+## 22/12/2026
+
+- **Karma đánh thường – Hình ảnh:** Dùng hình quả Q thường xoay dọc cho đánh thường. Đòn đánh gây sát thương vật lý, tính qua giáp. Giữ hệ số theo Công, đường đạn và tốc độ đánh.
+
+- **Màn hình chính và Karma Q:** Dùng nền Khám phá Runetera động, tự lặp 8 giây và không đè thêm vệt logo lúc chạy. Thêm hai nét xé gió mảnh ở đầu đạn Q Karma.
+
+- **Karma Q – Hình ảnh:** Đuôi cầu lửa gợn theo đường bay, lõi sáng theo nhịp và tàn lửa kéo đuôi; Q Mantra có vệt rõ hơn. Không đổi va chạm hay sát thương.
+
+- **Karma Q – Bắn tự do:** Có mục tiêu hợp lệ thì giữ bám địch; nếu không, Q thường và Q Mantra bắn thẳng theo hướng nhìn, trong tầm Q. Đánh thường và W không đổi.
+
+- **Karma Q – Hình ảnh:** Dùng quả lửa nhỏ trong ảnh mẫu cho Q thường và quả lửa lớn cho Q Mantra. Đạn quay theo hướng bay; không đổi vùng trúng, sát thương hay nổ lần hai.
+
+- **Màn hình chính:** Tăng sáng vệt quét chữ Khám phá Runetera, thêm quầng vàng nhẹ, bắt đầu ngay khi mở và lặp mỗi 3,2 giây. Nút menu cũng quét sáng một lần khi rê chuột hoặc nhận focus bàn phím.
+
+- **Màn hình chính:** Vệt sáng vàng quét từ trái sang phải chỉ trên chữ Khám phá Runetera và tự lặp; tắt khi hệ thống bật giảm chuyển động.
+
+- **Karma R:** Nâng dải cực quang từ vòng xoáy dưới chân lên ngang đầu.
+
+- **Karma R:** Thay nét sáng quanh người bằng rèm cực quang xanh ngọc có mép dưới sáng và tán dần lên trên. Giữ vòng lửa dưới chân.
+
+- **Màn hình chính:** Ảnh Khám phá Runetera phủ kín màn hình ngang và giữ tỉ lệ gốc. Màn hình dọc giữ trọn logo trên nền phủ kín.
+
+- **Karma R:** Bỏ hào quang quanh thân, giữ vòng lửa dưới chân.
+
+- **Màn hình chính:** Dùng ảnh Khám phá Runetera, dàn nút đều giữa sát đáy và mở âm thanh/điều khiển trực tiếp từ Cài Đặt.
+
+- **Karma R:** Thêm vệt hào quang xanh ngọc mảnh lên xuống quanh thân trong lúc Mantra sẵn; giữ vòng dưới chân.
+
+- **Karma R – Màu hiệu ứng:** Luồng lửa chạy từ 12 giờ xuống 6 giờ, đảo chiều về cùng nửa vòng. Giữ vòng sát chân và thời gian Mantra.
+
+- **Karma R – Màu hiệu ứng:** Hai luồng lửa xanh ngọc chạy một chiều quanh viền vòng Mantra nằm dưới chân. Không đổi thời gian Mantra.
+
+- **Karma R – Màu hiệu ứng:** Vòng Mantra dùng tông xanh ngọc của ngọn lửa trên model. Giữ kích thước và nhịp xoay.
+
+- **Ô kỹ năng:** Ẩn nhãn phím P trên icon Nội tại; giữ Q/W/E/R.
+
+- **Thông tin tướng:** Avatar mở tab Chỉ số. Các ô chỉ hiện icon và giá trị; Máu/tài nguyên chỉ hiện mức tối đa. Tooltip icon giải thích chỉ số và gộp hệ số sát thương chí mạng.
+
+- **Karma R – Hình ảnh:** Bỏ lửa và vòng xoay sau lưng khi giữ Mantra; xóa atlas thử nghiệm. Giữ nguyên cường hóa, âm thanh, HUD và khiên E.
+
+- **Thông tin tướng:** Máu và tài nguyên nằm trong các ô Chỉ số đồng cỡ. Chuyển icon cấp độ cạnh Lv. ở tiêu đề, bỏ ô cấp độ riêng.
+
+- **Làng Cổ Ionia:** Người chơi không còn tự hồi máu hoặc mana khi đứng trong làng. Bình Poro, kỹ năng hồi máu, hồi sinh và hồi đầy trong Dev giữ nguyên; mana vẫn hồi ngoài làng.
+
+- **Karma R – Dấu Mantra:** Dùng atlas ba ngọn lửa 24 frame do Khánh gửi, nền trong suốt, quay sau lưng khi Mantra sẵn. Không đổi chỉ số.
+
+- **Thông tin tướng:** Đặt tab Chỉ số bên trái Kỹ năng, thêm ô tỉ lệ và sát thương chí mạng có icon. Khi bấm avatar vẫn mở Nội tại mặc định.
+
+- **Thông tin tướng:** Mở avatar vào Nội tại; chọn từng icon để xem chi tiết duy nhất của Nội tại/Q/W/E/R. Giữ bảng Chỉ số riêng.
+
+- **Ô kỹ năng:** Hiện lượng tài nguyên tiêu hao ở góc dưới bên phải trên cả PC và mobile. Mana xanh, nộ đỏ, nội năng vàng; không thu phí thì không hiện số.
+
+- **HUD:** Thanh MP và các tài nguyên dùng cùng kiểu thanh HP, chỉ phân biệt bằng màu và nhãn; bỏ tên hiện trực tiếp trong ô kỹ năng của mọi tướng.
+
+- **Tài nguyên chiến đấu:** HUD và thanh trên quái/boss hỗ trợ mana, nội năng, nộ hoặc ẩn nếu không có. Bật mana cho Karma và Irelia (cả người chơi lẫn bot); kỹ năng thiếu mana không tung được, E2/W thả của Irelia không thu phí lần hai.
+
+- **Karma E – Hiệu ứng khiên:** Dùng sprite lửa xanh 8 frame: tụ, giữ vòng khi còn khiên và tan khi khiên vỡ hoặc hết hạn. Không đổi chỉ số E.
+
+- **Karma W cường hóa:** Rải sát thương thành 3 nhịp 12% Sức mạnh phép đúng mốc của W thường (0,45 / 0,90 / 1,35 giây), rồi nổ 59% ở 1,75 giây. Tổng vẫn 95% mỗi mục tiêu so với 85% của W thường. Áp dụng cho người chơi và bot, giữ choáng 1,5 giây và Tường Gió.
+
 ## 21/12/2026
 
 - **Tải màn hình chính:** Chỉ tải engine khi vào Hành Trình hoặc Dev, song song với chuẩn bị tài nguyên. Không vẽ màn chơi bên dưới menu chính.

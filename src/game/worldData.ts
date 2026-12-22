@@ -1,3 +1,4 @@
+import type { CombatResourceConfig } from './systems/combatResource';
 import { ChampionKind, EnemyKind, EnemySpawn, Platform, QuestDef, RegionDef, RegionId } from './types';
 
 export const CRITICAL_HIT_ICON_SRC = '/assets/aistudio/criticon.png';
@@ -212,6 +213,7 @@ export const QUESTS: QuestDef[] = [
 ];
 
 export interface EnemyTemplate {
+  resource?: CombatResourceConfig;
   name: string;
   isBoss: boolean;
   isDummy?: boolean;

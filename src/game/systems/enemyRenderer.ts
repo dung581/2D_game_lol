@@ -1,3 +1,4 @@
+import { RESOURCE_STYLE } from './combatResource';
 import { drawIreliaE } from './ireliaE';
 import { drawIreliaMark } from './ireliaMarkVisual';
 import { enemyControlStatus } from './stunBirds';
@@ -19,7 +20,7 @@ interface HealthTween {
   startAt: number;
 }
 
-const enemyHealthTweens = new WeakMap<EnemyEntity, { hp: HealthTween; shield: HealthTween }>();
+const enemyHealthTweens = new WeakMap<EnemyEntity, { hp: HealthTween; shield: HealthTween; resource?: HealthTween }>();
 
 function sampleHealthTween(tween: HealthTween, target: number, time: number): number {
   const progress = Math.min(1, Math.max(0, (time - tween.startAt) / HEALTH_TWEEN_DURATION));
@@ -201,14 +202,17 @@ export function drawEnemy(
     drawEnemyBody(ctx, e, bob, time);
   }
 
-  if (!e.isBoss || yoneExecuteReady) {
+  if (!e.isBoss || yoneExecuteReady || e.resource) {
     const barW = 48;
     const barH = 5;
     const bx = cx - barW / 2;
     const by = e.y + bob - 16;
 
-    ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
-    ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+    const drawBarFrame = (y: number) => {
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
+      ctx.fillRect(bx - 1, y - 1, barW + 2, barH + 2);
+    };
+    drawBarFrame(by);
     const hp = e.dummyHealth
       ? e.dummyHealth.hp / e.dummyHealth.maxHp
       : Math.max(0, Math.min(1, e.hp / e.maxHp));
@@ -231,6 +235,14 @@ export function drawEnemy(
       ctx.fillRect(bx, by + barH - 1, barW, 1);
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(bx, by + barH - 1, shieldWidth, 1);
+    }
+    if (e.resource) {
+      const resourceY = by + barH + 2;
+      const ratio = Math.max(0, Math.min(1, e.resource.current / e.resource.max));
+      const tween = health.resource ??= { from: ratio, to: ratio, startAt: time };
+      drawBarFrame(resourceY);
+      ctx.fillStyle = RESOURCE_STYLE[e.resource.kind].color;
+      ctx.fillRect(bx, resourceY, barW * sampleHealthTween(tween, ratio, time), barH);
     }
     if (yoneExecuteReady) {
       const pulse = 0.64 + Math.sin(time * Math.PI * 3.2) * 0.35;

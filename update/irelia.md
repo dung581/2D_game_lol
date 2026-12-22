@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Mana** | Cấp 1: 350 mana, +30 mỗi cấp, hồi 10/giây. Q/W/E/R tốn 20/55/45/80 mana; E2 và thả W không tốn thêm, Q reset vẫn dùng mana. Áp dụng cả người chơi và bot. |
 | 21/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Kiểm thử phi kiếm** | Dùng chung mốc thời gian phi kiếm khi lấy mẫu test; không đổi hình hoặc nhịp bay trong game. |
 | 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tầm Q** | Tầm ngang 310 → 300 px cho người chơi và bot. |
 | 21/12/2026 | Bản vá | 🔴 **Nerf** | **Q / W / E / R** | Q 120% Công, W 55–135% Công, E 105% Sức mạnh phép, R 85% Công mỗi dao. Tốc độ bay R còn 720 px/giây, giữ tầm. |

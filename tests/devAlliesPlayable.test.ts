@@ -198,7 +198,7 @@ test('Karma kit: ranged basic bolt, R Mantra empowers Q splash, W delayed stuns,
     tryCastAllyChampionSkill(state, 'W');
     assert.equal(state.player.hp, hpBeforeW);
     assert.equal(dummy.stunTimer ?? 0, 0, 'Mantra W does not stun instantly');
-    updateAllyChampionCombat(state, 0.75);
+    updateAllyChampionCombat(state, 1.75);
     assert.equal(dummy.stunTimer, 1.5, 'Targets still tethered are stunned');
 
     // Normal E is strictly a self shield.
@@ -432,7 +432,7 @@ test('Backquote cycles Karma targets, ignores repeat, and the selected target wi
   });
 });
 
-test('Karma Q homes and W tethers then stuns the locked target; empty casts keep Mantra', () => {
+test('Karma Q homes and W tethers then stuns the locked target; empty W keeps Mantra', () => {
   withDevEngine((_engine, state) => {
     selectDevUnit(state, 'karma');
     const a = state.enemies[0];
@@ -460,7 +460,6 @@ test('Karma Q homes and W tethers then stuns the locked target; empty casts keep
     state.enemies = [];
     state.player.cdQ = state.player.cdW = 0;
     tryCastAllyChampionSkill(state, 'R');
-    tryCastAllyChampionSkill(state, 'Q');
     tryCastAllyChampionSkill(state, 'W');
     assert.equal(state.allyChampion.karmaMantra, true);
     assert.equal(state.player.cdQ, 0);
@@ -637,7 +636,7 @@ test('Karma Q/W/E explain both base and Mantra behavior', () => {
     assert.notEqual(skill.detail, skill.mantraDetail);
   }
   assert.match(q.mantraDetail!, /0,75 giây/);
-  assert.match(w.mantraDetail!, /0,75 giây/);
+  assert.match(w.mantraDetail!, /1,75 giây/);
   assert.match(e.mantraDetail!, /15% máu tối đa/);
   assert.equal(r.mantraDetail, undefined);
 });
@@ -664,7 +663,7 @@ test('an enemy stun shows the League icon and a digits-only tenths countdown unt
   });
 });
 
-test('Karma R+W deals one stronger burst per linked target after the delay, without heal or reattachment', () => {
+test('Karma R+W pulses three times on each linked target then bursts, without heal or reattachment', () => {
   withDevEngine((_engine, state) => {
     selectDevUnit(state, 'karma');
     const a = state.enemies[0];
@@ -681,23 +680,33 @@ test('Karma R+W deals one stronger burst per linked target after the delay, with
     assert.deepEqual(state.allyChampion.karmaMantraTether.uids, [a.uid, b.uid, escaped.uid]);
     const power = state.allyChampion.karmaMantraTether.magicPower;
     escaped.x = state.player.x + 410;
-    updateAllyChampionCombat(state, 0.74);
+    const logs = () => state.dev.damageLogs.filter((entry: {sourceName: string}) => entry.sourceName.includes('W Chuyên Tâm (Mantra)'));
+    updateAllyChampionCombat(state, .449);
+    assert.equal(state.dev.totalDamageDealt, damageBefore, 'no front-loaded damage');
+    for (const [dt, count] of [[.001, 2], [.45, 4], [.45, 6]]) {
+      updateAllyChampionCombat(state, dt);
+      assert.equal(logs().length, count);
+    }
+    updateAllyChampionCombat(state, .399);
     assert.equal(a.stunTimer ?? 0, 0);
     assert.equal(b.stunTimer ?? 0, 0);
-    assert.equal(state.dev.totalDamageDealt, damageBefore);
+    assert.equal(logs().length, 6, 'only pulses before expiry');
+    assert.ok(state.dev.totalDamageDealt > damageBefore);
     escaped.x = state.player.x + 220;
     outside.x = state.player.x + 110;
-    updateAllyChampionCombat(state, 0.01);
+    updateAllyChampionCombat(state, .001);
     assert.equal(a.stunTimer ?? 0, 1.5);
     assert.equal(b.stunTimer ?? 0, 1.5);
     assert.equal(escaped.stunTimer ?? 0, 0);
     assert.equal(outside.stunTimer ?? 0, 0);
     assert.equal(state.player.hp, 300);
     assert.ok(state.dev.totalDamageDealt > damageBefore);
-    const logs = state.dev.damageLogs.filter((entry: {sourceName: string}) => entry.sourceName.includes('W Chuyên Tâm (Mantra)'));
-    assert.equal(logs.length, 2);
-    for (const entry of logs) assert.equal(entry.rawDamage, Math.round(power * .95));
-    assert.ok(power * .95 > power * (.55 + 3 * .10));
+    const pulses = logs().filter((entry: {sourceName: string}) => entry.sourceName.endsWith('· Dây)'));
+    const bursts = logs().filter((entry: {sourceName: string}) => entry.sourceName.endsWith('· Nổ)'));
+    assert.equal(pulses.length, 6);
+    assert.equal(bursts.length, 2);
+    for (const entry of pulses) assert.equal(entry.rawDamage, Math.round(power * .12));
+    for (const entry of bursts) assert.equal(entry.rawDamage, Math.round(power * .59));
     assert.equal(state.player.cdR, 10);
   });
 });
@@ -758,9 +767,8 @@ test('Karma stores one Mantra without running R cooldown until a valid empowered
     assert.equal(state.allyChampion.actionKind, 'none');
 
     engine.triggerSkillFromUi('R');
-    engine.triggerSkillFromUi('Q');
     engine.triggerSkillFromUi('W');
-    assert.equal(state.allyChampion.actionKind, 'none', 'No second R cast or empty Q/W cast');
+    assert.equal(state.allyChampion.actionKind, 'none', 'No second R cast or empty W cast');
     assert.equal(state.allyChampion.karmaMantra, true);
     assert.equal(state.allyChampion.karmaMantraTimer, 1);
     assert.equal(state.player.cdR, 0);
@@ -865,9 +873,12 @@ test('Shen uses five distinct icons and Dev renders portraits with a text fallba
     } as ComponentProps<typeof GameModals>));
     for (const path of Object.values(CHAMPION_STAT_ICONS)) {
       assert.ok(readFileSync(new URL('../public' + path, import.meta.url)).length > 100);
-      assert.ok(stats.includes(path));
     }
-    assert.match(stats, /Sức mạnh phép thuật/);
+    assert.match(stats, /id="champion-stats-tab"[^>]*aria-pressed="true"/);
+    assert.match(stats, /aria-label="Máu tối đa"/);
+    assert.match(stats, /aria-label="Tỉ lệ chí mạng"/);
+    assert.match(stats, /role="tooltip"[^>]*>[^<]*<strong[^>]*>Tỉ lệ chí mạng<\/strong>Sát thương chí mạng:/);
+    assert.doesNotMatch(stats, /aria-label="Sát thương chí mạng"/);
   });
 });
 
@@ -881,6 +892,8 @@ test('Karma magic skills use spell power while attack gear still only boosts bas
     tryCastAllyChampionSkill(state, 'Q');
     tryBasicAttackAllyChampion(state);
     const [q, basic] = state.projectiles;
+    assert.equal(q.damageKind, 'magic');
+    assert.equal(basic.damageKind, 'physical');
     state.save.ioniaGear = { blade: true };
     const after = buildHudSnapshot(state);
     assert.ok(after.attackDamage > before.attackDamage);
@@ -1024,7 +1037,7 @@ test('Backquote uses both axes of the camera viewport and A pursues a visible en
   });
 });
 
-test('Karma can lock a distant visible target without attacking someone else or increasing cast range', () => {
+test('Karma keeps a distant lock for basics and W but Q can be aimed freely', () => {
   withDevEngine((engine, s) => {
     selectDevUnit(s, 'karma');
     s.dev.panelOpen = false;
@@ -1039,7 +1052,10 @@ test('Karma can lock a distant visible target without attacking someone else or 
     tryBasicAttackAllyChampion(s);
     tryCastAllyChampionSkill(s, 'Q');
     tryCastAllyChampionSkill(s, 'W');
-    assert.equal(s.projectiles.length, 0);
+    assert.equal(s.projectiles.length, 1);
+    assert.equal(s.projectiles[0].homing, undefined);
+    assert.equal(s.projectiles[0].vy, 0);
+    assert.equal(s.rangedBasicTargetUid, far.uid);
     assert.equal(s.player.cdW, 0);
     assert.equal(s.player.basicAttackCooldown, 0);
   });
@@ -2577,16 +2593,25 @@ test('Yasuo Wind Wall blocks Karma bot W pulses and stun only while crossing the
     updateIonianBot(s,e,bot,'karma',.016);
     updateIonianBot(s,e,bot,'karma',.33);
     assert.ok(brain.tether>0);
-    const mantraPower = brain.mantraWMagicPower;
+    const mantraPower = brain.wTimeline.magicPower;
     engine.triggerSkillFromUi('W');
     assert.equal(s.windWalls.length,1);
     const before = s.dev.totalDamageTaken;
-    updateIonianBot(s,e,bot,'karma',empowered?.34:.46);
+    updateIonianBot(s,e,bot,'karma',.46);
     assert.ok(brain.tether>0,'a blocked wire remains live');
     assert.ok(brain.visual.beamEffect,'the link is still visible');
     assert.equal(s.dev.totalDamageTaken,before);
     assert.equal(s.duelStunTimer,0);
     if(clearsEarly) s.windWalls=[];
+    if (empowered && clearsEarly) {
+      const rBefore = bot.cooldowns.r;
+      updateIonianBot(s,e,bot,'karma',.45);
+      const pulses = s.dev.damageLogs.filter((entry: {sourceName: string}) => entry.sourceName.includes('W Cường hóa Dây'));
+      assert.equal(pulses.length,1,'the blocked pulse is not replayed');
+      assert.equal(pulses[0].rawDamage, Math.round(mantraPower * .12));
+      assert.equal(bot.cooldowns.r, rBefore, 'Mantra W pulses never refund R');
+      assert.equal(s.duelStunTimer,0);
+    }
     if(!empowered && clearsEarly){
       updateIonianBot(s,e,bot,'karma',.45);
       const ticks=s.dev.damageLogs.filter((entry:any)=>entry.sourceName.includes('W Dây'));
@@ -2599,7 +2624,7 @@ test('Yasuo Wind Wall blocks Karma bot W pulses and stun only while crossing the
     if (empowered && clearsEarly) {
       assert.ok(s.dev.totalDamageTaken > before);
       const log = s.dev.damageLogs.find((entry: {sourceName: string}) => entry.sourceName.includes('W Cường hóa Nổ'));
-      assert.equal(log?.rawDamage, Math.round(mantraPower * .95));
+      assert.equal(log?.rawDamage, Math.round(mantraPower * .59));
     }
   });
 });
@@ -2616,10 +2641,12 @@ test('Wind Wall can protect just one target from Karma empowered W', () => {
     tryCastAllyChampionSkill(s,'R');
     tryCastAllyChampionSkill(s,'W');
     assert.equal(s.allyChampion.karmaMantraTether.uids.length,2);
-    updateAllyChampionCombat(s,.76);
+    const guardedHp = guarded.hp;
+    updateAllyChampionCombat(s,1.76);
+    assert.equal(guarded.hp,guardedHp);
     assert.equal(guarded.stunTimer,0);
     assert.equal(other.stunTimer,1.5);
-    assert.equal(s.dev.damageLogs.filter((entry: {sourceName: string}) => entry.sourceName.includes('W Chuyên Tâm (Mantra)')).length,1);
+    assert.equal(s.dev.damageLogs.filter((entry: {sourceName: string}) => entry.sourceName.includes('W Chuyên Tâm (Mantra)')).length,4);
   });
 });
 
@@ -2924,5 +2951,60 @@ test('Dev Hồi đầy clears Yone E and CC, heals the live bot, and bot swaps p
     assert.equal(s.dev.godMode,false);
     assert.equal(s.dev.noCooldown,false);
     assert.equal(s.dev.enemyAiActive,false);
+  });
+});
+
+test('Karma can free-aim normal Q and Mantra Q, but not basic attacks', () => {
+  withDevEngine((_engine, s) => {
+    selectDevUnit(s, 'karma');
+    const target = s.enemies[0];
+    s.enemies = [];
+    s.dev.noCooldown = false;
+    s.player.facing = -1;
+    tryBasicAttackAllyChampion(s);
+    assert.equal(s.projectiles.length, 0);
+    tryCastAllyChampionSkill(s, 'Q');
+    const regular = s.projectiles[0];
+    assert.equal(regular.vx, -620);
+    assert.equal(regular.vy, 0);
+    assert.equal(regular.homing, undefined);
+    assert.equal(regular.lockedTargetOnly, false);
+    assert.ok(s.player.cdQ > 0);
+    assert.ok(Math.abs(26 + regular.life * Math.abs(regular.vx) - 520) < 1e-6);
+    target.x = regular.x - target.w / 2 - 10;
+    target.y = regular.y - target.h / 2;
+    s.enemies = [target];
+    updateProjectiles(s, 1 / 60);
+    assert.equal(s.projectiles.length, 0, 'an untargeted shot still hits an enemy in its path');
+    s.enemies = [];
+    s.player.cdQ = 0;
+    s.player.facing = 1;
+    tryCastAllyChampionSkill(s, 'R');
+    tryCastAllyChampionSkill(s, 'Q');
+    const empowered = s.projectiles[0];
+    assert.equal(empowered.vx, 580);
+    assert.equal(empowered.vy, 0);
+    assert.equal(empowered.homing, undefined);
+    assert.ok(empowered.karmaMantraBlastDamage > 0);
+    assert.equal(s.allyChampion.karmaMantra, false);
+  });
+});
+
+test('Karma bot sends physical upright basic attacks but keeps magic Q', () => {
+  withDevEngine((engine, s) => {
+    engine.selectDevUnit('karma_bot');
+    s.dev.panelOpen = false;
+    const e = s.enemies[0], p = s.player;
+    Object.assign(e, { x: p.x + 180, y: p.y, onGround: true });
+    for (const move of ['basic', 'q'] as const) {
+      const visual = createInitialAllyChampionState();
+      visual.actionDuration = 1;
+      e.bot.ionian = { visual, cast: { move, spent: false, facing: -1, mantra: false }, marked: 0, tether: 0 };
+      s.projectiles = [];
+      updateIonianBot(s, e, e.bot, 'karma', .01);
+      assert.equal(s.projectiles.length, 1);
+      assert.equal(s.projectiles[0].karmaQVisual, move === 'basic' ? 'basic' : 'normal');
+      assert.equal(s.projectiles[0].damageKind, move === 'basic' ? 'physical' : 'magic');
+    }
   });
 });

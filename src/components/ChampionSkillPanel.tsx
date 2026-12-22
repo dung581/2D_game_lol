@@ -1,5 +1,5 @@
+import { useState } from 'react';
 import type { HudSnapshot } from '../game/types';
-import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/systems/combat';
 import { CHAMPION_PASSIVES, LAST_BREATH_ICON_SRC, Q3_MIN_COOLDOWN, YASUO_PASSIVE_COOLDOWN, YASUO_TORNADO_RECOVERY } from '../game/worldData';
 import { YONE_ASSETS, YONE_EXECUTE_HP_RATIO, YONE_MOVES, YONE_Q3_RECOVERY, YONE_SPIRIT_DURATION } from '../game/yone';
 
@@ -8,10 +8,10 @@ import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/io
 const vi = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 
 export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
+  const [selected, setSelected] = useState('Nội tại');
   const yone = hud.champion === 'yone';
   const passive = CHAMPION_PASSIVES[hud.champion];
   const damage = (ratio: number) => vi.format(Math.round(hud.attackDamage * ratio));
-  const crit = vi.format(getChampionCritChance(hud.level) * 100);
   const cd = (seconds: number) => `Hồi ${vi.format(seconds)} giây`;
   const skills: Array<{ key: string; name: string; icon: string; note?: string; detail: string; mantraDetail?: string }> = isPlayableIonianAlly(hud.champion) ? [
     { key: 'Nội tại', name: passive.label, icon: passive.icon, note: undefined, detail: ALLY_CHAMPION_SKILLS[hud.champion].passiveDetail },
@@ -36,32 +36,41 @@ export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
     { key: 'E', name: 'Quét Kiếm', icon: '/assets/aistudio/image_a2c359c0.png', note: cd(hud.maxCdE), detail: 'Lướt theo hướng đang quay mặt. Có thể bấm Q trong lúc lướt để chém xoáy thay vì đâm thẳng hoặc phóng lốc.' },
     { key: 'R', name: 'Trăn Trối', icon: LAST_BREATH_ICON_SRC, note: cd(hud.maxCdR), detail: 'Chỉ dùng lên mục tiêu đang bị hất tung. Ba nhát đầu gây sát thương vật lý và không chí mạng; nhát cuối hạ mục tiêu xuống luôn chí mạng.' },
   ];
+  const selectedSkill = skills.find(skill => skill.key === selected) ?? skills[0];
   return (
     <section id="champion-skills-panel" aria-labelledby="champion-skills-tab">
-      <p className="mb-3 text-xs leading-relaxed text-slate-400">
-        Chí mạng cơ bản ở cấp {hud.level}: {crit}% · Sát thương chí mạng: {vi.format(CRITICAL_DAMAGE_MULTIPLIER * 100)}%. Sát thương gốc chưa tính chí mạng, giáp hoặc kháng phép.
-      </p>
-      <ul className="space-y-2">
-        {skills.map((skill) => (
-          <li key={skill.key} className="flex gap-3 border border-slate-700/80 bg-slate-900/70 p-2.5">
-            <img src={skill.icon} alt="" className="h-9 w-9 shrink-0 border border-slate-700 object-cover" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <h3 className="text-sm font-semibold text-slate-100"><span className="text-teal-300">{skill.key}</span> · {skill.name}</h3>
-                {skill.note && <span className="text-xs text-slate-400">{skill.note}</span>}
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                {skill.mantraDetail && <strong className="text-slate-100">Bản thường: </strong>}{skill.detail}
-              </p>
-              {skill.mantraDetail && (
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                  <strong className="text-emerald-300">Sau R (Mantra): </strong>{skill.mantraDetail}
-                </p>
+      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Chọn kỹ năng">
+        {skills.map(skill => {
+          const active = skill.key === selectedSkill.key;
+          return (
+            <button key={skill.key} type="button" data-champion-skill={skill.key}
+              aria-label={`${skill.key} · ${skill.name}`} aria-pressed={active}
+              aria-controls="champion-skill-detail" title={skill.name}
+              onClick={() => setSelected(skill.key)}
+              className={`relative h-11 w-11 shrink-0 cursor-pointer overflow-hidden border bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 ${active
+                ? 'border-teal-300 ring-1 ring-teal-400' : 'border-slate-700 hover:border-teal-400'}`}>
+              <img src={skill.icon} alt="" className="h-full w-full object-cover" />
+              {skill.key !== 'Nội tại' && (
+                <span aria-hidden="true" className="absolute bottom-0 right-0 bg-slate-950/95 px-1 text-[9px] font-bold leading-3 text-slate-100">{skill.key}</span>
               )}
-            </div>
-          </li>
-        ))}
-      </ul>
+            </button>
+          );
+        })}
+      </div>
+      <article id="champion-skill-detail" aria-live="polite" className="border border-slate-700/80 bg-slate-900/70 p-3">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h3 className="text-sm font-semibold text-slate-100"><span className="text-teal-300">{selectedSkill.key}</span> · {selectedSkill.name}</h3>
+          {selectedSkill.note && <span className="text-xs text-slate-400">{selectedSkill.note}</span>}
+        </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+          {selectedSkill.mantraDetail && <strong className="text-slate-100">Bản thường: </strong>}{selectedSkill.detail}
+        </p>
+        {selectedSkill.mantraDetail && (
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+            <strong className="text-emerald-300">Sau R (Mantra): </strong>{selectedSkill.mantraDetail}
+          </p>
+        )}
+      </article>
     </section>
   );
 }

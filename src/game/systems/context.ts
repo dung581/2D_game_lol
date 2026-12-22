@@ -1,3 +1,4 @@
+import type { CombatResource } from './combatResource';
 import type { KarmaBlast } from '../champions/karmaMantraBlast';
 import type { YasuoAnimName } from '../sprites';
 import type {
@@ -24,6 +25,7 @@ import type { YoneAction, YoneSpirit } from '../yone';
 import type { AllyChampionState } from '../champions/ioniaAlliesCombat';
 
 export interface PlayerCombatState {
+  resource?: CombatResource;
   x: number;
   y: number;
   w: number;

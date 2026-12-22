@@ -1,3 +1,4 @@
+import { snapshotResource } from './combatResource';
 import { isChampionTarget } from './targetKind';
 import { ireliaPassiveAttackBonus, ireliaPassiveAttackSpeedMultiplier } from '../champions/ireliaPassive';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
@@ -70,6 +71,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
 
   return {
     hp: Math.ceil(p.hp),
+    resource: snapshotResource(p.resource),
     maxHp: p.maxHp,
     passiveCd: Number(p.passiveCd.toFixed(1)),
     passiveMaxCd: p.passiveMaxCd,
@@ -121,6 +123,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     activeBoss: activeBossEntity
       ? {
           uid: activeBossEntity.uid,
+          resource: snapshotResource(activeBossEntity.resource),
           name: activeBossEntity.name,
           isDummy: activeBossEntity.isDummy,
           hp: Math.max(0, activeBossEntity.dummyHealth?.hp ?? activeBossEntity.hp),

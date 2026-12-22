@@ -1,3 +1,4 @@
+import { drawKarmaEShield, isKarmaEShieldReady } from '../systems/karmaEShieldVisual';
 import type { ChampionBotState } from '../championBot';
 import type { RenderPlayerState } from '../renderer';
 import type { EnemyEntity } from '../types';
@@ -12,9 +13,15 @@ export function drawChampionBot(
   bot: ChampionBotState,
   time: number
 ): void {
+  const showKarmaShield = !e.dead && e.hp > 0 && bot.karmaEShieldVisual;
+  const drawShield = (size: number) => {
+    if (showKarmaShield) drawKarmaEShield(ctx, showKarmaShield, bot.shield, time, e.x + e.w / 2, e.y + e.h, size);
+  };
   if (isPlayableIonianAlly(bot.champion)) {
     drawPlayableIonianChampion(ctx, bot.champion, { ...e, defeatTimer: 0 },
-      bot.ionian?.visual ?? createInitialAllyChampionState(), bot.shield, time);
+      bot.ionian?.visual ?? createInitialAllyChampionState(),
+      showKarmaShield && time < showKarmaShield.expiresAt && isKarmaEShieldReady() ? 0 : bot.shield, time);
+    drawShield(bot.champion === 'karma' ? 91 : bot.champion === 'shen' ? 90 : 88);
     return;
   }
   const move = bot.action?.move;
@@ -45,4 +52,5 @@ export function drawChampionBot(
   } else {
     drawYasuo(ctx, pose, time);
   }
+  drawShield(88);
 }

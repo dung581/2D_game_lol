@@ -1,8 +1,93 @@
-import { Volume2, VolumeX } from 'lucide-react';
-import React from 'react';
-import { PlayerSaveData } from '../game/types';
+import { Settings } from 'lucide-react';
+import React, { useEffect, useId, useState } from 'react';
+import type { PlayerSaveData } from '../game/types';
 import { REGIONS } from '../game/worldData';
 import { MobileFullscreenButton, useShowTouchControls } from './MobileControls';
+
+const TITLE_ART = '/assets/title/kham-pha-runetera.webp';
+const TITLE_LOOP_MP4 = '/assets/title/kham-pha-runetera.mp4';
+const TITLE_LOOP_WEBM = '/assets/title/kham-pha-runetera.webm';
+const ACTION = 'runetera-menu-action flex min-h-11 min-w-0 items-center justify-center gap-2 border px-2 py-2 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 sm:min-h-12 sm:px-3 sm:text-sm cursor-pointer';
+const SECONDARY = 'border-amber-300/35 bg-[#0b162b]/95 text-amber-50 hover:border-amber-200/80 hover:bg-[#182749]';
+
+const TITLE_GLINT_CSS = `
+@keyframes runetera-button-sweep {
+  from { transform: translateX(-110%) skewX(-18deg); }
+  to { transform: translateX(290%) skewX(-18deg); }
+}
+.runetera-menu-action { position: relative; isolation: isolate; overflow: hidden; }
+.runetera-menu-action::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  inset-block: 0;
+  left: 0;
+  width: 48%;
+  background: linear-gradient(90deg, transparent, rgba(255, 232, 164, .65) 52%, transparent);
+  transform: translateX(-110%) skewX(-18deg);
+}
+.runetera-menu-action:hover::after,
+.runetera-menu-action:focus-visible::after {
+  animation: runetera-button-sweep .64s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .runetera-menu-action::after { display: none; }
+}
+@keyframes runetera-title-sweep {
+  0% { transform: translateX(485px); }
+  44%, 100% { transform: translateX(1215px); }
+}
+.runetera-title-beam { animation: runetera-title-sweep 3.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .runetera-title-glint { display: none !important; }
+}
+`;
+
+function TitleLogoGlint({ cover }: { cover: boolean }) {
+  const id = useId();
+  const bloom = `${id}-bloom`;
+  const gold = `${id}-gold`, words = `${id}-words`, glyphs = `${id}-glyphs`, beam = `${id}-beam`;
+  return (
+    <svg aria-hidden="true" focusable="false" data-title-glint={cover ? 'cover' : 'contain'}
+      viewBox="0 0 1672 941" preserveAspectRatio={cover ? 'xMidYMid slice' : 'xMidYMid meet'}
+      className={`runetera-title-glint pointer-events-none absolute inset-0 h-full w-full ${cover ? 'hidden landscape:block' : 'block landscape:hidden'}`}>
+      <defs>
+        {/* Isolate the two lines of metallic lettering from the dark plaque and its border. */}
+        <clipPath id={words}>
+          <path d="M 640 376 L 689 354 H 1039 L 1050 379 L 1045 450 H 644 Z" />
+          <path d="M 556 430 H 1052 L 1097 441 L 1101 543 L 1091 557 H 563 Z" />
+        </clipPath>
+        <filter id={gold} x="550" y="347" width="560" height="219" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+          <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.02 .3 -.84 0 -.27" />
+          <feComponentTransfer><feFuncA type="linear" slope="3.0" intercept="-.06" /></feComponentTransfer>
+        </filter>
+        <mask id={glyphs} x="550" y="347" width="560" height="219" maskUnits="userSpaceOnUse" style={{ maskType: 'alpha' }}>
+          <g clipPath={`url(#${words})`}>
+            <image href={TITLE_ART} x="0" y="0" width="1672" height="941" filter={`url(#${gold})`} />
+          </g>
+        </mask>
+        <filter id={bloom} x="545" y="340" width="574" height="235" filterUnits="userSpaceOnUse">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="glow" />
+          <feMerge><feMergeNode in="glow" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <linearGradient id={beam}>
+          <stop offset="0" stopColor="#ffd77e" stopOpacity="0" />
+          <stop offset=".30" stopColor="#ffdc90" stopOpacity=".38" />
+          <stop offset=".50" stopColor="#fffbee" stopOpacity="1" />
+          <stop offset=".70" stopColor="#ffe9a9" stopOpacity=".4" />
+          <stop offset="1" stopColor="#ffd77e" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <g filter={`url(#${bloom})`}><g mask={`url(#${glyphs})`}>
+        <g className="runetera-title-beam">
+          <rect x="-84" y="340" width="168" height="225" fill={`url(#${beam})`}
+            transform="translate(0 450) skewX(-17) translate(0 -450)" />
+        </g>
+      </g></g>
+    </svg>
+  );
+}
 
 interface TitleScreenProps {
   existingSave: PlayerSaveData | null;
@@ -14,167 +99,92 @@ interface TitleScreenProps {
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
-  existingSave,
-  muted,
-  onOpenAudio,
-  onStartContinue,
-  onNewGame,
-  onStartDevMode,
+  existingSave, muted, onOpenAudio, onStartContinue, onNewGame, onStartDevMode,
 }) => {
-  const hasProgress = existingSave && (existingSave.level > 1 || existingSave.totalKills > 0 || existingSave.questIndex > 0);
+  const hasProgress = Boolean(existingSave && (existingSave.level > 1 || existingSave.totalKills > 0 || existingSave.questIndex > 0));
   const regionName = existingSave ? (REGIONS[existingSave.currentRegion]?.name || 'Đèo Gió Hoang Vắng') : 'Đèo Gió Hoang Vắng';
   const showTouchControls = useShowTouchControls();
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
+  const [titleMotionPlaying, setTitleMotionPlaying] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!media) return;
+    const sync = () => {
+      setReducedMotion(media.matches);
+      if (media.matches) setTitleMotionPlaying(false);
+    };
+    sync();
+    media.addEventListener?.('change', sync);
+    return () => media.removeEventListener?.('change', sync);
+  }, []);
+
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-[#070b14] text-slate-100">
-      {/* Key Art Backdrop */}
-      <img
-        src="/src/assets/images/title_key_art_1797381566553.webp"
-        alt="Yasuo nhìn về vùng đất Ionia trên đỉnh núi Runeterra"
-        referrerPolicy="no-referrer"
-        className="absolute inset-0 h-full w-full object-cover object-center"
-      />
+    <div className="relative h-dvh w-full overflow-hidden bg-[#070b14] text-slate-100">
+      <h1 className="sr-only">Khám phá Runetera</h1>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 scale-105 bg-cover bg-center opacity-25 blur-lg landscape:hidden"
+        style={{ backgroundImage: `url(${TITLE_ART})` }} />
+      <img src={TITLE_ART} alt="" fetchPriority="high" decoding="async"
+        className="pointer-events-none absolute inset-0 h-full w-full object-contain object-center landscape:object-cover" />
+      <style>{TITLE_GLINT_CSS}</style>
+      {!titleMotionPlaying && <><TitleLogoGlint cover /><TitleLogoGlint cover={false} /></>}
+      {!reducedMotion && (
+        <video
+          data-title-loop
+          aria-hidden="true"
+          autoPlay
+          muted
+          playsInline
+          loop
+          preload="auto"
+          poster={TITLE_ART}
+          onPlaying={() => setTitleMotionPlaying(true)}
+          onError={() => setTitleMotionPlaying(false)}
+          onPause={() => setTitleMotionPlaying(false)}
+          className={`pointer-events-none absolute inset-0 h-full w-full object-contain object-center landscape:object-cover ${titleMotionPlaying ? 'opacity-100' : 'opacity-0'}`}
+        >
+          <source src={TITLE_LOOP_MP4} type="video/mp4" />
+          <source src={TITLE_LOOP_WEBM} type="video/webm" />
+        </video>
+      )}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4"
+        style={{ background: 'linear-gradient(transparent, rgba(7,11,20,.93))' }} />
 
-      {/* Measured Scrim masking left-side negative space for crisp 4.5:1+ contrast */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(90deg, rgba(7,11,20,0.96) 0%, rgba(7,11,20,0.88) 34%, rgba(7,11,20,0.38) 64%, rgba(7,11,20,0.18) 100%)',
-        }}
-      />
-      <div
-        className="absolute inset-0"
-        style={{
-          background: 'linear-gradient(180deg, rgba(7,11,20,0.35) 0%, rgba(7,11,20,0) 35%, rgba(7,11,20,0.85) 100%)',
-        }}
-      />
-
-      {/* Top-right Fullscreen & Sound Controls */}
-      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-20 flex items-center gap-2 sm:top-6 sm:right-6">
-        {showTouchControls && (
+      {showTouchControls && (
+        <div className="absolute right-[max(.75rem,env(safe-area-inset-right))] top-[max(.75rem,env(safe-area-inset-top))] z-20">
           <MobileFullscreenButton
-            className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#0b1220]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer sm:h-11 sm:w-11"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center border border-amber-300/35 bg-[#0b162b]/90 text-amber-50 focus-visible:outline-2 focus-visible:outline-amber-200"
             iconClassName="h-5 w-5"
           />
-        )}
-        <button
-          type="button"
-          onClick={onOpenAudio}
-          aria-label="Cài đặt âm thanh"
-          aria-haspopup="dialog"
-          title={muted ? 'Cài đặt âm thanh (đang tắt tiếng)' : 'Cài đặt âm thanh'}
-          className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#0b1220]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer sm:h-11 sm:w-11"
-        >
-          {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-        </button>
-      </div>
-
-      {/* Left-third Title Lockup & Primary CTA */}
-      <div className="relative z-10 flex h-full flex-col justify-between px-[max(1.25rem,env(safe-area-inset-left))] py-4 sm:px-8 sm:py-6 md:px-16 md:py-14">
-        <div className="flex items-center gap-3 text-xs tracking-wider text-teal-300/90">
-          <span>Ionia</span>
-          <span aria-hidden="true">·</span>
-          <span>Noxus</span>
-          <span aria-hidden="true">·</span>
-          <span>Shurima</span>
         </div>
+      )}
 
-        <div className="max-w-lg">
-          {/* Bespoke Inline SVG Title Lockup */}
-          <svg
-            viewBox="0 0 540 165"
-            className="mb-2 w-full max-w-[260px] overflow-visible sm:mb-3 sm:max-w-[320px] [@media(max-height:480px)]:mb-2 [@media(max-height:480px)]:max-w-[240px] md:mb-4 md:max-w-[460px]"
-            role="img"
-            aria-label="Yasuo: Hành Trình Runeterra"
-          >
-            <defs>
-              <linearGradient id="windBladeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#99f6e4" />
-                <stop offset="55%" stopColor="#38bdf8" />
-                <stop offset="100%" stopColor="#fbbf24" />
-              </linearGradient>
-            </defs>
-            {/* Ornamental Wind Katana Slash */}
-            <path
-              d="M 8 106 Q 160 88 370 100 L 430 96 L 368 105 Q 160 96 8 106 Z"
-              fill="url(#windBladeGrad)"
-              opacity="0.9"
-            />
-            <text
-              x="6"
-              y="76"
-              fill="#f8fafc"
-              fontFamily="'Beaufort for LoL', Georgia, serif"
-              fontSize="66"
-              fontWeight="800"
-              letterSpacing="6"
-            >
-              YASUO
-            </text>
-            <text
-              x="8"
-              y="142"
-              fill="#5eead4"
-              fontFamily="'Beaufort for LoL', Georgia, serif"
-              fontSize="24"
-              fontWeight="600"
-              letterSpacing="4"
-            >
-              HÀNH TRÌNH RUNETERRA
-            </text>
-          </svg>
-
-          <p className="mb-4 max-w-md text-xs leading-relaxed text-slate-300 [@media(max-height:480px)]:hidden sm:text-sm md:mb-6 md:text-base">
-            Nhập vai kiếm sĩ gió phiêu lưu qua các vùng đất Runeterra theo phong cách hành động 2D cổ điển. Tích Bão Kiếm, dựng Tường Gió và tung Trăn Trối.
+      <div className="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[52rem] pb-[max(.75rem,env(safe-area-inset-bottom))] pl-[max(.75rem,env(safe-area-inset-left))] pr-[max(.75rem,env(safe-area-inset-right))]">
+        {hasProgress && existingSave && (
+          <p className="mb-2 text-center text-xs text-amber-100 font-mono-num" data-title-save>
+            Cấp {existingSave.level} · {regionName} · {existingSave.gold} vàng
           </p>
-
-          {hasProgress && existingSave && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-amber-300/95 font-mono-num sm:gap-3 sm:text-sm md:mb-6">
-              <span>Cấp {existingSave.level}</span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
-              <span>{regionName}</span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
-              <span className="inline-flex items-center gap-1">
-                <img src="/assets/icons/money_icon.svg" alt="" className="h-4 w-4" />
-                {existingSave.gold}
-              </span>
-            </div>
+        )}
+        <nav aria-label="Menu chính" data-title-actions
+          className={`mx-auto grid w-full max-w-[36rem] grid-cols-2 gap-2 ${hasProgress ? 'sm:max-w-[50rem] sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+          <button type="button" onClick={onStartContinue}
+            className={`${ACTION} ${hasProgress ? '' : 'col-span-2 sm:col-span-1'} border-amber-200 bg-amber-200 font-bold text-[#162339] hover:bg-amber-100`}>
+            {hasProgress ? 'Tiếp Tục Hành Trình' : 'Bắt Đầu Hành Trình'}
+          </button>
+          {hasProgress && (
+            <button type="button" onClick={onNewGame} className={`${ACTION} ${SECONDARY}`}>Chơi Mới</button>
           )}
-
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 md:gap-4">
-            <button
-              type="button"
-              onClick={onStartContinue}
-              className="h-10 px-5 bg-teal-500 text-slate-950 font-semibold text-xs tracking-wide transition-colors duration-150 hover:bg-teal-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-6 sm:text-sm md:h-12 md:px-7"
-            >
-              {hasProgress ? 'Tiếp Tục Hành Trình' : 'Bắt Đầu Hành Trình'}
-            </button>
-
-            {hasProgress && (
-              <button
-                type="button"
-                onClick={onNewGame}
-                className="h-10 px-4 border border-slate-600 bg-[#0b1220]/85 text-slate-200 font-medium text-xs transition-colors duration-150 hover:border-slate-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-5 sm:text-sm md:h-12 md:px-6"
-              >
-                Chơi Mới
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onStartDevMode}
-              className="h-10 px-4 border border-amber-400/50 bg-[#0b1220]/85 text-amber-300 font-medium text-xs transition-colors duration-150 hover:border-amber-300 hover:bg-amber-950/40 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-5 sm:text-sm md:h-12"
-            >
-              Chế Độ Dev
-            </button>
-          </div>
-        </div>
-
-        {/* Single flat control-hint line */}
-        <div className="hidden text-xs tracking-wide text-slate-400 font-mono-num md:block [@media(max-height:480px)]:hidden">
+          <button type="button" onClick={onStartDevMode} className={`${ACTION} ${SECONDARY}`}>Chế Độ Dev</button>
+          <button type="button" onClick={onOpenAudio} aria-haspopup="dialog"
+            title={muted ? 'Cài Đặt (đang tắt tiếng)' : 'Cài Đặt'} className={`${ACTION} ${SECONDARY}`}>
+            <Settings aria-hidden="true" className="h-4 w-4 shrink-0" />
+            Cài Đặt
+          </button>
+        </nav>
+        <p className="mt-2 hidden text-center text-[11px] text-slate-300 font-mono-num lg:block [@media(max-height:480px)]:hidden">
           Mũi tên Di chuyển · Space/↑ Nhảy · A Đánh thường · ` Đổi mục tiêu · Q/W/E/R Kỹ năng · 1 Bình máu Poro · F Tương tác · Esc Tạm dừng
-        </div>
+        </p>
       </div>
     </div>
   );

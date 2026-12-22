@@ -1,3 +1,4 @@
+import { SkillResourceCost, type SkillResourceCostValue } from './SkillResourceCost';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Share, Swords, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -511,6 +512,7 @@ export interface RadialSkillConfig {
   stacks?: number;
   maxStacks?: number;
   quantity?: number;
+  resourceCost?: SkillResourceCostValue;
   titleText?: string;
   iconSrc?: string;
   size: number;
@@ -590,6 +592,7 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
           <span className="pointer-events-none text-[10px] font-bold text-slate-400">{skill.hotkey}</span>
         )}
 
+        <SkillResourceCost cost={skill.resourceCost} />
         {skill.lockReason && (
           <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-slate-950/80 text-xl font-black text-rose-300">×</span>
         )}

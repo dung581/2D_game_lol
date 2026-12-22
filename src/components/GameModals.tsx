@@ -1,3 +1,6 @@
+import { Droplet } from 'lucide-react';
+import { RESOURCE_STYLE } from '../game/systems/combatResource';
+import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/systems/combat';
 import { TARGET_RETICLE_SRC } from '../game/systems/targetReticle';
 import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
@@ -8,6 +11,7 @@ import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
   CHAMPION_NAMES,
   CHAMPION_STAT_ICONS,
+  CRITICAL_HIT_ICON_SRC,
   IONIA_POTION_MERCHANT_SRC,
   PORO_POTION_ICON_SRC,
   QUESTS,
@@ -96,7 +100,30 @@ function AudioMixer({ muted, onToggleMute, volume = DEFAULT_GAME_VOLUME, onVolum
   );
 }
 
-function AudioDialog({ onClose, ...mixer }: AudioMixerProps & { onClose: () => void }) {
+type CombatSettingsProps = Pick<GameModalsProps, 'meleeTargeting' | 'onMeleeTargeting' | 'autoAttackOnFocus' | 'onAutoAttackOnFocus'>;
+
+function CombatSettings({ meleeTargeting, onMeleeTargeting, autoAttackOnFocus, onAutoAttackOnFocus }: CombatSettingsProps) {
+  return (<>
+    <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
+      <input type="checkbox" role="switch" aria-label="Khóa mục tiêu cận chiến" checked={meleeTargeting}
+        onChange={(event) => onMeleeTargeting?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
+      <span className="min-w-0 flex-1"><span className="block text-sm text-slate-100">Khóa mục tiêu cận chiến</span>
+        <span className="block text-xs text-slate-400">Phím ` (dưới Esc) chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
+      </span>
+      <span aria-hidden="true" data-target-reticle-preview="" className="ml-auto block size-9 shrink-0 self-center bg-no-repeat"
+        style={{ backgroundImage: `url(${TARGET_RETICLE_SRC})`, backgroundSize: '300% 200%', backgroundPosition: '0% 100%' }} />
+    </label>
+    <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
+      <input type="checkbox" role="switch" aria-label="Tự đánh khi đổi mục tiêu" checked={autoAttackOnFocus}
+        onChange={(event) => onAutoAttackOnFocus?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
+      <span className="min-w-0 flex-1"><span className="block text-sm text-slate-100">Tự đánh khi đổi mục tiêu</span>
+        <span className="block text-xs text-slate-400">Bấm dấu huyền để áp sát và đánh thường liên tục vào mục tiêu mới. Di chuyển hoặc dùng chiêu để hủy.</span>
+      </span>
+    </label>
+  </>);
+}
+
+function AudioDialog({ onClose, settings, ...mixer }: AudioMixerProps & { onClose: () => void; settings?: CombatSettingsProps }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -109,13 +136,20 @@ function AudioDialog({ onClose, ...mixer }: AudioMixerProps & { onClose: () => v
       onKeyDown={event => event.stopPropagation()}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100%_-_2rem))] overflow-y-auto border border-slate-700 bg-[#0b1220] p-5 text-slate-100 shadow-2xl backdrop:bg-black/60">
       <header className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
-        <h2 id="game-audio-title" className="font-display text-lg font-bold">Âm thanh</h2>
+        <h2 id="game-audio-title" className="font-display text-lg font-bold">{settings ? 'Cài Đặt' : 'Âm thanh'}</h2>
         <button type="button" onClick={onClose} aria-label="Đóng cài đặt âm thanh"
           className="flex h-9 w-9 cursor-pointer items-center justify-center border border-slate-700 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
           <X className="h-4 w-4" />
         </button>
       </header>
+      {settings && <h3 className="mb-3 text-sm font-semibold text-amber-200">Âm thanh</h3>}
       <AudioMixer {...mixer} />
+      {settings && (
+        <section aria-label="Điều khiển" className="mt-5 border border-slate-800">
+          <h3 className="px-3 py-2 text-sm font-semibold text-amber-200">Điều khiển</h3>
+          <CombatSettings {...settings} />
+        </section>
+      )}
     </dialog>
   );
 }
@@ -153,7 +187,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
   };
 
   const audioMixer = { muted, onToggleMute, volume, onVolume, channelVolumes, onChannelVolume };
-  if (activeModal === 'AUDIO') return <AudioDialog onClose={onCloseModal} {...audioMixer} />;
+  const combatSettings = { meleeTargeting, onMeleeTargeting, autoAttackOnFocus, onAutoAttackOnFocus };
+  if (activeModal === 'AUDIO') return <AudioDialog onClose={onCloseModal} {...audioMixer} settings={gameState === 'TITLE_MENU' ? combatSettings : undefined} />;
 
   if (gameState === 'PAUSED') {
     return (
@@ -163,22 +198,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
         </p>
         <details className="mb-4 border border-slate-800">
           <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-slate-200">Cài đặt</summary>
-          <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
-            <input type="checkbox" role="switch" aria-label="Khóa mục tiêu cận chiến" checked={meleeTargeting}
-              onChange={(event) => onMeleeTargeting?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
-            <span className="min-w-0 flex-1"><span className="block text-sm text-slate-100">Khóa mục tiêu cận chiến</span>
-              <span className="block text-xs text-slate-400">Phím ` (dưới Esc) chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
-            </span>
-            <span aria-hidden="true" data-target-reticle-preview="" className="ml-auto block size-9 shrink-0 self-center bg-no-repeat"
-              style={{ backgroundImage: `url(${TARGET_RETICLE_SRC})`, backgroundSize: '300% 200%', backgroundPosition: '0% 100%' }} />
-          </label>
-          <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
-            <input type="checkbox" role="switch" aria-label="Tự đánh khi đổi mục tiêu" checked={autoAttackOnFocus}
-              onChange={(event) => onAutoAttackOnFocus?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
-            <span className="min-w-0 flex-1"><span className="block text-sm text-slate-100">Tự đánh khi đổi mục tiêu</span>
-              <span className="block text-xs text-slate-400">Bấm dấu huyền để áp sát và đánh thường liên tục vào mục tiêu mới. Di chuyển hoặc dùng chiêu để hủy.</span>
-            </span>
-          </label>
+          <CombatSettings {...combatSettings} />
           <KeyboardControlsGuide champion={hud?.champion ?? 'yasuo'} />
         </details>
         <div className="flex flex-col gap-3">
@@ -380,17 +400,24 @@ export const GameModals: React.FC<GameModalsProps> = ({
   }
 
   if (activeModal === 'PLAYER_STATS') {
-    const stats = [
-      ['Công kích', hud.attackDamage.toLocaleString('vi-VN'), CHAMPION_STAT_ICONS.attack],
-      ['Sức mạnh phép thuật', hud.magicPower.toLocaleString('vi-VN'), CHAMPION_STAT_ICONS.magicPower],
-      ['Giáp', hud.armor.toLocaleString('vi-VN'), CHAMPION_STAT_ICONS.armor],
-      ['Kháng phép', hud.magicResist.toLocaleString('vi-VN'), CHAMPION_STAT_ICONS.magicResist],
-      ['Tốc độ đánh', `${hud.attackSpeed.toFixed(2)} đòn/giây`, CHAMPION_STAT_ICONS.attackSpeed],
-      ['Tốc độ di chuyển', `${Math.round(hud.moveSpeed)} đơn vị/giây`, CHAMPION_STAT_ICONS.moveSpeed],
-      ['Cấp độ', `Lv.${hud.level}`, CHAMPION_STAT_ICONS.level],
-    ] as const;
+    const num = (value: number) => value.toLocaleString('vi-VN');
+    const percent = (ratio: number) => `${(ratio * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+    const stats: { label: string; value: string; icon: string | null; detail: string; color?: string }[] = [
+      { label: 'Máu tối đa', value: num(hud.maxHp), icon: CHAMPION_STAT_ICONS.health, detail: 'Lượng máu tối đa của tướng.', color: '#fb7185' },
+      ...(hud.resource ? [{ label: RESOURCE_STYLE[hud.resource.kind].label + ' tối đa', value: num(hud.resource.max), icon: null, detail: 'Giới hạn tối đa của tài nguyên dùng để thi triển kỹ năng.', color: RESOURCE_STYLE[hud.resource.kind].color }] : []),
+      { label: 'Công kích', value: num(hud.attackDamage), icon: CHAMPION_STAT_ICONS.attack, detail: 'Chỉ số dùng để tính sát thương đòn đánh thường và kỹ năng có tỉ lệ Công kích.' },
+      { label: 'Sức mạnh phép thuật', value: num(hud.magicPower), icon: CHAMPION_STAT_ICONS.magicPower, detail: 'Chỉ số dùng cho kỹ năng có tỉ lệ Sức mạnh phép thuật.' },
+      { label: 'Giáp', value: num(hud.armor), icon: CHAMPION_STAT_ICONS.armor, detail: 'Giảm sát thương vật lý nhận vào.' },
+      { label: 'Kháng phép', value: num(hud.magicResist), icon: CHAMPION_STAT_ICONS.magicResist, detail: 'Giảm sát thương phép nhận vào.' },
+      { label: 'Tốc độ đánh', value: hud.attackSpeed.toFixed(2), icon: CHAMPION_STAT_ICONS.attackSpeed, detail: 'Số đòn đánh thường mỗi giây.' },
+      { label: 'Tốc độ di chuyển', value: num(Math.round(hud.moveSpeed)), icon: CHAMPION_STAT_ICONS.moveSpeed, detail: 'Tốc độ di chuyển tính theo đơn vị mỗi giây.' },
+      { label: 'Tỉ lệ chí mạng', value: percent(getChampionCritChance(hud.level)), icon: CRITICAL_HIT_ICON_SRC, detail: `Sát thương chí mạng: ${percent(CRITICAL_DAMAGE_MULTIPLIER)} sát thương gốc, trước giáp hoặc kháng phép.` },
+    ];
     return (
-      <ModalShell title={`${CHAMPION_NAMES[hud.champion]} · Lv.${hud.level}`} onClose={() => { setPlayerTab('stats'); onCloseModal(); }}>
+      <ModalShell
+        title={<span className="inline-flex flex-wrap items-center gap-x-2"><span>{CHAMPION_NAMES[hud.champion]}</span><span className="inline-flex items-center gap-1.5"><img src={CHAMPION_STAT_ICONS.level} alt="" className="h-4 w-4 shrink-0 object-contain" />Lv.{hud.level}</span></span>}
+        onClose={() => { setPlayerTab('stats'); onCloseModal(); }}
+      >
         <div className="mb-4 grid grid-cols-2 gap-2" aria-label="Thông tin tướng" role="group">
           {(['stats', 'skills'] as const).map((tab) => (
             <button
@@ -405,27 +432,32 @@ export const GameModals: React.FC<GameModalsProps> = ({
             </button>
           ))}
         </div>
-        {playerTab === 'skills' ? <ChampionSkillPanel hud={hud} /> : (
-        <div id="champion-stats-panel" aria-labelledby="champion-stats-tab">
-        <div className="mb-4 border border-rose-500/30 bg-rose-950/20 p-3">
-          <div className="flex justify-between text-xs font-semibold text-slate-200">
-            <span className="inline-flex items-center gap-1.5"><img src={CHAMPION_STAT_ICONS.health} alt="" className="h-4 w-4" />Máu</span><span className="font-mono-num">{hud.hp}/{hud.maxHp}</span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden bg-slate-800">
-            <div className="h-full bg-rose-500 transition-[width]" style={{ width: `${Math.min(100, hud.hp / Math.max(1, hud.maxHp) * 100)}%` }} />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {stats.map(([label, value, icon]) => (
-            <div key={label} className="border border-slate-700/80 bg-slate-900/70 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                <img src={icon} alt="" className="h-4 w-4 shrink-0 object-contain" />{label}
+        {playerTab === 'skills' ? <ChampionSkillPanel key={hud.champion} hud={hud} /> : (
+          <div id="champion-stats-panel" aria-labelledby="champion-stats-tab" className="grid grid-cols-2 gap-2" data-champion-icon-stats>
+            {stats.map(({ label, value, icon, detail, color }, i) => (
+              <div key={label} className="relative flex min-w-0 items-center justify-between gap-2 border border-slate-700/80 bg-slate-900/70 px-2.5 py-1">
+                <button
+                  type="button"
+                  aria-label={label}
+                  aria-describedby={`champion-stat-tip-${i}`}
+                  onClick={(e) => e.currentTarget.focus()}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.blur(); } }}
+                  className="peer inline-flex h-8 w-8 shrink-0 cursor-help items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-teal-300"
+                >
+                  {icon ? <img src={icon} alt="" className="h-5 w-5 object-contain" /> : <Droplet aria-hidden="true" className="h-5 w-5" style={{ color }} />}
+                </button>
+                <span data-stat-value className="text-right text-sm font-bold text-slate-100 font-mono-num" style={{ color }}>{value}</span>
+                <span
+                  id={`champion-stat-tip-${i}`}
+                  role="tooltip"
+                  className={`pointer-events-none absolute z-10 hidden w-52 max-w-[calc(100vw-5rem)] border border-slate-600 bg-[#090f1c] px-2.5 py-2 text-xs text-slate-200 shadow-xl peer-[:hover]:block peer-focus:block ${i % 2 ? 'right-0' : 'left-0'} ${Math.floor(i / 2) === Math.floor((stats.length - 1) / 2) ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+                >
+                  <strong className="mb-0.5 block text-amber-200">{label}</strong>
+                  {detail}
+                </span>
               </div>
-              <div className="mt-1 text-sm font-bold text-slate-100 font-mono-num">{value}</div>
-            </div>
-          ))}
-        </div>
-        </div>
+            ))}
+          </div>
         )}
       </ModalShell>
     );
@@ -625,7 +657,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
 };
 
 interface ModalShellProps {
-  title: string;
+  title: React.ReactNode;
   onClose?: () => void;
   wide?: boolean;
   merchant?: boolean;

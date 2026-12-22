@@ -1,3 +1,4 @@
+import { makeKarmaEShieldVisual, type KarmaEShieldVisual } from '../champions/karmaShield';
 import { getIreliaRMoveScale } from './ireliaRVisual';
 import { IRELIA_BOT_BASIC_CAST_REACH } from '../worldData';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
@@ -37,6 +38,7 @@ export interface BridgeAllyState {
   maxHp: number;
   hitFlashTimer: number;
   barrier?: { amount: number; expiresAt: number };
+  karmaEShieldVisual?: KarmaEShieldVisual;
   defeated: boolean;
   facing?: 1 | -1;
   moving?: boolean;
@@ -139,13 +141,14 @@ export function areAllBridgeAlliesDefeated(fight?: BridgeAssist): boolean {
     && (karma.defeated || karma.hp <= 0);
 }
 
-export function grantBridgeAllyShield(ally: BridgeAllyState, amount: number, duration: number, now: number): void {
+export function grantBridgeAllyShield(ally: BridgeAllyState, amount: number, duration: number, now: number, fromKarma = false): void {
   if (ally.defeated || ally.hp <= 0) return;
   const existing = (ally.barrier?.expiresAt ?? 0) > now ? ally.barrier : undefined;
   ally.barrier = {
     amount: Math.max(amount, existing?.amount ?? 0),
     expiresAt: Math.max(now + duration, existing?.expiresAt ?? 0),
   };
+  ally.karmaEShieldVisual = fromKarma ? makeKarmaEShieldVisual(now, ally.barrier.expiresAt - now) : undefined;
 }
 
 export function damageBridgeAlly(
@@ -347,7 +350,7 @@ function updateBridgeAllyTactics(ctx: GameEngineContext, fight: BridgeAssist, dt
     if (vulnerable) {
       tactics.nextKarmaE = now + 5;
       fight.karmaShieldAt = now;
-      grantBridgeAllyShield(vulnerable, 65, 2.25, now);
+      grantBridgeAllyShield(vulnerable, 65, 2.25, now, true);
       spawnFloatingText(ctx, vulnerable.x, vulnerable.y - 22, 'KARMA · E LÁ CHẮN', '#aaf6be', .7);
       spawnBurst(ctx, vulnerable.x, vulnerable.y + vulnerable.h / 2, '#aaf6be', 8, 88);
       return;

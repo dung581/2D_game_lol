@@ -1,3 +1,4 @@
+import type { KarmaEShieldVisual } from './champions/karmaShield';
 import type { ChampionKind } from './types';
 import { DUELIST_R_COOLDOWN, LAST_BREATH, Q3_MIN_COOLDOWN } from './worldData';
 import { YONE_COOLDOWNS, YONE_MOVES, YONE_Q3_DASH, YONE_R_DAMAGE_SCALE, YONE_R_DASH } from './yone';
@@ -139,6 +140,7 @@ export interface ChampionBotState {
   targetLock: number;
   shield: number;
   shieldTimer: number;
+  karmaEShieldVisual?: KarmaEShieldVisual;
   yoneWShieldRemaining?: number;
   hpPotions: number;
   hpPotionCooldown: number;

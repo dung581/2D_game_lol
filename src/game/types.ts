@@ -1,3 +1,4 @@
+import type { CombatResource, ResourceMeter } from './systems/combatResource';
 import type { IreliaRVolleyVisual } from './systems/ireliaRVisual';
 import type { IreliaPassiveCast } from './champions/ireliaPassive';
 import type { ProjectileHoming } from './systems/homingProjectile';
@@ -168,6 +169,7 @@ export interface EnemyEntity {
   isDummy: boolean;
   devPracticeMinion?: boolean;
   bot?: ChampionBotState;
+  resource?: CombatResource;
   x: number;
   y: number;
   vx: number;
@@ -210,6 +212,7 @@ export interface Projectile {
   lockedTargetOnly?: boolean;
   refundKarmaMantraOnHit?: boolean;
   karmaMantraBlastDamage?: number;
+  karmaQVisual?: 'normal' | 'mantra' | 'basic';
   x: number;
   y: number;
   vx: number;
@@ -329,6 +332,7 @@ export interface DevDamageLogEntry {
 }
 
 export interface HudSnapshot {
+  resource?: ResourceMeter;
   hp: number;
   maxHp: number;
   passiveCd: number;
@@ -379,6 +383,7 @@ export interface HudSnapshot {
   nearbyNpcId: NpcId | null;
   ioniaGear?: PlayerSaveData['ioniaGear'];
   activeBoss: {
+    resource?: ResourceMeter;
     uid: number;
     name: string;
     isDummy: boolean;

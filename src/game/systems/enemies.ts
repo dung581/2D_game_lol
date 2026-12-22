@@ -1,3 +1,4 @@
+import { CHAMPION_RESOURCE, newCombatResource, updateResource } from './combatResource';
 import { getIreliaRMoveScale } from './ireliaRVisual';
 import { cancelRavinePursuit, isRavineMeleePursuer, updateRavinePursuit } from './ravinePursuit';
 import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
@@ -48,6 +49,8 @@ export function spawnEnemyFromTemplate(
     isBoss: tmpl.isBoss,
     isDummy: Boolean(tmpl.isDummy),
     bot: tmpl.botChampion ? createChampionBot(tmpl.botChampion, ctx.save.level) : undefined,
+    resource: newCombatResource(tmpl.resource ?? (tmpl.botChampion ? CHAMPION_RESOURCE[tmpl.botChampion] : undefined),
+      tmpl.botChampion ? ctx.save.level : stats.level ?? 1),
     x: left,
     y: y - tmpl.h,
     vx: 0,
@@ -91,6 +94,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     if (e.dead || (e.bridgeSkirmish && !ctx.bridgeAssist?.opened)) continue;
     const tmpl = ENEMY_TEMPLATES[e.kind];
 
+    updateResource(e.resource, dt);
     if (e.onGround && e.bot) e.bot.jumpCount = 0;
 
     e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);

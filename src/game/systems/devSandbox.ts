@@ -1,3 +1,4 @@
+import { CHAMPION_RESOURCE, newCombatResource } from './combatResource';
 import { createChampionBot, HARD_DEV_YASUO_BOT_POLICY, HARD_DEV_YONE_BOT_POLICY } from '../championBot';
 import { soundFX } from '../audio';
 import { tryCastQ } from '../champions/yasuo';
@@ -117,6 +118,7 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   ctx.slashArcs = [];
 
   const p = ctx.player;
+  p.resource = newCombatResource(CHAMPION_RESOURCE[champion], ctx.save.level);
   const cooldowns = champion === 'yone'
     ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, ctx.save.level) }
     : isPlayableIonianAlly(champion)
@@ -394,6 +396,7 @@ export function resetDevPlayerState(ctx: GameEngineContext): void {
     const { champion, level, yasuoPolicy, yonePolicy } = enemy.bot;
     enemy.bot = { ...createChampionBot(champion, level), yasuoPolicy, yonePolicy };
     enemy.hp = enemy.maxHp;
+    enemy.resource = newCombatResource(ENEMY_TEMPLATES[enemy.kind].resource ?? CHAMPION_RESOURCE[champion], level);
     enemy.airborneTimer = enemy.suspendedTimer = enemy.stunTimer = 0;
     enemy.stunnedUntilLanding = false;
     enemy.knockedUpAt = -Infinity;
