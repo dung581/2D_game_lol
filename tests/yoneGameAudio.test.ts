@@ -6,7 +6,7 @@ import { advanceYoneMoveAudio, createYoneMoveAudioState, YONE_GAME_AUDIO } from 
 test('Yone gameplay audio banks contain every local voice/effect file', () => {
   let count = 0;
   for (const [cue, variants] of Object.entries(YONE_GAME_AUDIO)) for (let i = 0; i < variants; i++) {
-    const bytes = readFileSync(new URL(`../public/assets/yone/game-audio/${cue}-${i}.ogg`, import.meta.url));
+    const bytes = readFileSync(new URL(`../public/assets/audio/yone/game-audio/${cue}-${i}.ogg`, import.meta.url));
     assert.equal(bytes.toString('ascii', 0, 4), 'OggS', cue);
     count++;
   }

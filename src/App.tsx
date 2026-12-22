@@ -2,19 +2,21 @@ import { isTitleStartShortcut } from './game/systems/titleStartShortcut';
 import { GameLoadingScreen } from './components/GameLoadingScreen';
 import { getEntryVisuals } from './game/systems/entryAssets';
 import { prepareEntryAssets, type EntryProgress } from './game/systems/entryPreparation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { NpcDialogue, type NpcDialogueMode } from './components/NpcDialogue';
-import { DevPanel } from './components/DevPanel';
 import { GameHud } from './components/GameHud';
-import { ActiveModalType, GameModals } from './components/GameModals';
+import type { ActiveModalType } from './components/GameModals';
 import { TitleScreen } from './components/TitleScreen';
 import { soundFX } from './game/audio';
-import { YasuoGameEngine } from './game/engine';
+import type { YasuoGameEngine } from './game/engine';
 import { loadAutoAttackOnFocus, loadMeleeTargeting, saveAutoAttackOnFocus, saveChannelVolume, saveGameVolume, saveMeleeTargeting, type AudioChannel } from './game/settings';
 import { loadSaveData } from './game/save';
 import { YasuoAnimName } from './game/sprites';
 import { DevUnitKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
 import { CHAMPION_BASE_STATS, Q3_MIN_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from './game/worldData';
+
+const DevPanel = lazy(() => import('./components/DevPanel').then(mod => ({default: mod.DevPanel})));
+const GameModals = lazy(() => import('./components/GameModals').then(mod => ({default: mod.GameModals})));
 
 const DEFAULT_HUD: HudSnapshot = {
   hp: 180,
@@ -147,7 +149,12 @@ export default function App() {
   const [existingSave, setExistingSave] = useState<PlayerSaveData | null>(() => loadSaveData());
   const [loadingEntry, setLoadingEntry] = useState<(EntryProgress & { mode: 'story' | 'dev' }) | null>(null);
   const entryRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => entryRequest.current?.abort(), []);
+  const [entryError, setEntryError] = useState(false);
+  useEffect(() => () => {
+    entryRequest.current?.abort();
+    engineRef.current?.destroy();
+    engineRef.current = null;
+  }, []);
 
 
   useEffect(() => {
@@ -164,11 +171,11 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
+  const createEngine = useCallback((Engine: typeof YasuoGameEngine) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return null;
 
-    const engine = new YasuoGameEngine(canvas, {
+    const engine = new Engine(canvas, {
       onHudUpdate: (snapshot) => setHud(snapshot),
       onGameStateChange: (nextState) => {
         setGameState(nextState);
@@ -206,10 +213,7 @@ export default function App() {
     engineRef.current = engine;
     engine.startLoop();
 
-    return () => {
-      engine.destroy();
-      engineRef.current = null;
-    };
+    return engine;
   }, [closeIntro, handleOpenNearbyShop]);
 
   useEffect(() => {
@@ -233,7 +237,8 @@ export default function App() {
   }, []);
 
   const beginEntry = useCallback((kind: 'continue' | 'new' | 'dev') => {
-    if (entryRequest.current || !engineRef.current) return;
+    if (entryRequest.current) return;
+    setEntryError(false);
     // Safari requires this call inside the Start/Dev click, not after a Promise.
     soundFX.unlockFromUserGesture();
     const controller = new AbortController();
@@ -246,17 +251,24 @@ export default function App() {
       ...getEntryVisuals(region, kind === 'dev'),
       () => soundFX.prepareChampionAudio('yasuo'),
     ];
+    // The entry screen prepares optional art and the required game code in parallel.
+    let Engine: typeof YasuoGameEngine | undefined;
+    if (!engineRef.current) jobs.unshift(async signal => {
+      const module = await import('./game/engine');
+      if (!signal.aborted) Engine = module.YasuoGameEngine;
+    });
     void prepareEntryAssets(jobs, progress => setLoadingEntry({ ...progress, mode }), 5500, controller.signal)
       .finally(() => {
         if (controller.signal.aborted || entryRequest.current !== controller) return;
         entryRequest.current = null;
         setLoadingEntry(null);
-        const engine = engineRef.current;
-        if (kind === 'dev') engine?.startDevMode();
-        else if (kind === 'new') engine?.startNewGame();
-        else engine?.startOrContinueGame();
+        const engine = engineRef.current ?? (Engine ? createEngine(Engine) : null);
+        if (!engine) { setEntryError(true); return; }
+        if (kind === 'dev') engine.startDevMode();
+        else if (kind === 'new') engine.startNewGame();
+        else engine.startOrContinueGame();
       });
-  }, []);
+  }, [createEngine]);
 
   const handleStartContinue = useCallback(() => beginEntry('continue'), [beginEntry]);
   const handleNewGame = useCallback(() => beginEntry('new'), [beginEntry]);
@@ -331,6 +343,11 @@ export default function App() {
       />
 
       {loadingEntry && <GameLoadingScreen {...loadingEntry} />}
+      {entryError && !loadingEntry && (
+        <p role="alert" className="fixed inset-x-4 top-20 z-50 mx-auto max-w-md rounded border border-red-300/40 bg-slate-900 px-4 py-3 text-sm text-red-200">
+          Không tải được game. Hãy thử lại hoặc tải lại trang.
+        </p>
+      )}
 
       {!loadingEntry && gameState === 'TITLE_MENU' && (
         <div className="fixed inset-0 z-20">
@@ -362,6 +379,7 @@ export default function App() {
       )}
 
       {!loadingEntry && gameState === 'PLAYING' && hud.isDevMode && (
+        <Suspense fallback={null}>
         <DevPanel
           hud={hud}
           onSelectUnit={(unit: DevUnitKind) => engineRef.current?.selectDevUnit(unit)}
@@ -378,6 +396,7 @@ export default function App() {
           onPanelVisibilityChange={(visible) => engineRef.current?.setDevPanelOpen(visible)}
           onExitDevMode={handleReturnTitle}
         />
+        </Suspense>
       )}
 
       {introAnchor && gameState === 'PLAYING' && (
@@ -387,7 +406,8 @@ export default function App() {
         />
       )}
 
-      <GameModals
+      <Suspense fallback={null}>
+      {(activeModal !== null || gameState === 'PAUSED' || gameState === 'GAME_OVER' || gameState === 'VICTORY') && <GameModals
         gameState={gameState}
         activeModal={activeModal}
         hud={hud}
@@ -410,7 +430,8 @@ export default function App() {
         onBuyIoniaGear={(key) => engineRef.current?.buyIoniaGear(key) ?? { ok: false, message: 'Không mở được cửa hàng.' }}
         onUpgradeHpPotion={handleUpgradeHpPotion}
         onTravelRegion={handleTravelRegion}
-      />
+      />}
+      </Suspense>
     </main>
   );
 }

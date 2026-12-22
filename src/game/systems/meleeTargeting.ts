@@ -89,7 +89,7 @@ const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(ma
 const safeMin = (s: WalkableSpan) => Math.min(s.maxCenter, s.minCenter + 3);
 const safeMax = (s: WalkableSpan) => Math.max(safeMin(s), s.maxCenter - 3);
 
-function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: number, x: number, targetX: number, dt: number, moveSpeed: number, maxFall: number, allowDropThrough: boolean): MeleeJumpPlan | undefined {
+function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: number, x: number, targetX: number, dt: number, moveSpeed: number, maxFall: number, allowDropThrough: boolean, jumpSpeed: number): MeleeJumpPlan | undefined {
   const step = clamp(dt, allowDropThrough ? 1/60 : 1/120, 0.05);
   // Prefer a controlled drop through a one-way platform when the same physics
   // and timer as manual drop predict a safe landing; otherwise try a normal jump.
@@ -117,7 +117,7 @@ function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: nu
       }
     }
   }
-  const arc = JUMP_SPEED - GRAVITY * step / 2;
+  const arc = jumpSpeed - GRAVITY * step / 2;
   const disc = arc ** 2 + 2 * GRAVITY * (b.y - a.y);
   if (disc <= 0 || b.y - a.y > 230) return undefined;
   const time = (arc + Math.sqrt(disc)) / GRAVITY;
@@ -133,7 +133,7 @@ function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: nu
     const launchX = clamp(landingX, safeMin(a), safeMax(a));
     const velocity = (landingX - launchX) / Math.max(0.01, time - step);
     if (Math.abs(velocity) > moveSpeed) continue;
-    let y = a.y, vy = -JUMP_SPEED, currentX = launchX;
+    let y = a.y, vy = -jumpSpeed, currentX = launchX;
     for (let elapsed = 0; elapsed < time + step * 3; elapsed += step) {
       currentX += clamp(landingX - currentX, -moveSpeed * step, moveSpeed * step);
       vy = Math.min(maxFall, vy + GRAVITY * step);
@@ -166,7 +166,7 @@ export function findMeleeJumpPlan(ctx: GameEngineContext, target: EnemyEntity, d
 export function findSafePlatformRoute(
   region: Region, body: Body & { onGround: boolean }, targetX: number, targetY: number,
   dt: number, moveSpeed: number, isGoal: (span: WalkableSpan) => boolean,
-  { maxFall = 980, allowDropThrough = true, maxHops = 5 } = {},
+  { maxFall = 980, allowDropThrough = true, maxHops = 5, jumpSpeed = JUMP_SPEED } = {},
 ): MeleeJumpPlan | undefined {
   const start = getWalkableSpanAt(region, centerX(body), body.y + body.h, body.w);
   if (!start || !body.onGround) return undefined;
@@ -189,7 +189,7 @@ export function findSafePlatformRoute(
     for (const to of rows) {
       const id = key(to);
       if (visited.has(id)) continue;
-      const step = getJumpStep(region, from.at, to, body.w, from.x, targetX, dt, moveSpeed, maxFall, allowDropThrough);
+      const step = getJumpStep(region, from.at, to, body.w, from.x, targetX, dt, moveSpeed, maxFall, allowDropThrough, jumpSpeed);
       if (!step) continue;
       visited.add(id);
       queue.push({ at: to, x: step.landingX, first: from.first ?? step, hops: from.hops + 1 });

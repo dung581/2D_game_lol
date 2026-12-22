@@ -2,6 +2,8 @@ import { getCachedImage } from './imageCache';
 
 export const IRELIA_BLADES_SRC = '/assets/irelia/model/irelia-blades.png';
 export const IRELIA_BLADE_CYCLE = 4.6;
+export const IRELIA_BLADE_FLIGHT_START = .5;
+export const IRELIA_BLADE_FLIGHT_SECONDS = 2.55;
 
 type Mask = readonly [number, number, number, number, readonly (readonly [number, number])[]];
 // Four isolated masks from the first formation of the supplied art.
@@ -76,7 +78,7 @@ function phaseAtDistance(distance: number) {
 
 export function ireliaBladePoses(age: number) {
   const loop = ((age % IRELIA_BLADE_CYCLE) + IRELIA_BLADE_CYCLE) % IRELIA_BLADE_CYCLE;
-  const t = clamp((loop - 0.5) / 2.55);
+  const t = clamp((loop - IRELIA_BLADE_FLIGHT_START) / IRELIA_BLADE_FLIGHT_SECONDS);
   const phase = smoother(t);
   const center = pathPoint(phase);
   const bob = .006 * Math.sin(TAU * loop / IRELIA_BLADE_CYCLE);

@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Kiểm thử phi kiếm** | Dùng chung mốc thời gian phi kiếm khi lấy mẫu test; không đổi hình hoặc nhịp bay trong game. |
 | 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tầm Q** | Tầm ngang 310 → 300 px cho người chơi và bot. |
 | 21/12/2026 | Bản vá | 🔴 **Nerf** | **Q / W / E / R** | Q 120% Công, W 55–135% Công, E 105% Sức mạnh phép, R 85% Công mỗi dao. Tốc độ bay R còn 720 px/giây, giữ tầm. |
 | 21/12/2026 | Bản vá | 🟢 **Buff** / 🔴 **Nerf** | **Tường R** | Chùm dao bay ngắn hơn khoảng 120 px; tường 23 dao kéo dài 2 giây. Trúng trực tiếp làm chậm 90% trong 0,5 giây, vùng chữ U làm chậm 50%, không cộng dồn. |

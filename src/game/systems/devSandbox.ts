@@ -1,4 +1,4 @@
-import { HARD_DEV_YASUO_BOT_POLICY, HARD_DEV_YONE_BOT_POLICY } from '../championBot';
+import { createChampionBot, HARD_DEV_YASUO_BOT_POLICY, HARD_DEV_YONE_BOT_POLICY } from '../championBot';
 import { soundFX } from '../audio';
 import { tryCastQ } from '../champions/yasuo';
 import { clearYoneCombat } from '../champions/yoneCombat';
@@ -23,9 +23,10 @@ import {
   isChampionKind,
 } from '../worldData';
 import { YONE_COOLDOWNS } from '../yone';
-import { computeChampionStats, knockupEnemy } from './combat';
+import { computeChampionStats, knockupEnemy, resetPlayerCombatState } from './combat';
 import type { GameEngineContext } from './context';
 import { spawnEnemyFromTemplate } from './enemies';
+import { cancelDevVillageRoute } from './devVillagePursuit';
 import { blockYoneSpiritTravel, getBossTravelLockReason } from './quests';
 
 /** The village prop is part of the map, not one of the manually spawned sparring targets. */
@@ -142,11 +143,14 @@ function setDevChampionLevel(ctx: GameEngineContext): void {
 
 export function startDevDuel(ctx: GameEngineContext, kind: EnemyKind): void {
   const region = REGIONS[ctx.save.currentRegion];
+  const alreadyDueling = ctx.enemies.some(enemy => enemy.bot);
   ctx.dev.selectedUnit = kind;
   ctx.dev.panelOpen = true;
-  ctx.dev.enemyAiActive = true;
-  ctx.dev.godMode = false;
-  ctx.dev.noCooldown = false;
+  if (!alreadyDueling) {
+    ctx.dev.enemyAiActive = true;
+    ctx.dev.godMode = false;
+    ctx.dev.noCooldown = false;
+  }
   ctx.dev.yasuoAnimOverride = 'auto';
   ctx.player.facing = 1;
   ctx.player.qStacks = ctx.player.qStackTimer = ctx.player.armorPenTimer = ctx.player.hitFlashTimer = 0;
@@ -379,16 +383,28 @@ export function resetDevPlayerState(ctx: GameEngineContext): void {
   ctx.rangedBasicTargetUid = undefined;
   if (!ctx.dev.isDevMode) return;
   ctx.recalcPlayerStats(true);
-  ctx.player.cdQ = 0;
-  ctx.player.cdW = 0;
-  ctx.player.cdE = 0;
-  ctx.player.cdR = 0;
-  ctx.player.passiveCd = 0;
-  ctx.yone.shield = ctx.yone.shieldTimer = 0;
-  resetAllyChampionState(ctx.allyChampion);
-  ctx.player.q3ReadyFadeTimer = 0;
-  ctx.player.invulnTimer = 0;
-  ctx.player.basicAttackCooldown = 0;
+  resetPlayerCombatState(ctx);
+  ctx.projectiles = [];
+  ctx.tornadoes = [];
+  ctx.windWalls = [];
+  ctx.karmaBlasts = [];
+  ctx.hitstopTimer = 0;
+  for (const enemy of ctx.enemies) {
+    if ((enemy.spawnIndex ?? 0) >= 0 || !enemy.bot || enemy.dead) continue;
+    const { champion, level, yasuoPolicy, yonePolicy } = enemy.bot;
+    enemy.bot = { ...createChampionBot(champion, level), yasuoPolicy, yonePolicy };
+    enemy.hp = enemy.maxHp;
+    enemy.airborneTimer = enemy.suspendedTimer = enemy.stunTimer = 0;
+    enemy.stunnedUntilLanding = false;
+    enemy.knockedUpAt = -Infinity;
+    enemy.devDrop = undefined;
+    cancelDevVillageRoute(enemy);
+    enemy.vx = enemy.vy = 0;
+    enemy.ireliaMarkTimer = enemy.markedByETimer = enemy.hitFlashTimer = 0;
+    enemy.attackCooldown = enemy.aiTimer = 0;
+    enemy.aiState = 'patrol';
+    enemy.botEngaged = enemy.bossEngaged = false;
+  }
   ctx.dev.damageLogs = [];
   ctx.dev.lastDamageDealt = 0;
   ctx.dev.totalDamageDealt = 0;

@@ -11,6 +11,7 @@ export function updateDevBossDescent(ctx: GameEngineContext, enemy: EnemyEntity)
   const player = ctx.player;
   if (!ctx.dev.isDevMode || !ctx.dev.enemyAiActive || ctx.dev.panelOpen ||
       (!enemy.isBoss && !enemy.bot) || player.hp <= 0 || enemy.dead ||
+      (ctx.save.currentRegion === 'ionia_village' && (enemy.bot?.ionian?.tether ?? 0) > 0) ||
       enemy.airborneTimer > 0 || enemy.stunnedUntilLanding || enemy.suspendedTimer > 0) {
     enemy.devDrop = undefined;
     return false;

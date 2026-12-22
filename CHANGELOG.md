@@ -2,6 +2,18 @@
 
 ## 21/12/2026
 
+- **Tải màn hình chính:** Chỉ tải engine khi vào Hành Trình hoặc Dev, song song với chuẩn bị tài nguyên. Không vẽ màn chơi bên dưới menu chính.
+
+- **Audio dùng chung:** Chuyển mọi bản ghi vào `public/assets/audio/`, dùng chung bộ tạo URL khi tải trước/phát media. Gộp một bản ghi Yasuo trùng byte, giữ nguyên tỉ lệ chọn và không mã hóa lại âm thanh.
+
+- **QA – Dev và Irelia:** Đồng bộ mốc test phi kiếm với hoạt ảnh thật, không đổi nhịp bay. Hồi đầy dọn trạng thái giao đấu; đổi bot giữa trận giữ các tùy chọn Dev. Yone không nhận hiệu lực bỏ hồi chiêu ngoài Dev.
+- **QA – Âm thanh:** Bỏ âm trúng trùng của Yone, ưu tiên giọng người chơi trước bot. Âm gió có thể thử phát lại sau khi trình duyệt từ chối; dùng nhóm nhỏ phần tử phát cho hiệu ứng.
+- **QA – Tải game:** Tách bảng Dev và các hộp thoại thành phần tải khi cần; bỏ tài nguyên không còn dùng và bản audio trùng ngoài public, giữ bảng nguồn. Thêm icon cài game.
+
+- **Karma W cường hóa – Sát thương:** Sau 0,75 giây, mỗi mục tiêu còn nối dây nhận sát thương phép bằng 95% Sức mạnh phép, so với 85% của W thường giữ đủ. Giữ choáng 1,5 giây và quy tắc Tường Gió.
+
+- **Dev – Bot đuổi qua bậc:** Bot tướng ở Làng Cổ Ionia tìm bậc đáp trước khi nhảy, giữ hướng giữa không trung, và chủ động thả qua sàn một chiều để đuổi xuống đất. Không đổi địa hình hay chỉ số.
+
 - **Irelia Q – Giảm tầm:** Tầm ngang từ 310 xuống 300 px cho người chơi và bot. Giữ tầm dọc, độ dài lao hụt và quy tắc hồi Q.
 
 - **Irelia – Giảm sát thương:** Q 130% → 120% Công; W 60–150% → 55–135% Công; E 115% → 105% Sức mạnh phép; R 95% → 85% Công mỗi dao. Dao R bay chậm hơn nhẹ (740 → 720 px/giây), giữ tầm; không đổi hồi chiêu hay hiệu ứng khống chế.

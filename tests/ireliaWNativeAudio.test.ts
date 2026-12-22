@@ -24,14 +24,14 @@ test('Irelia W plays the native charge and shout, then the release sound and sho
     engine.playIreliaWCharge();
     engine.playIonianCue('irelia', 'w');
     assert.deepEqual(played, [
-      '/local-ionian-audio/irelia/wcharge-sfx.ogg',
-      '/assets/irelia/game-audio/wchargeVoice-0.ogg',
-      '/local-ionian-audio/irelia/w-sfx.ogg',
-      '/assets/irelia/game-audio/wVoice-0.ogg',
+      '/assets/audio/irelia/sfx/wcharge-sfx.ogg',
+      '/assets/audio/irelia/game-audio/wchargeVoice-0.ogg',
+      '/assets/audio/irelia/sfx/w-sfx.ogg',
+      '/assets/audio/irelia/game-audio/wVoice-0.ogg',
     ]);
     engine.setChannelVolume('voice', 0);
     engine.playIreliaWCharge();
-    assert.deepEqual(played.slice(4), ['/local-ionian-audio/irelia/wcharge-sfx.ogg']);
+    assert.deepEqual(played.slice(4), ['/assets/audio/irelia/sfx/wcharge-sfx.ogg']);
   } finally {
     if (before) Object.defineProperty(globalThis, 'Audio', before);
     else Reflect.deleteProperty(globalThis, 'Audio');

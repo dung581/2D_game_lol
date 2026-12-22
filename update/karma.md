@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🟢 **Buff** | **W cường hóa** | Nổ sát thương phép bằng 95% Sức mạnh phép mỗi mục tiêu còn nối dây. W thường giữ đủ gây 85%. Không đổi choáng, thời gian nối hay Tường Gió. |
 | 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **W bot** | Giữ W đến khi mục tiêu gần hơn để dễ nối dây. Độ dài dây và các chỉ số giữ nguyên. |
 | 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot tập đấu** | Bot chỉ lùi khi đối thủ áp sát 160 px thay vì 235 px; nhịp quyết định cơ bản 0,10 → 0,065 giây. Không đổi tốc chạy hay tốc đánh. |
 | 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tốc đánh thường** | Cấp 1: 0,90 → 1,05 giây giữa hai đòn, cho người chơi và bot. Giữ mức tăng theo cấp. |

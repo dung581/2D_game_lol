@@ -21,7 +21,7 @@ import { RANGED_BASIC_TURN_RATE } from '../systems/rangedBasicTarget';
 import { createInitialAllyChampionState, getAllyChampionCooldowns, type AllyChampionState, type PlayableIonianAlly } from './ioniaAlliesCombat';
 import { KARMA_BLAST_POWER } from './karmaMantraBlast';
 import { healFromKarmaE, KARMA_E, KARMA_MANTRA_E_RADIUS, KARMA_MANTRA_E } from './karmaShield';
-import { advanceKarmaW, KARMA_MANTRA_HOLD_SECONDS, KARMA_MANTRA_W_STUN_SECONDS, KARMA_W_BURST_RATIO, KARMA_W_LINK_SECONDS, KARMA_W_STUN_SECONDS, KARMA_W_TICK_RATIO, tickKarmaMantra, type KarmaWTimeline } from './karmaPassive';
+import { advanceKarmaW, KARMA_MANTRA_HOLD_SECONDS, KARMA_MANTRA_W_BURST_RATIO, KARMA_MANTRA_W_DELAY, KARMA_MANTRA_W_STUN_SECONDS, KARMA_W_BURST_RATIO, KARMA_W_LINK_SECONDS, KARMA_W_STUN_SECONDS, KARMA_W_TICK_RATIO, tickKarmaMantra, type KarmaWTimeline } from './karmaPassive';
 
 type Move = 'basic' | 'q' | 'w' | 'e' | 'r';
 export interface IonianBotPolicy {
@@ -62,6 +62,7 @@ export interface IonianBotState {
   cast?: { move: Move; spent: boolean; facing: 1 | -1; mantra: boolean };
   marked: number;
   tether: number;
+  mantraWMagicPower?: number;
   wTimeline?: KarmaWTimeline & { magicPower: number; refunded: boolean };
 }
 const center = (p: { x: number; y: number; w: number; h: number }) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
@@ -94,7 +95,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
       v.ireliaECutDelay = undefined;
       const cut = v.ireliaECut;
       cut.at = ctx.time;
-      soundFX.playIonianCue('irelia', 'e', () => soundFX.playBlockProjectile());
+      soundFX.playIonianCue('irelia', 'e', () => soundFX.playBlockProjectile(), 'bot');
       if (ireliaECutHits(cut, p)) {
         const dealt = damagePlayer(ctx,getEnemyOffense(e, 'magic') * IRELIA_E_MAGIC_RATIO,'skill',e.name+' · E','normal','magic',false,false,{champion:'irelia',impact:'eHit'});
         if (dealt !== null) {
@@ -114,7 +115,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     if (champ === 'irelia' && brain.cast?.move === 'w' && !brain.cast.spent) {
       if (controlled) {
         finishW(brain.cast.facing, x <= 205 && y <= 70);
-        soundFX.playIonianCue('irelia', 'w', () => soundFX.playSlash());
+        soundFX.playIonianCue('irelia', 'w', () => soundFX.playSlash(), 'bot');
       }
       else closeWCharge();
     }
@@ -125,12 +126,14 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     brain.cast = undefined;
     v.actionTimer = brain.tether = 0;
     brain.wTimeline = undefined;
+    brain.mantraWMagicPower = undefined;
     v.beamEffect = null;
     if (e.airborneTimer <= 0 && !e.stunnedUntilLanding) e.vx = 0;
     return false;
   }
   if (brain.tether > 0) {
     const timeline = brain.wTimeline;
+    const mantraPower = brain.mantraWMagicPower;
     const blocked = karmaWireBlocked(ctx.windWalls, a, b, false);
     if (d > 360) brain.tether = 0;
     else if (timeline) {
@@ -148,12 +151,14 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     if (brain.tether <= 1e-9) {
       brain.tether = 0;
       brain.wTimeline = undefined;
+      brain.mantraWMagicPower = undefined;
       v.beamEffect = null;
       if (!blocked && d <= 360 && p.hp > 0 && p.invulnTimer <= 0) {
-        if (!timeline) {
-          stunKarmaWPlayer(ctx, KARMA_MANTRA_W_STUN_SECONDS);
-          soundFX.playIonianImpact('karma', 'wHit');
-        } else {
+        if (mantraPower !== undefined) {
+          const dealt = damagePlayer(ctx, mantraPower * KARMA_MANTRA_W_BURST_RATIO,
+            'skill', e.name + ' · W Cường hóa Nổ', 'normal', 'magic', false, false, { champion: 'karma', impact: 'wHit' });
+          if (dealt !== null && p.hp > 0) stunKarmaWPlayer(ctx, KARMA_MANTRA_W_STUN_SECONDS);
+        } else if (timeline) {
           const dealt = damagePlayer(ctx, timeline.magicPower * KARMA_W_BURST_RATIO,
             'skill', e.name + ' · W Nổ', 'normal', 'magic', false, false, { champion: 'karma', impact: 'wHit' });
           if (dealt !== null && p.hp > 0) {
@@ -227,7 +232,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
       v.actionKind = move;
       if (champ === 'irelia' && move === 'e') {
         v.ireliaEPlacement = placeIreliaE(a.x,a.y,facing);
-        soundFX.playIonianCue('irelia', 'eplace', () => soundFX.playDash());
+        soundFX.playIonianCue('irelia', 'eplace', () => soundFX.playDash(), 'bot');
       }
       if (champ === 'irelia' && move === 'w') {
         v.ireliaWHold = 0; v.ireliaWReleased = false; v.ireliaWFinish = undefined;
@@ -313,7 +318,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
       cd.r = getAllyChampionCooldowns('karma', bot.level).R;
     }
     if (resolves && !(champ === 'irelia' && move === 'e')) soundFX.playIonianCue(champ, champ === 'shen' && move === 'basic' && v.shenEmpowerStacks > 0 ? 'empoweredBasic' : champ === 'karma' && mantra && move === 'q' ? 'mantraQ'
-      : champ === 'karma' && mantra && move === 'e' ? 'mantraE' : move);
+      : champ === 'karma' && mantra && move === 'e' ? 'mantraE' : move, undefined, 'bot');
     if (champ === 'karma') {
       if (move === 'r') { v.karmaMantra = true; v.karmaMantraTimer = KARMA_MANTRA_HOLD_SECONDS; ring(78, '#bef264'); }
       else if (move === 'e') {
@@ -338,7 +343,8 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
         }
       } else if (move === 'w' && d <= 360) {
         beam(karmaWireBlocked(ctx.windWalls, a, b, false) ? '#708d85' : '#34d399');
-        brain.tether = mantra ? .75 : KARMA_W_LINK_SECONDS;
+        brain.tether = mantra ? KARMA_MANTRA_W_DELAY : KARMA_W_LINK_SECONDS;
+        brain.mantraWMagicPower = mantra ? ap : undefined;
         brain.wTimeline = mantra ? undefined : { remaining: KARMA_W_LINK_SECONDS, ticks: 0, magicPower: ap, refunded: false };
       } else if ((move === 'q' && d <= 520) || (move === 'basic' && d <= 480)) {
         const skill = move === 'q', speed = skill ? 620 : 680;

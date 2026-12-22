@@ -85,11 +85,11 @@ test('R wind textures are local PNGs with recorded provenance', () => {
 
 test('Yone R ships both windups and the three distinct follow-up cues with provenance', () => {
   const parts = ['charge', 'charge-alt', 'dash', 'hit', 'gust'];
-  const bytes = parts.map(part => readFileSync(new URL('../public/assets/yone/r-audio/' + part + '.ogg', import.meta.url)));
+  const bytes = parts.map(part => readFileSync(new URL('../public/assets/audio/yone/r-audio/' + part + '.ogg', import.meta.url)));
   for (const ogg of bytes) assert.equal(ogg.toString('ascii', 0, 4), 'OggS');
   assert.notDeepEqual(bytes[0], bytes[1]);
   assert.notDeepEqual(bytes[1], bytes[2]);
-  assert.match(readFileSync(new URL('../public/assets/yone/r-audio/ATTRIBUTION.txt', import.meta.url), 'utf8'), /Riot Games/);
+  assert.match(readFileSync(new URL('../public/assets/audio/yone/r-audio/ATTRIBUTION.txt', import.meta.url), 'utf8'), /Riot Games/);
 });
 
 test('Yone lights up before the ground trail and stops glowing exactly at the cut', () => {

@@ -88,7 +88,7 @@ export function tryCastYoneSkill(ctx: GameEngineContext, skill: CombatSkill): vo
     if (ctx.yone.action?.kind !== 'eStart' && ctx.yone.action?.kind !== 'r') beginYoneRecall(ctx);
     return;
   }
-  const noCd = ctx.dev.noCooldown;
+  const noCd = ctx.dev.isDevMode && ctx.dev.noCooldown;
   const cooldown = { Q: p.cdQ, W: p.cdW, E: p.cdE, R: p.cdR }[skill];
   const isQ3 = skill === 'Q' && p.qStacks >= 2;
   const q3Locked = isQ3 && p.cdQ > 0.001;
@@ -156,7 +156,7 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
   p.facing = anchor.facing;
   p.vx = p.vy = 0;
   p.invulnTimer = Math.max(p.invulnTimer, 0.23);
-  p.cdE = ctx.dev.noCooldown ? 0 : p.maxCdE;
+  p.cdE = ctx.dev.isDevMode && ctx.dev.noCooldown ? 0 : p.maxCdE;
   soundFX.playYoneGameSfx('eEnd');
   if ([...anchor.damage].some(([enemy, damage]) => !enemy.dead && ctx.enemies.includes(enemy) && damage > 0)) {
     soundFX.playYoneGameSfx('ePop');
@@ -175,7 +175,8 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
         'echo',
         'physical',
         (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
-        execute
+        execute,
+        { hitAudio: false },
       );
     }
   }
@@ -317,7 +318,7 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
       kind,
       (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
       false,
-      { splitPhysicalMagic: action.kind === 'r' }
+      { splitPhysicalMagic: action.kind === 'r', hitAudio: false }
     );
     if (action.kind === 'w') addYoneWHitEffect(ctx.slashArcs, enemy, action.facing);
     if (lineAttack) knockupEnemy(ctx, enemy);

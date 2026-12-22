@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 21/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Âm trúng và Dev** | Bỏ tiếng trúng mặc định đè lên âm riêng. Bỏ hồi chiêu chỉ có hiệu lực trong Dev; Hồi đầy dọn cả linh hồn E. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Trạng thái R** | Hiện icon và chữ Đang vận trên đầu trong nhịp chuẩn bị R; ẩn khi bắt đầu lao. |
 | 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách** | Áp sát tới 50 px thay vì 72 px; chọn chiêu thường xuyên hơn và giữ E đến khi gặp khoảng cách phù hợp. Không đổi chỉ số hay kỹ năng. |
 | 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot tập đấu** | Khoảng dừng áp sát 110 → 72 px, bỏ lùi thụ động khi đã sát. Q1/Q2 đúng tầm được ưu tiên trước E/W; giữ phản xạ né và luật R. |

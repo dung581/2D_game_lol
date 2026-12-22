@@ -2,6 +2,7 @@ import { getIreliaRMoveScale } from './ireliaRVisual';
 import { cancelRavinePursuit, isRavineMeleePursuer, updateRavinePursuit } from './ravinePursuit';
 import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
 import { updateDevBossDescent } from './devBossMovement';
+import { cancelDevVillageRoute, devVillageDropThrough, updateDevVillagePursuit } from './devVillagePursuit';
 import { RANGED_BASIC_TURN_RATE } from './rangedBasicTarget';
 import { createChampionBot } from '../championBot';
 import { updateChampionBot } from '../champions/championBotRunner';
@@ -105,6 +106,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       cancelAtakhanAttack(e);
       e.suspendedTimer -= dt;
       e.devDrop = undefined;
+      cancelDevVillageRoute(e);
       cancelRavinePursuit(e);
       e.aggroAlert = false;
       if (e.bot) e.bot.action = null;
@@ -119,8 +121,8 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
         Math.hypot(px - (e.x + e.w / 2), py - (e.y + e.h / 2)) < detectionRange;
       if (e.aggroAlert && e.kind === 'boss_yone') e.bossEngaged = true;
     }
-    const controlledDevDrop = updateDevBossDescent(ctx, e);
-    if (!controlledDevDrop && e.bot && updateChampionBot(ctx, e, e.bot, dt)) continue;
+    const controlledDevRoute = updateDevVillagePursuit(ctx, e, dt) || updateDevBossDescent(ctx, e);
+    if (!controlledDevRoute && e.bot && updateChampionBot(ctx, e, e.bot, dt)) continue;
 
     e.vy = Math.min(920, e.vy + GRAVITY * dt);
 
@@ -150,7 +152,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding || timedStun;
     if (ctx.dev.isDevMode && e.devPracticeMinion && !stunned) {
       e.vx = 0;
-    } else if (!controlledDevDrop && !e.bot && !e.isDummy && !stunned) {
+    } else if (!controlledDevRoute && !e.bot && !e.isDummy && !stunned) {
       if (e.kind === 'boss_azakana') {
         updateAtakhanCombat(ctx, e, dt);
       } else if (e.aiState === 'windup') {
@@ -210,7 +212,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     const wallSlow = getIreliaRMoveScale(ctx.slashArcs, e, e.x + e.w / 2, e.y + e.h, false);
     e.x += e.vx * dt * Math.min(slow, wallSlow);
     e.x = Math.max(20, Math.min(region.width - e.w - 20, e.x));
-    if (!stunned && groundedSpan && !controlledDevDrop && e.onGround) {
+    if (!stunned && groundedSpan && !controlledDevRoute && e.onGround) {
       const clampedX = clampLeftXToSpan(e.x, e.w, groundedSpan);
       if (clampedX !== e.x) {
         e.x = clampedX;
@@ -233,6 +235,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     e.onGround = false;
 
     for (const plat of region.platforms) {
+      if (plat.oneWay && devVillageDropThrough(e)) continue;
       if (e.x + e.w <= plat.x + 4 || e.x >= plat.x + plat.w - 4) continue;
       if (e.vy >= 0 && prevFootY <= plat.y + 10 && newFootY >= plat.y) {
         e.y = plat.y - e.h;
@@ -258,6 +261,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       e.airborneTimer = 0;
       e.stunnedUntilLanding = false;
       e.devDrop = undefined;
+      cancelDevVillageRoute(e);
       cancelRavinePursuit(e);
       e.aggroAlert = false;
       e.aiState = 'patrol';

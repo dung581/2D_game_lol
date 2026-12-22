@@ -1,3 +1,4 @@
+import { championClipUrl } from '../src/game/audioAssets';
 import { SoundFXEngine } from '../src/game/audio';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ test('Yasuo voice, swings and connected-hit sounds are local, with no missing ma
   assert.ok(Object.values(YASUO_GAME_AUDIO).every(count => count > 0));
   for (const [cue, count] of Object.entries(YASUO_GAME_AUDIO)) {
     for (let i = 0; i < count; i++) {
-      const media = readFileSync(new URL(`../public/assets/yasuo/game-audio/${cue}-${i}.ogg`, import.meta.url));
+      const media = readFileSync(new URL(`../public${championClipUrl('yasuo',cue,i)}`, import.meta.url));
       assert.equal(media.subarray(0, 4).toString(), 'OggS');
     }
   }
@@ -53,7 +54,7 @@ test('Wind Wall plays one local looping track and follows SFX, pause and mute', 
     engine.setYasuoWindWallActive(true);
     engine.setYasuoWindWallActive(true);
     assert.equal(wind.length, 1);
-    assert.equal(wind[0].src, '/assets/yasuo/game-audio/wLoop-0.ogg');
+    assert.equal(wind[0].src, '/assets/audio/yasuo/game-audio/wLoop-0.ogg');
     assert.equal(wind[0].loop, true);
     assert.equal(wind[0].starts, 1);
     assert.ok(Math.abs(wind[0].volume - .017) < 1e-9);

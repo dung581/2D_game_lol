@@ -446,7 +446,8 @@ export class YasuoGameEngine {
 
       this.update(dt);
       if (this.state.hudVitalDirty) this.emitHud();
-      this.render();
+      // The title is opaque and does not display the world canvas.
+      if (this.state.gameState !== 'TITLE_MENU') this.render();
 
       this.rafId = requestAnimationFrame(tick);
     };
@@ -458,6 +459,7 @@ export class YasuoGameEngine {
     this.cancelMeleeOrder();
     if (state === 'TITLE_MENU' && this.state.dev.isDevMode) {
       this.state.dev.isDevMode = false;
+      this.state.dev.godMode = this.state.dev.noCooldown = this.state.dev.enemyAiActive = false;
       this.state.dev.panelOpen = false;
       this.state.dev.timeScale = 1;
       this.state.dev.yasuoAnimOverride = 'auto';
@@ -479,6 +481,7 @@ export class YasuoGameEngine {
     if (this.state.dev.isDevMode) {
       switchDevChampion(this.state, 'yasuo');
       this.state.dev.isDevMode = false;
+      this.state.dev.godMode = this.state.dev.noCooldown = this.state.dev.enemyAiActive = false;
       this.state.dev.panelOpen = false;
       this.state.dev.timeScale = 1;
       this.state.dev.yasuoAnimOverride = 'auto';
@@ -503,6 +506,7 @@ export class YasuoGameEngine {
     soundFX.playUiClick();
     switchDevChampion(this.state, 'yasuo');
     this.state.dev.isDevMode = false;
+    this.state.dev.godMode = this.state.dev.noCooldown = this.state.dev.enemyAiActive = false;
     this.state.dev.panelOpen = false;
     this.state.dev.timeScale = 1;
     this.state.dev.yasuoAnimOverride = 'auto';

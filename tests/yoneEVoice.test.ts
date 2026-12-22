@@ -11,7 +11,7 @@ test('Yone E has independent 50% cast and 70% recall voice pools', () => {
     for (const [index, line] of YONE_E_LINES[phase].entries()) {
       const rolls = [chance - .001, (index + .5) / 3];
       assert.equal(chooseYoneEVoice(phase, () => rolls.shift()!), line);
-      const bytes = readFileSync(new URL('../public/assets/yone/e-voice/' + line + '.ogg', import.meta.url));
+      const bytes = readFileSync(new URL('../public/assets/audio/yone/e-voice/' + line + '.ogg', import.meta.url));
       assert.equal(bytes.toString('ascii', 0, 4), 'OggS');
     }
   }

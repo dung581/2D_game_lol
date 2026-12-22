@@ -290,11 +290,11 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
   if (move === 'eq3') bot.cooldowns.q = Q3_MIN_COOLDOWN;
   if (move === 'e' && bot.champion === 'yone') {
     bot.spirit = { x: e.x, y: e.y, facing, remaining: YONE_SPIRIT_DURATION, damage: 0 };
-    soundFX.playYoneEVoice('cast');
+    soundFX.playYoneEVoice('cast', 'bot');
     if (!soundFX.playYoneGameSfx('eCast')) soundFX.playDash();
   }
   if (move === 'recall' && bot.spirit) {
-    if (bot.champion === 'yone') { soundFX.playYoneEVoice('recall'); soundFX.playYoneGameSfx('eSheath'); }
+    if (bot.champion === 'yone') { soundFX.playYoneEVoice('recall', 'bot'); soundFX.playYoneGameSfx('eSheath'); }
     bot.action.facing = e.x >= bot.spirit.x ? 1 : -1;
     e.facing = bot.action.facing;
   }
@@ -307,19 +307,19 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
     else if (!soundFX.playYasuoSfx('rCast')) soundFX.playLastBreath();
   }
   if (bot.champion === 'yone') {
-    if (move === 'basic' && !soundFX.playYoneGameVoice('attackVoice')) soundFX.playYoneGameVoice('attackGrunt');
-    if (move === 'q1' || move === 'q2') soundFX.playYoneGameVoice('qVoice');
-    if (move === 'q3') soundFX.playYoneGameVoice('q3Voice', true);
-    if (move === 'w') soundFX.playYoneGameVoice('wVoice');
+    if (move === 'basic' && !soundFX.playYoneGameVoice('attackVoice', false, 'bot')) soundFX.playYoneGameVoice('attackGrunt', false, 'bot');
+    if (move === 'q1' || move === 'q2') soundFX.playYoneGameVoice('qVoice', false, 'bot');
+    if (move === 'q3') soundFX.playYoneGameVoice('q3Voice', true, 'bot');
+    if (move === 'w') soundFX.playYoneGameVoice('wVoice', false, 'bot');
   } else if (bot.champion === 'yasuo') {
-    if (move === 'basic' && !soundFX.playYasuoVoice('attackVoice')) soundFX.playYasuoVoice('attackGrunt');
-    if (move === 'q1' || move === 'q2') soundFX.playYasuoVoice(move === 'q1' ? 'q1Voice' : 'q2Voice');
-    if (move === 'q3' || move === 'eq3') soundFX.playYasuoVoice('q3Voice', true);
-    if (move === 'w') soundFX.playYasuoVoice('wVoice');
-    if (move === 'r') soundFX.playYasuoVoice('rVoice', true);
+    if (move === 'basic' && !soundFX.playYasuoVoice('attackVoice', false, 'bot')) soundFX.playYasuoVoice('attackGrunt', false, 'bot');
+    if (move === 'q1' || move === 'q2') soundFX.playYasuoVoice(move === 'q1' ? 'q1Voice' : 'q2Voice', false, 'bot');
+    if (move === 'q3' || move === 'eq3') soundFX.playYasuoVoice('q3Voice', true, 'bot');
+    if (move === 'w') soundFX.playYasuoVoice('wVoice', false, 'bot');
+    if (move === 'r') soundFX.playYasuoVoice('rVoice', true, 'bot');
     if (move === 'e' || move === 'eq3') {
       if (!soundFX.playYasuoSfx('eCast')) soundFX.playDash();
-      if (move === 'e') soundFX.playYasuoVoice('eVoice');
+      if (move === 'e') soundFX.playYasuoVoice('eVoice', false, 'bot');
     }
   }
   if (move !== 'basic') {
@@ -460,7 +460,7 @@ function resolveBotMove(
   if (move === 'r' && !yasuo) action.impacts.push({ x: hit ? px : startX + facing * 153, y: hit ? py : startY });
   if (move === 'r' && bot.champion === 'yone') {
     soundFX.playYoneR('dash');
-    soundFX.playYoneRVoice();
+    soundFX.playYoneRVoice('bot');
   }
   else if (bot.champion === 'yone') {
     const cast = move === 'q3' ? 'q3Cast' : move === 'w' ? 'wCast' : move === 'basic'

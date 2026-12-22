@@ -13,7 +13,7 @@ import { aimMeleeBasicAttack, getLockedBasicTarget, isBasicTargetable } from '..
 import { grantBridgeAllyShield } from '../systems/bridgeEncounter';
 import { KARMA_BLAST_POWER } from './karmaMantraBlast';
 import { healFromKarmaE, KARMA_E, KARMA_MANTRA_E_RADIUS, KARMA_MANTRA_E } from './karmaShield';
-import { advanceKarmaW, KARMA_MANTRA_HOLD_SECONDS, KARMA_MANTRA_W_STUN_SECONDS, KARMA_W_BURST_RATIO, KARMA_W_LINK_SECONDS, KARMA_W_STUN_SECONDS, KARMA_W_TICK_RATIO, refundKarmaMantraOnHit, tickKarmaMantra, type KarmaWTimeline } from './karmaPassive';
+import { advanceKarmaW, KARMA_MANTRA_HOLD_SECONDS, KARMA_MANTRA_W_BURST_RATIO, KARMA_MANTRA_W_DELAY, KARMA_MANTRA_W_STUN_SECONDS, KARMA_W_BURST_RATIO, KARMA_W_LINK_SECONDS, KARMA_W_STUN_SECONDS, KARMA_W_TICK_RATIO, refundKarmaMantraOnHit, tickKarmaMantra, type KarmaWTimeline } from './karmaPassive';
 import { KARMA_TARGET_RANGE, RANGED_BASIC_TURN_RATE, selectRangedBasicTarget } from '../systems/rangedBasicTarget';
 import { soundFX } from '../audio';
 import type { ChampionKind, CombatSkill, EnemyEntity } from '../types';
@@ -31,7 +31,7 @@ import type { GameEngineContext } from '../systems/context';
 import { handleEnemyDeath } from '../systems/quests';
 
 export const KARMA_MANTRA_W_RADIUS = 360;
-export const KARMA_MANTRA_W_DELAY = 0.75;
+export { KARMA_MANTRA_W_DELAY };
 
 export const SHEN_Q_EMPOWER_STACKS = 3;
 export { IRELIA_W_MAX_HOLD };
@@ -47,7 +47,7 @@ export interface AllyChampionState {
   karmaMantra: boolean;
   karmaMantraTimer: number;
   karmaWTether: (KarmaWTimeline & { uid: number; magicPower: number; critical: boolean; refunded?: boolean }) | null;
-  karmaMantraTether: { uids: number[]; remaining: number } | null;
+  karmaMantraTether: { uids: number[]; remaining: number; magicPower: number; critical: boolean } | null;
   shenEmpowerStacks: number;
   shenLandingTimer: number;
   shenRunDistance: number;
@@ -157,7 +157,7 @@ export const ALLY_CHAMPION_SKILLS: Record<PlayableIonianAlly, {
         mantraDetail: 'Lần nổ đầu mạnh và rộng hơn. Sau 0,75 giây, nổ thêm một lần ngay tại điểm chạm; địch ra khỏi vòng sẽ né được.' },
       { key: 'W', name: 'Chuyên Tâm', label: 'Chuyên Tâm', icon: KARMA_ICONS.w,
         detail: 'Nối dây với một địch trong 1,75 giây, gây sát thương phép theo nhịp. Giữ đến hết để dây nổ và làm choáng 0,75 giây. Địch vượt ra ngoài vòng sẽ đứt dây.',
-        mantraDetail: 'Nối dây với mọi địch trong vùng. Sau 0,75 giây, những địch còn giữ dây bị choáng 1,5 giây. Không gây sát thương hay hồi máu.' },
+        mantraDetail: 'Nối dây với mọi địch trong vùng. Sau 0,75 giây, mỗi địch còn nối dây nhận sát thương phép bằng 95% Sức mạnh phép và bị choáng 1,5 giây. Không hồi máu.' },
       { key: 'E', name: 'Linh Giáp', label: 'Linh Giáp', icon: KARMA_ICONS.e,
         detail: 'Chỉ tự tạo khiên bằng 10% máu tối đa trong 2,25 giây.',
         mantraDetail: `Karma và đồng minh trong vùng nhận khiên bằng 15% máu tối đa trong 2,25 giây và hồi 6% máu tối đa của từng người.` },
@@ -493,7 +493,10 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
         const uids = getKarmaTetherTargets(ctx).map(enemy => enemy.uid);
         if (uids.length === 0) return;
         consumeMantra();
-        state.karmaMantraTether = { uids, remaining: KARMA_MANTRA_W_DELAY };
+        state.karmaMantraTether = {
+          uids, remaining: KARMA_MANTRA_W_DELAY, magicPower: stats.magicPower,
+          critical: Math.random() < getChampionCritChance(ctx.save.level),
+        };
         state.beamEffect = null;
         state.actionTimer = state.actionDuration = 0.6;
         state.actionKind = 'w';
@@ -972,14 +975,19 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number, ire
       state.karmaMantraTether = null;
       const p = ctx.player;
       const from = {x:p.x+p.w/2,y:p.y+p.h*.44};
-      let stunned = false;
+      let connected = false;
       for (const enemy of linked) {
         const to = {x:enemy.x+enemy.w/2,y:enemy.y+enemy.h*.45};
         if (karmaWireBlocked(ctx.windWalls, from, to, true)) continue;
-        stunEnemy(enemy, KARMA_MANTRA_W_STUN_SECONDS);
-        stunned = true;
+        damageEnemy(
+          ctx, enemy, tether.magicPower * KARMA_MANTRA_W_BURST_RATIO, tether.critical, false,
+          'W Chuyên Tâm (Mantra) · Nổ', 'skill', 'magic',
+          dead => handleEnemyDeath(ctx, dead), false, { allowRandomCrit: false, hitAudio: false },
+        );
+        if (!enemy.dead) stunEnemy(enemy, KARMA_MANTRA_W_STUN_SECONDS);
+        connected = true;
       }
-      if (stunned && !soundFX.playIonianImpact('karma', 'wHit')) soundFX.playBlockProjectile();
+      if (connected && !soundFX.playIonianImpact('karma', 'wHit')) soundFX.playBlockProjectile();
     }
   }
 
