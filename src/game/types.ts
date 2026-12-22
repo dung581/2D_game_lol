@@ -1,8 +1,9 @@
+import type { TrialChampion } from './systems/championTrial';
+import type { BagGroundDrop } from './systems/bagItems';
 import type { CombatResource, ResourceMeter } from './systems/combatResource';
 import type { IreliaRVolleyVisual } from './systems/ireliaRVisual';
 import type { IreliaPassiveCast } from './champions/ireliaPassive';
 import type { ProjectileHoming } from './systems/homingProjectile';
-import { YasuoAnimName } from './sprites';
 import type { ChampionBotState } from './championBot';
 
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY';
@@ -11,7 +12,7 @@ export type CombatSkill = 'Q' | 'W' | 'E' | 'R';
 export type AttackAnimKind = 'basic' | 'q1' | 'q2' | 'q3' | 'eq' | 'w' | 'e' | 'r';
 export type DevUnitKind = ChampionKind | EnemyKind;
 
-export type RegionId = 'wasteland_prologue' | 'ionia_bridge' | 'ionia_village' | 'ionia_forest' | 'noxus_bastion' | 'shurima_ruins';
+export type RegionId = 'wasteland_prologue' | 'ionia_bridge' | 'ionia_village' | 'ionia_forest' | 'ionia_wind_temple' | 'ionia_spirit_falls' | 'noxus_bastion' | 'shurima_ruins';
 
 export type EnemyKind =
   | 'yasuo_bot'
@@ -23,6 +24,10 @@ export type EnemyKind =
   | 'wasteland_scout'
   | 'dummy'
   | 'spirit_wisp'
+  | 'temple_sentinel'
+  | 'temple_echo'
+  | 'falls_skimmer'
+  | 'falls_channeler'
   | 'shadow_archer'
   | 'boss_azakana'
   | 'boss_yone'
@@ -53,7 +58,7 @@ export interface Portal {
   requiredQuestIndex?: number;
 }
 
-export type NpcId = 'elder_souma' | 'merchant_arelia' | 'merchant_irelia' | 'merchant_shen';
+export type NpcId = 'temple_shen' | 'merchant_hayun' | 'merchant_arelia' | 'merchant_irelia' | 'merchant_shen';
 
 export interface NpcDef {
   id: NpcId;
@@ -100,7 +105,8 @@ export interface QuestDef {
   title: string;
   description: string;
   regionHint: string;
-  targetEnemyKind: EnemyKind;
+  targetEnemyKind?: EnemyKind;
+  giver?: string;
   targetCount: number;
   rewardGold: number;
   rewardExp: number;
@@ -120,6 +126,16 @@ export interface PlayerSaveData {
   expToNext: number;
   gold: number;
   hpPotions: number;
+  manaPotions?: number;
+  manaPotionHealPercent?: number;
+  trialCards?: number;
+  templeBellsSolved?: boolean;
+  spiritFallsCleared?: boolean;
+  templeQuestAccepted?: boolean;
+  campaignRouteVersion?: 2;
+  metChampions?: TrialChampion[];
+  bagDrops?: BagGroundDrop[];
+  ioniaGearStored?: { blade?: boolean; guard?: boolean };
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   currentRegion: RegionId;
@@ -136,7 +152,7 @@ export interface PlayerSaveData {
 }
 
 export interface AtakhanAction {
-  kind: 'cleave' | 'volley' | 'rupture';
+  kind: 'cleave' | 'volley' | 'rupture' | 'dive';
   elapsed: number;
   windup: number;
   facing: 1 | -1;
@@ -146,12 +162,16 @@ export interface AtakhanAction {
   zones: Array<{ x: number; y: number; w: number; h: number }>;
   enraged: boolean;
   resolved: boolean;
+  diveToX?: number;
   targetRef?: { kind: 'player' } | { kind: 'ally'; id: 'irelia' | 'shen' | 'karma' };
 }
 
 export interface EnemyEntity {
   atakhanAction?: AtakhanAction;
   atakhanMoveIndex?: number;
+  atakhanLastMove?: AtakhanAction['kind'];
+  atakhanFlightPose?: 'lift'|'glide'|'dive';
+  atakhanDiveReadyAt?: number;
   atakhanDodgeCd?: number;
   atakhanEnragedNotified?: boolean;
   uid: number;
@@ -192,6 +212,8 @@ export interface EnemyEntity {
   suspendedTimer: number;
   stunnedUntilLanding: boolean;
   stunTimer?: number;
+  shenQSlowUntil?: number;
+  shenTauntedUntil?: number;
   hitFlashTimer: number;
   aiState: 'patrol' | 'chase' | 'windup' | 'attack' | 'recover';
   aiTimer: number;
@@ -349,6 +371,16 @@ export interface HudSnapshot {
   expToNext: number;
   gold: number;
   hpPotions: number;
+  manaPotions?: number;
+  manaPotionHealPercent?: number;
+  trialCards?: number;
+  templeBellProgress?: number;
+  metChampions?: TrialChampion[];
+  trialRemaining?: number;
+  manaPotionRegen?: number;
+  manaPotionCooldown?: number;
+  manaPotionRegenMaxDuration?: number;
+  ioniaGearStored?: PlayerSaveData['ioniaGearStored'];
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   hpPotionCapacity: number;
@@ -380,6 +412,9 @@ export interface HudSnapshot {
   bossTravelLockReason?: string;
   openingHint?: string;
   atakhanTracePending?: boolean;
+  bridgeEncounter?: { integrity:number; maxIntegrity:number; phase:1|2|3; collapsing:boolean };
+  bridgeCollapsed?: boolean;
+  bridgeRetryAvailable?: boolean;
   nearbyNpcId: NpcId | null;
   ioniaGear?: PlayerSaveData['ioniaGear'];
   activeBoss: {
@@ -400,6 +435,7 @@ export interface HudSnapshot {
     yoneSpiritTimer: number | null;
     yoneSpiritMaxDuration: number;
     markedByETimer: number;
+    shenRRemaining?: number;
     crowdControl: 'airborne' | 'stunned' | 'suspended' | null;
     stunRemaining?: number;
     airborneRemaining?: number;
@@ -428,6 +464,7 @@ export interface HudSnapshot {
     ireliaPassiveStacks?: number;
     ireliaPassiveRemaining?: number;
     shenEmpowerStacks: number;
+    shenRRemaining?: number;
     shenDomeTimer: number;
     moveBoostTimer: number;
     actionTimer: number;
@@ -437,7 +474,7 @@ export interface HudSnapshot {
   devGodMode: boolean;
   devNoCooldown: boolean;
   devEnemyAiActive: boolean;
-  devYasuoAnimOverride: YasuoAnimName | 'auto';
+  devAnimationOverride: string;
   devActiveEnemiesCount: number;
   devLastDamageDealt: number;
   devTotalDamageDealt: number;

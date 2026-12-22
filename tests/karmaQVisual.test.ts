@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { KARMA_Q_FIREBALL_SRC, sampleKarmaQFireball, sampleKarmaQTailWave } from '../src/game/systems/karmaQVisual';
+import { drawKarmaQFireball, KARMA_Q_FIREBALL_SRC, sampleKarmaQFireball, sampleKarmaQTailWave } from '../src/game/systems/karmaQVisual';
 
 test('Karma Q art selects distinct source regions and points the fireball core along flight', () => {
   const asset = readFileSync(new URL('../public' + KARMA_Q_FIREBALL_SRC, import.meta.url));
@@ -28,13 +28,20 @@ test('Karma Q tail flutter is animated, stronger for Mantra, and leaves the head
   }
 });
 
-test('Karma basic projectile uses the normal Q crop upright, regardless of flight direction', () => {
-  const art = sampleKarmaQFireball('normal', 13, 620, 0).crop;
-  for (const vx of [620, -620]) {
-    const basic = sampleKarmaQFireball('basic', 8, vx, -40);
-    assert.equal(basic.crop, art);
-    assert.equal(basic.tilt, -Math.PI / 2);
-    assert.equal(basic.facing, 1);
-    assert.ok(basic.scale < sampleKarmaQFireball('normal', 13, vx, 0).scale);
-  }
+test('Karma basic draws a small round core and flickering upright flame without any sprite', () => {
+  const paint = (vx: number, time: number) => {
+    const calls: unknown[][] = [];
+    const ctx = new Proxy({}, { get: (_, key) => (...args: unknown[]) => {
+      calls.push([key, ...args]);
+      return {addColorStop() {}};
+    } }) as CanvasRenderingContext2D;
+    assert.equal(drawKarmaQFireball(ctx, {x: 30, y: 80, vx, vy: -40, radius: 8, karmaQVisual: 'basic'}, time), true);
+    assert.ok(!calls.some(([key]) => key === 'rotate' || key === 'drawImage'));
+    const core = calls.filter(([key]) => key === 'arc').at(-1);
+    assert.deepEqual(core?.slice(1, 4), [0, 0, 8 * .79]);
+    assert.ok(calls.some(([key, ...points]) => key === 'bezierCurveTo' && Number(points.at(-1)) < -8));
+    return calls;
+  };
+  assert.deepEqual(paint(620, .1), paint(-620, .1));
+  assert.notDeepEqual(paint(620, .1), paint(620, .2));
 });

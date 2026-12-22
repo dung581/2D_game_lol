@@ -1,3 +1,4 @@
+import {isYoneBotUntargetable,isYonePlayerUntargetable} from '../yone';
 import { placeIreliaRVisual } from './ireliaRVisual';
 import { IRELIA_MARK_SECONDS, recordIreliaPassiveHit } from '../champions/ireliaPassive';
 import { blockableByBotWindWall } from '../champions/yasuoBotWindWall';
@@ -51,7 +52,7 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
     }
 
     for (const e of ctx.enemies) {
-      if (e.dead || tor.hitIds.has(e.uid)) continue;
+      if (e.dead || isYoneBotUntargetable(e) || tor.hitIds.has(e.uid)) continue;
       if (tornadoTouchesBody(e, previousX, tor.x, tor.y, tor.radius)) {
         tor.hitIds.add(e.uid);
         damageEnemy(
@@ -151,35 +152,12 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
       }
     }
 
-    // Shen Spirit's Refuge dome blocks enemy projectiles
-    if (!removed && !proj.fromPlayer && ctx.getChampion() === 'shen' && ctx.allyChampion.shenDomeTimer > 0) {
-      const sx = p.x + p.w / 2;
-      const sy = p.y + p.h * 0.45;
-      if (Math.hypot(proj.x - sx, proj.y - sy) <= 78 + proj.radius) {
-        removed = true;
-        if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
-        spawnBurst(ctx, proj.x, proj.y, '#93c5fd', 8, 130);
-        spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#93c5fd', 0.85);
-      }
-    }
-
-    if (!removed && proj.fromPlayer) {
-      const dome = ctx.enemies.find(e => !e.dead && (e.bot?.ionian?.visual.shenDomeTimer ?? 0) > 0 &&
-        Math.hypot(proj.x - (e.x + e.w / 2), proj.y - (e.y + e.h * .45)) <= 78 + proj.radius);
-      if (dome) {
-        removed = true;
-        if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
-        spawnBurst(ctx, proj.x, proj.y, '#93c5fd', 8, 130);
-        spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#93c5fd', 0.85);
-      }
-    }
-
     // Player-owned projectiles hit enemies (Karma basic/Q/Mantra, Irelia R blades)
     if (!removed && proj.fromPlayer) {
       const kind = proj.damageKind ?? (proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical');
       const ordered = rVolley ? [...ctx.enemies].sort((a,b) => rVolley.facing > 0 ? a.x - b.x : b.x + b.w - a.x - a.w) : ctx.enemies;
       for (const e of ordered) {
-        if (e.dead || proj.hitIds?.has(e.uid) || (lock?.kind === 'enemy' && e.uid !== lock.uid)) continue;
+        if (e.dead || isYoneBotUntargetable(e) || proj.hitIds?.has(e.uid) || (lock?.kind === 'enemy' && e.uid !== lock.uid)) continue;
         if (rVolley && e.bridgeSkirmish && !ctx.bridgeAssist?.opened) continue;
         if (
           (rVolley ? Math.max(previousX,proj.x) : proj.x) + proj.radius >= e.x &&
@@ -198,7 +176,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
             }
             spawnBurst(ctx, proj.x, proj.y, proj.color, 18, 190);
             for (const target of ctx.enemies) {
-              if (target.dead) continue;
+              if (target.dead || isYoneBotUntargetable(target)) continue;
               const tx = target.x + target.w / 2;
               const ty = target.y + target.h / 2;
               if (Math.hypot(tx - proj.x, ty - proj.y) <= proj.splashRadius + Math.max(target.w, target.h) * 0.35) {
@@ -231,7 +209,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
     }
 
     // Hit Player
-    if (!removed && !proj.fromPlayer && p.hp > 0) {
+    if (!removed && !proj.fromPlayer && p.hp > 0 && !isYonePlayerUntargetable(ctx.getChampion(),ctx.yone.action)) {
       if (
         (rVolley ? Math.max(previousX,proj.x) : proj.x) + proj.radius >= p.x &&
         (rVolley ? Math.min(previousX,proj.x) : proj.x) - proj.radius <= p.x + p.w &&
@@ -274,7 +252,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
         ) {
           removed = true;
           const kind = proj.style === 'orb' || proj.style === 'sunbolt' ? 'magic' : 'physical';
-          damageBridgeAlly(ctx, id, proj.damage, kind);
+          damageBridgeAlly(ctx, id, proj.damage, kind, proj.isSkill ? 'skill' : 'basic');
           if (rVolley) placeIreliaRVisual(ctx.slashArcs, rVolley, { x:left, y:ally.y, w:ally.w, h:ally.h }, proj, true, ally);
           break;
         }

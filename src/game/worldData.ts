@@ -3,6 +3,7 @@ import { ChampionKind, EnemyKind, EnemySpawn, Platform, QuestDef, RegionDef, Reg
 
 export const CRITICAL_HIT_ICON_SRC = '/assets/aistudio/criticon.png';
 export const PORO_POTION_ICON_SRC = '/assets/icon/poro_health_potion.png';
+export const HAYUN_NPC_SRC = '/assets/npc/hayun.webp';
 export const IONIA_POTION_MERCHANT_SRC = '/assets/npc/ionia-potion-merchant.webp';
 export const PORO_POTION_BASE_HEAL_PERCENT = 8;
 export const PORO_POTION_MAX_HEAL_PERCENT = 20;
@@ -71,10 +72,9 @@ export const CHAMPION_PASSIVES: Record<ChampionKind, { icon: string; label: stri
   yasuo: { icon: '/assets/aistudio/yasuo-passive.png', label: 'Đạo Của Lãng Khách' },
   yone: { icon: '/assets/yone/passive.png', label: 'Đạo Của Kẻ Săn' },
   karma: { icon: KARMA_ICONS.passive, label: 'Tụ Hỏa' },
-  shen: { icon: SHEN_ICONS.passive, label: 'Kiếm Hồn' },
+  shen: { icon: SHEN_ICONS.passive, label: 'Lá Chắn Kiếm Khí' },
   irelia: { icon: IRELIA_ICONS.passive, label: 'Tinh Thần Ionia' },
 };
-export const YASUO_PASSIVE_COOLDOWN = 11;
 export const Q3_MIN_COOLDOWN = 1.25;
 export const DUELIST_R_COOLDOWN = 14;
 
@@ -137,9 +137,10 @@ export const CHAMPION_PORTRAITS: Record<ChampionKind, string> = {
   irelia: '/assets/aistudio/image_a3e267bf.png',
 };
 export const DEV_CHAMPION_LEVEL = 30;
+export const DEV_LEVEL_LIMIT = 9999;
 export const YASUO_TORNADO_RECOVERY = 0.25;
 export const YASUO_TORNADO = { speed: 576, life: 0.65 };
-export const LAST_BREATH = { range: 285, groupRadius: 115, duration: 0.96 };
+export const LAST_BREATH = { range: 400, groupRadius: 115, duration: 0.96 };
 
 export const SWEEPING_BLADE = {
   hitCooldown: 0.75,
@@ -171,13 +172,29 @@ export const QUESTS: QuestDef[] = [
   {
     id: 'q_ionia_boss',
     title: 'Đối mặt Yone',
-    description: 'Gặp Yone ở cuối Rừng Linh Hồn. Vượt qua trận quyết đấu để tiếp tục truy dấu bóng tối từ Noxus.',
+    description: 'Gặp Yone ở cuối Rừng Linh Hồn. Vượt qua trận quyết đấu để tới Đền Ba Chuông Gió, vẫn thuộc Ionia.',
     regionHint: 'Rừng Linh Hồn Ionia',
     targetEnemyKind: 'boss_yone',
-    unlocksRegion: 'noxus_bastion',
+    unlocksRegion: 'ionia_wind_temple',
     targetCount: 1,
     rewardGold: 320,
     rewardExp: 280,
+  },
+  {
+    id: 'q_ionia_wind_temple',
+    title: 'Giải Phong Ấn Đền Ba Chuông Gió',
+    description: 'Gặp Shen ở cửa đền, đọc phù điêu rồi rung ba chuông đúng thứ tự để mở phong ấn Ionia.',
+    regionHint: 'Đền Ba Chuông Gió',
+    giver: 'Shen',
+    targetCount: 3,
+    rewardGold: 120,
+    rewardExp: 95,
+    unlocksRegion: 'ionia_spirit_falls',
+  },
+  {
+    id:'q_ionia_spirit_falls',title:'Qua Thác Linh Thủy',
+    description:'Leo dây lên đỉnh thác hoặc men hồ vào hang. Tìm mốc đường bên kia thác.',
+    regionHint:'Thác Linh Thủy',targetCount:1,rewardGold:145,rewardExp:125,
   },
   {
     id: 'q_noxus_troopers',
@@ -333,6 +350,28 @@ export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
     telegraphDuration: 0.52,
     primaryColor: '#4c1d95',
     accentColor: '#c084fc',
+  },
+  temple_sentinel: {
+    name:'Hộ Linh Đá', isBoss:false, w:47, h:63,
+    hp:710, atk:67, expReward:56, goldReward:46,
+    speed:117, attackRange:76, attackType:'melee', telegraphDuration:.53,
+    primaryColor:'#40564f', accentColor:'#9ce7bd',
+  },
+  temple_echo: {
+    name:'Vọng Linh Chuông', isBoss:false, w:40, h:55, hovers:true,
+    hp:620, atk:73, magicPower:74, expReward:64, goldReward:49,
+    speed:93, attackRange:300, attackType:'ranged', telegraphDuration:.64,
+    primaryColor:'#3d446f', accentColor:'#d0b7fa',
+  },
+  falls_skimmer: {
+    name:'Thủy Linh Hồ',isBoss:false,hovers:true,w:46,h:44,hp:790,atk:78,magicPower:78,
+    expReward:65,goldReward:51,speed:156,attackRange:84,attackType:'leap',telegraphDuration:.47,
+    primaryColor:'#087d8b',accentColor:'#a0eff0',
+  },
+  falls_channeler: {
+    name:'Linh Thể Phun Nước',isBoss:false,hovers:true,w:38,h:58,hp:690,atk:81,magicPower:82,
+    expReward:74,goldReward:55,speed:96,attackRange:340,attackType:'ranged',telegraphDuration:.67,
+    primaryColor:'#2c639e',accentColor:'#a6d5f4',
   },
   boss_azakana: {
     name: 'Atakhan · Sứ Giả Hủy Diệt',
@@ -577,12 +616,12 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
     ],
     npcs: [
       {
-        id: 'elder_souma',
-        name: 'Sư Phụ Souma',
-        title: 'Nhiệm Vụ Runeterra',
+        id: 'merchant_hayun',
+        name: 'Hayun',
+        title: 'Người Buôn Cổ Vật',
         x: 420,
         y: 700,
-        dialog: 'Ngọn gió đang xao động khắp Runeterra, Yasuo. Hãy hoàn thành thử thách từng vùng đất!',
+        dialog: 'Ta không bán đồ thường. Món đáng giá thì hiếm, mà món hiếm thì chẳng có giá rẻ đâu.',
       },
       {
         id: 'merchant_arelia',
@@ -648,14 +687,13 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
         label: 'Làng Cổ Ionia',
       },
       {
-        id: 'to_noxus',
+        id: 'to_wind_temple',
         x: 2890,
         y: 700,
-        targetRegion: 'noxus_bastion',
-        targetX: 160,
-        targetY: 620,
-        label: 'Pháo Đài Noxus',
-        requiredQuestIndex: 3,
+        targetRegion: 'ionia_wind_temple',
+        targetX: 175,
+        targetY: 700,
+        label: 'Đền Ba Chuông Gió',
       },
     ],
     npcs: [],
@@ -671,6 +709,54 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
     ],
   },
 
+  ionia_wind_temple: {
+    id:'ionia_wind_temple',name:'Đền Ba Chuông Gió',subtitle:'Ionia · Giải phong ấn · Cấp 8+',
+    bgImage:'/assets/terrain/campaign/den-ba-chuong-gio.webp',
+    width:2180,height:870,groundY:700,ambientColor:'#86debc',skyTop:'#172a3f',skyBottom:'#365966',
+    particleType:'sakura',spawnX:175,spawnY:700,
+    platforms:[
+      {x:0,y:700,w:715,h:195,style:'stone'},
+      {x:715,y:645,w:558,h:250,style:'stone'},
+      {x:1273,y:750,w:907,h:145,style:'stone'},
+      // The old walkway is a low alternate way back uphill, not a stacked route.
+      {x:1263,y:697,w:190,h:20,style:'wood',oneWay:true},
+    ],
+    portals:[
+      {id:'temple_back_to_forest',x:95,y:700,targetRegion:'ionia_forest',targetX:2780,targetY:700,label:'Rừng Linh Hồn'},
+      {id:'temple_to_falls',x:2095,y:750,targetRegion:'ionia_spirit_falls',targetX:160,targetY:700,label:'Thác Linh Thủy'},
+    ],
+    npcs:[{id:'temple_shen',name:'Shen',title:'Người Giữ Phong Ấn',x:285,y:700,
+      dialog:'Phong ấn không mở bằng kiếm. Hãy nhìn phù điêu ở lối vào, rồi đánh thức ba chuông theo đúng thứ tự.'}],
+    spawns:[
+      {kind:'temple_sentinel',x:547,y:700,patrolMinX:480,patrolMaxX:640,respawnSec:44},
+      {kind:'temple_echo',x:940,y:645,patrolMinX:867,patrolMaxX:1020,respawnSec:52},
+      {kind:'temple_sentinel',x:1125,y:645,patrolMinX:1010,patrolMaxX:1200,respawnSec:44},
+      {kind:'temple_echo',x:1460,y:750,patrolMinX:1420,patrolMaxX:1520,respawnSec:52},
+      {kind:'temple_sentinel',x:1720,y:750,patrolMinX:1580,patrolMaxX:1810,respawnSec:44},
+    ],
+  },
+  ionia_spirit_falls: {
+    id:'ionia_spirit_falls',name:'Thác Linh Thủy',subtitle:'Ionia · Vách thác và Hang Ngầm · Cấp 9+',
+    bgImage:'/assets/terrain/campaign/thac-linh-thuy.webp',
+    width:2360,height:925,groundY:700,ambientColor:'#87dfe0',skyTop:'#173849',skyBottom:'#355670',
+    particleType:'spirit',spawnX:160,spawnY:700,
+    platforms:[
+      {x:0,y:700,w:942,h:225,style:'moss'},
+      {x:942,y:765,w:1418,h:160,style:'stone'},
+      {x:689,y:465,w:526,h:38,style:'moss',oneWay:true},
+      {x:1190,y:579,w:185,h:26,style:'stone',oneWay:true},
+      {x:925,y:711,w:115,h:22,style:'stone',oneWay:true},
+    ],
+    portals:[{id:'falls_back_to_temple',x:87,y:700,targetRegion:'ionia_wind_temple',targetX:2050,targetY:750,label:'Đền Ba Chuông Gió'}],
+    npcs:[],
+    spawns:[
+      {kind:'falls_skimmer',x:536,y:700,patrolMinX:465,patrolMaxX:630,respawnSec:46},
+      {kind:'falls_channeler',x:960,y:465,patrolMinX:890,patrolMaxX:1035,respawnSec:55},
+      {kind:'falls_skimmer',x:1130,y:765,patrolMinX:1040,patrolMaxX:1220,respawnSec:46},
+      {kind:'falls_skimmer',x:1475,y:765,patrolMinX:1400,patrolMaxX:1545,respawnSec:46},
+      {kind:'falls_channeler',x:1745,y:765,patrolMinX:1695,patrolMaxX:1800,respawnSec:55},
+    ],
+  },
   noxus_bastion: {
     id: 'noxus_bastion',
     name: 'Pháo Đài Noxus',
@@ -712,7 +798,7 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
         targetX: 160,
         targetY: 620,
         label: 'Phế Tích Shurima',
-        requiredQuestIndex: 5,
+        requiredQuestIndex: 7,
       },
     ],
     npcs: [],
@@ -802,7 +888,7 @@ function extendRouteX(id: RegionId, x: number): number {
 function extendRegionRoute(base: RegionDef): RegionDef {
   const extra = addedRouteWidth(base.id);
   const extension = ROUTE_EXTENSIONS[base.id];
-  if (!extension) return base;
+  if (!extension) return { ...base, portals: base.portals.map(p => ({ ...p, targetX: extendRouteX(p.targetRegion,p.targetX) })) };
   const { at, platform, enemy } = extension;
   const moveX = (x: number) => extendRouteX(base.id, x);
   const count = extra >= 900 ? 3 : 2;
@@ -859,6 +945,8 @@ export const REGION_ORDER: RegionId[] = [
   'ionia_bridge',
   'ionia_village',
   'ionia_forest',
+  'ionia_wind_temple',
+  'ionia_spirit_falls',
   'noxus_bastion',
   'shurima_ruins',
 ];
@@ -868,6 +956,8 @@ export const REGION_MIN_LEVEL: Record<RegionId, number> = {
   ionia_bridge: 2,
   ionia_village: 3,
   ionia_forest: 3,
+  ionia_wind_temple: 8,
+  ionia_spirit_falls: 9,
   noxus_bastion: 10,
   shurima_ruins: 20,
 };
@@ -881,6 +971,8 @@ export function getForwardLevelRequirement(current: RegionId, target: RegionId, 
 // Rewards scale by campaign area; the saved EXP curve and opening rewards stay intact.
 export const REGION_EXP_MULTIPLIER: Partial<Record<RegionId, number>> = {
   ionia_forest: 8,
+  ionia_wind_temple: 10,
+  ionia_spirit_falls: 12,
   noxus_bastion: 32,
   shurima_ruins: 64,
 };

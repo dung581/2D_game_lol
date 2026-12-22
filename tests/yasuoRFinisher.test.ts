@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { soundFX } from '../src/game/audio';
 import { YasuoGameEngine } from '../src/game/engine';
+import { getLastBreathTargets } from '../src/game/champions/yasuo';
+import { LAST_BREATH } from '../src/game/worldData';
 import { computeOutgoingDamage } from '../src/game/systems/combat';
 
 test('disabling random crit works even with R buff active and a winning roll', () => {
@@ -35,14 +37,35 @@ test('Dev player Yasuo lands three non-critical R slashes and one critical finis
     const state = engine.state;
     const target = state.enemies[0];
     assert.ok(target.isDummy);
-    target.x = state.player.x + 95;
+    state.player.resource.current=70;
+    engine.triggerSkillFromUi('R');
+    assert.equal(state.yone.shield,0,'invalid R does not grant shield');
+    assert.equal(state.player.resource.current,70);
+    assert.equal(LAST_BREATH.range,400);
+    target.x = state.player.x + 395;
     target.y = state.player.y - 40;
     target.onGround = false;
     target.airborneTimer = 0.75;
     target.knockedUpAt = state.time;
+    state.player.facing = -1;
+    state.cameraX = target.x + target.w + 20; // deliberately outside viewport
+    assert.deepEqual(getLastBreathTargets(state),[target]);
+    target.x += 60;
+    assert.deepEqual(getLastBreathTargets(state),[]);
+    target.x -= 60;
     engine.triggerSkillFromUi('R');
     assert.ok(state.player.ultTimer > 0);
-    for (let i = 0; i < 128; i++) engine.update(1 / 120);
+    assert.equal(state.player.facing,1);
+    assert.equal(state.yone.shield,Math.round(state.player.maxHp*.04));
+    assert.equal(state.player.resource.current,0);
+    assert.ok(Math.abs(state.yone.shieldTimer-(.96+1))<1e-7);
+    for(let i=0;i<240&&state.player.ultTimer>0;i++)engine.update(1/120);
+    assert.equal(state.player.ultTimer,0);
+    assert.ok(state.yone.shieldTimer>.98&&state.yone.shieldTimer<=1);
+    assert.equal(state.yone.shield,Math.round(state.player.maxHp*.04));
+    for(let i=0;i<160&&state.yone.shieldTimer>0;i++)engine.update(1/120);
+    assert.equal(state.yone.shield,0,'R shield expires even when not struck');
+
 
     const hits = state.dev.damageLogs
       .filter((hit: { sourceName: string }) => hit.sourceName.includes('R Đòn'))

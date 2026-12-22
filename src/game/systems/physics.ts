@@ -1,3 +1,7 @@
+import { FALLS_GROTTO } from './spiritFalls';
+import { TEMPLE_GATE_X } from './windTemple';
+import { bridgeArenaBounds } from './bridgeBossPhases';
+import { BRIDGE_BLAST_AT, getBridgeIntroCenter } from './bridgeEncounter';
 import { getIreliaRMoveScale } from './ireliaRVisual';
 import { selectYasuoAnimFrame } from '../champions/yasuoRenderer';
 import { REGIONS, SWEEPING_BLADE } from '../worldData';
@@ -48,8 +52,24 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
   }
 
   const prevX = p.x;
+  const poolDrag = region.id==='ionia_spirit_falls' && p.x+p.w/2>=FALLS_GROTTO.left && p.x+p.w/2<=FALLS_GROTTO.right &&
+    p.y+p.h>=FALLS_GROTTO.floor-24 ? .78 : 1;
   const walkScale = dashDt > 0 ? 1 : getIreliaRMoveScale(ctx.slashArcs, p, p.x + p.w / 2, p.y + p.h, true);
-  p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt) * walkScale));
+  p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt) * walkScale * poolDrag));
+
+  if (region.id==='ionia_wind_temple' || region.id==='ionia_spirit_falls') {
+    // Tall stone sides are solid; descending off a ledge never needs a forced jump.
+    for (const wall of region.platforms) {
+      if (wall.oneWay || p.y+p.h<=wall.y+4 || p.y>=wall.y+wall.h) continue;
+      const edge=wall.x+wall.w;
+      if (prevX+p.w<=wall.x+1e-6 && p.x+p.w>wall.x) {p.x=wall.x-p.w;p.vx=0;}
+      if (prevX>=edge-1e-6 && p.x<edge) {p.x=edge;p.vx=0;}
+    }
+    if (region.id==='ionia_wind_temple' && !ctx.save.templeBellsSolved && ctx.templeBellStep!==3) {
+      const limit=TEMPLE_GATE_X-50-p.w;
+      if (prevX<=limit && p.x>limit) {p.x=limit;p.vx=0;}
+    }
+  }
 
   if (dashDt > 0) {
     const sweptLeft = Math.min(prevX, p.x);
@@ -75,8 +95,9 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
           false,
           'E Lướt',
           'skill',
-          'physical',
-          (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+          ctx.getChampion()==='yasuo'?'magic':'physical',
+          (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
+          false, {applyArmorPenBonus:ctx.getChampion()!=='yasuo'}
         );
         ctx.slashArcs.push({
           x: e.x + e.w / 2,
@@ -160,7 +181,15 @@ export function updateCamera(ctx: GameEngineContext, dt: number): void {
   const { viewW, viewH } = ctx.getViewportSize();
   const region = REGIONS[ctx.save.currentRegion];
 
-  const targetX = Math.max(0, Math.min(region.width - viewW, ctx.player.x + ctx.player.w / 2 - viewW * 0.45));
+  const fight = ctx.bridgeAssist;
+  const phaseFocus = fight?.phaseScene?.cameraX ?? (fight?.collapse ? ctx.player.x + ctx.player.w/2 : undefined);
+  const introFocus = fight && !fight.opened ? ctx.time-fight.startAt<BRIDGE_BLAST_AT ? fight.introX : getBridgeIntroCenter() : undefined;
+  const lockX=phaseFocus ?? introFocus;
+  const bounds=bridgeArenaBounds(fight);
+  const follow=ctx.player.x+ctx.player.w/2-viewW*.45;
+  const framed = !bounds ? follow : bounds.right-bounds.left<=viewW
+    ? (bounds.left+bounds.right-viewW)/2 : Math.max(bounds.left,Math.min(bounds.right-viewW,follow));
+  const targetX = Math.max(0, Math.min(region.width - viewW, lockX === undefined ? framed : lockX - viewW * .5));
   const targetY = Math.max(0, Math.min(region.height - viewH, ctx.player.y + ctx.player.h / 2 - viewH * 0.58));
 
   ctx.cameraX += (targetX - ctx.cameraX) * Math.min(1, dt * 8.5);

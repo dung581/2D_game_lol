@@ -1,8 +1,11 @@
+import { respawnInVillage } from '../src/game/systems/quests';
+import { createBridgeAllies, getBridgeIntroCenter, updateBridgeEncounter } from '../src/game/systems/bridgeEncounter';
+import { REGIONS } from '../src/game/worldData';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { YasuoGameEngine } from '../src/game/engine';
 import { soundFX } from '../src/game/audio';
-import { beginAtakhanAttack, updateAtakhanCombat } from '../src/game/systems/atakhanCombat';
+import { beginAtakhanAttack, chooseAtakhanMove, sampleAtakhanDive, updateAtakhanCombat } from '../src/game/systems/atakhanCombat';
 import { spawnEnemyFromTemplate, updateEnemies } from '../src/game/systems/enemies';
 import { updateProjectiles } from '../src/game/systems/projectiles';
 
@@ -113,9 +116,137 @@ test('suspension and opening the Dev panel cancel pending attacks', () => withFi
 }));
 
 test('Shen can absorb damage from the new melee skill', () => withFight((s, e) => {
-  s.bridgeAssist = { enemy: e, guardUntil: s.time + 2, guardHp: 1000 };
+  s.bridgeAssist = { enemy: e, opened:true, guardUntil: s.time + 2, guardHp: 1000 };
   beginAtakhanAttack(s, e, 'cleave');
   updateAtakhanCombat(s, e, .71);
   assert.equal(s.player.hp, 1000);
   assert.ok(s.bridgeAssist.guardHp < 1000);
+}));
+
+
+test('Campaign Atakhan picks a ground strike around Wind Wall, while Dev retains its base rotation',()=>withFight((s,e)=>{
+  s.dev.isDevMode=false;
+  s.save.currentRegion='ionia_bridge';
+  e.bridgeSkirmish=true;
+  s.bridgeAssist={enemy:e,opened:true};
+  const floor=REGIONS.ionia_bridge.groundY;
+  e.y=floor-e.h;
+  const target={kind:'player' as const,x:e.x+370,y:floor-s.player.h/2,bottomY:floor,dist:345};
+  s.windWalls=[{x:e.x+130,y:floor-150,w:28,h:150,life:2,maxLife:2,facing:1}];
+  assert.equal(chooseAtakhanMove(s,e,target),'rupture');
+  s.dev.isDevMode=true;
+  assert.equal(chooseAtakhanMove(s,e,target),'volley');
+}));
+
+test('Enraged bridge Atakhan mixes a close rupture after cleave; the warning never chases the player',()=>withFight((s,e)=>{
+  s.dev.isDevMode=false;
+  s.save.currentRegion='ionia_bridge';
+  e.bridgeSkirmish=true;
+  s.bridgeAssist={enemy:e,opened:true};
+  const floor=REGIONS.ionia_bridge.groundY;
+  e.y=floor-e.h;
+  e.hp=e.maxHp*.45;
+  e.atakhanLastMove='cleave';
+  e.atakhanDiveReadyAt=99;
+  Object.assign(s.player,{x:e.x+80,y:floor-s.player.h,onGround:true,vx:230});
+  const x=s.player.x+s.player.w/2;
+  updateAtakhanCombat(s,e,.01);
+  assert.equal(e.atakhanAction.kind,'rupture');
+  assert.ok(e.atakhanAction.zones[1].x+42>x);
+  const zone=JSON.stringify(e.atakhanAction.zones);
+  s.player.x+=112;
+  s.player.vx=-230;
+  updateAtakhanCombat(s,e,.20);
+  assert.equal(JSON.stringify(e.atakhanAction.zones),zone);
+  assert.equal(s.player.hp,1000);
+}));
+
+
+test('Atakhan dive takes off, leaves the warning locked and lands at the announced point',()=>withFight((s,e)=>{
+  const floor=REGIONS.ionia_bridge.groundY;
+  s.dev.isDevMode=false;
+  s.save.currentRegion='ionia_bridge';
+  e.bridgeSkirmish=true;
+  e.y=floor-e.h;
+  s.bridgeAssist={enemy:e,opened:true,phase:3};
+  s.player.x=e.x+260;
+  s.player.y=floor-s.player.h;
+  updateAtakhanCombat(s,e,.01);
+  assert.equal(e.atakhanAction.kind,'dive');
+  const zone=JSON.stringify(e.atakhanAction.zones),land=e.atakhanAction.diveToX;
+  updateAtakhanCombat(s,e,.36);
+  assert.equal(e.onGround,false);
+  assert.ok(e.y+e.h<floor-120);
+  assert.equal(sampleAtakhanDive(.48,0,620,200).stage,'glide');
+  assert.equal(sampleAtakhanDive(.83,0,620,200).stage,'dive');
+  s.player.x-=240;
+  updateAtakhanCombat(s,e,.82);
+  assert.equal(JSON.stringify(e.atakhanAction.zones),zone);
+  assert.equal(e.x+e.w/2,land);
+  assert.equal(e.onGround,true);
+  assert.equal(s.player.hp,1000);
+}));
+
+test('bridge collapse drops the full group and roars before GAME_OVER without giving victory',()=>withFight((s,e)=>{
+  const floor=REGIONS.ionia_bridge.groundY;
+  s.dev.isDevMode=false;s.save.currentRegion='ionia_bridge';
+  s.save.unlockedRegions=['wasteland_prologue','ionia_bridge'];
+  s.save.bridgeAtakhanCleared=false;
+  const allies=createBridgeAllies(850,floor,s.time);
+  s.bridgeAssist={enemy:e,opened:true,phase:2,bridgeIntegrity:.01,allies};
+  for(const ally of Object.values(allies)) assert.ok(ally.y<floor);
+  const hp=s.player.hp;
+  const playerY=s.player.y;
+  updateBridgeEncounter(s,.1);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,0);
+  assert.ok(s.bridgeAssist.collapse);
+  assert.equal(s.gameState,'PLAYING');
+  s.time+=.6;
+  updateBridgeEncounter(s,.6);
+  assert.ok(s.bridgeAssist.collapse.roared);
+  assert.ok(s.player.y>playerY+100);
+  assert.ok(Object.values(allies).every(ally=>ally.y>floor+100));
+  assert.equal(s.player.hp,hp);
+  s.time+=.7;
+  updateBridgeEncounter(s,.7);
+  assert.equal(s.gameState,'GAME_OVER');
+  assert.equal(s.save.bridgeAtakhanCleared,false);
+  assert.equal(e.dead,false);
+  s.save.bridgeWaveKills=[0,1,2,3,4,5];
+  const gold=s.save.gold,level=s.save.level;
+  respawnInVillage(s,()=>assert.fail('not a Dev duel'));
+  assert.equal(s.save.currentRegion,'ionia_bridge');
+  assert.equal(s.gameState,'PLAYING');
+  assert.equal(s.bridgeAssist,undefined);
+  assert.equal(s.enemies.length,0);
+  assert.equal(s.save.gold,gold);
+  assert.equal(s.save.level,level);
+  s.player.x+=80;
+  updateBridgeEncounter(s,.01);
+  assert.equal(s.bridgeAssist.phase,1);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,100);
+}));
+
+test('bridge teammates move out of announced danger and shield a threatened ally, not the player standing safely away',()=>withFight((s,e)=>{
+  s.dev.isDevMode=false; s.save.currentRegion='ionia_bridge';
+  s.save.unlockedRegions=['wasteland_prologue','ionia_bridge']; s.save.bridgeAtakhanCleared=false;
+  const floor=REGIONS.ionia_bridge.groundY;
+  const allies=createBridgeAllies(e.x,floor,s.time-9);
+  e.y=floor-e.h;
+  e.x=getBridgeIntroCenter()-e.w/2;
+  e.bridgeSkirmish=true;
+  const bossX=e.x+e.w/2;
+  allies.irelia.x=bossX-101; allies.irelia.hp=60;
+  allies.shen.x=bossX+108;
+  allies.karma.x=bossX-290;
+  s.player.x=bossX+400;
+  s.bridgeAssist={enemy:e,opened:true,phase:1,bridgeIntegrity:100,allies,nextIreliaAt:0,
+    nextKarmaAt:0,nextShenAt:0,guardUntil:0,guardHp:0,contributed:true};
+  beginAtakhanAttack(s,e,'cleave',{kind:'ally',allyId:'irelia',x:allies.irelia.x,y:allies.irelia.y+30,
+    bottomY:floor,dist:101});
+  const prior=allies.irelia.x;
+  updateBridgeEncounter(s,.05);
+  assert.ok(allies.irelia.x<prior,'Irelia moves toward safe floor away from the marked strike');
+  assert.ok((allies.irelia.barrier?.amount ?? 0)>0,'Shen protects the exposed low-health ally');
+  assert.equal(s.bridgeAssist.guardHp,0,'no wasted global shield on the safe player');
 }));

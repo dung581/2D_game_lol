@@ -1,10 +1,12 @@
+import { GameVersionLabel } from './GameVersionLabel';
 import { Settings } from 'lucide-react';
 import React, { useEffect, useId, useState } from 'react';
 import type { PlayerSaveData } from '../game/types';
 import { REGIONS } from '../game/worldData';
-import { MobileFullscreenButton, useShowTouchControls } from './MobileControls';
 
 const TITLE_ART = '/assets/title/kham-pha-runetera.webp';
+const TITLE_PORTRAIT_ART = '/assets/title/kham-pha-runetera-mobile.webp';
+const TITLE_PORTRAIT_MEDIA = '(orientation: portrait) and (max-width: 900px)';
 const TITLE_LOOP_MP4 = '/assets/title/kham-pha-runetera.mp4';
 const TITLE_LOOP_WEBM = '/assets/title/kham-pha-runetera.webm';
 const ACTION = 'runetera-menu-action flex min-h-11 min-w-0 items-center justify-center gap-2 border px-2 py-2 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 sm:min-h-12 sm:px-3 sm:text-sm cursor-pointer';
@@ -103,9 +105,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 }) => {
   const hasProgress = Boolean(existingSave && (existingSave.level > 1 || existingSave.totalKills > 0 || existingSave.questIndex > 0));
   const regionName = existingSave ? (REGIONS[existingSave.currentRegion]?.name || 'Đèo Gió Hoang Vắng') : 'Đèo Gió Hoang Vắng';
-  const showTouchControls = useShowTouchControls();
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
+  const [portrait, setPortrait] = useState(() =>
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.(TITLE_PORTRAIT_MEDIA).matches));
+  useEffect(() => {
+    const media = window.matchMedia?.(TITLE_PORTRAIT_MEDIA);
+    if (!media) return;
+    const sync = () => { setPortrait(media.matches); if (media.matches) setTitleMotionPlaying(false); };
+    sync();
+    media.addEventListener?.('change', sync);
+    return () => media.removeEventListener?.('change', sync);
+  }, []);
   const [titleMotionPlaying, setTitleMotionPlaying] = useState(false);
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -123,13 +134,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#070b14] text-slate-100">
       <h1 className="sr-only">Khám phá Runetera</h1>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 scale-105 bg-cover bg-center opacity-25 blur-lg landscape:hidden"
-        style={{ backgroundImage: `url(${TITLE_ART})` }} />
-      <img src={TITLE_ART} alt="" fetchPriority="high" decoding="async"
-        className="pointer-events-none absolute inset-0 h-full w-full object-contain object-center landscape:object-cover" />
+      <picture>
+        <source media={TITLE_PORTRAIT_MEDIA} srcSet={TITLE_PORTRAIT_ART} />
+        <img src={TITLE_ART} alt="" fetchPriority="high" decoding="async"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center" />
+      </picture>
       <style>{TITLE_GLINT_CSS}</style>
-      {!titleMotionPlaying && <><TitleLogoGlint cover /><TitleLogoGlint cover={false} /></>}
-      {!reducedMotion && (
+      {!portrait && !titleMotionPlaying && <TitleLogoGlint cover />}
+      {!portrait && !reducedMotion && (
         <video
           data-title-loop
           aria-hidden="true"
@@ -142,7 +154,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           onPlaying={() => setTitleMotionPlaying(true)}
           onError={() => setTitleMotionPlaying(false)}
           onPause={() => setTitleMotionPlaying(false)}
-          className={`pointer-events-none absolute inset-0 h-full w-full object-contain object-center landscape:object-cover ${titleMotionPlaying ? 'opacity-100' : 'opacity-0'}`}
+          className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center ${titleMotionPlaying ? 'opacity-100' : 'opacity-0'}`}
         >
           <source src={TITLE_LOOP_MP4} type="video/mp4" />
           <source src={TITLE_LOOP_WEBM} type="video/webm" />
@@ -151,16 +163,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4"
         style={{ background: 'linear-gradient(transparent, rgba(7,11,20,.93))' }} />
 
-      {showTouchControls && (
-        <div className="absolute right-[max(.75rem,env(safe-area-inset-right))] top-[max(.75rem,env(safe-area-inset-top))] z-20">
-          <MobileFullscreenButton
-            className="flex h-10 w-10 cursor-pointer items-center justify-center border border-amber-300/35 bg-[#0b162b]/90 text-amber-50 focus-visible:outline-2 focus-visible:outline-amber-200"
-            iconClassName="h-5 w-5"
-          />
-        </div>
-      )}
-
-      <div className="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[52rem] pb-[max(.75rem,env(safe-area-inset-bottom))] pl-[max(.75rem,env(safe-area-inset-left))] pr-[max(.75rem,env(safe-area-inset-right))]">
+      <GameVersionLabel location="title" className="absolute right-[max(.65rem,env(safe-area-inset-right))] bottom-[max(.4rem,env(safe-area-inset-bottom))] z-20" />
+      <div className="absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-[52rem] pb-[calc(max(.75rem,env(safe-area-inset-bottom))+14px)] pl-[max(.75rem,env(safe-area-inset-left))] pr-[max(.75rem,env(safe-area-inset-right))]">
         {hasProgress && existingSave && (
           <p className="mb-2 text-center text-xs text-amber-100 font-mono-num" data-title-save>
             Cấp {existingSave.level} · {regionName} · {existingSave.gold} vàng

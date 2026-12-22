@@ -1,5 +1,5 @@
 import { drawKarmaEShield, isKarmaEShieldReady } from '../systems/karmaEShieldVisual';
-import type { ChampionBotState } from '../championBot';
+import { isBotEQ, type ChampionBotState } from '../championBot';
 import type { RenderPlayerState } from '../renderer';
 import type { EnemyEntity } from '../types';
 import { isPlayableIonianAlly, createInitialAllyChampionState } from './ioniaAlliesCombat';
@@ -26,8 +26,8 @@ export function drawChampionBot(
   }
   const move = bot.action?.move;
   const remaining = bot.action ? 1 - bot.action.elapsed / bot.action.spec.duration : 0;
-  const attackAnimKind = move === 'eq3' ? 'eq' : move === 'q1' || move === 'q2' || move === 'q3' ? move : 'basic';
-  const striking = move === 'basic' || move === 'eq3' || move === 'q1' || move === 'q2' || move === 'q3';
+  const attackAnimKind = isBotEQ(move) ? 'eq' : move === 'q1' || move === 'q2' || move === 'q3' ? move : 'basic';
+  const striking = move === 'basic' || isBotEQ(move) || move === 'q1' || move === 'q2' || move === 'q3';
   const pose: RenderPlayerState = {
     ...e,
     defeatTimer: 0,
@@ -39,7 +39,7 @@ export function drawChampionBot(
     ultTimer: move === 'r' ? remaining * 0.96 : 0,
     attackAnimKind,
     basicAttackVariant: bot.basicAttackVariant,
-    attackAnimTimer: striking ? remaining * (move === 'eq3' ? 0.36 : 0.30) : 0,
+    attackAnimTimer: striking ? remaining * (isBotEQ(move) ? 0.36 : 0.30) : 0,
     qStacks: bot.qStacks,
     qStackTimer: bot.qTimer,
     q3ReadyFadeTimer: bot.q3ReadyFadeTimer,

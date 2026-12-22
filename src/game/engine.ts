@@ -1,3 +1,10 @@
+import { advanceFallsClimb } from './systems/spiritFalls';
+import { chargeYasuoFlow } from './systems/yasuoFlow';
+import { canSelectTrialChampion, TRIAL_SECONDS, type TrialChampion } from './systems/championTrial';
+import { getEngagedForestYone } from './systems/yoneForestEncounter';
+import type { BagAction,BagItemId } from './systems/bagItems';
+import { bridgeCinematicLocked, clampBridgeCombatant } from './systems/bridgeBossPhases';
+import { SHEN_Q_SLOW_MOVE_SCALE } from './champions/shenKit';
 import { CHAMPION_RESOURCE, newCombatResource, updateResource } from './systems/combatResource';
 import { playerSkillChannel } from './systems/skillChannel';
 import { recordDeathGold, resolveDeathGoldFooting, type DeathGoldFooting } from './systems/deathGold';
@@ -37,7 +44,7 @@ import {
 } from './champions/ioniaAlliesCombat';
 import { renderGameWorld, RenderWorldState } from './renderer';
 import { createInitialSave, loadSaveData, writeSaveData } from './save';
-import { YasuoAnimName, yasuoSprites } from './sprites';
+import { yasuoSprites } from './sprites';
 import { computeChampionStats, resetPlayerCombatState, spawnBurst, spawnFloatingText, tickChampionShield } from './systems/combat';
 import { createInitialPlayerState, GameEngineCallbacks, GameEngineContext } from './systems/context';
 import {
@@ -47,7 +54,7 @@ import {
   selectDevUnit,
   setDevConfig,
   setDevPanelOpen,
-  setDevYasuoAnim,
+  setDevAnimation,
   spawnDevPracticeLine,
   spawnDevSelectedEnemy,
   startDevDuel,
@@ -73,9 +80,14 @@ import {
   updateWindWalls,
 } from './systems/projectiles';
 import {
+  actOnBagItem,
   buyPotion,
+  tickManaPotion,
+  useManaPotion,
   canOpenAreliaShop,
   canOpenShenShop,
+  canOpenHayunShop,
+  buyTrialCard,
   canOpenIreliaShop,
   buyIoniaGear,
   finishAreliaIntro,
@@ -84,10 +96,11 @@ import {
   travelToRegion,
   tryInteract,
   upgradeHpPotion,
+  upgradeManaPotion,
   useHpPotion,
 } from './systems/quests';
 import { ATAKHAN_LEGACY_KIND, getAtakhanTracePosition, isAtakhanOutroPlaying, updateAtakhanOutro } from './systems/atakhanStory';
-import { updateBridgeEncounter } from './systems/bridgeEncounter';
+import { startBridgeCollapse, updateBridgeEncounter } from './systems/bridgeEncounter';
 import { createWindBridge, updateWindBridgeLoads, type BridgeLoad, type WindBridge } from './systems/windBridge';
 import {
   CombatSkill,
@@ -118,6 +131,7 @@ export class YasuoGameEngine {
   private heldKeys = new Set<string>();
   private justPressedKeys = new Set<string>();
   private inputPaused = false;
+  private trialChampion?: TrialChampion;
   private windBridge?: WindBridge;
   private lastDeathGoldFooting?: DeathGoldFooting;
   private ambientMotes: Array<{ x: number; y: number; size: number; speedX: number; speedY: number; phase: number }> = [];
@@ -146,7 +160,7 @@ export class YasuoGameEngine {
         noCooldown: true,
         enemyAiActive: false,
         panelOpen: true,
-        yasuoAnimOverride: 'auto',
+        animationOverride: 'auto',
         damageLogs: [],
         lastDamageDealt: 0,
         totalDamageDealt: 0,
@@ -197,7 +211,7 @@ export class YasuoGameEngine {
         ult: false,
       },
       callbacks,
-      getChampion: () => (this.state.dev.isDevMode ? this.state.dev.champion : 'yasuo'),
+      getChampion: () => (this.state.dev.isDevMode ? this.state.dev.champion : this.trialChampion ?? 'yasuo'),
       getViewportSize: () => ({
         viewW: this.canvas.clientWidth || window.innerWidth,
         viewH: this.canvas.clientHeight || window.innerHeight,
@@ -296,13 +310,56 @@ export class YasuoGameEngine {
 
   public canOpenIreliaShop() { return !this.inputPaused && canOpenIreliaShop(this.state); }
 
+  public canOpenHayunShop(): boolean { return !this.inputPaused && canOpenHayunShop(this.state); }
+
+  public buyTrialCard() { return buyTrialCard(this.state); }
+
+  public startChampionTrial(champion: TrialChampion): { ok: boolean; message: string } {
+    const s = this.state;
+    if (s.dev.isDevMode || s.gameState !== 'PLAYING' || s.player.hp<=0 ||
+        bridgeCinematicLocked(s.bridgeAssist) || this.trialChampion ||
+        (s.save.trialCards??0)<=0 || !canSelectTrialChampion(s.save, champion)) {
+      return {ok:false,message:'Không thể dùng thẻ cho tướng này lúc này.'};
+    }
+    s.save.trialCards = (s.save.trialCards??0)-1;
+    s.trialRemaining = TRIAL_SECONDS;
+    this.switchTrialForm(champion);
+    s.persistSave();
+    s.showBanner('Thẻ Thử Tướng · 90 giây');
+    s.emitHud();
+    return {ok:true,message:'Đã biến hình trong 90 giây.'};
+  }
+
+  private switchTrialForm(champion?: TrialChampion): void {
+    const s=this.state, p=s.player;
+    // A change of form must not heal the player, clear crowd control, or reset active cooldowns.
+    const hpRatio = p.hp / p.maxHp;
+    const motion = {vx:p.vx, cdQ:p.cdQ, cdW:p.cdW, cdE:p.cdE, cdR:p.cdR,
+      basicAttackCooldown:p.basicAttackCooldown, hpPotionCooldown:p.hpPotionCooldown,
+      hpPotionRegenTimer:p.hpPotionRegenTimer,hpPotionRegenMaxDuration:p.hpPotionRegenMaxDuration,
+      hpPotionRegenTickTimer:p.hpPotionRegenTickTimer,invulnTimer:p.invulnTimer,dropThroughTimer:p.dropThroughTimer};
+    const cc = {duelKnockup:s.duelKnockup,duelStunTimer:s.duelStunTimer,duelStunnedUntilLanding:s.duelStunnedUntilLanding};
+    const guard = s.bridgeAssist && {guardHp:s.bridgeAssist.guardHp,guardUntil:s.bridgeAssist.guardUntil};
+    resetPlayerCombatState(s,{keepVy:true,keepDefeatTimer:true});
+    if (guard && s.bridgeAssist) Object.assign(s.bridgeAssist,guard);
+    Object.assign(s,cc);
+    Object.assign(p,motion);
+    this.trialChampion=champion;
+    this.recalcPlayerStats(false);
+    p.hp=hpRatio>0?Math.max(1,Math.round(hpRatio*p.maxHp)):0;
+    if (!champion) s.trialRemaining=undefined;
+    s.rangedBasicTargetUid=undefined;
+    this.cancelMeleeOrder();
+  }
+
   public canOpenShenShop() { return !this.inputPaused && canOpenShenShop(this.state); }
 
   public buyIoniaGear(key: 'blade' | 'guard') { return buyIoniaGear(this.state, key); }
 
-  public getNpcDialogue(npcId: NpcId) {
+  public getNpcDialogue(npcId: NpcId, requireNearby = false) {
     const npc = REGIONS[this.state.save.currentRegion].npcs.find((npc) => npc.id === npcId);
-    if (!npc) return null;
+    const p = this.state.player;
+    if (!npc || (requireNearby && Math.hypot(npc.x - p.x - p.w/2, npc.y - p.y - p.h) > 112)) return null;
     return {
       name: npc.name,
       line: npc.dialog,
@@ -341,7 +398,7 @@ export class YasuoGameEngine {
     const s = this.state;
     if (e.button !== 0 || !e.isPrimary || this.inputPaused || s.gameState !== 'PLAYING' ||
         !s.meleeTargetingEnabled || s.getChampion() === 'karma' || (s.dev.isDevMode && s.dev.panelOpen) ||
-        (s.bridgeAssist && !s.bridgeAssist.opened)) return;
+        bridgeCinematicLocked(s.bridgeAssist)) return;
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const { viewW, viewH } = s.getViewportSize();
@@ -405,26 +462,10 @@ export class YasuoGameEngine {
     if (this.state.gameState !== 'PLAYING') return;
     if (this.isManualCombatInput(code)) this.cancelMeleeOrder();
 
-    if ((code === 'Backquote' || e.key === String.fromCharCode(96)) && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
-        hasBasicTargeting(this.state.getChampion()) &&
-        !(this.state.dev.isDevMode && this.state.dev.panelOpen)) {
+    if ((code === 'Backquote' || e.key === String.fromCharCode(96)) &&
+        !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && hasBasicTargeting(this.state.getChampion())) {
       e.preventDefault();
-      if (!e.repeat) {
-        const s = this.state;
-        const previous = s.rangedBasicTargetUid;
-        s.rangedBasicTargetUid = cycleRangedBasicTarget(s.getChampion(), s.player,
-          s.enemies.filter(e => isBasicTargetable(s, e)), previous, {
-            x: s.cameraX, y: s.cameraY, width: s.getViewportSize().viewW, height: s.getViewportSize().viewH,
-          });
-        const focused = s.enemies.find(enemy => enemy.uid === s.rangedBasicTargetUid);
-        if (s.rangedBasicTargetUid !== previous || !focused) this.cancelMeleeOrder();
-        if (focused) {
-          if (s.autoAttackOnFocus && !this.meleeAttackOrder?.repeat && (!s.bridgeAssist || s.bridgeAssist.opened)) {
-            this.meleeAttackOrder = { uid: focused.uid, repeat: true };
-          }
-          this.faceBasicTarget(focused);
-        }
-      }
+      if (!e.repeat) this.cycleBasicTarget();
       return;
     }
 
@@ -458,12 +499,13 @@ export class YasuoGameEngine {
   public setGameState(state: GameScreenState): void {
     if (state !== 'PLAYING') { cancelIreliaW(this.state); soundFX.setYasuoWindWallActive(false); }
     this.cancelMeleeOrder();
+    if (state === 'TITLE_MENU' && this.trialChampion) this.switchTrialForm();
     if (state === 'TITLE_MENU' && this.state.dev.isDevMode) {
       this.state.dev.isDevMode = false;
       this.state.dev.godMode = this.state.dev.noCooldown = this.state.dev.enemyAiActive = false;
       this.state.dev.panelOpen = false;
       this.state.dev.timeScale = 1;
-      this.state.dev.yasuoAnimOverride = 'auto';
+      this.state.dev.animationOverride = 'auto';
       this.state.save = loadSaveData() || createInitialSave();
       clearYoneCombat(this.state);
       this.state.player.passiveCd = 0;
@@ -485,7 +527,7 @@ export class YasuoGameEngine {
       this.state.dev.godMode = this.state.dev.noCooldown = this.state.dev.enemyAiActive = false;
       this.state.dev.panelOpen = false;
       this.state.dev.timeScale = 1;
-      this.state.dev.yasuoAnimOverride = 'auto';
+      this.state.dev.animationOverride = 'auto';
       this.state.save = loadSaveData() || createInitialSave();
       this.recalcPlayerStats(true);
       this.loadRegion(this.state.save.currentRegion);
@@ -504,13 +546,14 @@ export class YasuoGameEngine {
   }
 
   public startNewGame(): void {
+    if (this.trialChampion) this.switchTrialForm();
     soundFX.playUiClick();
     switchDevChampion(this.state, 'yasuo');
     this.state.dev.isDevMode = false;
     this.state.dev.godMode = this.state.dev.noCooldown = this.state.dev.enemyAiActive = false;
     this.state.dev.panelOpen = false;
     this.state.dev.timeScale = 1;
-    this.state.dev.yasuoAnimOverride = 'auto';
+    this.state.dev.animationOverride = 'auto';
     this.offscreenRespawns.clear();
     this.state.respawnTimers = [];
     this.state.save = createInitialSave();
@@ -540,7 +583,7 @@ export class YasuoGameEngine {
   public clearDevEnemies(): void { clearDevEnemies(this.state); }
   public triggerDevUnitAttack(): void { triggerDevUnitAttack(this.state); }
   public triggerDevUnitAirborne(): void { triggerDevUnitAirborne(this.state); }
-  public setDevYasuoAnim(anim: YasuoAnimName | 'auto'): void { setDevYasuoAnim(this.state, anim); }
+  public setDevAnimation(anim: string): void { setDevAnimation(this.state, anim); }
   public setDevConfig(opts: Parameters<typeof setDevConfig>[1]): void { setDevConfig(this.state, opts); }
   public setDevPanelOpen(open: boolean): void { setDevPanelOpen(this.state, open); }
   public resetDevPlayerState(): void { resetDevPlayerState(this.state); }
@@ -561,7 +604,12 @@ export class YasuoGameEngine {
   }
 
   public respawnInVillage(): void {
+    if (this.trialChampion) this.switchTrialForm();
     const retryRavine = !this.state.dev.isDevMode && this.state.save.currentRegion === 'wasteland_prologue';
+    if (getEngagedForestYone(this.state)) {
+      this.state.respawnTimers = [];
+      this.offscreenRespawns.delete('ionia_forest');
+    }
     this.resetRavineAttempt();
     respawnInVillage(this.state, (kind) => startDevDuel(this.state, kind));
     if (retryRavine) {
@@ -624,6 +672,10 @@ export class YasuoGameEngine {
     const region = REGIONS[regionId];
     this.stashCurrentRespawns();
     this.state.bridgeAssist = undefined;
+    this.state.fallsClimb=undefined;
+    this.state.templeBellStep = regionId==='ionia_wind_temple' && this.state.save.templeBellsSolved ? 3 : 0;
+    this.state.templeBellRings = {};
+    if (!this.state.save.templeBellsSolved && this.state.save.questIndex===3) this.state.save.questKills=0;
     this.state.rangedBasicTargetUid = undefined;
     const deck = regionId === 'ionia_bridge' ? region.platforms.find((p) => p.style === 'bridge') : undefined;
     this.windBridge = deck ? createWindBridge(deck, 52) : undefined;
@@ -640,6 +692,8 @@ export class YasuoGameEngine {
     if (yasuoDefense) Object.assign(this.state.yone, yasuoDefense);
     this.state.duelKnockup = 0;
     this.state.duelRoot = 0;
+    this.state.shenQSlowUntil = undefined;
+    this.state.shenTaunt = undefined;
     this.state.duelStunTimer = 0;
     this.state.duelStunnedUntilLanding = false;
 
@@ -697,17 +751,18 @@ export class YasuoGameEngine {
     if (!enabled) this.cancelMeleeOrder();
   }
 
-  public triggerSkillFromUi(skill: CombatSkill | 'HP' | 'INTERACT', holdIreliaW = false): void {
-    if (skill !== 'HP' && skill !== 'INTERACT') this.cancelMeleeOrder();
-    if (this.state.gameState !== 'PLAYING' || (this.state.bridgeAssist && !this.state.bridgeAssist.opened)) return;
+  public triggerSkillFromUi(skill: CombatSkill | 'HP' | 'MP' | 'INTERACT', holdIreliaW = false): void {
+    if (skill !== 'HP' && skill !== 'MP' && skill !== 'INTERACT') { this.cancelMeleeOrder(); this.state.dev.animationOverride='auto'; }
+    if (this.state.gameState !== 'PLAYING' || this.state.fallsClimb || bridgeCinematicLocked(this.state.bridgeAssist)) return;
+    if (skill !== 'HP' && skill !== 'MP' && (this.state.allyChampion.shenR || (this.state.shenTaunt?.until ?? 0) > this.state.time)) return;
     if ((this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding || (this.state.duelStunTimer ?? 0) > 0) &&
       (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
       return;
     }
     const champ = this.state.getChampion();
     if (champ === 'irelia' && this.state.allyChampion.ireliaWHold !== undefined && skill !== 'HP') return;
-    const keepsFacing = champ === 'irelia' && skill === 'E';
-    if (!keepsFacing && champ !== 'karma' && skill !== 'HP' && skill !== 'INTERACT') {
+    const keepsFacing = ((champ === 'irelia' || champ === 'shen') && skill === 'E') || (champ === 'yasuo' && skill === 'R');
+    if (!keepsFacing && champ !== 'karma' && skill !== 'HP' && skill !== 'MP' && skill !== 'INTERACT') {
       const target = getLockedBasicTarget(this.state);
       const p = this.state.player;
       const gap = target ? target.x + target.w / 2 - p.x - p.w / 2 : 0;
@@ -726,6 +781,7 @@ export class YasuoGameEngine {
     else if (skill === 'E') tryCastE(this.state);
     else if (skill === 'R') tryCastR(this.state);
     else if (skill === 'HP') useHpPotion(this.state);
+    else if (skill === 'MP') useManaPotion(this.state);
     else if (skill === 'INTERACT') tryInteract(this.state);
   }
 
@@ -748,9 +804,31 @@ export class YasuoGameEngine {
     }
   }
 
-  public buyPotion(type: 'hp'): { ok: boolean; message: string } {
+  public cycleBasicTarget(): number | undefined {
+    const s=this.state;
+    if (this.inputPaused || s.gameState!=='PLAYING' || s.fallsClimb ||
+        !hasBasicTargeting(s.getChampion()) || (s.dev.isDevMode && s.dev.panelOpen) ||
+        bridgeCinematicLocked(s.bridgeAssist)) return;
+    const previous=s.rangedBasicTargetUid, view=s.getViewportSize();
+    s.rangedBasicTargetUid=cycleRangedBasicTarget(s.getChampion(),s.player,
+      s.enemies.filter(e=>isBasicTargetable(s,e)),previous,
+      {x:s.cameraX,y:s.cameraY,width:view.viewW,height:view.viewH});
+    const focused=s.enemies.find(e=>e.uid===s.rangedBasicTargetUid);
+    if (s.rangedBasicTargetUid!==previous || !focused) this.cancelMeleeOrder();
+    if (focused) {
+      if (s.autoAttackOnFocus && !this.meleeAttackOrder?.repeat) this.meleeAttackOrder={uid:focused.uid,repeat:true};
+      this.faceBasicTarget(focused);
+    }
+    return s.rangedBasicTargetUid;
+  }
+
+  public actOnBag(item:BagItemId,action:BagAction) {return actOnBagItem(this.state,item,action);}
+
+  public buyPotion(type: 'hp'|'mp'): { ok: boolean; message: string } {
     return buyPotion(this.state, type);
   }
+
+  public upgradeManaPotion() { return upgradeManaPotion(this.state); }
 
   public upgradeHpPotion(): { ok: boolean; message: string } {
     return upgradeHpPotion(this.state);
@@ -824,18 +902,32 @@ export class YasuoGameEngine {
       this.lastDeathGoldFooting = resolveDeathGoldFooting(this.state.save.currentRegion, p.x + p.w / 2, p.y + p.h)
         ?? this.lastDeathGoldFooting;
     }
+    if (this.trialChampion && !bridgeCinematicLocked(this.state.bridgeAssist)) {
+      this.state.trialRemaining = Math.max(0,(this.state.trialRemaining??0)-dt);
+      if (this.state.trialRemaining <= 1e-6) {
+        this.switchTrialForm();
+        this.state.showBanner('Thẻ Thử Tướng đã hết hiệu lực.');
+        this.state.emitHud();
+      }
+    }
     this.updateCooldowns(dt);
     // Mana does not refill just by waiting in Ionia Village.
     if (this.state.save.currentRegion !== 'ionia_village' || p.resource?.kind !== 'mana') {
       updateResource(p.resource, dt);
     }
-    this.handleInputs(dt);
+    tickManaPotion(this.state,dt);
+    if (!this.state.fallsClimb) this.handleInputs(dt);
+    else this.cancelMeleeOrder();
+    if (bridgeCinematicLocked(this.state.bridgeAssist)) this.cancelMeleeOrder();
     if (this.state.getChampion() === 'yone') updateYoneCombat(this.state, dt);
     else if (isPlayableIonianAlly(this.state.getChampion())) updateAllyChampionCombat(this.state, dt, this.isIreliaWHeld());
     const wasGrounded = p.onGround;
     const beforeWalkX = p.x;
+    const flowSpeed = p.dashingTimer>0 ? Math.abs(p.dashVx) : getChampionMoveSpeed('yasuo');
     const approachSpeed = this.windBridge && !wasGrounded ? Math.max(0, p.vy) : 0;
-    updatePlayerPhysics(this.state, dt);
+    if ((this.state.shenQSlowUntil ?? 0) > this.state.time && p.dashingTimer <= 0) p.vx *= SHEN_Q_SLOW_MOVE_SCALE;
+    const climbed=advanceFallsClimb(this.state,dt);
+    if (!climbed && !this.state.bridgeAssist?.phaseScene && !this.state.bridgeAssist?.collapse) updatePlayerPhysics(this.state, dt);
     if (this.state.getChampion() === 'yone') {
       const cue = advanceYoneMoveAudio(this.yoneMoveAudio, dt,
         p.onGround && Math.abs(p.x - beforeWalkX) > 8 * dt, !!this.state.yone.action || !!this.state.yone.spirit);
@@ -867,7 +959,21 @@ export class YasuoGameEngine {
       }
     }
     const region = REGIONS[this.state.save.currentRegion];
-    if (region.resetOnFall && p.y > region.height + 12) {
+    clampBridgeCombatant(this.state.bridgeAssist,p);
+    if (!climbed && movementChampion === 'yasuo' && !bridgeCinematicLocked(this.state.bridgeAssist) &&
+        this.state.duelKnockup <= 0 && !this.state.duelStunnedUntilLanding &&
+        (this.state.duelStunTimer??0)<=0 && (this.state.duelRoot??0)<=0 && p.ultTimer<=0 &&
+        !(this.state.dev.isDevMode && this.state.dev.panelOpen)) {
+      const shield = chargeYasuoFlow(p.resource,p.x-beforeWalkX,dt,flowSpeed,
+        p.maxHp,this.state.yone.shield,this.state.yone.shieldTimer);
+      if (shield > 0) {
+        this.state.yone.shield = shield;
+        this.state.hudVitalDirty = true;
+        if (!soundFX.playYasuoSfx('shieldOn')) soundFX.playBlockProjectile();
+        spawnFloatingText(this.state,p.x+p.w/2,p.y-16,`KHIÊN +${shield}`,'#67e8f9',.95);
+      }
+    }
+    if (!this.state.bridgeAssist?.collapse && region.resetOnFall && p.y > region.height + 12) {
       if (!this.state.dev.isDevMode && region.id === 'wasteland_prologue') {
         recordDeathGold(this.state, this.lastDeathGoldFooting);
         p.hp = 0;
@@ -876,6 +982,7 @@ export class YasuoGameEngine {
         this.setGameState('GAME_OVER');
         return;
       }
+      if (region.id === 'ionia_bridge' && startBridgeCollapse(this.state)) return;
       // Other regions and Dev keep the existing traversal retry.
       p.x = region.spawnX;
       p.y = region.spawnY - p.h;
@@ -887,6 +994,7 @@ export class YasuoGameEngine {
     }
     updateUltSequence(this.state, dt);
     updateBridgeEncounter(this.state, dt);
+    if (this.state.gameState !== 'PLAYING') return;
     const enemyFallSpeeds = this.windBridge
       ? new Map(
           this.state.enemies
@@ -894,14 +1002,28 @@ export class YasuoGameEngine {
             .map((e) => [e.uid, Math.max(0, e.vy)])
         )
       : undefined;
+    const flowTrack = this.state.enemies.filter(e=>e.bot?.champion==='yasuo' && !e.dead &&
+      e.airborneTimer<=0 && e.suspendedTimer<=0 && !e.stunnedUntilLanding && (e.stunTimer??0)<=0)
+      .map(e=>({e,x:e.x,dash:['e','eq1','eq2','eq3'].includes(e.bot?.action?.move??'')}));
     updateEnemies(this.state, dt);
+    for(const {e,x,dash} of flowTrack) {
+      const bot=e.bot!;
+      const shield=chargeYasuoFlow(e.resource,e.x-x,dt,dash?1000:getChampionMoveSpeed('yasuo'),e.maxHp,bot.shield,bot.shieldTimer);
+      if(shield>0) {
+        bot.shield=shield;
+        this.state.hudVitalDirty=true;
+        spawnFloatingText(this.state,e.x+e.w/2,e.y-16,`KHIÊN +${shield}`,'#67e8f9',.78);
+      }
+    }
+    if (this.state.bridgeAssist) clampBridgeCombatant(this.state.bridgeAssist,this.state.bridgeAssist.enemy);
     if (this.windBridge) {
       const loads: BridgeLoad[] = [
         { body: p, landingSpeed: p.onGround ? approachSpeed : 0, weightScale: 1 },
       ];
       for (const e of this.state.enemies) {
         if (e.dead) continue;
-        const fallSpeed = enemyFallSpeeds?.get(e.uid) ?? 0;
+        const introLanding = this.state.bridgeAssist?.introImpactThisTick && this.state.bridgeAssist.enemy === e;
+        const fallSpeed = introLanding ? 920 : enemyFallSpeeds?.get(e.uid) ?? 0;
         loads.push({
           body: e,
           landingSpeed: e.onGround ? fallSpeed : 0,
@@ -914,7 +1036,7 @@ export class YasuoGameEngine {
           const ally = allies[id];
           if (ally.defeated || ally.hp <= 0) continue;
           loads.push({
-            body: { x: ally.x - ally.w / 2, y: ally.y, w: ally.w, h: ally.h, onGround: true },
+            body: { x: ally.x - ally.w / 2, y: ally.y, w: ally.w, h: ally.h, onGround: Math.abs(ally.y+ally.h-this.windBridge.deck.y)<2 },
             landingSpeed: 0,
             weightScale: 0.85,
           });
@@ -985,7 +1107,7 @@ export class YasuoGameEngine {
     const previousShield = this.state.yone.shield;
     const previousShieldTimer = this.state.yone.shieldTimer;
     const defense = tickChampionShield(previousShield, previousShieldTimer, p.passiveCd, dt,
-      this.state.getChampion() === 'yasuo' ? p.passiveMaxCd : 0);
+      0);
     this.state.yone.shield = defense.shield;
     this.state.yone.shieldTimer = defense.shieldTimer;
     if (this.state.getChampion() === 'yone' && previousShieldTimer > 0 && defense.shieldTimer <= 0) soundFX.playYoneGameSfx('wShieldEnd');
@@ -1019,10 +1141,25 @@ export class YasuoGameEngine {
   private handleInputs(dt: number): void {
     const p = this.state.player;
     if (this.state.getChampion() === 'irelia' && this.state.allyChampion.ireliaWHold !== undefined) return;
-    if ((this.state.bridgeAssist && !this.state.bridgeAssist.opened) || p.ultTimer > 0 || this.state.yone.action?.kind === 'eBack' || this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding || (this.state.duelStunTimer ?? 0) > 0) {
+    if (bridgeCinematicLocked(this.state.bridgeAssist) || p.ultTimer > 0 || this.state.yone.action?.kind === 'eBack' || this.state.duelKnockup > 0 || this.state.duelStunnedUntilLanding || (this.state.duelStunTimer ?? 0) > 0) {
       return;
     }
 
+    if (this.state.allyChampion.shenR) { p.vx = 0; return; }
+    const taunt = this.state.shenTaunt;
+    if (taunt && taunt.until > this.state.time) {
+      const source = this.state.enemies.find(e => e.uid === taunt.uid && !e.dead && e.hp > 0);
+      if (source) {
+        this.cancelMeleeOrder();
+        const gap = source.x + source.w / 2 - p.x - p.w / 2;
+        if (gap) p.facing = gap > 0 ? 1 : -1;
+        this.state.rangedBasicTargetUid = source.uid;
+        if (Math.abs(gap) <= 77) { p.vx = 0; this.fireBasicAttack(); }
+        else p.vx = p.facing * getChampionMoveSpeed(this.state.getChampion());
+        return;
+      }
+    }
+    if (taunt) this.state.shenTaunt = undefined;
     const rooted = (this.state.duelRoot ?? 0) > 0;
     if (rooted) this.cancelMeleeOrder();
     const left = !rooted && this.heldKeys.has('ArrowLeft');
@@ -1095,10 +1232,12 @@ export class YasuoGameEngine {
     const skillPressed = ['KeyQ', 'KeyW', 'IreliaPointerW', 'KeyE', 'KeyR'].some(code => this.justPressedKeys.has(code));
     this.handleBasicAttackInput(dt, manualMove || rooted, skillPressed);
     if (this.justPressedKeys.has('Digit1')) useHpPotion(this.state);
+    if (this.justPressedKeys.has('Digit2')) useManaPotion(this.state);
     if (this.justPressedKeys.has('KeyF') || this.justPressedKeys.has('Enter')) tryInteract(this.state);
   }
 
   private fireBasicAttack(): boolean {
+    this.state.dev.animationOverride='auto';
     const champ = this.state.getChampion();
     const cooldown = this.state.player.basicAttackCooldown;
     if (champ === 'yone') tryBasicAttackYone(this.state);
@@ -1199,6 +1338,8 @@ export class YasuoGameEngine {
       shakeY,
       windBridge: this.windBridge,
       bridgeAssist: this.state.bridgeAssist,
+      templeBellStep: this.state.templeBellStep,
+      templeBellRings: this.state.templeBellRings,
       atakhanTrace: isAtakhanOutroPlaying(this.state) ? null : getAtakhanTracePosition(region, this.state.save, this.state.dev.isDevMode),
       player: {
         x: p.x,
@@ -1227,7 +1368,7 @@ export class YasuoGameEngine {
         q3ReadyFadeTimer: p.q3ReadyFadeTimer,
         scarfPoints: p.scarfPoints,
         afterimages: p.afterimages,
-        devYasuoAnimOverride: this.state.dev.isDevMode ? this.state.dev.yasuoAnimOverride : 'auto',
+        devAnimationOverride: this.state.dev.isDevMode ? this.state.dev.animationOverride : 'auto',
       },
       playerSkillChannel: playerSkillChannel(this.state),
       enemies: this.state.enemies,
@@ -1246,6 +1387,7 @@ export class YasuoGameEngine {
       windWalls: this.state.windWalls,
       slashArcs: this.state.slashArcs,
       drops: this.state.drops,
+      bagDrops:this.state.save.bagDrops,
       deathGold: this.state.dev.isDevMode ? undefined : this.state.save.deathGoldPouch,
       particles: this.state.particles,
       floatingTexts: this.state.floatingTexts,

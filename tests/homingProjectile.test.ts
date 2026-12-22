@@ -29,6 +29,7 @@ test('Đèo Gió melee hurts, arrows track Yasuo, and the actual Wind Wall block
     const s = engine.state, p = s.player;
     const melee = s.enemies[0];
     p.x = melee.x - 14; p.y = melee.y + melee.h - p.h;
+    s.yone.shield=Math.round(p.maxHp*.03);
     executeEnemyAttack(s, melee);
     assert.equal(p.maxHp - p.hp, 20, 'melee still costs HP after the first passive shield');
     const archer = s.enemies.find((e: any) => e.kind === 'shadow_archer');
@@ -36,6 +37,7 @@ test('Đèo Gió melee hurts, arrows track Yasuo, and the actual Wind Wall block
     p.facing = 1; p.invulnTimer = 0; p.hp = p.maxHp; p.passiveCd = 0; s.yone.shield = 0; s.yone.shieldTimer = 0;
     archer.facing = -1;
     executeEnemyAttack(s, archer);
+    s.yone.shield=Math.round(p.maxHp*.03);
     const arrow = s.projectiles[0];
     assert.equal(arrow.style, 'arrow');
     assert.equal(arrow.homing.target.kind, 'player');
@@ -148,7 +150,7 @@ test('Đèo Gió stalkers detect across neighboring terraces and pursue up or do
   }
 });
 
-test('detection raises and clears the alert outside Đèo Gió for melee, ranged mobs and bosses', () => {
+test('detection clears ordinary aggro while engaged Forest Yone keeps the alert', () => {
   const w=globalThis.window,img=globalThis.Image,mute=soundFX.isMuted(),noop=()=>{};
   Object.assign(globalThis,{window:{innerWidth:1280,innerHeight:720,addEventListener:noop,removeEventListener:noop},Image:class{}});
   soundFX.setMuted(true);
@@ -173,7 +175,7 @@ test('detection raises and clears the alert outside Đèo Gió for melee, ranged
       assert.equal(enemy.aggroAlert,true,enemy.name);
       p.x=enemy.x+1300;
       updateEnemies(s,1/60);
-      assert.equal(enemy.aggroAlert,false,enemy.name);
+      assert.equal(enemy.aggroAlert,enemy.kind==='boss_yone',enemy.name);
       s.enemies=saved;
     }
   } finally {

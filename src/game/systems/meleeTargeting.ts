@@ -1,3 +1,4 @@
+import {isYoneBotUntargetable} from '../yone';
 import type { ChampionKind, EnemyEntity } from '../types';
 import { IRELIA_BASIC_REACH, REGIONS, getChampionMoveSpeed } from '../worldData';
 import { GRAVITY, JUMP_SPEED } from './physics';
@@ -38,7 +39,7 @@ export function canAttackFromApproach(ctx: GameEngineContext, p: Body, target: E
 }
 
 export function isBasicTargetable(ctx: GameEngineContext, e: EnemyEntity): boolean {
-  return !e.dead && (!e.bridgeSkirmish || Boolean(ctx.bridgeAssist?.opened));
+  return !e.dead && !isYoneBotUntargetable(e) && (!e.bridgeSkirmish || Boolean(ctx.bridgeAssist?.opened));
 }
 
 export function getLockedBasicTarget(ctx: GameEngineContext): EnemyEntity | undefined {
@@ -89,11 +90,11 @@ const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(ma
 const safeMin = (s: WalkableSpan) => Math.min(s.maxCenter, s.minCenter + 3);
 const safeMax = (s: WalkableSpan) => Math.max(safeMin(s), s.maxCenter - 3);
 
-function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: number, x: number, targetX: number, dt: number, moveSpeed: number, maxFall: number, allowDropThrough: boolean, jumpSpeed: number): MeleeJumpPlan | undefined {
+function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: number, x: number, targetX: number, dt: number, moveSpeed: number, maxFall: number, allowDropThrough: boolean, jumpSpeed: number, maxDrop: number): MeleeJumpPlan | undefined {
   const step = clamp(dt, allowDropThrough ? 1/60 : 1/120, 0.05);
   // Prefer a controlled drop through a one-way platform when the same physics
   // and timer as manual drop predict a safe landing; otherwise try a normal jump.
-  if (allowDropThrough && b.y > a.y && b.y - a.y <= 230) {
+  if (allowDropThrough && b.y > a.y && b.y - a.y <= maxDrop) {
     const from = Math.max(safeMin(a), safeMin(b));
     const to = Math.min(safeMax(a), safeMax(b));
     if (from <= to) {
@@ -119,7 +120,7 @@ function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: nu
   }
   const arc = jumpSpeed - GRAVITY * step / 2;
   const disc = arc ** 2 + 2 * GRAVITY * (b.y - a.y);
-  if (disc <= 0 || b.y - a.y > 230) return undefined;
+  if (disc <= 0 || b.y - a.y > maxDrop) return undefined;
   const time = (arc + Math.sqrt(disc)) / GRAVITY;
   const landOptions = [clamp(x, safeMin(b), safeMax(b)), clamp(targetX, safeMin(b), safeMax(b)), (safeMin(b) + safeMax(b)) / 2];
   if (b.y > a.y) {
@@ -166,7 +167,7 @@ export function findMeleeJumpPlan(ctx: GameEngineContext, target: EnemyEntity, d
 export function findSafePlatformRoute(
   region: Region, body: Body & { onGround: boolean }, targetX: number, targetY: number,
   dt: number, moveSpeed: number, isGoal: (span: WalkableSpan) => boolean,
-  { maxFall = 980, allowDropThrough = true, maxHops = 5, jumpSpeed = JUMP_SPEED } = {},
+  { maxFall = 980, allowDropThrough = true, maxHops = 5, jumpSpeed = JUMP_SPEED, maxDrop = 230 } = {},
 ): MeleeJumpPlan | undefined {
   const start = getWalkableSpanAt(region, centerX(body), body.y + body.h, body.w);
   if (!start || !body.onGround) return undefined;
@@ -189,7 +190,7 @@ export function findSafePlatformRoute(
     for (const to of rows) {
       const id = key(to);
       if (visited.has(id)) continue;
-      const step = getJumpStep(region, from.at, to, body.w, from.x, targetX, dt, moveSpeed, maxFall, allowDropThrough, jumpSpeed);
+      const step = getJumpStep(region, from.at, to, body.w, from.x, targetX, dt, moveSpeed, maxFall, allowDropThrough, jumpSpeed, maxDrop);
       if (!step) continue;
       visited.add(id);
       queue.push({ at: to, x: step.landingX, first: from.first ?? step, hops: from.hops + 1 });

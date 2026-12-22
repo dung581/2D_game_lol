@@ -58,7 +58,9 @@ test('Yasuo bot executes EQ3/E gap-closers, Q3 tornado, Q1/Q2, and basic attacks
 
   bot.qStacks = 0;
   bot.cooldowns.e = 0;
-  assert.equal(chooseBotMove(bot, baseSituation({ distance: 160 })), 'e');
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 160 })), 'eq1');
+  bot.qStacks=1;assert.equal(chooseBotMove(bot, baseSituation({distance:160})), 'eq2');
+  bot.qStacks=0;bot.cooldowns.q=.5;assert.equal(chooseBotMove(bot,baseSituation({distance:160})), 'e');bot.cooldowns.q=0;
 
   bot.cooldowns.e = 3;
   assert.equal(chooseBotMove(bot, baseSituation({ distance: 110 })), 'q1');
@@ -138,4 +140,16 @@ test('hard Yasuo capitalizes on a visible opening without changing the normal Q 
   assert.equal(chooseBotMove(bot, situation), 'q1');
   assert.equal(chooseBotMove(bot, { ...situation, opponentOpening: false }), undefined);
   assert.equal(chooseBotMove(bot, { ...situation, opponentInvuln: 0.5 }), undefined);
+});
+
+test('Yasuo EQ1 and EQ2 require both cooldowns and safe dash landing; EQ3 still distinct',()=>{
+ const b=createChampionBot('yasuo',30);
+ const sense=baseSituation({distance:160,safeDashLane:true});
+ for(let stacks=0;stacks<3;stacks++){
+  b.qStacks=stacks;
+  assert.equal(chooseBotMove(b,sense),['eq1','eq2','eq3'][stacks]);
+  assert.ok(!chooseBotMove(b,{...sense,safeDashLane:false})?.startsWith('eq'));
+  b.cooldowns.q=.3;assert.ok(!chooseBotMove(b,sense)?.startsWith('eq'));b.cooldowns.q=0;
+  b.cooldowns.e=.3;assert.ok(!chooseBotMove(b,sense)?.startsWith('eq'));b.cooldowns.e=0;
+ }
 });

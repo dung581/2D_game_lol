@@ -4,6 +4,9 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 22/12/2026 | Bản vá | 🔴 **Nerf nhẹ** | **Đạn đánh thường** | Tốc độ bay 640 → 590 px/s (bot 680 → 625), giữ tầm và sát thương. |
+| 22/12/2026 | Bản vá | 🟠 **Nerf** | **Q Nội Hỏa** | Cả Q thường và Q Mantra chỉ ngắm đích lúc bắn, không bẻ lái; không có đích thì bắn theo hướng nhìn. Giữ sát thương. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Đánh thường** | Viên tròn xanh ngọc nhỏ và lửa cháy nhẹ phía trên, không dùng ảnh Q xoay nữa; giữ bám mục tiêu và sát thương vật lý. |
 | 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Đánh thường** | Dùng quả lửa Q thường dựng dọc, đầu hướng lên. Sát thương vật lý cho người chơi lẫn bot; Q vẫn gây sát thương phép. |
 | 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Q Nội Hỏa** | Thêm hai nét xé gió nhẹ trước đầu đạn, Q Mantra rõ hơn. Giữ nguyên sát thương và vùng trúng. |
 | 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Q Nội Hỏa** | Giữ hai hình đạn gốc, thêm đuôi lửa uốn, lõi sáng nhịp và tàn lửa khi bay. Giữ nguyên cơ chế. |

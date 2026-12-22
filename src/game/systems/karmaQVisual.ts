@@ -13,9 +13,8 @@ export function prewarmKarmaQFireballs(): void {
   if (typeof Image !== 'undefined') getCachedImage(KARMA_Q_FIREBALL_SRC);
 }
 
-export function sampleKarmaQFireball(form: FireballVisual, radius: number, vx: number, vy: number) {
-  const crop = REGION[form === 'basic' ? 'normal' : form];
-  if (form === 'basic') return { crop, facing: 1, tilt: -Math.PI / 2, scale: radius / crop.leadingRadius };
+export function sampleKarmaQFireball(form: FireballForm, radius: number, vx: number, vy: number) {
+  const crop = REGION[form];
   const facing = vx < 0 ? -1 : 1;
   const tilt = Math.atan2(vy, Math.abs(vx)) * facing;
   return { crop, facing, tilt, scale: radius / crop.leadingRadius };
@@ -102,12 +101,57 @@ function drawKarmaQAirBreak(ctx: CanvasRenderingContext2D, radius: number, form:
   }
 }
 
+/** A compact upright ember with a flame that flickers independently of the flight angle. */
+function drawKarmaBasicOrb(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, time: number) {
+  const r = radius * .79;
+  const sway = Math.sin(time * 23 + x * .04) * r * .24;
+  const peak = -(1.89 + Math.sin(time * 29) * .17) * r;
+  ctx.save();
+  ctx.translate(x, y);
+  const glow = ctx.createRadialGradient(0, 0, r * .3, 0, 0, r * 1.55);
+  glow.addColorStop(0, '#71edab84');
+  glow.addColorStop(1, '#71edab00');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  const flame = ctx.createLinearGradient(0, peak, 0, 0);
+  flame.addColorStop(0, '#2aaf75');
+  flame.addColorStop(.52, '#86efac');
+  flame.addColorStop(1, '#dcffe2');
+  ctx.fillStyle = flame;
+  ctx.beginPath();
+  ctx.moveTo(-r * .64, -r * .48);
+  ctx.bezierCurveTo(-r, -r * 1.07, sway + r * .38, -r * 1.18, sway, peak);
+  ctx.bezierCurveTo(sway + r * .76, peak + r * .18, r * .19, -r * 1.07, r * .47, -r * 1.20);
+  ctx.bezierCurveTo(r * .77, -r * .94, r * .77, -r * .58, r * .51, -r * .42);
+  ctx.closePath();
+  ctx.fill();
+
+  const core = ctx.createRadialGradient(-r * .2, -r * .24, 0, 0, 0, r);
+  core.addColorStop(0, '#f0ffdf');
+  core.addColorStop(.48, '#bcfbd2');
+  core.addColorStop(.77, '#69e399');
+  core.addColorStop(1, '#168357');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawKarmaQFireball(
   ctx: CanvasRenderingContext2D,
   p: {x:number;y:number;vx:number;vy:number;radius:number;karmaQVisual?:FireballVisual},
   time = 0,
 ): boolean {
-  if (!p.karmaQVisual || typeof Image === 'undefined') return false;
+  if (!p.karmaQVisual) return false;
+  if (p.karmaQVisual === 'basic') {
+    drawKarmaBasicOrb(ctx, p.x, p.y, p.radius, time);
+    return true;
+  }
+  if (typeof Image === 'undefined') return false;
   const image = getCachedImage(KARMA_Q_FIREBALL_SRC);
   if (!image || image.naturalWidth !== 2048 || image.naturalHeight !== 682) return false;
   const { crop, facing, tilt, scale } = sampleKarmaQFireball(p.karmaQVisual, p.radius, p.vx, p.vy);
@@ -116,13 +160,6 @@ export function drawKarmaQFireball(
   ctx.rotate(tilt);
   ctx.scale(facing, 1);
   ctx.imageSmoothingEnabled = true;
-  if (p.karmaQVisual === 'basic') {
-    // Use the Q sprite without its wind or warp: the head is up, the flame tail hangs down.
-    ctx.drawImage(image, crop.sx, crop.sy, crop.sw, crop.sh,
-      (crop.sx - crop.coreX) * scale, (crop.sy - crop.coreY) * scale, crop.sw * scale, crop.sh * scale);
-    ctx.restore();
-    return true;
-  }
   drawKarmaQEmbers(ctx, p.radius, scale, p.karmaQVisual, (crop.coreX - crop.sx) * scale, time);
   drawKarmaQWarpedArt(ctx, image, crop, p.karmaQVisual, p.radius, scale, time);
   drawKarmaQCoreLight(ctx, p.radius, p.karmaQVisual, time);

@@ -4,6 +4,9 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 22/12/2026 | Bản vá | 🔴 **Nerf** | **E / R** | Hồi E **7 → 7,5 giây**, hồi R **12 → 14 giây**. |
+| 22/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **W Gồng kiếm** | Giữ chuyển động gồng liên tục khi trúng đòn, giảm hiệu ứng tốn tài nguyên và rung máy; không thay đổi giảm sát thương hay hồi chiêu. |
+| 22/12/2026 | Bản vá | 🔴 **Nerf** | **Q Đâm Kiếm** | Hồi 6% máu tối đa mỗi lần trúng → chỉ hồi khi kết liễu, bằng 10% sát thương Q sau giảm trừ, tối đa 35 máu. Giữ reset Q. |
 | 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Mana** | Cấp 1: 350 mana, +30 mỗi cấp, hồi 10/giây. Q/W/E/R tốn 20/55/45/80 mana; E2 và thả W không tốn thêm, Q reset vẫn dùng mana. Áp dụng cả người chơi và bot. |
 | 21/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Kiểm thử phi kiếm** | Dùng chung mốc thời gian phi kiếm khi lấy mẫu test; không đổi hình hoặc nhịp bay trong game. |
 | 21/12/2026 | Bản vá | 🔴 **Nerf** | **Tầm Q** | Tầm ngang 310 → 300 px cho người chơi và bot. |

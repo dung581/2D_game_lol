@@ -1,3 +1,7 @@
+import { findShenSoloLandingFor, shenSoloRecovery } from '../systems/shenSoloRecall';
+import { beginShenQ, beginShenW, getShenBlade, refreshShenPassive, refundShenEnergy, shenCenter, shenEDamage, shenQDamage, shenQSpeed, shenRefugeProtects, shenRShield, tickShenKit, triggerShenPassive,
+  SHEN_E_TAUNT_SECONDS, SHEN_Q_SLOW_SECONDS, SHEN_R_CHANNEL_SECONDS, SHEN_R_SHIELD_SECONDS, type ShenKitState } from './shenKit';
+import type { BridgeAllyId } from '../systems/bridgeEncounter';
 import { canSpendResource, championSkillCost, spendResource } from '../systems/combatResource';
 import { IRELIA_E_MAGIC_RATIO, IRELIA_Q_ATTACK_RATIO, IRELIA_R_BLADE_ATTACK_RATIO } from './ireliaSkillBalance';
 import { IRELIA_R_BLADE_LAYOUT, IRELIA_R_FLIGHT_SECONDS, IRELIA_R_FLIGHT_SPEED, IRELIA_R_PLAYER_WINDUP, newIreliaRVolleyVisual } from '../systems/ireliaRVisual';
@@ -8,20 +12,21 @@ import { IRELIA_W_COOLDOWN, IRELIA_W_MAX_HOLD, ireliaWStrikeRatio } from './irel
 import type { IreliaWFinish } from '../systems/ireliaWFinish';
 import { IRELIA_W_ORBIT_SECONDS } from '../systems/ireliaWOrbit';
 import { recordIreliaBasicVisual, type IreliaBasicSwing, type IreliaBasicVisual } from '../systems/ireliaBasicVisual';
-import { getIreliaQFacingAtLanding, getIreliaQLandingX, IRELIA_Q_MISS_DISTANCE, IRELIA_Q_RANGE_X } from './ireliaQ';
+import { getIreliaQFacingAtLanding, getIreliaQLandingX, healIreliaQKill, IRELIA_Q_KILL_HEAL_CAP, IRELIA_Q_KILL_HEAL_RATIO, IRELIA_Q_MISS_DISTANCE, IRELIA_Q_RANGE_X } from './ireliaQ';
 import { beginIreliaQVisual, sampleIreliaQVisual, type IreliaQVisual } from '../systems/ireliaQVisual';
 import { aimMeleeBasicAttack, getLockedBasicTarget, isBasicTargetable } from '../systems/meleeTargeting';
 import { grantBridgeAllyShield } from '../systems/bridgeEncounter';
 import { KARMA_BLAST_POWER } from './karmaMantraBlast';
 import { makeKarmaEShieldVisual, type KarmaEShieldVisual, healFromKarmaE, KARMA_E, KARMA_MANTRA_E_RADIUS, KARMA_MANTRA_E } from './karmaShield';
 import { advanceKarmaW, KARMA_MANTRA_HOLD_SECONDS, KARMA_MANTRA_W_BURST_RATIO, KARMA_MANTRA_W_STUN_SECONDS, KARMA_MANTRA_W_TICK_RATIO, KARMA_W_BURST_RATIO, KARMA_W_LINK_SECONDS, KARMA_W_STUN_SECONDS, KARMA_W_TICK_RATIO, refundKarmaMantraOnHit, tickKarmaMantra, type KarmaWTimeline } from './karmaPassive';
-import { KARMA_TARGET_RANGE, RANGED_BASIC_TURN_RATE, selectRangedBasicTarget } from '../systems/rangedBasicTarget';
+import { KARMA_BASIC_BOLT_SPEED,KARMA_BASIC_BOLT_LIFETIME,KARMA_TARGET_RANGE, RANGED_BASIC_TURN_RATE, selectRangedBasicTarget } from '../systems/rangedBasicTarget';
 import { soundFX } from '../audio';
 import type { ChampionKind, CombatSkill, EnemyEntity } from '../types';
 import { getChampionBasicAttackTime, getChampionQCooldown, IRELIA_BASIC_REACH, IRELIA_ICONS, KARMA_ICONS, REGIONS, SHEN_ICONS } from '../worldData';
 import {
   addShake,
   computeChampionStats,
+  combatTargetMaxHp,
   damageEnemy,
   getChampionCritChance,
   knockupEnemy,
@@ -39,7 +44,9 @@ const IRELIA_W_RECOVERY = .42;
 
 export type PlayableIonianAlly = 'karma' | 'shen' | 'irelia';
 
-export interface AllyChampionState {
+export interface AllyChampionState extends ShenKitState {
+  shenR?: { target: BridgeAllyId; until: number; soloRoll?: never } | { target?: never; until: number; soloRoll: number };
+  shenRBot?: { uid: number; until: number; soloRoll?: never } | { uid?: never; until: number; soloRoll: number };
   actionTimer: number;
   actionDuration: number;
   actionKind: 'none' | 'basic' | 'q' | 'w' | 'e' | 'r';
@@ -50,6 +57,7 @@ export interface AllyChampionState {
   karmaMantraTether: (KarmaWTimeline & { uids: number[]; magicPower: number; critical: boolean }) | null;
   karmaEShieldVisual?: KarmaEShieldVisual;
   shenEmpowerStacks: number;
+  shenBasicEmpowered?: boolean;
   shenLandingTimer: number;
   shenRunDistance: number;
   shenDomeTimer: number;
@@ -107,6 +115,9 @@ export function resetAllyChampionState(state: AllyChampionState): void {
   state.karmaMantraTether = null;
   state.karmaEShieldVisual = undefined;
   state.shenEmpowerStacks = 0;
+  state.shenBasicEmpowered = undefined;
+  state.shenBlade = state.shenQStrong = state.shenQUntil = state.shenWArming = state.shenPassiveCd = state.shenERefunded = undefined;
+  state.shenR = state.shenRBot = undefined;
   state.shenLandingTimer = 0;
   state.shenRunDistance = 0;
   state.shenDomeTimer = 0;
@@ -133,7 +144,7 @@ export function isPlayableIonianAlly(champion: string): champion is PlayableIoni
 export const ALLY_CHAMPION_COOLDOWNS: Record<PlayableIonianAlly, Record<CombatSkill, number>> = {
   karma: { Q: 3.2, W: 6.5, E: 5.5, R: 10 },
   shen: { Q: 4.2, W: 7.5, E: 6.5, R: 14 },
-  irelia: { Q: 3.8, W: IRELIA_W_COOLDOWN, E: 7.0, R: 12 },
+  irelia: { Q: 3.8, W: IRELIA_W_COOLDOWN, E: 7.5, R: 14 },
 };
 
 export interface AllySkillMeta {
@@ -155,11 +166,11 @@ export const ALLY_CHAMPION_SKILLS: Record<PlayableIonianAlly, {
     passiveDetail: 'Q hoặc W thường trúng địch giảm 0,75 giây hồi Kinh Mantra, tối đa một lần mỗi lần tung chiêu. Đánh thường, E và chiêu cường hóa không tính.',
     skills: [
       { key: 'Q', name: 'Nội Hỏa', label: 'Nội Hỏa', icon: KARMA_ICONS.q,
-        detail: 'Phóng cầu bám địch trong tầm; nếu không có mục tiêu hợp lệ, phóng thẳng theo hướng đang nhìn. Khi trúng, nổ và gây sát thương phép quanh điểm chạm.',
+        detail: 'Ngắm vị trí hiện tại của địch trong tầm rồi phóng thẳng, không bám đuổi. Nếu không có mục tiêu hợp lệ, phóng theo hướng đang nhìn. Khi trúng, nổ và gây sát thương phép quanh điểm chạm.',
         mantraDetail: 'Lần nổ đầu mạnh và rộng hơn. Sau 0,75 giây, nổ thêm một lần ngay tại điểm chạm; địch ra khỏi vòng sẽ né được.' },
       { key: 'W', name: 'Chuyên Tâm', label: 'Chuyên Tâm', icon: KARMA_ICONS.w,
         detail: 'Nối dây với một địch trong 1,75 giây, gây sát thương phép theo nhịp. Giữ đến hết để dây nổ và làm choáng 0,75 giây. Địch vượt ra ngoài vòng sẽ đứt dây.',
-        mantraDetail: 'Nối dây với mọi địch trong vùng. Dây gây sát thương ở 0,45 / 0,90 / 1,35 giây như W thường (12% Sức mạnh phép mỗi nhịp), rồi nổ 59% sau 1,75 giây và làm choáng 1,5 giây nếu còn nối. W thường gây tối đa 85%; Mantra W gây tối đa 105%. Không hồi máu.' },
+        mantraDetail: 'Nối dây với mọi địch trong vùng. Dây gây sát thương ở 0,45 / 0,90 / 1,35 giây như W thường (12% Sức mạnh phép mỗi nhịp), rồi nổ 69% sau 1,75 giây và làm choáng 1,5 giây nếu còn nối. W thường gây tối đa 85%; Mantra W gây tối đa 105%. Không hồi máu.' },
       { key: 'E', name: 'Linh Giáp', label: 'Linh Giáp', icon: KARMA_ICONS.e,
         detail: 'Chỉ tự tạo khiên bằng 10% máu tối đa trong 2,25 giây.',
         mantraDetail: `Karma và đồng minh trong vùng nhận khiên bằng 15% máu tối đa trong 2,25 giây và hồi 6% máu tối đa của từng người.` },
@@ -169,19 +180,19 @@ export const ALLY_CHAMPION_SKILLS: Record<PlayableIonianAlly, {
   },
   shen: {
     accent: '#818cf8',
-    passiveDetail: 'Đấu sĩ Kiếm Hồn bền bỉ: Q cường hóa 3 đòn đánh phép, W dựng vòm chặn đạn và đòn đánh thường.',
+    passiveDetail: 'Lá Chắn Kiếm Khí: dùng kỹ năng tạo khiên bằng 25 + 5% máu tối đa trong 2 giây, hồi 10 giây. Kỹ năng tác động lên tướng giúp giảm 4 giây hồi nội tại.',
     skills: [
-      { key: 'Q', name: 'Công Kích Hoàng Hôn', label: 'Kiếm Hồn', icon: SHEN_ICONS.q, detail: 'Phát sóng phép quanh người và cường hóa 3 đòn đánh thường kế tiếp gây thêm sát thương phép.' },
-      { key: 'W', name: 'Bảo Hộ Linh Hồn', label: 'Bảo Hộ', icon: SHEN_ICONS.w, detail: 'Dựng vòm linh hồn chặn đạn và đòn đánh thường của địch trong 2,6 giây kèm khiên.' },
-      { key: 'E', name: 'Vô Ảnh Bộ', label: 'Vô Ảnh Bộ', icon: SHEN_ICONS.e, detail: 'Lướt mạnh xuyên mục tiêu phía trước, gây sát thương vật lý và hất tung kẻ địch trúng phải.' },
-      { key: 'R', name: 'Nhất Thống', label: 'Nhất Thống', icon: SHEN_ICONS.r, detail: 'Nhận khiên khổng lồ trong 3,6 giây và phóng nổ linh lực AoE gây sát thương phép.' },
+      { key: 'Q', name: 'Công Kích Hoàng Hôn', label: 'Kiếm Hồn', icon: SHEN_ICONS.q, detail: 'Kéo Kiếm Hồn về, cường hóa 3 đòn: thêm 4% máu tối đa mục tiêu + 20% Sức mạnh phép. Chỉ mục tiêu bị kiếm xuyên mới chịu 6,5% + 30%; xuyên tướng địch còn tăng tốc đánh. Kẻ địch bị kiếm xuyên chậm 90% trong 0,25 giây.' },
+      { key: 'W', name: 'Bảo Hộ Linh Hồn', label: 'Bảo Hộ', icon: SHEN_ICONS.w, detail: 'Dựng vùng quanh Kiếm Hồn chặn đòn đánh thường cho Shen và đồng minh trong 1,75 giây. Vùng kích hoạt khi đồng minh vào, hoặc sau 2 giây.' },
+      { key: 'E', name: 'Vô Ảnh Bộ', label: 'Vô Ảnh Bộ', icon: SHEN_ICONS.e, detail: 'Lướt thẳng theo hướng đang quay mặt, gây sát thương phép (35 + 9% phần máu tối đa vượt 700 + 15% Sức mạnh phép) và khiêu khích 1,5 giây. Đòn Q cường hóa hoặc E gây sát thương giúp hồi 10 nội năng.' },
+      { key: 'R', name: 'Nhất Thống', label: 'Nhất Thống', icon: SHEN_ICONS.r, detail: 'Tạo khiên cho đồng minh trong 5 giây: 20% máu tối đa + 22% máu đã mất của đồng minh + 5% Sức mạnh phép của Shen. Vận sức 3 giây rồi cùng Kiếm Hồn dịch chuyển đến họ. Khi solo, dịch chuyển đến điểm an toàn xa địch rồi nhận khiên bằng 5% máu tối đa và hồi 15% máu đã mất. Không gây sát thương.' },
     ],
   },
   irelia: {
     accent: '#38bdf8',
     passiveDetail: 'Kỹ năng gây sát thương cho 1 cộng dồn mỗi lần tung, tối đa 4. Mỗi cộng dồn cho +6 Công và +5% tốc đánh trong 6 giây. Kỹ năng hoặc đòn đánh thường gây sát thương lên boss, tướng hoặc bù nhìn làm mới 6 giây.',
     skills: [
-      { key: 'Q', name: 'Đâm Kiếm', label: 'Đâm Kiếm', icon: IRELIA_ICONS.q, detail: 'Lao nhanh tới mục tiêu phía trước, gây sát thương vật lý và hồi 6% máu tối đa. Ưu tiên mục tiêu có dấu Đâm Xuyên gần nhất trong tầm. Trúng mục tiêu có dấu thì tiêu dấu và không mất hồi chiêu. Hạ gục cũng đặt lại Q. Địch không dấu sống sót hoặc lao hụt vẫn tính hồi chiêu.' },
+      { key: 'Q', name: 'Đâm Kiếm', label: 'Đâm Kiếm', icon: IRELIA_ICONS.q, detail: `Lao nhanh tới mục tiêu, gây sát thương vật lý. Kết liễu hồi ${Math.round(IRELIA_Q_KILL_HEAL_RATIO * 100)}% sát thương Q sau giảm trừ, tối đa ${IRELIA_Q_KILL_HEAL_CAP} máu. Trúng mục tiêu có dấu Đâm Xuyên thì tiêu dấu và đặt lại Q. Hạ gục cũng đặt lại Q; mục tiêu không dấu sống sót hoặc lao hụt vẫn tính hồi chiêu.` },
       { key: 'W', name: 'Vũ Điệu Thách Thức', label: 'Thách Thức', icon: IRELIA_ICONS.w, detail: 'Giữ tối đa 2,75 giây. Khi gồng giảm 80% sát thương vật lý và phép, 40% sát thương chuẩn; không tạo khiên. Nhát chém tăng từ 55% đến 135% Công theo thời gian giữ. Hồi 10 giây sau khi W kết thúc.' },
       { key: 'E', name: 'Bước Nhảy Hoàn Vũ', label: 'Hoàn Vũ', icon: IRELIA_ICONS.e, detail: 'Dao đầu đặt cách 200 px theo hướng đang nhìn, dao hai cách 170 px theo hướng lúc kích hoạt. Dao hai tự đặt sau 2 giây nếu không bấm lại. Đường nối hai dao gây sát thương phép, choáng 1 giây và đặt dấu Đâm Xuyên riêng lên từng mục tiêu trúng.' },
       { key: 'R', name: 'Thanh Kiếm Tiên Phong', label: 'Tiên Phong', icon: IRELIA_ICONS.r, detail: 'Phóng 4 lưỡi kiếm cùng hướng, gây sát thương phép và đặt dấu Đâm Xuyên lên mục tiêu đầu tiên trúng. Mục tiêu bị làm chậm 90% trong 0,5 giây; địch trong tường kiếm chữ U bị làm chậm 50%. Tường tồn tại 2 giây; hai mức không cộng dồn.' },
@@ -309,14 +320,14 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
   if (!isPlayableIonianAlly(champ)) return;
   const p = ctx.player;
   const state = ctx.allyChampion;
-  if (p.basicAttackCooldown > 0 || p.hp <= 0 || state.ireliaWHold !== undefined || state.ireliaRLaunch !== undefined) return;
+  if (p.basicAttackCooldown > 0 || p.hp <= 0 || state.ireliaWHold !== undefined || state.ireliaRLaunch !== undefined || state.shenR !== undefined) return;
 
   const target = selectRangedBasicTarget(champ, p, ctx.enemies, ctx.rangedBasicTargetUid, undefined, true);
   if (champ === 'karma' && !target) return;
   const onlyUid = champ !== 'karma' ? aimMeleeBasicAttack(ctx) : undefined;
 
   const stats = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear);
-  const attackSpeed = champ === 'irelia' ? ireliaPassiveAttackSpeedMultiplier(state.ireliaPassiveStacks) : 1;
+  const attackSpeed = champ === 'irelia' ? ireliaPassiveAttackSpeedMultiplier(state.ireliaPassiveStacks) : champ === 'shen' ? shenQSpeed(state) : 1;
   p.basicAttackCooldown = getChampionBasicAttackTime(champ, ctx.save.level) / attackSpeed;
   const basicDur = (champ === 'karma' ? 0.5 : 0.3) / attackSpeed;
   p.attackAnimTimer = basicDur;
@@ -336,8 +347,8 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
     const angle = Math.atan2(target.y + target.h / 2 - y, target.x + target.w / 2 - x);
     ctx.projectiles.push({
       x, y,
-      vx: Math.cos(angle) * 640,
-      vy: Math.sin(angle) * 640,
+      vx: Math.cos(angle) * KARMA_BASIC_BOLT_SPEED,
+      vy: Math.sin(angle) * KARMA_BASIC_BOLT_SPEED,
       homing: { target: { kind: 'enemy', uid: target.uid }, turnRate: RANGED_BASIC_TURN_RATE },
       lockedTargetOnly: true,
       radius: 9,
@@ -345,7 +356,7 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
       color: '#bbf7d0',
       glowColor: 'rgba(74, 222, 128, 0.75)',
       fromPlayer: true,
-      life: 0.75,
+      life: KARMA_BASIC_BOLT_LIFETIME,
       karmaQVisual: 'basic',
       style: 'orb',
       isSkill: false,
@@ -359,15 +370,16 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
 
   if (champ === 'shen') {
     const empowered = state.shenEmpowerStacks > 0;
+    state.shenBasicEmpowered = empowered;
     soundFX.playIonianCue(champ, empowered ? 'empoweredBasic' : 'basic', () => soundFX.playSlash());
     if (empowered) state.shenEmpowerStacks -= 1;
     const minX = p.facing === 1 ? px - 14 : px - 92;
     const maxX = p.facing === 1 ? px + 92 : px + 14;
     const hits = hitEnemiesInBox(
       ctx, minX, maxX, p.y - 16, p.y + p.h + 10,
-      (empowered ? stats.magicPower * 1.55 : stats.attack * 0.85),
-      empowered ? 'Q Kiếm Hồn' : 'Đánh thường',
-      empowered ? 'magic' : 'physical',
+      stats.attack * 0.85,
+      'Đánh thường',
+      'physical',
       'basic',
       { heavy: empowered, onlyUid }
     );
@@ -383,6 +395,14 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
       kind: 'q_thrust',
     });
     if (empowered && hits.length > 0) {
+      let dealt = false;
+      for (const enemy of hits) {
+        if (enemy.dead || ctx.enemies.some(guard => !guard.dead && guard.bot?.champion === 'shen' && guard.bot.ionian && shenRefugeProtects(guard.bot.ionian.visual, enemy))) continue;
+        const bonus = shenQDamage(combatTargetMaxHp(enemy), stats.magicPower, state.shenBlade?.hits.has(enemy) ?? false);
+        dealt = damageEnemy(ctx, enemy, bonus, false, false, 'Q Kiếm Hồn', 'skill', 'magic',
+          dead => handleEnemyDeath(ctx, dead), false, { allowRandomCrit: false }) > 0 || dealt;
+      }
+      if (dealt) refundShenEnergy(p.resource);
       spawnBurst(ctx, px + p.facing * 56, py, '#93c5fd', 10, 140);
     }
     return;
@@ -412,7 +432,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
   if (!isPlayableIonianAlly(champ)) return;
   const p = ctx.player;
   const state = ctx.allyChampion;
-  if (p.hp <= 0 || state.ireliaWHold !== undefined || state.ireliaRLaunch !== undefined) return;
+  if (p.hp <= 0 || state.ireliaWHold !== undefined || state.ireliaRLaunch !== undefined || state.shenR !== undefined) return;
 
   const stats = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear);
   const px = p.x + p.w / 2;
@@ -426,7 +446,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
 
   const cost = championSkillCost(champ, skill, Boolean(state.ireliaEPlacement));
   if (!canSpendResource(p.resource, cost)) {
-    spawnFloatingText(ctx, px, p.y - 24, 'THIẾU MANA', '#7dd3fc', .65, false, 'status');
+    spawnFloatingText(ctx, px, p.y - 24, champ === 'shen' ? 'THIẾU NỘI NĂNG' : 'THIẾU MANA', champ === 'shen' ? '#facc15' : '#7dd3fc', .65, false, 'status');
     return;
   }
   const spend = () => spendResource(p.resource, cost);
@@ -475,8 +495,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
         x, y,
         vx: target ? Math.cos(angle) * speed : p.facing * speed,
         vy: target ? Math.sin(angle) * speed : 0,
-        homing: target ? { target: { kind: 'enemy', uid: target.uid }, turnRate: RANGED_BASIC_TURN_RATE } : undefined,
-        lockedTargetOnly: !!target,
+        lockedTargetOnly: false,
         radius: mantra ? 20 : 13,
         damage: stats.magicPower * (mantra ? 2.1 : 1.3),
         color: mantra ? '#d9f99d' : '#86efac',
@@ -596,31 +615,33 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
 
   // --- SHEN ---
   if (champ === 'shen') {
+    const passive = () => triggerShenPassive(state, p.maxHp, (amount, seconds) => {
+      ctx.yone.shield = Math.max(ctx.yone.shield, amount);
+      ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, seconds);
+    });
     if (skill === 'Q') {
+      spend();
+      passive();
       p.cdQ = getEffectiveCd(ctx, cds.Q);
-      state.shenEmpowerStacks = SHEN_Q_EMPOWER_STACKS;
+      beginShenQ(state, p, ctx.time);
       p.basicAttackCooldown = Math.min(p.basicAttackCooldown, 0.08);
       state.actionTimer = state.actionDuration = 0.36;
       state.actionKind = 'q';
       soundFX.playIonianCue(champ, 'q', () => soundFX.playSlash());
-      state.ringEffect = { x: px, y: py, radius: 18, maxRadius: 118, color: '#818cf8', life: 0.35, maxLife: 0.35 };
-      hitEnemiesInRadius(ctx, px, py, 118, stats.magicPower * 0.85, 'Q Công Kích Hoàng Hôn', 'magic', 'skill');
       spawnFloatingText(ctx, px, p.y - 22, 'KIẾM HỒN x3', '#a5b4fc', 0.9, false, 'status');
       ctx.emitHud();
       return;
     }
 
     if (skill === 'W') {
+      spend();
+      passive();
       p.cdW = getEffectiveCd(ctx, cds.W);
-      state.shenDomeTimer = 2.6;
-      const shieldAmt = Math.round(p.maxHp * 0.16);
-      ctx.yone.shield = Math.max(ctx.yone.shield, shieldAmt);
-      ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, 2.6);
+      const allies = shenPlayerAllies(ctx);
+      beginShenW(state, p, allies.map(bridgeAllyBox));
       state.actionTimer = state.actionDuration = 0.38;
       state.actionKind = 'w';
       soundFX.playIonianCue(champ, 'w', () => soundFX.playBlockProjectile());
-      spawnBurst(ctx, px, py, '#93c5fd', 14, 130);
-      spawnFloatingText(ctx, px, p.y - 22, 'BẢO HỘ LINH HỒN', '#93c5fd', 0.9, false, 'status');
       ctx.emitHud();
       return;
     }
@@ -629,6 +650,9 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       p.cdE = getEffectiveCd(ctx, cds.E);
       state.actionTimer = state.actionDuration = 0.38;
       state.actionKind = 'e';
+      spend();
+      passive();
+      state.shenERefunded = false;
       state.dashHitIds.clear();
       p.dashingTimer = 0.24;
       p.dashVx = p.facing * 640;
@@ -652,18 +676,26 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
     }
 
     if (skill === 'R') {
+      const target = shenPlayerAllies(ctx).sort((a,b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      const until = ctx.time + SHEN_R_CHANNEL_SECONDS;
+      if (target) {
+        grantBridgeAllyShield(target, shenRShield(target,stats.magicPower), SHEN_R_SHIELD_SECONDS, ctx.time);
+        state.shenR = {target:target.id,until};
+      } else {
+        const soloRoll = Math.random();
+        if (!findShenSoloLandingFor(ctx,p,soloRoll)) {
+          spawnFloatingText(ctx, px, p.y - 22, 'KHÔNG CÓ CHỖ ĐÁP AN TOÀN', '#bfdbfe', .8, false, 'status');
+          return;
+        }
+        state.shenR = {until,soloRoll};
+      }
+      spend();
       p.cdR = getEffectiveCd(ctx, cds.R);
-      const shieldAmt = Math.round(p.maxHp * 0.32);
-      ctx.yone.shield = Math.max(ctx.yone.shield, shieldAmt);
-      ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, 3.6);
-      state.actionTimer = state.actionDuration = 0.55;
+      state.actionTimer = state.actionDuration = SHEN_R_CHANNEL_SECONDS;
       state.actionKind = 'r';
+      p.vx = 0;
+      p.dashingTimer = 0;
       soundFX.playIonianCue(champ, 'r', () => soundFX.playLevelUp());
-      addShake(ctx, 6.5, 0.2);
-      state.ringEffect = { x: px, y: py, radius: 26, maxRadius: 215, color: '#60a5fa', life: 0.55, maxLife: 0.55 };
-      hitEnemiesInRadius(ctx, px, py, 215, stats.magicPower * 1.65, 'R Nhất Thống', 'magic', 'skill', { heavy: true, knockup: true });
-      spawnBurst(ctx, px, py, '#93c5fd', 24, 210);
-      spawnFloatingText(ctx, px, p.y - 26, `NHẤT THỐNG +${shieldAmt}`, '#bfdbfe', 1.0, false, 'status');
       ctx.emitHud();
       return;
     }
@@ -698,12 +730,11 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
         ctx.emitHud();
         return;
       }
-      damageEnemy(ctx, target, attack * IRELIA_Q_ATTACK_RATIO, wasMarked, false, 'Q Đâm Kiếm', 'skill', 'physical', (dead) => handleEnemyDeath(ctx, dead), false, {ireliaPassive:newIreliaPassiveCast()});
+      const dealt = damageEnemy(ctx, target, attack * IRELIA_Q_ATTACK_RATIO, wasMarked, false, 'Q Đâm Kiếm', 'skill', 'physical', (dead) => handleEnemyDeath(ctx, dead), false, {ireliaPassive:newIreliaPassiveCast()});
       const resetCd = wasMarked || target.dead;
       if (wasMarked) target.ireliaMarkTimer = 0;
-      const heal = Math.round(p.maxHp * 0.06);
-      p.hp = Math.min(p.maxHp, p.hp + heal);
-      spawnFloatingText(ctx, p.x + p.w / 2, p.y - 16, `+${heal} HP`, '#7dd3fc', 0.8);
+      const heal = target.dead ? healIreliaQKill(p, dealt) : 0;
+      if (heal > 0) spawnFloatingText(ctx, p.x + p.w / 2, p.y - 16, `+${heal} HP`, '#4ade80', 0.8);
       spawnBurst(ctx, target.x + target.w / 2, target.y + target.h / 2, '#7dd3fc', 12, 160);
       p.cdQ = resetCd ? 0 : cooldown;
       p.facing = landingFacing;
@@ -1019,20 +1050,88 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number, ire
     }
   }
 
+  if (champ === 'shen') {
+    const p = ctx.player;
+    const allies = shenPlayerAllies(ctx);
+    tickShenKit(state, p, ctx.time, dt, ctx.enemies.filter(e => isBasicTargetable(ctx,e)), enemy => {
+      enemy.shenQSlowUntil = Math.max(enemy.shenQSlowUntil ?? 0, ctx.time + SHEN_Q_SLOW_SECONDS);
+      return !!enemy.bot;
+    }, allies.map(bridgeAllyBox));
+    if (state.shenR) {
+      const cast = state.shenR;
+      const target = allies.find(a => a.id === cast.target);
+      const solo = cast.soloRoll !== undefined;
+      if ((!solo && !target) || p.hp <= 0 || ctx.duelKnockup > 0 || ctx.duelStunnedUntilLanding ||
+          (ctx.duelStunTimer ?? 0) > 0 || (ctx.duelRoot ?? 0) > 0 ||
+          (ctx.shenTaunt?.until ?? 0) > ctx.time) {
+        state.shenR = undefined;
+        state.actionTimer = 0;
+        state.actionKind = 'none';
+      } else if (ctx.time + 1e-8 >= cast.until) {
+        state.shenR = undefined;
+        if (solo) {
+          const site = findShenSoloLandingFor(ctx,p,cast.soloRoll);
+          if (!site) {
+            p.cdR = 0;
+            spawnFloatingText(ctx,p.x+p.w/2,p.y-22,'KHÔNG CÓ CHỖ ĐÁP AN TOÀN','#bfdbfe',.8,false,'status');
+            ctx.emitHud();
+          } else {
+            p.x = site.x;
+            p.y = site.footY - p.h;
+            p.vx = p.vy = p.dashVx = p.dashingTimer = 0;
+            p.dropThroughTimer = 0;
+            p.onGround = true;
+            state.shenBlade = { ...shenCenter(p), hits: new Set() };
+            const {heal,shield} = shenSoloRecovery(p);
+            p.hp = Math.min(p.maxHp,p.hp + heal);
+            ctx.yone.shield = Math.max(ctx.yone.shield,shield);
+            ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer,2);
+            if (heal > 0) spawnFloatingText(ctx,p.x+p.w/2,p.y-22,`+${heal} HP`,'#4ade80',.8);
+            ctx.emitHud();
+          }
+        } else if (target) {
+          const region = REGIONS[ctx.save.currentRegion];
+          p.x = Math.max(20, Math.min(region.width - p.w - 20, target.x - p.w / 2 - p.facing * 24));
+          p.y = target.y + target.h - p.h;
+          p.vy = 0;
+          p.onGround = false;
+          state.shenBlade = { ...shenCenter(p), hits: new Set() };
+          refreshShenPassive(state);
+          triggerShenPassive(state, p.maxHp, (amount, seconds) => {
+            ctx.yone.shield = Math.max(ctx.yone.shield, amount);
+            ctx.yone.shieldTimer = Math.max(ctx.yone.shieldTimer, seconds);
+          });
+          ctx.emitHud();
+        }
+      }
+    }
+  }
+
   // Shen E shadow dash collision while dashing
   if (champ === 'shen' && state.actionKind === 'e' && ctx.player.dashingTimer > 0) {
     const p = ctx.player;
-    const stats = computeChampionStats(ctx.save.level, 'shen', ctx.save.ioniaGear);
+    const ap = computeChampionStats(ctx.save.level, 'shen', ctx.save.ioniaGear).magicPower;
     for (const e of ctx.enemies) {
-      if (e.dead || state.dashHitIds.has(e.uid)) continue;
+      if (!isBasicTargetable(ctx,e) || state.dashHitIds.has(e.uid)) continue;
       if (e.x + e.w >= p.x - 10 && e.x <= p.x + p.w + 10 && e.y + e.h >= p.y - 10 && e.y <= p.y + p.h + 10) {
         state.dashHitIds.add(e.uid);
-        damageEnemy(ctx, e, stats.attack * 1.15, false, true, 'E Vô Ảnh Bộ', 'skill', 'physical', (dead) => handleEnemyDeath(ctx, dead));
-        if (!e.dead) {
-          knockupEnemy(ctx, e);
+        const dealt = damageEnemy(ctx, e, shenEDamage(p.maxHp, ap), false, true, 'E Vô Ảnh Bộ', 'skill', 'magic', (dead) => handleEnemyDeath(ctx, dead));
+        if (dealt > 0 && !state.shenERefunded) { state.shenERefunded = true; refundShenEnergy(p.resource); }
+        if (e.bot) refreshShenPassive(state);
+        if (!e.dead && !e.isDummy) {
+          e.shenTauntedUntil = ctx.time + SHEN_E_TAUNT_SECONDS;
+          e.facing = e.x + e.w / 2 < p.x + p.w / 2 ? 1 : -1;
           spawnFloatingText(ctx, e.x + e.w / 2, e.y - 30, 'KHIÊU KHÍCH!', '#a5b4fc', 0.85, false, 'status');
         }
       }
     }
   }
+}
+
+function shenPlayerAllies(ctx: GameEngineContext) {
+  if (!ctx.bridgeAssist?.opened) return [];
+  return Object.values(ctx.bridgeAssist.allies ?? {}).filter(a => a.id !== 'shen' && !a.defeated && a.hp > 0);
+}
+function bridgeAllyBox(a: {x:number;y:number;w:number;h:number}) {
+  return {...a,x:a.x-a.w/2};
 }

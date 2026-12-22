@@ -1,3 +1,5 @@
+import { shenWeaponPose, SHEN_SCABBARD_SRC } from '../src/game/systems/shenWeaponPose';
+import { SHEN_SPIRIT_BLADE_SRC } from '../src/game/systems/shenSpiritBlade';
 import { shenFabricOffset } from '../src/game/systems/shenRunFabric';
 import { getShenQBladeOrbit } from '../src/game/systems/ioniaAlliesRenderer';
 import assert from 'node:assert/strict';
@@ -94,5 +96,17 @@ test('Shen fabric trails behind with speed and ripples without moving its anchor
     }
     assert.notEqual(shenFabricOffset(anchor - 100, anchor, 320, .02, band).y,
       shenFabricOffset(anchor - 100, anchor, 320, .19, band).y);
+  }
+});
+
+test('Shen keeps the empowered last swing, then returns to sheathed steel without replacing the separate Spirit Blade', () => {
+  assert.equal(shenWeaponPose(0,false),'sheathed');
+  assert.equal(shenWeaponPose(0,true,false),'steel');
+  assert.equal(shenWeaponPose(3,false),'spirit');
+  assert.equal(shenWeaponPose(0,true,true),'spirit','last Q stack is consumed when the animation starts');
+  assert.equal(shenWeaponPose(0,false,true),'sheathed');
+  assert.notEqual(SHEN_SCABBARD_SRC,SHEN_SPIRIT_BLADE_SRC);
+  for (const src of [SHEN_SCABBARD_SRC,SHEN_SPIRIT_BLADE_SRC]) {
+    assert.match(readFileSync(new URL('../public'+src,import.meta.url),'utf8'),/^<svg /);
   }
 });

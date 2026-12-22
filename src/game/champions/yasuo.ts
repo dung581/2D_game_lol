@@ -1,3 +1,4 @@
+import {isYoneBotUntargetable} from '../yone';
 import { ATAKHAN_LEGACY_KIND } from '../systems/atakhanStory';
 import { aimMeleeBasicAttack, isBasicTargetable } from '../systems/meleeTargeting';
 import { soundFX } from '../audio';
@@ -15,6 +16,7 @@ import {
   getChampionAttackSpeedScale,
   getChampionBasicAttackTime,
 } from '../worldData';
+import { yasuoUltShield, YASUO_R_SHIELD_AFTER } from '../systems/yasuoFlow';
 import { selectYasuoAnimFrame } from './yasuoRenderer';
 
 function isRecoveringFromTornado(ctx: GameEngineContext): boolean {
@@ -279,12 +281,10 @@ export function getLastBreathTargets(ctx: GameEngineContext): EnemyEntity[] {
   const p = ctx.player;
   const px = p.x + p.w / 2;
   const py = p.y + p.h / 2;
-  const { viewW, viewH } = ctx.getViewportSize();
   const candidates = ctx.enemies.flatMap((enemy) => {
-    if (enemy.dead || (enemy.onGround && enemy.kind !== ATAKHAN_LEGACY_KIND) || enemy.airborneTimer <= 0 || enemy.knockedUpAt === -Infinity || enemy.stunnedUntilLanding) return [];
+    if (enemy.dead || isYoneBotUntargetable(enemy) || (enemy.onGround && enemy.kind !== ATAKHAN_LEGACY_KIND) || enemy.airborneTimer <= 0 || enemy.knockedUpAt === -Infinity || enemy.stunnedUntilLanding) return [];
     const x = enemy.x + enemy.w / 2;
     const y = enemy.y + enemy.h / 2;
-    if (x < ctx.cameraX || x > ctx.cameraX + viewW || y < ctx.cameraY || y > ctx.cameraY + viewH) return [];
     const distance = Math.hypot(x - px, y - py);
     return distance <= LAST_BREATH.range ? [{ enemy, x, y, distance }] : [];
   });
@@ -313,6 +313,9 @@ export function tryCastR(ctx: GameEngineContext): void {
   p.cdR = noCd ? 0 : p.maxCdR;
   ctx.tutorialFlags.ult = true;
   p.ultTimer = LAST_BREATH.duration;
+  Object.assign(ctx.yone,yasuoUltShield(p.resource,p.maxHp,ctx.yone.shield,p.ultTimer));
+  ctx.hudVitalDirty = true;
+  soundFX.playYasuoSfx('shieldOn');
   p.ultSlashStep = 0;
   p.ultTargets = targets;
   p.invulnTimer = 1.15;
@@ -363,6 +366,7 @@ export function updateUltSequence(ctx: GameEngineContext, dt: number): void {
   if (p.ultTimer <= 0) return;
 
   p.ultTimer = Math.max(0, p.ultTimer - dt);
+  if (p.ultTimer === 0 && ctx.yone.shieldTimer > YASUO_R_SHIELD_AFTER) ctx.yone.shieldTimer = YASUO_R_SHIELD_AFTER;
   p.vx = 0;
   p.vy = 0;
 

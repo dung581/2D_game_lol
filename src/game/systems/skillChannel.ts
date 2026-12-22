@@ -4,7 +4,7 @@ import type { GameEngineContext } from './context';
 import type { EnemyEntity } from '../types';
 
 export const CHANNELING_ICON = '/assets/status/channeling.png';
-export type SkillChannel = { skill: 'W Irelia' | 'R Yone'; remaining: number };
+export type SkillChannel = { skill: 'W Irelia' | 'R Yone' | 'R Shen'; remaining: number };
 
 function channel(skill: SkillChannel['skill'], remaining: number): SkillChannel | undefined {
   return remaining > 1e-8 ? { skill, remaining } : undefined;
@@ -19,6 +19,7 @@ export function playerSkillChannel(ctx: GameEngineContext): SkillChannel | undef
   if (champion === 'irelia' && v?.actionKind === 'w' && v.ireliaWHold !== undefined && !v.ireliaWReleased) {
     return channel('W Irelia', v.actionTimer);
   }
+  if (champion === 'shen' && v?.shenR) return channel('R Shen',v.shenR.until - ctx.time);
   const action = ctx.yone?.action;
   if (champion === 'yone' && action?.kind === 'r') return channel('R Yone', YONE_MOVES.r.strike.at - action.elapsed);
 }
@@ -32,6 +33,7 @@ export function enemySkillChannel(enemy: EnemyEntity): SkillChannel | undefined 
       return channel('W Irelia', IRELIA_BOT_W_CHANNEL_SECONDS - ionian.visual.ireliaWHold);
     }
   }
+  if (bot.champion === 'shen' && bot.ionian?.visual.shenRBot) return channel('R Shen',bot.ionian.visual.actionTimer);
   if (bot.champion === 'yone' && bot.action?.move === 'r') {
     return channel('R Yone', bot.action.spec.at - bot.action.elapsed);
   }
@@ -50,7 +52,7 @@ export function drawSkillChannelBadge(
   const { x, y } = skillChannelAnchor(entity, surfaceOffset);
   const label = 'Đang vận';
   ctx.save();
-  ctx.font = '700 11px system-ui, sans-serif';
+  ctx.font = '700 11px "Beaufort for LoL", Georgia, serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   const iconSize = 13;

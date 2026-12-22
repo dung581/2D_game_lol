@@ -54,9 +54,10 @@ const FRAMES: Record<IreliaSheet, readonly Frame[]> = {
 };
 
 export function selectIreliaPose(input: {
-  defeatAge?: number; hit?: boolean; active?: boolean; onGround?: boolean; running?: boolean;
+  defeatAge?: number; hit?: boolean; active?: boolean; holdingW?:boolean; onGround?: boolean; running?: boolean;
 }): IreliaPose {
   if (input.defeatAge !== undefined) return 'die';
+  if (input.holdingW) return 'cast';
   if (input.hit) return 'hit';
   if (input.active) return 'cast';
   if (input.onGround === false) return 'jump';

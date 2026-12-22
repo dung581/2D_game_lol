@@ -167,3 +167,85 @@ function drawAnchorJoint(ctx: CanvasRenderingContext2D,x:number,y:number,inward:
   }
   ctx.restore();
 }
+
+/** Two detached deck meshes, severed rope ends and local fragments, not a whole background translation. */
+export function drawCollapsedReferenceBridge(
+  ctx: CanvasRenderingContext2D, bridge: WindBridge, elapsed: number, cameraX: number, viewWidth: number,
+): void {
+  const t=Math.max(0,elapsed),{x,y,w}=bridge.deck;
+  const sag = 550*t*t;
+  const separation=Math.min(76,14+62*t);
+  const deckArt=image('bridge-deck'),rails=image('bridge-rails');
+  const visible=(wx:number,margin=90)=>wx>=cameraX-margin && wx<=cameraX+viewWidth+margin;
+  for(const side of [-1,1] as const) {
+    const pivot=x+w*(side<0?.25:.75),width=w*.5;
+    ctx.save();
+    ctx.translate(pivot+side*separation*.5,y+sag+(side>0?36*t:0));
+    ctx.rotate(-side*Math.min(.62,.08+.45*t));
+    if (rails) {
+      ctx.drawImage(rails,side<0?0:rails.naturalWidth/2,0,rails.naturalWidth/2,rails.naturalHeight,-width/2,-143,width,151);
+    }
+    if (deckArt) {
+      ctx.drawImage(deckArt,side<0?0:deckArt.naturalWidth/2,0,deckArt.naturalWidth/2,deckArt.naturalHeight,-width/2,-29,width,82);
+    } else {
+      ctx.fillStyle='#684633';
+      ctx.fillRect(-width/2,-14,width,34);
+      ctx.strokeStyle='#c0936b';
+      for(let u=-width/2+8;u<width/2;u+=28) {ctx.beginPath();ctx.moveTo(u,-14);ctx.lineTo(u,20);ctx.stroke();}
+    }
+    const seam=-side*width*.5;
+    for (let i=0;i<4;i++) {
+      ctx.strokeStyle=i%2?'#ad805e':'#47322b';
+      ctx.lineWidth=2+i%2;
+      ctx.beginPath();ctx.moveTo(seam+side*12,i*11-19);
+      ctx.lineTo(seam-side*(12+i*3),i*11-12+Math.sin(t*13+i)*7);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  for(const [anchor,dir] of [[x,1],[x+w,-1]] as const) {
+    if (!visible(anchor)) continue;
+    ctx.save();
+    ctx.strokeStyle='#caaa86';ctx.lineWidth=3;
+    for(let i=0;i<3;i++) {
+      ctx.beginPath();ctx.moveTo(anchor-dir*35,y-82+i*32);
+      ctx.quadraticCurveTo(anchor+dir*(20+i*7),y-32+i*39,anchor+dir*(33+i*9),y+30+i*37+t*46);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  for(let i=0;i<40;i++) {
+    const f=((i*47)%101)/101;
+    const at=x+f*w+(i%2?1:-1)*t*(18+i%9*9);
+    if(!visible(at)) continue;
+    ctx.save();ctx.translate(at,y-20+(380+i%7*58)*t*t-(i%9)*t*6);
+    ctx.rotate(i*.7+t*(i%2?-6:8));
+    ctx.fillStyle=i%3===0?'#ca9667':'#69422d';
+    ctx.fillRect(-2,-3,6+i%5*4,3+i%4);
+    ctx.restore();
+  }
+}
+
+export function drawBridgeFractureWarnings(
+  ctx:CanvasRenderingContext2D,bridge:WindBridge,integrity:number,cameraX:number,viewWidth:number,time:number,
+):void {
+  if(integrity>66||integrity<=0)return;
+  const {x,y,w}=bridge.deck;
+  const severity=Math.min(1,(66-integrity)/40);
+  ctx.save();
+  for(const f of [.032,.18,.36,.62,.81,.968]){
+    if(severity<.49 && f>.05 && f<.95)continue;
+    const cx=x+w*f;
+    if(cx<cameraX-60||cx>cameraX+viewWidth+60)continue;
+    const floor=y+windBridgeSurfaceDip(bridge,cx);
+    ctx.globalAlpha=.42+severity*.53;
+    ctx.strokeStyle='#211921';ctx.lineWidth=2.2+severity;
+    ctx.beginPath();ctx.moveTo(cx-10,floor-22);ctx.lineTo(cx+2,floor-12);
+    ctx.lineTo(cx-5,floor-6);ctx.lineTo(cx+9,floor+5);ctx.lineTo(cx+2,floor+14);ctx.stroke();
+    if(severity>.62){
+      ctx.globalAlpha=.30+Math.sin(time*8+f*16)*.10+severity*.32;
+      ctx.strokeStyle='#f5a878';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(cx+2,floor-12);ctx.lineTo(cx-4,floor-6);ctx.lineTo(cx+8,floor+4);ctx.stroke();
+    }
+  }
+  ctx.restore();
+}

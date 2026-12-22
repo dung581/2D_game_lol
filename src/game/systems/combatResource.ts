@@ -23,15 +23,22 @@ export const RESOURCE_STYLE: Record<CombatResourceKind, { label: string; color: 
   rage: { label: 'Nộ', color: '#fb923c' },
 };
 
+export function resourceStyle(kind: CombatResourceKind, champion?: ChampionKind) {
+  return kind==='rage' && champion==='yasuo'
+    ? {label:'Nộ',color:RESOURCE_STYLE.mana.color}
+    : RESOURCE_STYLE[kind];
+}
+
 export const CHAMPION_RESOURCE: Record<ChampionKind, CombatResourceConfig> = {
-  yasuo: { kind: 'none' }, // Khiên của nội tại không phải tài nguyên thi triển.
+  yasuo: { kind: 'rage', max: 100, initial: 'empty' },
   yone: { kind: 'none' },
-  shen: { kind: 'none' }, // Chưa bật nội năng trong bản này.
+  shen: { kind: 'energy', max: 100, perSecond: 5 },
   karma: { kind: 'mana', max: 420, perLevel: 35, perSecond: 12 },
   irelia: { kind: 'mana', max: 350, perLevel: 30, perSecond: 10 },
 };
 
 export const MANA_COST: Partial<Record<ChampionKind, Record<CombatSkill, number>>> = {
+  shen: { Q: 35, W: 10, E: 40, R: 0 },
   karma: { Q: 45, W: 50, E: 55, R: 25 },
   irelia: { Q: 20, W: 55, E: 45, R: 80 },
 };

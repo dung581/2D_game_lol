@@ -13,6 +13,10 @@ export const CAMPAIGN_SCENES: Partial<Record<RegionId, Scene>> = {
     layer: '#726e59', face: '#4d5851', shadow: '#283d40', trim: '#8e6550', accent: '#e6a685', mist: '89,132,126' },
   ionia_forest: { alpha: .83, framing: .20, rate: .27, fallback: IONIA_BG, cap: '#456b56', light: '#80ac89',
     layer: '#365650', face: '#30454a', shadow: '#152b35', trim: '#465642', accent: '#89d6c4', mist: '52,122,118' },
+  ionia_wind_temple: { alpha:.87, framing:.20, rate:.26, fallback:IONIA_BG, cap:'#53675c', light:'#a2bd9d',
+    layer:'#455951', face:'#344753', shadow:'#172b34', trim:'#79694c', accent:'#c6b080', mist:'62,116,114' },
+  ionia_spirit_falls: { alpha:.93, framing:.27, rate:.25, fallback:IONIA_BG, cap:'#406459', light:'#8fb492',
+    layer:'#37535a', face:'#314353', shadow:'#18283b', trim:'#5c7777', accent:'#8ae9de', mist:'60,133,147' },
   noxus_bastion: { alpha: .88, framing: .24, rate: .29, fallback: '/src/assets/images/region_noxus_bg_1797381566853.webp',
     cap: '#665656', light: '#ac8881', layer: '#584349', face: '#41353d', shadow: '#261f2b', trim: '#6c453c', accent: '#d8896a', mist: '117,70,70' },
   shurima_ruins: { alpha: .88, framing: .28, rate: .28, fallback: '/src/assets/images/region_shurima_bg_1797381567048.webp',
@@ -47,14 +51,14 @@ export function drawCampaignSetDressing(
 ) {
   const p = CAMPAIGN_SCENES[region.id];
   if (!p) return;
-  const y = region.groundY;
   for (let index = 1; index <= 5; index++) {
     const x = region.width * (index / 6) - 24;
+    const y = (region.id==='ionia_wind_temple'||region.id==='ionia_spirit_falls') ? (region.platforms.find(p=>!p.oneWay && x>=p.x && x<p.x+p.w)?.y??region.groundY) : region.groundY;
     if (!inView(x, cameraX, vw) || region.portals.some((portal) => Math.abs(x - portal.x) < 115)
       || region.npcs.some((npc) => Math.abs(x - npc.x) < 105)) continue;
     ctx.save();
     ctx.globalAlpha = .5;
-    if (region.id === 'ionia_village') {
+    if (region.id === 'ionia_village' || region.id === 'ionia_wind_temple') {
       lantern(ctx, x, y, p.accent);
       ctx.strokeStyle = '#677750';
       ctx.lineWidth = 1.4;
@@ -64,7 +68,7 @@ export function drawCampaignSetDressing(
       ctx.moveTo(x + 16, y - 2);
       ctx.quadraticCurveTo(x + 21, y - 14, x + 29, y - 17);
       ctx.stroke();
-    } else if (region.id === 'ionia_forest') {
+    } else if (region.id === 'ionia_forest' || region.id==='ionia_spirit_falls') {
       for (let f = -2; f <= 2; f++) {
         const dx = f * 8;
         ctx.fillStyle = f % 2 ? p.cap : p.light;

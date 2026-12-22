@@ -224,8 +224,7 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
   const cx = npc.x;
   const footY = npc.y;
   const bob = Math.sin(time * 2.5) * 2;
-  const isElder = npc.id === 'elder_souma';
-  const merchantImage = isElder ? null : getCachedImage(IONIA_POTION_MERCHANT_SRC);
+  const merchantImage = getCachedImage(IONIA_POTION_MERCHANT_SRC);
 
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
@@ -240,7 +239,7 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
     ctx.drawImage(merchantImage, -34, footY - 88 + bob, 68, 88);
     ctx.restore();
   } else {
-    ctx.fillStyle = isElder ? '#1e3a5f' : '#451a03';
+    ctx.fillStyle = '#451a03';
     ctx.beginPath();
     ctx.moveTo(cx - 16, footY);
     ctx.lineTo(cx - 12, footY - 46 + bob);
@@ -249,7 +248,7 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = isElder ? '#2dd4bf' : '#d97706';
+    ctx.fillStyle = '#d97706';
     ctx.fillRect(cx - 10, footY - 36 + bob, 20, 8);
 
     ctx.fillStyle = '#e2b89b';
@@ -257,39 +256,10 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
     ctx.arc(cx, footY - 54 + bob, 11, 0, Math.PI * 2);
     ctx.fill();
 
-    if (isElder) {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath();
-      ctx.moveTo(cx - 6, footY - 48 + bob);
-      ctx.lineTo(cx + 6, footY - 48 + bob);
-      ctx.lineTo(cx, footY - 32 + bob);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#cbd5e1';
-      ctx.beginPath();
-      ctx.moveTo(cx - 22, footY - 58 + bob);
-      ctx.lineTo(cx + 22, footY - 58 + bob);
-      ctx.lineTo(cx, footY - 72 + bob);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = '#a16207';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(cx + 18, footY);
-      ctx.lineTo(cx + 18, footY - 64 + bob);
-      ctx.stroke();
-      ctx.fillStyle = '#5eead4';
-      ctx.beginPath();
-      ctx.arc(cx + 18, footY - 66 + bob, 4, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(cx - 18, footY - 44 + bob, 10, 26);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(cx - 11, footY - 62 + bob, 22, 5);
-    }
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(cx - 18, footY - 44 + bob, 10, 26);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(cx - 11, footY - 62 + bob, 22, 5);
   }
 
   ctx.font = '600 12px "Beaufort for LoL", Georgia, serif';
@@ -298,12 +268,12 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
   const tw = ctx.measureText(npc.name).width + 14;
   const nameplateTop = footY - (merchantImage ? 111 : 94) + bob;
   ctx.fillRect(cx - tw / 2, nameplateTop, tw, 20);
-  ctx.fillStyle = isElder ? '#5eead4' : '#fcd34d';
+  ctx.fillStyle = '#fcd34d';
   ctx.fillText(npc.name, cx, nameplateTop + 14);
 
   ctx.font = '700 16px "Beaufort for LoL", Georgia, serif';
-  ctx.fillStyle = isElder ? '#fde047' : '#38bdf8';
-  ctx.fillText(isElder ? '!' : '$', cx, nameplateTop - 8 + Math.sin(time * 5) * 3);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText('$', cx, nameplateTop - 8 + Math.sin(time * 5) * 3);
   ctx.restore();
 }
 

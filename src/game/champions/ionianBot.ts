@@ -1,3 +1,6 @@
+import { findShenSoloLandingFor, shenSoloRecovery } from '../systems/shenSoloRecall';
+import { beginShenQ, beginShenW, shenCenter, shenEDamage, shenQDamage, shenQSpeed, shenRShield, shenRefugeProtects, tickShenKit, refundShenEnergy, refreshShenPassive,
+   triggerShenPassive, SHEN_Q_SLOW_SECONDS, SHEN_E_TAUNT_SECONDS, SHEN_R_CHANNEL_SECONDS, SHEN_R_SHIELD_SECONDS } from './shenKit';
 import { canSpendResource, championSkillCost, spendResource } from '../systems/combatResource';
 import { IRELIA_E_MAGIC_RATIO, IRELIA_Q_ATTACK_RATIO, IRELIA_R_BLADE_ATTACK_RATIO } from './ireliaSkillBalance';
 import { IRELIA_R_BLADE_LAYOUT, IRELIA_R_FLIGHT_SECONDS, IRELIA_R_FLIGHT_SPEED, newIreliaRVolleyVisual } from '../systems/ireliaRVisual';
@@ -7,7 +10,7 @@ import { IRELIA_MARK_SECONDS, ireliaPassiveAttackBonus, ireliaPassiveAttackSpeed
 import { IRELIA_BOT_W_CHANNEL_SECONDS, IRELIA_W_COOLDOWN, ireliaWStrikeRatio } from './ireliaWBalance';
 import { IRELIA_W_ORBIT_SECONDS } from '../systems/ireliaWOrbit';
 import { recordIreliaBasicVisual } from '../systems/ireliaBasicVisual';
-import { getIreliaQFacingAtLanding, getIreliaQLandingX, IRELIA_Q_RANGE_X } from './ireliaQ';
+import { getIreliaQFacingAtLanding, getIreliaQLandingX, healIreliaQKill, IRELIA_Q_RANGE_X } from './ireliaQ';
 import { beginIreliaQVisual } from '../systems/ireliaQVisual';
 import { ionianImpactCue, type IonianImpactCue } from '../ionianGameAudio';
 import { soundFX } from '../audio';
@@ -15,10 +18,10 @@ import type { ChampionBotState } from '../championBot';
 import { REGIONS, ENEMY_TEMPLATES, IRELIA_BOT_BASIC_CAST_REACH, IRELIA_BOT_BASIC_HIT_REACH, getChampionBasicAttackTime } from '../worldData';
 import type { EnemyEntity } from '../types';
 import type { GameEngineContext } from '../systems/context';
-import { damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText } from '../systems/combat';
+import { damagePlayer, spawnBurst, spawnFloatingText } from '../systems/combat';
 import { getWalkableSpanAt, canStepInDirection } from '../systems/terrainAwareness';
 import { getEnemyOffense } from '../systems/encounterBalance';
-import { RANGED_BASIC_TURN_RATE } from '../systems/rangedBasicTarget';
+import { RANGED_BASIC_TURN_RATE,KARMA_BOT_BASIC_BOLT_SPEED,KARMA_BOT_BASIC_BOLT_LIFETIME } from '../systems/rangedBasicTarget';
 import { createInitialAllyChampionState, getAllyChampionCooldowns, type AllyChampionState, type PlayableIonianAlly } from './ioniaAlliesCombat';
 import { KARMA_BLAST_POWER } from './karmaMantraBlast';
 import { makeKarmaEShieldVisual, healFromKarmaE, KARMA_E, KARMA_MANTRA_E_RADIUS, KARMA_MANTRA_E } from './karmaShield';
@@ -89,6 +92,57 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   if (v.ringEffect && (v.ringEffect.life -= dt) <= 0) v.ringEffect = null;
   if (brain.tether <= 0 && v.beamEffect && (v.beamEffect.life -= dt) <= 0) v.beamEffect = null;
   brain.marked = Math.max(0, brain.marked - dt);
+  const shenAllies = champ === 'shen' ? ctx.enemies.filter(ally => ally !== e && !ally.dead && ally.hp > 0 && ally.bot) : [];
+  const shenPassive = () => triggerShenPassive(v,e.maxHp,(amount,seconds) => {
+    bot.shield = Math.max(bot.shield,amount);
+    bot.shieldTimer = Math.max(bot.shieldTimer,seconds);
+  });
+  if (champ === 'shen') {
+    tickShenKit(v,e,ctx.time,dt,p.hp > 0 ? [p] : [], () => {
+      ctx.shenQSlowUntil = Math.max(ctx.shenQSlowUntil ?? 0,ctx.time + SHEN_Q_SLOW_SECONDS);
+      return true;
+    },shenAllies);
+    if (v.shenRBot) {
+      const cast = v.shenRBot;
+      const ally = shenAllies.find(candidate => candidate.uid === cast.uid);
+      const solo = cast.soloRoll !== undefined;
+      if ((!solo && !ally) || e.airborneTimer > 0 || e.suspendedTimer > 0 || e.stunnedUntilLanding || (e.stunTimer ?? 0) > 0 || (e.shenTauntedUntil ?? 0) > ctx.time) {
+        v.shenRBot = undefined;
+        v.actionTimer = 0;
+      } else if (ctx.time + 1e-8 >= cast.until) {
+        v.shenRBot = undefined;
+        if (solo) {
+          const site = findShenSoloLandingFor(ctx,e,cast.soloRoll,true);
+          if (!site) cd.r = 0;
+          else {
+            e.x = site.x;
+            e.y = site.footY - e.h;
+            e.vx = e.vy = 0;
+            e.onGround = true;
+            v.shenBlade = { ...shenCenter(e), hits: new Set() };
+            const {heal,shield} = shenSoloRecovery(e);
+            e.hp = Math.min(e.maxHp,e.hp+heal);
+            bot.shield = Math.max(bot.shield,shield);
+            bot.shieldTimer = Math.max(bot.shieldTimer,2);
+            if (heal > 0) spawnFloatingText(ctx,e.x+e.w/2,e.y-22,`+${heal} HP`,'#4ade80',.8);
+            ctx.hudVitalDirty = true;
+            return false;
+          }
+        } else if (ally) {
+          e.x = Math.max(20,Math.min(REGIONS[ctx.save.currentRegion].width - e.w - 20,ally.x - e.facing * 24));
+          e.y = ally.y + ally.h - e.h;
+          e.vy = 0;
+          e.onGround = false;
+          v.shenBlade = { ...shenCenter(e), hits: new Set() };
+          refreshShenPassive(v);
+          shenPassive();
+        }
+      } else {
+        e.vx = 0;
+        return false;
+      }
+    }
+  }
   if (champ === 'irelia' && v.ireliaECutDelay !== undefined && v.ireliaECut && e.hp > 0 && p.hp > 0) {
     v.ireliaECutDelay -= dt;
     if (v.ireliaECutDelay <= 1e-8) {
@@ -186,7 +240,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   if (bot.thinkDelay <= 0) {
     bot.thinkDelay = policy.think + (e.uid % 3) * .025;
     let move: Move | undefined;
-    const canCast = (skill: 'Q' | 'W' | 'E' | 'R') => canSpendResource(e.resource, championSkillCost(champ, skill));
+    const canCast = (skill: 'Q' | 'W' | 'E' | 'R') => (e.shenTauntedUntil ?? 0) <= ctx.time && canSpendResource(e.resource, championSkillCost(champ, skill));
     if (champ === 'karma') {
       if (policy.prioritizeGapClose && !v.karmaMantra && vulnerable && cd.q <= 0 && canCast('Q') && d <= 500 && cd.r > 0 && !threatened) move = 'q';
       else if (!v.karmaMantra && cd.r <= 0 && canCast('R') && ((cd.e <= 0 && canCast('E') && (low || threatened)) || vulnerable && (cd.q <= 0 && canCast('Q') && d <= 490 || cd.w <= 0 && canCast('W') && d <= 235))) move = 'r';
@@ -197,9 +251,10 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
       else if (vulnerable && cd.q <= 0 && canCast('Q') && d <= 500) move = 'q';
       else if (vulnerable && cd.basic <= 0 && d <= 460) move = 'basic';
     } else if (champ === 'shen') {
-      if (policy.prioritizeGapClose && vulnerable && cd.e <= 0 && canCast('E') && aligned && x >= (nearSkill ?? 105) && x <= (policy.smartWindows ? 150 : 175) && canDash) move = 'e';
-      else if (policy.preferShieldPunch && cd.r <= 0 && canCast('R') && threatened && d <= 200) move = 'r';
-      else if (cd.r <= 0 && canCast('R') && (low || vulnerable && (!policy.shenHoldR || threatened || e.hp < e.maxHp * .72) && d <= (policy.smartWindows ? (bot.shield > e.maxHp * .12 ? 140 : 195) : 165))) move = 'r';
+      if ((e.shenTauntedUntil ?? 0) > ctx.time && vulnerable && cd.basic <= 0 && x <= 92 && y <= 53) move = 'basic';
+      else if (policy.prioritizeGapClose && vulnerable && cd.e <= 0 && canCast('E') && aligned && x >= (nearSkill ?? 105) && x <= (policy.smartWindows ? 150 : 175) && canDash) move = 'e';
+      else if (cd.r <= 0 && canCast('R') && (shenAllies.some(ally => ally.hp < ally.maxHp * .63) ||
+        !shenAllies.length && e.hp < e.maxHp * .35 && d <= 220 && findShenSoloLandingFor(ctx,e,0,true))) move = 'r';
       else if (cd.w <= 0 && canCast('W') && threatened && v.shenDomeTimer <= 0 && (!policy.shenDomeRange || x <= policy.shenDomeRange)) move = 'w';
       else if (vulnerable && cd.e <= 0 && canCast('E') && aligned && x >= (nearSkill ?? 105) && x <= (policy.smartWindows ? 150 : 175) && canDash) move = 'e';
       else if (vulnerable && cd.q <= 0 && canCast('Q') && d <= 116 && v.shenEmpowerStacks === 0) move = 'q';
@@ -220,10 +275,11 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
         : champ === 'shen' ? move === 'q' || move === 'e' : true)) e.botEngaged = true;
       const cooldowns = getAllyChampionCooldowns(champ, bot.level);
       const mantra = champ === 'karma' && v.karmaMantra && (move === 'q' || move === 'w' || move === 'e');
-      if (move === 'basic') cd.basic = getChampionBasicAttackTime(champ, bot.level) / (champ === 'irelia' ? ireliaPassiveAttackSpeedMultiplier(v.ireliaPassiveStacks) : 1);
+      if (move === 'basic') cd.basic = getChampionBasicAttackTime(champ, bot.level) / (champ === 'irelia' ? ireliaPassiveAttackSpeedMultiplier(v.ireliaPassiveStacks) : champ === 'shen' ? shenQSpeed(v) : 1);
       else if (!(champ === 'karma' && move === 'r') && !(champ === 'irelia' && (move === 'w' || move === 'e'))) cd[move] = cooldowns[move.toUpperCase() as 'Q' | 'W' | 'E' | 'R'];
       brain.cast = { move, spent: false, facing, mantra };
       v.actionKind = move;
+      if (champ === 'shen' && move === 'basic') v.shenBasicEmpowered = v.shenEmpowerStacks > 0;
       if (champ === 'irelia' && move === 'e') {
         v.ireliaEPlacement = placeIreliaE(a.x,a.y,facing);
         soundFX.playIonianCue('irelia', 'eplace', () => soundFX.playDash(), 'bot');
@@ -342,14 +398,14 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
         brain.tether = KARMA_W_LINK_SECONDS;
         brain.wTimeline = { remaining: brain.tether, ticks: 0, magicPower: ap, refunded: false, mantra };
       } else if ((move === 'q' && d <= 520) || (move === 'basic' && d <= 480)) {
-        const skill = move === 'q', speed = skill ? 620 : 680;
+        const skill = move === 'q', speed = skill ? 620 : KARMA_BOT_BASIC_BOLT_SPEED;
         const angle = Math.atan2(dy, dx);
         ctx.projectiles.push({
           owner: e, x: a.x, y: a.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-          homing: { target: { kind: 'player' }, turnRate: RANGED_BASIC_TURN_RATE },
-          lockedTargetOnly: true, radius: mantra ? 20 : skill ? 13 : 8,
+          homing: skill ? undefined : { target: { kind: 'player' }, turnRate: RANGED_BASIC_TURN_RATE },
+          lockedTargetOnly: !skill, radius: mantra ? 20 : skill ? 13 : 8,
           damage: skill ? ap * (mantra ? 2.1 : 1.3) : e.atk * .8, damageKind: skill ? 'magic' : 'physical',
-          color: mantra ? '#d9f99d' : '#86efac', glowColor: 'rgba(52,211,153,.9)', fromPlayer: false, life: 1,
+          color: mantra ? '#d9f99d' : '#86efac', glowColor: 'rgba(52,211,153,.9)', fromPlayer: false, life: skill ? 1 : KARMA_BOT_BASIC_BOLT_LIFETIME,
           style: 'orb', isSkill: skill, sourceName: e.name + ' · ' + move.toUpperCase() + (mantra ? ' (Mantra)' : ''),
           karmaQVisual: skill ? (mantra ? 'mantra' : 'normal') : 'basic',
           refundKarmaMantraOnHit: skill && !mantra, karmaMantraBlastDamage: mantra ? ap * KARMA_BLAST_POWER : undefined,
@@ -359,21 +415,50 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     }
 
     if (champ === 'shen') {
-      if (move === 'q') { v.shenEmpowerStacks = 3; ring(118, '#818cf8'); hit(.85, true, 118, 118, true); }
-      if (move === 'w') { v.shenDomeTimer = 2.6; shield(.16, 2.6); }
-      if (move === 'r') { shield(.32, 3.6); ring(215, '#60a5fa'); hit(1.55, true, 215, 215, true); }
+      if (move === 'q') { beginShenQ(v,e,ctx.time); shenPassive(); }
+      if (move === 'w') { beginShenW(v,e,shenAllies); shenPassive(); }
+      if (move === 'r') {
+        const ally = shenAllies.sort((left,right) => left.hp / left.maxHp - right.hp / right.maxHp)[0];
+        if (ally?.bot) {
+          ally.bot.shield = Math.max(ally.bot.shield,shenRShield(ally,ap));
+          ally.bot.shieldTimer = Math.max(ally.bot.shieldTimer,SHEN_R_SHIELD_SECONDS);
+          v.shenRBot = {uid:ally.uid,until:ctx.time + SHEN_R_CHANNEL_SECONDS};
+          ctx.hudVitalDirty = true;
+        } else {
+          const soloRoll = Math.random();
+          if (findShenSoloLandingFor(ctx,e,soloRoll,true)) v.shenRBot = {until:ctx.time+SHEN_R_CHANNEL_SECONDS,soloRoll};
+          else cd.r = 0;
+        }
+        if (v.shenRBot) {
+          v.actionTimer = v.actionDuration = SHEN_R_CHANNEL_SECONDS;
+          v.actionKind = 'r';
+        }
+      }
       if (move === 'e') {
         slash('#818cf8');
+        shenPassive();
+        const before = e.x;
         if (lane) e.x = Math.min(lane.maxCenter, Math.max(lane.minCenter, a.x + dir * 154)) - e.w / 2;
-        if (hit(1.3, false, 172) !== null) knockupDuelPlayer(ctx);
+        const crossed = Math.min(before,e.x) <= p.x + p.w && Math.max(before,e.x) + e.w >= p.x && y <= 88;
+        if (crossed) {
+          const dealt = damagePlayer(ctx,shenEDamage(e.maxHp,ap),'skill',e.name+' · E','normal','magic');
+          if (dealt !== null) {
+            if (dealt > 0) refundShenEnergy(e.resource);
+            refreshShenPassive(v);
+            ctx.shenTaunt = {uid:e.uid,until:ctx.time + SHEN_E_TAUNT_SECONDS};
+          }
+        }
       }
       if (move === 'basic') {
         slash('#a5b4fc');
         const empowered = v.shenEmpowerStacks > 0;
-        if (hit(.78, false, 100, 55) !== null && empowered) {
-          v.shenEmpowerStacks--;
-          // Apply the bonus in the same hit window without granting double stagger.
-          damagePlayer(ctx, ap * .55, 'basic', e.name + ' · Kiếm Hồn', 'normal', 'magic', false, true);
+        v.shenBasicEmpowered = empowered;
+        if (empowered) v.shenEmpowerStacks--;
+        const dealt = hit(.85, false, 100, 62);
+        if (empowered && dealt !== null && !shenRefugeProtects(ctx.allyChampion,p)) {
+          const bonus = shenQDamage(p.maxHp,ap,v.shenBlade?.hits.has(p) ?? false);
+          const extra = damagePlayer(ctx,bonus,'skill',e.name+' · Q Kiếm Hồn','normal','magic',false,true);
+          if ((extra ?? 0) > 0) refundShenEnergy(e.resource);
         }
       }
       return;
@@ -393,12 +478,18 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     }
     if (move === 'q' && resolves) {
       e.x = landX - e.w / 2;
-      const landed = hit(IRELIA_Q_ATTACK_RATIO, false, IRELIA_Q_RANGE_X, 105) !== null;
+      const hpBeforeHit = p.hp;
+      const dealt = hit(IRELIA_Q_ATTACK_RATIO, false, IRELIA_Q_RANGE_X, 105);
+      const landed = dealt !== null;
       const landingFacing = getIreliaQFacingAtLanding(e, p, dir);
       v.ireliaQVisual = beginIreliaQVisual(ctx.time, a.x, e.x + e.w / 2, e.y + e.h, dir, landed ? b : undefined, landingFacing);
       e.facing = landingFacing;
       if (landed) {
-        e.hp = Math.min(e.maxHp, e.hp + Math.round(e.maxHp * .06));
+        const heal = hpBeforeHit > 0 && p.hp <= 0 ? healIreliaQKill(e, dealt) : 0;
+        if (heal > 0) {
+          ctx.hudVitalDirty = true;
+          spawnFloatingText(ctx, e.x + e.w / 2, e.y - 16, `+${heal} HP`, '#4ade80', 0.8);
+        }
         if (brain.marked > 0 || p.hp <= 0) { brain.marked = 0; cd.q = 0; }
       }
     }

@@ -34,7 +34,7 @@ test('defeating Yone early still counts when the wisp objective is completed lat
     completeCurrentQuest(ctx);
     assert.equal(save.questIndex, 3);
     assert.equal(hasPendingAtakhanTrace(save), false);
-    assert.equal(save.unlockedRegions.includes('noxus_bastion'), true);
+    assert.equal(save.unlockedRegions.includes('ionia_wind_temple'), true);
   } finally { soundFX.setMuted(muted); }
 });
 
@@ -49,7 +49,7 @@ test('a saved interrupted escape can finish from the trace without refighting At
   const ctx = { time: 0, save, player: { x: trace.x - 20, y: trace.y - 60, h: 60, w: 40 },
     dev: { isDevMode: false }, enemies: [], showBanner: noop, persistSave: noop, emitHud: noop } as any;
   tryInteract(ctx);
-  assert.equal(save.unlockedRegions.includes('noxus_bastion'), true);
+  assert.equal(save.unlockedRegions.includes('ionia_wind_temple'), true);
   tryInteract(ctx);
-  assert.equal(save.unlockedRegions.filter((id) => id === 'noxus_bastion').length, 1);
+  assert.equal(save.unlockedRegions.filter((id) => id === 'ionia_wind_temple').length, 1);
 });

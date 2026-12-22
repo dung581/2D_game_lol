@@ -127,10 +127,10 @@ function drawMantraFlameOrbit(ctx: CanvasRenderingContext2D, centerX: number, fl
 }
 
 const MANTRA_AURORA_STRANDS = 28;
-let mantraAuroraTexture: HTMLCanvasElement | undefined;
+const mantraAuroraTextures: Partial<Record<'mint'|'red',HTMLCanvasElement>> = {};
 
-function getMantraAuroraTexture(): HTMLCanvasElement | undefined {
-  if (mantraAuroraTexture) return mantraAuroraTexture;
+function getMantraAuroraTexture(color:'mint'|'red'): HTMLCanvasElement | undefined {
+  if (mantraAuroraTextures[color]) return mantraAuroraTextures[color];
   if (typeof document === 'undefined') return;
   const canvas = document.createElement('canvas');
   canvas.width = 20;
@@ -138,13 +138,13 @@ function getMantraAuroraTexture(): HTMLCanvasElement | undefined {
   const c = canvas.getContext('2d');
   if (!c) return;
   const vertical = c.createLinearGradient(0, 0, 0, canvas.height);
-  vertical.addColorStop(0, 'rgba(41, 157, 133, 0)');
-  vertical.addColorStop(.28, 'rgba(50, 168, 144, .11)');
-  vertical.addColorStop(.56, 'rgba(66, 194, 153, .30)');
-  vertical.addColorStop(.74, 'rgba(123, 231, 175, .59)');
-  vertical.addColorStop(.84, 'rgba(142, 244, 178, .83)');
-  vertical.addColorStop(.91, 'rgba(98, 216, 163, .39)');
-  vertical.addColorStop(1, 'rgba(69, 192, 157, 0)');
+  vertical.addColorStop(0, color==='red' ? 'rgba(157, 41, 65, 0)' : 'rgba(41, 157, 133, 0)');
+  vertical.addColorStop(.28, color==='red' ? 'rgba(168, 50, 73, .11)' : 'rgba(50, 168, 144, .11)');
+  vertical.addColorStop(.56, color==='red' ? 'rgba(194, 66, 92, .30)' : 'rgba(66, 194, 153, .30)');
+  vertical.addColorStop(.74, color==='red' ? 'rgba(231, 123, 135, .59)' : 'rgba(123, 231, 175, .59)');
+  vertical.addColorStop(.84, color==='red' ? 'rgba(244, 142, 151, .83)' : 'rgba(142, 244, 178, .83)');
+  vertical.addColorStop(.91, color==='red' ? 'rgba(216, 98, 114, .39)' : 'rgba(98, 216, 163, .39)');
+  vertical.addColorStop(1, color==='red' ? 'rgba(192, 69, 90, 0)' : 'rgba(69, 192, 157, 0)');
   c.fillStyle = vertical;
   c.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -158,7 +158,7 @@ function getMantraAuroraTexture(): HTMLCanvasElement | undefined {
   c.fillStyle = feather;
   c.fillRect(0, 0, canvas.width, canvas.height);
   canvas.dataset.karmaMantraAurora = 'true';
-  return mantraAuroraTexture = canvas;
+  return mantraAuroraTextures[color] = canvas;
 }
 
 export function sampleMantraAuroraStrand(elapsed: number, fraction: number) {
@@ -174,8 +174,8 @@ export function sampleMantraAuroraStrand(elapsed: number, fraction: number) {
   };
 }
 
-function drawMantraAurora(ctx: CanvasRenderingContext2D, x: number, floor: number, body: number, elapsed: number): void {
-  const strand = getMantraAuroraTexture();
+export function drawMantraAurora(ctx: CanvasRenderingContext2D, x: number, floor: number, body: number, elapsed: number, color:'mint'|'red'='mint'): void {
+  const strand = getMantraAuroraTexture(color);
   if (!strand) return;
   ctx.save();
   const opacity = ctx.globalAlpha;
@@ -185,6 +185,34 @@ function drawMantraAurora(ctx: CanvasRenderingContext2D, x: number, floor: numbe
     const h = body * s.height;
     ctx.globalAlpha = opacity * s.alpha;
     ctx.drawImage(strand, x + body * s.x - width / 2, floor - body * s.base - h, width, h);
+  }
+  ctx.restore();
+}
+
+/** Same soft aurora material, now projected around the Yone body as a rotating partial cylinder. */
+export const YONE_AURORA_ORBIT_SECONDS = 5;
+const YONE_AURORA_STRANDS = 24;
+export function sampleYoneAuroraOrbit(elapsed:number,fraction:number) {
+  const u=Math.max(0,Math.min(1,fraction));
+  const angle=elapsed*2*Math.PI/YONE_AURORA_ORBIT_SECONDS+(u-.5)*Math.PI*1.15;
+  const depth=Math.sin(angle);
+  const fold=Math.sin(u*5.4-elapsed*1.3);
+  const taper=Math.sin(Math.PI*u)**.6;
+  return {x:Math.cos(angle)*.40,base:-depth*.105,
+    height:(.77+.18*taper+.045*fold),alpha:taper*(.48+.14*depth),front:depth>=0};
+}
+
+export function drawYoneOrbitAurora(ctx:CanvasRenderingContext2D,x:number,floor:number,body:number,elapsed:number,opacity:number,front:boolean):void {
+  const strand=getMantraAuroraTexture('red');
+  if(!strand||opacity<=0)return;
+  ctx.save();
+  const incoming=ctx.globalAlpha;
+  for(let i=0;i<YONE_AURORA_STRANDS;i++){
+    const s=sampleYoneAuroraOrbit(elapsed,(i+.5)/YONE_AURORA_STRANDS);
+    if(s.front!==front)continue;
+    const h=body*s.height,w=body*.10;
+    ctx.globalAlpha=incoming*opacity*s.alpha;
+    ctx.drawImage(strand,x+body*s.x-w/2,floor+body*s.base-h,w,h);
   }
   ctx.restore();
 }

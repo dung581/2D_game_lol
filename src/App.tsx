@@ -11,9 +11,8 @@ import { soundFX } from './game/audio';
 import type { YasuoGameEngine } from './game/engine';
 import { loadAutoAttackOnFocus, loadMeleeTargeting, saveAutoAttackOnFocus, saveChannelVolume, saveGameVolume, saveMeleeTargeting, type AudioChannel } from './game/settings';
 import { loadSaveData } from './game/save';
-import { YasuoAnimName } from './game/sprites';
-import { DevUnitKind, GameScreenState, HudSnapshot, PlayerSaveData, RegionId } from './game/types';
-import { CHAMPION_BASE_STATS, Q3_MIN_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from './game/worldData';
+import { DevUnitKind, GameScreenState, HudSnapshot, NpcId, PlayerSaveData, RegionId } from './game/types';
+import { CHAMPION_BASE_STATS, Q3_MIN_COOLDOWN, SWEEPING_BLADE } from './game/worldData';
 
 const DevPanel = lazy(() => import('./components/DevPanel').then(mod => ({default: mod.DevPanel})));
 const GameModals = lazy(() => import('./components/GameModals').then(mod => ({default: mod.GameModals})));
@@ -22,7 +21,7 @@ const DEFAULT_HUD: HudSnapshot = {
   hp: 180,
   maxHp: 180,
   passiveCd: 0,
-  passiveMaxCd: YASUO_PASSIVE_COOLDOWN,
+  passiveMaxCd: 0,
   level: 1,
   attackDamage: CHAMPION_BASE_STATS.attack,
   magicPower: CHAMPION_BASE_STATS.magicPower,
@@ -84,7 +83,7 @@ const DEFAULT_HUD: HudSnapshot = {
   devGodMode: true,
   devNoCooldown: true,
   devEnemyAiActive: false,
-  devYasuoAnimOverride: 'auto',
+  devAnimationOverride: 'auto',
   devActiveEnemiesCount: 0,
   devLastDamageDealt: 0,
   devTotalDamageDealt: 0,
@@ -101,14 +100,15 @@ export default function App() {
   const [hud, setHud] = useState<HudSnapshot>(DEFAULT_HUD);
   const [activeModal, setActiveModal] = useState<ActiveModalType>(null);
   const introOpen = useRef(false);
-  const [introAnchor, setIntroAnchor] = useState<{ x: number; y: number; name: string; line: string; mode: NpcDialogueMode } | null>(null);
+  const advanceNpc = useRef<(() => void) | null>(null);
+  const [introAnchor, setIntroAnchor] = useState<{ id: NpcId; name: string; line: string; mode: NpcDialogueMode } | null>(null);
   const closeIntro = useCallback(() => {
     introOpen.current = false;
     setIntroAnchor(null);
   }, []);
   const openNpcMenu = useCallback((mode: NpcDialogueMode) => {
     closeIntro();
-    if (mode !== 'merchant') setActiveModal(mode === 'elder' ? 'NPC_ELDER' : 'NPC_MERCHANT');
+    if (mode === 'intro') setActiveModal('NPC_MERCHANT');
   }, [closeIntro]);
   const claimIntroGift = useCallback(() => engineRef.current?.finishAreliaIntro() ?? false, []);
   const [meleeTargeting, setMeleeTargeting] = useState(loadMeleeTargeting);
@@ -124,8 +124,8 @@ export default function App() {
     engineRef.current?.setAutoAttackOnFocus(enabled);
   };
   const handleOpenNearbyShop = useCallback(() => {
-    if (introOpen.current) return;
-    if (engineRef.current?.canOpenShenShop()) setActiveModal('NPC_SHEN');
+    if (engineRef.current?.canOpenHayunShop()) setActiveModal('NPC_HAYUN');
+    else if (engineRef.current?.canOpenShenShop()) setActiveModal('NPC_SHEN');
     else if (engineRef.current?.canOpenIreliaShop()) setActiveModal('NPC_IRELIA');
     else if (engineRef.current?.canOpenAreliaShop()) setActiveModal('NPC_MERCHANT');
   }, []);
@@ -191,13 +191,12 @@ export default function App() {
         if (introOpen.current) return;
         const npc = engine.getNpcDialogue(npcId);
         if (!npc) return;
-        const mode = npcId === 'elder_souma' ? 'elder' : needsIntro ? 'intro' : 'merchant';
+        const mode = needsIntro ? 'intro' : 'merchant';
         const line = mode === 'merchant' && npcId === 'merchant_arelia'
           ? 'Bình Poro còn dùng tốt chứ? Ta có thể giúp ngươi nâng cấp nó.'
           : npc.line;
         introOpen.current = true;
-        engine.setInputPaused(true);
-        setIntroAnchor({ ...npc, mode, line });
+        setIntroAnchor({ id: npcId, ...npc, mode, line });
       },
       onToggleMap: () => {
         if (introOpen.current) return;
@@ -206,7 +205,7 @@ export default function App() {
       onOpenNearbyShop: handleOpenNearbyShop,
       onToggleBag: () => {
         if (introOpen.current) return;
-        setActiveModal((prev) => (prev === 'BAG_UPGRADE' ? null : 'BAG_UPGRADE'));
+        setActiveModal((prev) => (prev === 'PLAYER_STATS' ? null : 'PLAYER_STATS'));
       },
     });
 
@@ -217,7 +216,8 @@ export default function App() {
   }, [closeIntro, handleOpenNearbyShop]);
 
   useEffect(() => {
-    engineRef.current?.setInputPaused(activeModal !== null || introAnchor !== null || loadingEntry !== null);
+    engineRef.current?.setInputPaused(activeModal !== null || loadingEntry !== null);
+    if (activeModal) closeIntro();
     if (!activeModal) return;
 
     const onEsc = (e: KeyboardEvent) => {
@@ -227,7 +227,10 @@ export default function App() {
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [activeModal, introAnchor, loadingEntry !== null]);
+  }, [activeModal, closeIntro, loadingEntry !== null]);
+  const npcAnchor = introAnchor && engineRef.current?.getNpcDialogue(introAnchor.id, true);
+  const closeDistantNpc = introAnchor !== null && !npcAnchor;
+  useEffect(() => { if (closeDistantNpc) closeIntro(); }, [closeDistantNpc, closeIntro]);
 
   const handleOpenAudio = useCallback(() => setActiveModal('AUDIO'), []);
 
@@ -312,8 +315,9 @@ export default function App() {
   }, []);
 
   const handleTriggerSkill = useCallback(
-    (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'INTERACT') => {
-      engineRef.current?.triggerSkillFromUi(skill);
+    (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'MP' | 'INTERACT') => {
+      if (skill === 'INTERACT' && advanceNpc.current) advanceNpc.current();
+      else engineRef.current?.triggerSkillFromUi(skill);
     },
     []
   );
@@ -322,7 +326,7 @@ export default function App() {
     engineRef.current?.setTouchKey(code, down);
   }, []);
 
-  const handleBuyPotion = useCallback((type: 'hp') => {
+  const handleBuyPotion = useCallback((type: 'hp'|'mp') => {
     return engineRef.current?.buyPotion(type) || { ok: false, message: 'Lỗi cửa hàng' };
   }, []);
 
@@ -365,15 +369,13 @@ export default function App() {
       {!loadingEntry && gameState !== 'TITLE_MENU' && (
         <GameHud
           hud={hud}
-          muted={muted}
-          onOpenAudio={handleOpenAudio}
           onPause={handlePause}
           onOpenMap={() => setActiveModal((prev) => (prev === 'WORLD_MAP' ? null : 'WORLD_MAP'))}
           onOpenStats={() => setActiveModal((prev) => (prev === 'PLAYER_STATS' ? null : 'PLAYER_STATS'))}
-          onOpenBag={() => setActiveModal((prev) => (prev === 'BAG_UPGRADE' ? null : 'BAG_UPGRADE'))}
           onOpenNearbyShop={handleOpenNearbyShop}
           onOpenQuestLog={() => setActiveModal((prev) => (prev === 'QUEST_LOG' ? null : 'QUEST_LOG'))}
           onTriggerSkill={handleTriggerSkill}
+          onCycleTarget={() => engineRef.current?.cycleBasicTarget()}
           onTouchKey={handleTouchKey}
         />
       )}
@@ -388,8 +390,8 @@ export default function App() {
           onClearUnits={() => engineRef.current?.clearDevEnemies()}
           onTriggerAttack={() => engineRef.current?.triggerDevUnitAttack()}
           onTriggerSkill={handleTriggerSkill}
+          onSelectAnimation={(anim) => engineRef.current?.setDevAnimation(anim)}
           onTriggerAirborne={() => engineRef.current?.triggerDevUnitAirborne()}
-          onSelectYasuoAnim={(anim: YasuoAnimName | 'auto') => engineRef.current?.setDevYasuoAnim(anim)}
           onUpdateConfig={(opts) => engineRef.current?.setDevConfig(opts)}
           onResetPlayer={() => engineRef.current?.resetDevPlayerState()}
           onClearLogs={() => engineRef.current?.clearDevLogs()}
@@ -399,9 +401,9 @@ export default function App() {
         </Suspense>
       )}
 
-      {introAnchor && gameState === 'PLAYING' && (
+      {introAnchor && npcAnchor && !activeModal && gameState === 'PLAYING' && (
         <NpcDialogue
-          anchor={introAnchor} mode={introAnchor.mode} speaker={introAnchor.name} line={introAnchor.line}
+          anchor={npcAnchor} advanceRef={advanceNpc} mode={introAnchor.mode} speaker={introAnchor.name} line={introAnchor.line}
           onClaim={claimIntroGift} onClose={closeIntro} onMenu={() => openNpcMenu(introAnchor.mode)}
         />
       )}
@@ -421,14 +423,23 @@ export default function App() {
         onMeleeTargeting={handleMeleeTargeting}
         autoAttackOnFocus={autoAttackOnFocus}
         onAutoAttackOnFocus={handleAutoAttackOnFocus}
+        onOpenSettings={handleOpenAudio}
         onCloseModal={() => setActiveModal(null)}
         onResume={handleResume}
         onRestart={handleRestart}
         onRespawn={handleRespawn}
         onReturnTitle={handleReturnTitle}
         onBuyPotion={handleBuyPotion}
+        onBuyTrial={()=>engineRef.current?.buyTrialCard()??{ok:false,message:'Cửa hàng chưa sẵn sàng.'}}
+        onTrial={(champion)=>{
+          const result=engineRef.current?.startChampionTrial(champion)??{ok:false,message:'Chưa sẵn sàng.'};
+          if (result.ok) setActiveModal(null);
+          return result;
+        }}
+        onBagAction={(id,action)=>engineRef.current?.actOnBag(id,action)??{ok:false,message:'Ba lô chưa sẵn sàng.'}}
         onBuyIoniaGear={(key) => engineRef.current?.buyIoniaGear(key) ?? { ok: false, message: 'Không mở được cửa hàng.' }}
         onUpgradeHpPotion={handleUpgradeHpPotion}
+        onUpgradeManaPotion={()=>engineRef.current?.upgradeManaPotion()??{ok:false,message:'Chưa sẵn sàng.'}}
         onTravelRegion={handleTravelRegion}
       />}
       </Suspense>

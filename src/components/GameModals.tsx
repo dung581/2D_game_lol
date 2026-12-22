@@ -1,11 +1,15 @@
+import { GameVersionLabel } from './GameVersionLabel';
+import { TRIAL_CAPACITY, TRIAL_COST, TRIAL_ITEM_ICON, type TrialChampion } from '../game/systems/championTrial';
+import { PlayerInventory, type BagItemAction } from './PlayerInventory';
+import { manaPotionCapacity,MANA_POTION_COST,MANA_POTION_ICON_SRC,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS } from '../game/systems/bagItems';
 import { Droplet } from 'lucide-react';
-import { RESOURCE_STYLE } from '../game/systems/combatResource';
+import { resourceStyle } from '../game/systems/combatResource';
 import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/systems/combat';
 import { TARGET_RETICLE_SRC } from '../game/systems/targetReticle';
 import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
 import { IONIA_GEAR, type IoniaGear } from '../game/systems/ioniaGear';
-import { X } from 'lucide-react';
+import { Gamepad2, Settings, Volume2, VolumeX, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
@@ -30,6 +34,8 @@ const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
   ionia_bridge: { x: 57, y: 25 },
   ionia_village: { x: 63, y: 21 },
   ionia_forest: { x: 69, y: 24 },
+  ionia_wind_temple: { x: 76, y: 29 },
+  ionia_spirit_falls: { x: 83, y: 35 },
   noxus_bastion: { x: 39, y: 28 },
   shurima_ruins: { x: 46, y: 75 },
 };
@@ -37,10 +43,10 @@ const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
 export type ActiveModalType =
   | null
   | 'AUDIO'
-  | 'NPC_ELDER'
   | 'NPC_MERCHANT'
   | 'NPC_SHEN'
   | 'NPC_IRELIA'
+  | 'NPC_HAYUN'
   | 'WORLD_MAP'
   | 'BAG_UPGRADE'
   | 'QUEST_LOG'
@@ -62,11 +68,16 @@ interface GameModalsProps {
   autoAttackOnFocus?: boolean;
   onAutoAttackOnFocus?: (enabled: boolean) => void;
   onCloseModal: () => void;
+  onOpenSettings?: () => void;
   onResume: () => void;
   onRestart: () => void;
   onRespawn: () => void;
   onReturnTitle: () => void;
-  onBuyPotion: (type: 'hp') => { ok: boolean; message: string };
+  onBagAction?: BagItemAction;
+  onBuyTrial?: () => {ok:boolean;message:string};
+  onTrial?: (champion:TrialChampion) => {ok:boolean;message:string};
+  onBuyPotion: (type: 'hp'|'mp') => { ok: boolean; message: string };
+  onUpgradeManaPotion?: () => {ok:boolean;message:string};
   onUpgradeHpPotion: () => { ok: boolean; message: string };
   onTravelRegion: (regionId: RegionId) => boolean;
 }
@@ -88,12 +99,13 @@ type AudioMixerProps = Pick<GameModalsProps, 'muted' | 'onToggleMute' | 'volume'
 function AudioMixer({ muted, onToggleMute, volume = DEFAULT_GAME_VOLUME, onVolume,
   channelVolumes = DEFAULT_CHANNEL_VOLUME, onChannelVolume }: AudioMixerProps) {
   return (
-    <div className="space-y-3">
+    <div className="grid gap-3 px-4 pb-4">
       <VolumeSlider label="Âm lượng game" value={volume} onChange={onVolume} />
       <VolumeSlider label="Hiệu ứng (SFX)" value={channelVolumes.sfx} onChange={value => onChannelVolume?.('sfx', value)} />
       <VolumeSlider label="Giọng tướng" value={channelVolumes.voice} onChange={value => onChannelVolume?.('voice', value)} />
       <button type="button" onClick={onToggleMute}
-        className="min-h-10 w-full cursor-pointer border border-slate-700 px-3 text-sm text-slate-200 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
+        className="mt-1 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm text-slate-200 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
+        {muted ? <VolumeX aria-hidden="true" className="size-4" /> : <Volume2 aria-hidden="true" className="size-4" />}
         {muted ? 'Bật lại âm thanh' : 'Tắt tiếng tất cả'}
       </button>
     </div>
@@ -123,7 +135,9 @@ function CombatSettings({ meleeTargeting, onMeleeTargeting, autoAttackOnFocus, o
   </>);
 }
 
-function AudioDialog({ onClose, settings, ...mixer }: AudioMixerProps & { onClose: () => void; settings?: CombatSettingsProps }) {
+function SettingsDialog({ onClose, settings, champion, ...mixer }: AudioMixerProps & {
+  onClose: () => void; settings: CombatSettingsProps; champion: NonNullable<GameModalsProps['hud']>['champion'];
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -134,22 +148,30 @@ function AudioDialog({ onClose, settings, ...mixer }: AudioMixerProps & { onClos
     <dialog id="game-audio-dialog" ref={dialog} aria-labelledby="game-audio-title"
       onCancel={event => { event.preventDefault(); onClose(); }}
       onKeyDown={event => event.stopPropagation()}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100%_-_2rem))] overflow-y-auto border border-slate-700 bg-[#0b1220] p-5 text-slate-100 shadow-2xl backdrop:bg-black/60">
-      <header className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
-        <h2 id="game-audio-title" className="font-display text-lg font-bold">{settings ? 'Cài Đặt' : 'Âm thanh'}</h2>
-        <button type="button" onClick={onClose} aria-label="Đóng cài đặt âm thanh"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center border border-slate-700 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
-          <X className="h-4 w-4" />
+      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[min(46rem,calc(100%_-_1.5rem))] overflow-y-auto rounded-xl border border-slate-700 bg-[#0b1220] text-slate-100 shadow-2xl backdrop:bg-black/65">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-800 bg-[#0b1220] px-4 py-3 sm:px-5">
+        <h2 id="game-audio-title" className="font-display text-xl font-bold">Cài đặt</h2>
+        <button type="button" onClick={onClose} aria-label="Đóng cài đặt"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-md border border-slate-700 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
+          <X aria-hidden="true" className="size-4" />
         </button>
       </header>
-      {settings && <h3 className="mb-3 text-sm font-semibold text-amber-200">Âm thanh</h3>}
-      <AudioMixer {...mixer} />
-      {settings && (
-        <section aria-label="Điều khiển" className="mt-5 border border-slate-800">
-          <h3 className="px-3 py-2 text-sm font-semibold text-amber-200">Điều khiển</h3>
-          <CombatSettings {...settings} />
+      <div className="grid items-start gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-5">
+        <section aria-labelledby="settings-audio" className="min-w-0 rounded-lg border border-slate-800 bg-slate-900/50">
+          <h3 id="settings-audio" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-teal-300">
+            <Volume2 aria-hidden="true" className="size-4" /> Âm thanh
+          </h3>
+          <AudioMixer {...mixer} />
         </section>
-      )}
+        <section aria-labelledby="settings-controls" className="min-w-0 rounded-lg border border-slate-800 bg-slate-900/50">
+          <h3 id="settings-controls" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-teal-300">
+            <Gamepad2 aria-hidden="true" className="size-4" /> Điều khiển
+          </h3>
+          <CombatSettings {...settings} />
+          <KeyboardControlsGuide champion={champion} />
+        </section>
+      </div>
+      <GameVersionLabel location="settings" className="block px-4 pb-3 text-right" />
     </dialog>
   );
 }
@@ -169,13 +191,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onMeleeTargeting,
   autoAttackOnFocus = false,
   onAutoAttackOnFocus,
+  onOpenSettings,
   onCloseModal,
   onResume,
   onRestart,
   onRespawn,
   onReturnTitle,
   onBuyPotion,
+  onBagAction,
+  onBuyTrial,
+  onTrial,
   onUpgradeHpPotion,
+  onUpgradeManaPotion,
   onTravelRegion,
 }) => {
   const [playerTab, setPlayerTab] = useState<'stats' | 'skills'>('stats');
@@ -188,7 +215,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   const audioMixer = { muted, onToggleMute, volume, onVolume, channelVolumes, onChannelVolume };
   const combatSettings = { meleeTargeting, onMeleeTargeting, autoAttackOnFocus, onAutoAttackOnFocus };
-  if (activeModal === 'AUDIO') return <AudioDialog onClose={onCloseModal} {...audioMixer} settings={gameState === 'TITLE_MENU' ? combatSettings : undefined} />;
+  if (activeModal === 'AUDIO') return <SettingsDialog onClose={onCloseModal} {...audioMixer} settings={combatSettings} champion={hud?.champion ?? 'yasuo'} />;
 
   if (gameState === 'PAUSED') {
     return (
@@ -196,11 +223,6 @@ export const GameModals: React.FC<GameModalsProps> = ({
         <p className="mb-6 text-sm text-slate-300">
           Ngọn gió tạm lắng xuống. Bạn muốn tiếp tục cuộc hành trình tại Runeterra?
         </p>
-        <details className="mb-4 border border-slate-800">
-          <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-slate-200">Cài đặt</summary>
-          <CombatSettings {...combatSettings} />
-          <KeyboardControlsGuide champion={hud?.champion ?? 'yasuo'} />
-        </details>
         <div className="flex flex-col gap-3">
           <button
             type="button"
@@ -208,6 +230,10 @@ export const GameModals: React.FC<GameModalsProps> = ({
             className="h-11 bg-teal-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-teal-400 whitespace-nowrap cursor-pointer"
           >
             Tiếp Tục
+          </button>
+          <button type="button" onClick={onOpenSettings} aria-haspopup="dialog"
+            className="flex h-11 cursor-pointer items-center justify-center gap-2 border border-slate-700 px-5 text-sm font-medium text-slate-200 hover:border-teal-400">
+            <Settings aria-hidden="true" className="size-4" /> Cài đặt
           </button>
           <button
             type="button"
@@ -225,9 +251,9 @@ export const GameModals: React.FC<GameModalsProps> = ({
     const retryRavine = !hud.isDevMode && hud.regionId === 'wasteland_prologue';
     const checkpoint = retryRavine ? 'wasteland_prologue' : getStoryRespawnRegion(hud.unlockedRegions);
     return (
-      <ModalShell title={`${CHAMPION_NAMES[hud.champion]} Đã Gục Ngã`}>
+      <ModalShell title={hud.bridgeCollapsed ? 'Cầu Gió Đã Sập' : `${CHAMPION_NAMES[hud.champion]} Đã Gục Ngã`}>
         <p className="mb-4 text-sm text-slate-300">
-          {hud.devDuel ? 'Bắt đầu lại kèo đấu với bot hiện tại.' : retryRavine ? 'Thử lại từ đầu Đèo Gió. Quái xuất hiện lại; cấp độ, kinh nghiệm và trang bị được giữ nguyên.' : `Hồi sinh tại ${REGIONS[checkpoint].name}, giữ nguyên trang bị và cấp độ hiện tại.`}
+          {hud.bridgeCollapsed ? 'Cả đội đã rơi xuống vực. Quay lại thử trận Atakhan; cấp độ và trang bị được giữ nguyên.' : hud.devDuel ? 'Bắt đầu lại kèo đấu với bot hiện tại.' : retryRavine ? 'Thử lại từ đầu Đèo Gió. Quái xuất hiện lại; cấp độ, kinh nghiệm và trang bị được giữ nguyên.' : `Hồi sinh tại ${REGIONS[checkpoint].name}, giữ nguyên trang bị và cấp độ hiện tại.`}
         </p>
         {!hud.isDevMode && Boolean(hud.deathGoldAmount) && (
           <p className="mb-4 text-sm text-amber-300">
@@ -247,7 +273,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             onClick={onRespawn}
             className="h-11 flex-1 bg-teal-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-teal-400 whitespace-nowrap cursor-pointer"
           >
-            {hud.devDuel ? 'Đấu lại' : retryRavine ? 'Thử Lại Đèo Gió' : checkpoint === 'ionia_village' ? 'Hồi Sinh Tại Làng' : 'Hồi Sinh Tại Đèo Gió'}
+            {hud.bridgeRetryAvailable ? 'Đánh Lại Cầu Gió' : hud.devDuel ? 'Đấu lại' : retryRavine ? 'Thử Lại Đèo Gió' : checkpoint === 'ionia_village' ? 'Hồi Sinh Tại Làng' : 'Hồi Sinh Tại Đèo Gió'}
           </button>
           <button
             type="button"
@@ -303,19 +329,38 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   if (!activeModal) return null;
 
-  if (activeModal === 'NPC_ELDER' || activeModal === 'QUEST_LOG') {
+  if (activeModal === 'NPC_HAYUN') {
+    return <ModalShell title="Hayun · Người Buôn Cổ Vật" onClose={onCloseModal}>
+      <section className="flex gap-3 rounded border border-amber-700 bg-amber-950/25 p-3">
+        <img src={TRIAL_ITEM_ICON} alt="" className="size-12 rounded border border-amber-800" />
+        <div className="min-w-0">
+          <h3 className="font-display font-bold text-amber-200">Thẻ Thử Tướng</h3>
+          <p className="mb-3 text-sm text-slate-300">Thử một tướng đã gặp trong chiến dịch trong 90 giây. Có {hud.trialCards??0}/{TRIAL_CAPACITY} thẻ.</p>
+          <button type="button" disabled={hud.gold<TRIAL_COST || (hud.trialCards??0)>=TRIAL_CAPACITY}
+            onClick={()=>{const result=onBuyTrial?.();if(result)showFeedback(result.message);}}
+            className="min-h-10 rounded border border-amber-700 bg-amber-900/50 px-3 text-sm font-bold text-amber-100 disabled:opacity-40">
+            Mua · {TRIAL_COST} vàng
+          </button>
+          {feedback && <p role="status" className="mt-2 text-xs text-teal-200">{feedback}</p>}
+        </div>
+      </section>
+    </ModalShell>;
+  }
+
+  if (activeModal === 'QUEST_LOG') {
     const activeQuest = QUESTS[hud.questIndex];
-    const isElder = activeModal === 'NPC_ELDER';
     const karmaUnlocked = hud.unlockedRegions.includes('ionia_village');
     return (
-      <ModalShell title={isElder ? 'Sư Phụ Souma · Nhiệm Vụ' : 'Danh Sách Nhiệm Vụ'} onClose={onCloseModal}>
+      <ModalShell title="Danh Sách Nhiệm Vụ" onClose={onCloseModal}>
         <p className="mb-4 text-sm leading-relaxed text-slate-300">
-          {isElder
-            ? '“Gió không bao giờ đứng yên một chỗ. Hãy rèn giũa thanh kiếm của con qua các vùng đất Runeterra.”'
-            : 'Theo dõi toàn bộ nhiệm vụ đã hoàn thành, nhiệm vụ hiện tại và các chặng tiếp theo tại Runeterra.'}
+          Theo dõi toàn bộ nhiệm vụ đã hoàn thành, nhiệm vụ hiện tại và các chặng tiếp theo tại Runeterra.
         </p>
 
         <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+          {hud.atakhanTracePending && <section className="border border-amber-700/70 bg-amber-950/30 p-3">
+            <h3 className="text-sm font-semibold text-amber-200">Dấu vết của Atakhan</h3>
+            <p className="mt-1 text-xs text-slate-300">Theo dấu về phía đông Rừng Linh Hồn.</p>
+          </section>}
           {QUESTS.map((q, idx) => {
             const done = idx < hud.questIndex;
             const active = idx === hud.questIndex;
@@ -344,7 +389,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 </div>
                 <p className="mt-1 text-xs text-slate-400">{q.description}</p>
                 <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400 font-mono-num">
-                  <span>Vùng: {q.regionHint}</span>
+                  <span>Vùng: {q.regionHint}{q.giver ? ' · Giao bởi '+q.giver : ''}</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-amber-300">+{q.rewardGold} Vàng</span>
                   <span aria-hidden="true">·</span>
@@ -399,12 +444,12 @@ export const GameModals: React.FC<GameModalsProps> = ({
     );
   }
 
-  if (activeModal === 'PLAYER_STATS') {
+  if (activeModal === 'PLAYER_STATS' || activeModal === 'BAG_UPGRADE') {
     const num = (value: number) => value.toLocaleString('vi-VN');
     const percent = (ratio: number) => `${(ratio * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
     const stats: { label: string; value: string; icon: string | null; detail: string; color?: string }[] = [
       { label: 'Máu tối đa', value: num(hud.maxHp), icon: CHAMPION_STAT_ICONS.health, detail: 'Lượng máu tối đa của tướng.', color: '#fb7185' },
-      ...(hud.resource ? [{ label: RESOURCE_STYLE[hud.resource.kind].label + ' tối đa', value: num(hud.resource.max), icon: null, detail: 'Giới hạn tối đa của tài nguyên dùng để thi triển kỹ năng.', color: RESOURCE_STYLE[hud.resource.kind].color }] : []),
+      ...(hud.resource ? [{ label: resourceStyle(hud.resource.kind,hud.champion).label + ' tối đa', value: num(hud.resource.max), icon: null, detail: hud.champion==='yasuo' ? 'Di chuyển để tích Nộ; đủ 100 tạo khiên nội tại.' : 'Giới hạn tối đa của tài nguyên dùng để thi triển kỹ năng.', color: resourceStyle(hud.resource.kind,hud.champion).color }] : []),
       { label: 'Công kích', value: num(hud.attackDamage), icon: CHAMPION_STAT_ICONS.attack, detail: 'Chỉ số dùng để tính sát thương đòn đánh thường và kỹ năng có tỉ lệ Công kích.' },
       { label: 'Sức mạnh phép thuật', value: num(hud.magicPower), icon: CHAMPION_STAT_ICONS.magicPower, detail: 'Chỉ số dùng cho kỹ năng có tỉ lệ Sức mạnh phép thuật.' },
       { label: 'Giáp', value: num(hud.armor), icon: CHAMPION_STAT_ICONS.armor, detail: 'Giảm sát thương vật lý nhận vào.' },
@@ -417,7 +462,9 @@ export const GameModals: React.FC<GameModalsProps> = ({
       <ModalShell
         title={<span className="inline-flex flex-wrap items-center gap-x-2"><span>{CHAMPION_NAMES[hud.champion]}</span><span className="inline-flex items-center gap-1.5"><img src={CHAMPION_STAT_ICONS.level} alt="" className="h-4 w-4 shrink-0 object-contain" />Lv.{hud.level}</span></span>}
         onClose={() => { setPlayerTab('stats'); onCloseModal(); }}
+        wide
       >
+        <PlayerInventory hud={hud} onAction={onBagAction} onTrial={onTrial} left={<>
         <div className="mb-4 grid grid-cols-2 gap-2" aria-label="Thông tin tướng" role="group">
           {(['stats', 'skills'] as const).map((tab) => (
             <button
@@ -459,21 +506,26 @@ export const GameModals: React.FC<GameModalsProps> = ({
             ))}
           </div>
         )}
+        </>} />
       </ModalShell>
     );
   }
 
-  if (activeModal === 'NPC_MERCHANT' || activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA' || activeModal === 'BAG_UPGRADE') {
-    const merchant = activeModal !== 'BAG_UPGRADE';
+  if (activeModal === 'NPC_MERCHANT' || activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA') {
+    const merchant = true;
     const weaponMerchant = activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA';
     const gearKey = activeModal === 'NPC_SHEN' ? 'guard' : 'blade';
     const gear = IONIA_GEAR[gearKey];
     const nextPotionUpgrade = getNextPoroPotionUpgrade(hud.hpPotionHealPercent);
+    const manaPercent=sanitizeManaPotionPercent(hud.manaPotionHealPercent);
+    const nextManaUpgrade=getNextManaPotionUpgrade(manaPercent);
+    const mayBuyMana=hud.resource?.kind==='mana'||(!hud.isDevMode&&hud.champion==='yasuo');
+    const canUpgradeMana=!!nextManaUpgrade&&mayBuyMana&&hud.gold>=nextManaUpgrade.cost&&!!onUpgradeManaPotion;
     const canUpgradePotion = Boolean(nextPotionUpgrade && hud.gold >= nextPotionUpgrade.cost);
 
     return (
       <ModalShell
-        title={activeModal === 'NPC_MERCHANT' ? 'Karma · Bình máu Poro' : activeModal === 'NPC_SHEN' ? 'Shen · Vũ khí phòng thủ' : activeModal === 'NPC_IRELIA' ? 'Irelia · Vũ khí tấn công' : 'Túi Đồ & Vật Phẩm'}
+        title={activeModal === 'NPC_MERCHANT' ? 'Karma · Cửa hàng bình hồi phục' : activeModal === 'NPC_SHEN' ? 'Shen · Vũ khí phòng thủ' : activeModal === 'NPC_IRELIA' ? 'Irelia · Vũ khí tấn công' : 'Túi Đồ & Vật Phẩm'}
         onClose={onCloseModal}
         merchant={merchant}
       >
@@ -493,9 +545,9 @@ export const GameModals: React.FC<GameModalsProps> = ({
             <div className="font-bold">{gear.title}</div>
             <p className="mt-1 text-xs">{gearKey === 'blade' ? '+12 Công' : '+10 Giáp · +10 Kháng phép'}</p>
             <button className="mt-2 min-h-9 rounded bg-sky-600 px-3 text-xs font-bold disabled:opacity-40" type="button"
-              disabled={!!hud.ioniaGear?.[gearKey] || hud.gold < gear.cost}
+              disabled={!!hud.ioniaGear?.[gearKey] || !!hud.ioniaGearStored?.[gearKey] || hud.gold < gear.cost}
               onClick={() => showFeedback(onBuyIoniaGear(gearKey).message)}>
-              {hud.ioniaGear?.[gearKey] ? 'Đã trang bị' : `Mua · ${gear.cost} vàng`}
+              {hud.ioniaGear?.[gearKey] ? 'Đã trang bị' : hud.ioniaGearStored?.[gearKey] ? 'Đã có trong ba lô' : `Mua · ${gear.cost} vàng`}
             </button>
           </section>
         )}
@@ -537,26 +589,39 @@ export const GameModals: React.FC<GameModalsProps> = ({
               <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 20% HP · 5 bình</div>
             )}
           </section>
+          <section className="border border-sky-600/50 bg-sky-950/20 p-3">
+            <div className="font-display text-sm font-bold text-sky-300">Nâng cấp Bình hồi năng lượng</div>
+            <p className="mt-1 text-xs text-slate-300">Hiện tại: hồi {manaPercent}% MP / 6 giây · mang tối đa {manaPotionCapacity(hud.isDevMode,manaPercent)} bình</p>
+            {nextManaUpgrade ? <button type="button" disabled={!canUpgradeMana} onClick={()=>{if(canUpgradeMana&&onUpgradeManaPotion)setUpgradeResult(onUpgradeManaPotion());}}
+              className="mt-2 w-full rounded bg-sky-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">
+              Nâng lên {nextManaUpgrade.healPercent}% ({nextManaUpgrade.cost.toLocaleString('vi-VN')} Vàng){nextManaUpgrade.addsPotion?' · +1 bình':''}
+            </button> : <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 32% MP · 6 bình</div>}
+          </section>
           </div>
         )}
 
-        {activeModal === 'BAG_UPGRADE' && (
-          <div className="border border-slate-800 bg-slate-950/70 p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-rose-300">
-              <img src={PORO_POTION_ICON_SRC} alt="" className="h-6 w-6 rounded-sm object-contain" />
-              Bình máu Poro (1)
-            </div>
-            <div className="mt-1 text-xs text-slate-400 font-mono-num">
-              Có: {hud.hpPotions}/{hud.hpPotionCapacity} · Hồi {hud.hpPotionHealPercent}% HP / 6 giây
-            </div>
-            <button
-              type="button"
-              disabled={!hud.firstPotionGranted || hud.hpPotions >= hud.hpPotionCapacity}
-              onClick={() => showFeedback(onBuyPotion('hp').message)}
-              className="mt-3 h-9 w-full bg-slate-800 text-xs font-semibold text-amber-300 transition-colors hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {!hud.firstPotionGranted ? 'Gặp Karma trước' : hud.hpPotions >= hud.hpPotionCapacity ? 'Đã đủ bình' : 'Mua (35 Vàng)'}
-            </button>
+        {activeModal === 'NPC_MERCHANT' && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <section className="rounded border border-rose-800/70 bg-slate-950/60 p-3">
+              <h3 className="flex items-center gap-2 text-xs font-semibold text-rose-200">
+                <img alt="" className="size-7 object-contain" src={PORO_POTION_ICON_SRC} /> Bình máu Poro
+              </h3>
+              <p className="mt-1 text-xs text-slate-300">Có {hud.hpPotions}/{hud.hpPotionCapacity}</p>
+              <button type="button" onClick={()=>showFeedback(onBuyPotion('hp').message)}
+                disabled={!hud.firstPotionGranted||hud.gold<35||hud.hpPotions>=hud.hpPotionCapacity}
+                className="mt-2 min-h-9 w-full rounded border border-rose-700 px-2 text-xs text-rose-100 disabled:opacity-40">Mua · 35 vàng</button>
+            </section>
+            <section className="rounded border border-sky-800/70 bg-slate-950/60 p-3">
+              <h3 className="flex items-center gap-2 text-xs font-semibold text-sky-200">
+                <img alt="" className="size-7 object-contain" src={MANA_POTION_ICON_SRC} /> Bình hồi năng lượng
+              </h3>
+              <p className="mt-1 text-xs text-slate-300">Hồi {manaPercent}% MP / {MANA_POTION_SECONDS} giây · Có {hud.manaPotions??0}/{manaPotionCapacity(hud.isDevMode,manaPercent)}</p>
+              <button type="button" onClick={()=>showFeedback(onBuyPotion('mp').message)}
+                disabled={(hud.resource?.kind!=='mana' && (hud.isDevMode || hud.champion!=='yasuo'))||hud.gold<MANA_POTION_COST||(hud.manaPotions??0)>=manaPotionCapacity(hud.isDevMode,manaPercent)}
+                className="mt-2 min-h-9 w-full rounded border border-sky-700 px-2 text-xs text-sky-100 disabled:opacity-40">
+                {mayBuyMana?`Mua · ${MANA_POTION_COST} vàng`:'Chỉ tướng dùng MP mới mua được'}
+              </button>
+            </section>
           </div>
         )}
         </div>

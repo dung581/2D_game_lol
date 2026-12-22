@@ -4,6 +4,8 @@ import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { YasuoGameEngine } from '../src/game/engine';
 import { soundFX } from '../src/game/audio';
+import { damagePlayer } from "../src/game/systems/combat";
+import { resourceStyle } from "../src/game/systems/combatResource";
 import { GameHud } from '../src/components/GameHud';
 import { updateIonianBot } from '../src/game/champions/ionianBot';
 import { spawnEnemyFromTemplate } from '../src/game/systems/enemies';
@@ -56,7 +58,7 @@ test('Resource primitives support none, mana, energy and initially empty rage', 
 });
 
 test('Karma charges valid UI casts only, no-mana does not consume Mantra, and restores mana via play/reset', () => withEngine((engine, s) => {
-  assert.equal(buildHudSnapshot(s).resource, undefined);
+  assert.deepEqual(buildHudSnapshot(s).resource,{kind:'rage',current:0,max:100});
   engine.selectDevUnit('karma');
   const p = s.player, pool = p.resource, enemy = s.enemies[0];
   assert.equal(pool.max, 420 + 35 * (s.save.level - 1));
@@ -90,7 +92,10 @@ test('Karma charges valid UI casts only, no-mana does not consume Mantra, and re
   resetDevPlayerState(s);
   assert.equal(p.resource.current, pool.max);
   engine.selectDevUnit('shen');
-  assert.equal(p.resource, undefined);
+  assert.deepEqual(p.resource, {kind:'energy',current:100,max:100,perSecond:5});
+  p.resource.current = 60;
+  for (let i = 0; i < 60; i++) engine.update(1/60);
+  assert.ok(Math.abs(p.resource.current - 65) < 1e-6);
 }));
 
 test('Irelia E2 and W release cost nothing after paying on E1 and W start', () => withEngine((engine, s) => {
@@ -144,7 +149,7 @@ test('HUD shows optional player and target resource with independent types, supp
     assert.equal(s.enemies[1].resource.kind, 'energy');
     const hud = buildHudSnapshot(s);
     assert.equal(hud.activeBoss?.resource?.kind, 'rage');
-    const markup = renderToStaticMarkup(createElement(GameHud, { hud, muted:true } as ComponentProps<typeof GameHud>));
+    const markup = renderToStaticMarkup(createElement(GameHud, { hud } as ComponentProps<typeof GameHud>));
     assert.match(markup, /data-combat-resource="mana"/);
     assert.match(markup, /data-combat-resource="rage"/);
     assert.match(markup, /aria-label="Nộ"[^>]+aria-valuenow="0"/);
@@ -157,7 +162,7 @@ test('HUD shows optional player and target resource with independent types, supp
 test('MP and HP use the same framed HUD meter; skill slots keep labels accessible but not printed', () => withEngine((engine, s) => {
   engine.selectDevUnit('karma');
   const render = () => renderToStaticMarkup(createElement(GameHud, {
-    hud: buildHudSnapshot(s), muted: true,
+    hud: buildHudSnapshot(s),
   } as ComponentProps<typeof GameHud>));
   const markup = render();
   const meterClass = (label: string) => markup.match(new RegExp(`role="meter" aria-label="${label}"[^>]*class="([^"]+)"`))?.[1];
@@ -222,4 +227,242 @@ test('Ionia Village does not automatically heal the Story player; respawn still 
   engine.respawnInVillage();
   assert.equal(s.save.currentRegion, 'ionia_village');
   assert.equal(p.hp, p.maxHp);
+}));
+
+test('Karma shop sells mana potions only to mana champions, and slot 2 spends an owned potion',()=>withEngine((engine,s)=>{
+  engine.selectDevUnit('karma');
+  const npc=REGIONS.ionia_village.npcs.find(x=>x.id==='merchant_arelia')!;
+  s.player.x=npc.x-s.player.w/2;
+  s.player.y=npc.y-s.player.h;
+  s.player.onGround=true;
+  s.enemies=[];
+  s.save.gold=100;
+  s.save.firstPotionGranted=true;
+  s.save.manaPotions=0;
+  assert.equal(engine.buyPotion('mp').ok,true);
+  assert.equal(s.save.gold,60);
+  assert.equal(s.save.manaPotions,1);
+  const mana=s.player.resource;
+  mana.current=0;
+  engine.triggerSkillFromUi('MP');
+  assert.equal(s.save.manaPotions,0);
+  for(let i=0;i<6*60;i++)engine.update(1/60);
+  assert.ok(Math.abs(mana.current-mana.max*.2)<.001);
+  for(const champ of ['shen','yasuo']) {
+    engine.selectDevUnit(champ);
+    s.player.x=npc.x-s.player.w/2;s.player.y=npc.y-s.player.h;
+    s.save.manaPotions=1;
+    const before=s.save.gold;
+    assert.equal(engine.buyPotion('mp').ok,false);
+    assert.equal(s.save.gold,before);
+    engine.triggerSkillFromUi('MP');
+    assert.equal(s.save.manaPotions,1);
+    const html=renderToStaticMarkup(createElement(GameHud,{hud:buildHudSnapshot(s)} as ComponentProps<typeof GameHud>));
+    assert.doesNotMatch(html,/mana-potion\.png/,'non-mana fighter never receives the quick slot');
+  }
+}));
+
+test('avatar inventory can unequip, drop a gear item on safe floor and pick it back up once',()=>withEngine((engine,s)=>{
+  engine.selectDevUnit('karma');
+  s.enemies=[];
+  s.player.y=REGIONS.ionia_village.groundY-s.player.h;
+  s.player.onGround=true;
+  s.save.ioniaGear={blade:true};
+  assert.equal(engine.actOnBag('blade','drop').ok,false);
+  assert.equal(engine.actOnBag('blade','unequip').ok,true);
+  assert.equal(s.save.ioniaGear.blade,false);
+  assert.equal(s.save.ioniaGearStored.blade,true);
+  assert.equal(engine.actOnBag('blade','drop').ok,true);
+  assert.equal(s.save.bagDrops[0].item,'blade');
+  assert.equal(s.save.ioniaGearStored.blade,false);
+  engine.triggerSkillFromUi('INTERACT');
+  assert.equal(s.save.bagDrops.length,0);
+  assert.equal(s.save.ioniaGearStored.blade,true);
+  assert.equal(engine.actOnBag('blade','equip').ok,true);
+  assert.equal(s.save.ioniaGear.blade,true);
+}));
+
+test('Hayun sells a trial card; campaign Yasuo may stock MP, and only a seen playable form can use the card',()=>withEngine((engine,s)=>{
+  s.dev.isDevMode=false;
+  engine.loadRegion('ionia_village');
+  s.save.firstPotionGranted=true;
+  s.save.gold=1000;
+  s.save.manaPotions=0;
+  s.save.trialCards=0;
+  s.enemies=[];
+  const approach=(id:string)=>{
+    const n=REGIONS.ionia_village.npcs.find(n=>n.id===id)!;
+    Object.assign(s.player,{x:n.x-s.player.w/2,y:n.y-s.player.h,onGround:true});
+  };
+  approach('merchant_hayun');
+  assert.equal(engine.buyTrialCard().ok,true);
+  assert.equal(s.save.gold,400);
+  assert.equal(s.save.trialCards,1);
+  approach('merchant_arelia');
+  assert.equal(engine.buyPotion('mp').ok,true);
+  assert.equal(engine.buyPotion('mp').ok,true);
+  engine.triggerSkillFromUi('MP');
+  assert.equal(s.save.manaPotions,2,'Yasuo does not consume MP potion');
+  assert.equal(engine.startChampionTrial('yone').ok,false,'unseen champion remains locked');
+  assert.equal(engine.startChampionTrial('boss_yone').ok,false,'boss version is not playable');
+  assert.equal(engine.startChampionTrial('boss_azakana').ok,false,'boss is never selectable');
+  assert.equal(s.save.trialCards,1);
+  s.player.hp=Math.round(s.player.maxHp*.5);
+  s.player.cdQ=1;
+  assert.equal(engine.startChampionTrial('karma').ok,true);
+  assert.equal(s.getChampion(),'karma');
+  assert.equal(s.save.trialCards,0);
+  assert.equal(s.trialRemaining,90);
+  assert.ok(Math.abs(s.player.hp/s.player.maxHp-.5)<.01);
+  assert.equal(s.player.cdQ,1);
+  const html=renderToStaticMarkup(createElement(GameHud,{hud:buildHudSnapshot(s)} as ComponentProps<typeof GameHud>));
+  assert.match(html,/mana-potion\.png/);
+  assert.match(html,/1:30/);
+  s.player.resource.current=0;
+  engine.triggerSkillFromUi('MP');
+  assert.equal(s.save.manaPotions,1);
+  engine.update(1/60);
+  assert.equal(s.player.resource.current,0,'first tick is after 1 second');
+  for(let i=0;i<59;i++)engine.update(1/60);
+  assert.ok(s.player.resource.current>0);
+  s.trialRemaining=.01;
+  engine.update(1/60);
+  assert.equal(s.getChampion(),'yasuo');
+  assert.equal(s.trialRemaining,undefined);
+  assert.equal(s.player.resource.kind,'rage');
+  assert.equal(s.save.manaPotions,1,'the second bottle is still stored after returning to Yasuo');
+}));
+
+test('champion meetings unlock on campaign interaction, never on Dev selection',()=>withEngine((engine,s)=>{
+  engine.selectDevUnit('shen');
+  assert.equal(s.save.metChampions,undefined);
+  s.dev.isDevMode=false;
+  engine.loadRegion('ionia_village');
+  for(const [id,champion] of [['merchant_irelia','irelia'],['merchant_shen','shen']] as const) {
+    const n=REGIONS.ionia_village.npcs.find(n=>n.id===id)!;
+    Object.assign(s.player,{x:n.x-s.player.w/2,y:n.y-s.player.h,onGround:true});
+    engine.triggerSkillFromUi('INTERACT');
+    assert.ok(s.save.metChampions.includes(champion));
+  }
+  assert.ok(!s.save.metChampions.includes('yone'));
+}));
+
+test('Yasuo gains cyan rage only from real movement; E fills it and immediately prepares the shield',()=>withEngine((engine,s)=>{
+  s.dev.isDevMode=false;
+  engine.loadRegion('ionia_village');
+  s.enemies=[];
+  Object.assign(s.player,{x:200,y:700-s.player.h,vx:0,vy:0,onGround:true});
+  const p=s.player;
+  assert.equal(p.resource.kind,'rage');
+  assert.equal(resourceStyle('rage','yasuo').color,resourceStyle('mana').color);
+  s.save.manaPotions=1;
+  engine.triggerSkillFromUi('MP');
+  assert.equal(s.save.manaPotions,1);
+  for(let i=0;i<120;i++) engine.update(1/60);
+  assert.equal(p.resource.current,0);
+  assert.equal(s.yone.shield,0,'standing cannot activate shield');
+  engine.triggerSkillFromUi('Q');
+  for(let i=0;i<30;i++) engine.update(1/60);
+  assert.equal(p.resource.current,0,'a stationary attack cannot charge');
+  p.resource.current=90;
+  p.facing=1;
+  engine.triggerSkillFromUi('E');
+  for(let i=0;i<28;i++) engine.update(1/60);
+  assert.ok(p.x>320,'E caused real movement');
+  assert.equal(p.resource.current,0,'the full rage bar is spent on the shield');
+  assert.equal(s.yone.shield,Math.round(p.maxHp*.03));
+  assert.equal(s.yone.shieldTimer,0,'shield is ready without an incoming hit');
+  for(let i=0;i<90;i++)engine.update(1/60);
+  assert.ok(s.yone.shield>0,'a shield that has not yet taken a hit is retained');
+  p.invulnTimer=0;
+  assert.ok((damagePlayer(s,100,'basic')??0)>0);
+  assert.equal(s.yone.shield,0);
+  assert.equal(s.yone.shieldTimer,1.25);
+  for(let i=0;i<720;i++)engine.update(1/60);
+  assert.equal(p.resource.current,0);
+  assert.equal(p.passiveCd,0);
+  assert.equal(s.yone.shield,0,'there is no time-based refill after taking damage');
+}));
+
+test('Yasuo accrues rage while attacking and walking, but not when blocked at the map edge',()=>withEngine((engine,s)=>{
+  s.dev.isDevMode=false;
+  engine.loadRegion('ionia_village');
+  s.enemies=[];
+  const p=s.player;
+  Object.assign(p,{x:200,y:700-p.h,vx:0,vy:0,onGround:true});
+  engine.setTouchKey('ArrowRight',true);
+  for(let i=0;i<24;i++){
+    if(i===12) engine.setTouchKey('KeyA',true);
+    engine.update(1/60);
+    if(i===12) {
+      assert.ok(p.attackAnimTimer>0);
+      engine.setTouchKey('KeyA',false);
+    }
+  }
+  engine.setTouchKey('ArrowRight',false);
+  assert.ok(p.resource.current>2);
+  p.x=REGIONS.ionia_village.width-p.w-20;
+  engine.setTouchKey('ArrowRight',true);
+  for(let i=0;i<24;i++)engine.update(1/60);
+  const edgeFlow=p.resource.current;
+  for(let i=0;i<55;i++)engine.update(1/60);
+  engine.setTouchKey('ArrowRight',false);
+  assert.equal(p.resource.current,edgeFlow);
+}));
+
+test('Dev gives mana champions 99 MP potions, non-mana forms have no MP stock',()=>withEngine((engine,s)=>{
+ for(const champ of ['karma','irelia']) {
+  engine.selectDevUnit(champ);assert.equal(s.save.manaPotions,99);
+  s.player.resource.current=0;engine.triggerSkillFromUi('MP');
+  assert.equal(s.save.manaPotions,98);
+ }
+ for(const champ of ['shen','yone','yasuo']){
+  engine.selectDevUnit(champ);assert.equal(s.save.manaPotions,0);
+ }
+}));
+
+test('Yasuo HUD keeps full cyan Flow while the prepared shield exists, without changing stored rage',()=>withEngine((engine,s)=>{
+ engine.selectDevUnit('yasuo');
+ const p=s.player;p.resource.current=0;
+ s.yone.shield=67;
+ const render=()=>renderToStaticMarkup(createElement(GameHud,{hud:buildHudSnapshot(s)} as ComponentProps<typeof GameHud>));
+ const full=render();
+ assert.match(full,/data-combat-resource="rage"[\s\S]*?100\/100[\s\S]*?aria-label="Nộ"[^>]*aria-valuenow="100"[\s\S]*?width:100%;background-color:#38bdf8/);
+ assert.equal(p.resource.current,0,'display does not bank a second shield');
+ s.yone.shield=0;
+ assert.match(render(),/aria-label="Nộ"[^>]*aria-valuenow="0"/);
+ p.resource.current=45;
+ assert.match(render(),/aria-label="Nộ"[^>]*aria-valuenow="45"/);
+ engine.selectDevUnit('yasuo_bot');
+ const e=s.enemies.find((x:any)=>x.bot?.champion==='yasuo');e.bot.shield=67;e.resource.current=0;
+ const both=render();
+ assert.match(both,/Trạng thái kẻ địch/);
+ assert.match(both,/aria-label="Nộ"[^>]*aria-valuenow="100"/);
+}));
+
+test('Karma MP potions have independent upgrade tiers, six one-second ticks and stack duration after 1 second',()=>withEngine((engine,s)=>{
+ engine.selectDevUnit('karma');s.enemies=[];s.dev.panelOpen=false;s.dev.enemyAiActive=false;
+ const npc=REGIONS.ionia_village.npcs.find(n=>n.id==='merchant_arelia')!;
+ Object.assign(s.player,{x:npc.x-s.player.w/2,y:npc.y-s.player.h,onGround:true});
+ s.save.gold=10000;s.save.manaPotions=2;s.save.hpPotionHealPercent=8;s.save.manaPotionHealPercent=20;
+ assert.equal(engine.upgradeManaPotion().ok,true);
+ assert.equal(s.save.manaPotionHealPercent,21);assert.equal(s.save.hpPotionHealPercent,8);
+ assert.equal(s.save.gold,9000);
+ assert.equal(engine.upgradeHpPotion().ok,true);assert.equal(s.save.hpPotionHealPercent,9);
+ assert.equal(s.save.manaPotionHealPercent,21);assert.equal(s.save.gold,8000);
+ assert.equal(engine.upgradeManaPotion().ok,true);assert.equal(s.save.manaPotionHealPercent,22);
+ assert.equal(s.save.manaPotions,3);assert.equal(s.save.gold,6000);
+ s.player.resource.current=0;
+ const mana=s.player.resource;
+ engine.triggerSkillFromUi('MP');assert.equal(s.player.manaPotionRegen,6);
+ for(let i=0;i<30;i++)engine.update(1/60);
+ assert.equal(mana.current,0);
+ for(let i=0;i<30;i++)engine.update(1/60);
+ assert.ok(Math.abs(mana.current-mana.max*.22/6)<1e-5);
+ engine.triggerSkillFromUi('MP');assert.ok(Math.abs(s.player.manaPotionRegen-11)<1e-5);assert.equal(s.save.manaPotions,1);
+ for(let i=0;i<660;i++)engine.update(1/60);
+ assert.ok(Math.abs(mana.current-mana.max*.44)<1e-4);
+ assert.equal(s.player.manaPotionRegen,0);
+ const markup=renderToStaticMarkup(createElement(GameHud,{hud:buildHudSnapshot(s)} as ComponentProps<typeof GameHud>));
+ assert.match(markup,/data-combat-resource="mana"/);
 }));

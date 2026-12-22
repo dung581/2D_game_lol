@@ -44,7 +44,7 @@ export function drawEnemyControl(
   const icon = images[status];
   const gap = 4;
   ctx.save();
-  ctx.font = `700 ${textSize}px system-ui, sans-serif`;
+  ctx.font = `700 ${textSize}px "Beaufort for LoL", Georgia, serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';

@@ -53,6 +53,7 @@ export function KeyboardControlsGuide({ champion }: { champion: ChampionKind }) 
           ['`', 'Đổi mục tiêu khi chức năng chọn mục tiêu đang bật (phím dưới Esc)'],
           ...skills,
           ['1', 'Dùng bình máu Poro'],
+          ...(champion === 'karma' || champion === 'irelia' ? [['2','Dùng bình hồi năng lượng'] as const] : []),
         ]} />
         <ControlGroup title="Tương tác và menu" controls={MENUS} />
       </div>

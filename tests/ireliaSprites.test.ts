@@ -42,3 +42,8 @@ test('Irelia prioritizes defeat, hit and cast without changing combat state', ()
   assert.equal(ireliaDefeatAge(entity, false, 8), undefined);
   assert.equal(ireliaDefeatAge(entity, true, 8.5), 0);
 });
+
+test('Irelia W keeps its cast body animation when hit rather than swapping to hit pose',()=>{
+ assert.equal(selectIreliaPose({holdingW:true,active:true,hit:true}),'cast');
+ assert.equal(selectIreliaPose({holdingW:true,active:true,hit:true,defeatAge:0}),'die');
+});

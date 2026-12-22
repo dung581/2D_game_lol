@@ -1,3 +1,7 @@
+import {isYoneBotUntargetable,isYonePlayerUntargetable} from '../yone';
+import { YASUO_FLOW_SHIELD_WINDOW } from './yasuoFlow';
+import { bridgeCinematicLocked, bridgePhaseHpFloor } from './bridgeBossPhases';
+import { shenRefugeProtects } from '../champions/shenKit';
 import { isChampionTarget } from './targetKind';
 import { recordIreliaPassiveHit, type IreliaPassiveCast } from '../champions/ireliaPassive';
 import { ireliaWGuardMultiplier } from '../champions/ireliaWBalance';
@@ -93,8 +97,6 @@ export interface OutgoingDamageResult {
   finalDamage: number;
   isCrit: boolean;
   damageSplit?: PhysicalMagicDamageSplit;
-  passiveTriggered: boolean;
-  passiveShield: number;
   shieldAbsorbed: number;
   note: string;
 }
@@ -130,11 +132,7 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
     incoming = Math.round(incoming * ireliaWGuardMultiplier(hitType === 'echo' ? 'true' : kind));
   }
 
-  const passiveShield = !bypassShield && bot?.champion === 'yasuo' && bot.passiveCd <= 0 && !(bot.shieldTimer && bot.shieldTimer > 0) && incoming > 0
-    ? Math.round((bot.maxHp ?? computeChampionStats(bot.level, 'yasuo').maxHp) * YASUO_PASSIVE_SHIELD_RATIO)
-    : 0;
-  const passiveTriggered = passiveShield > 0;
-  const shieldAbsorbed = bypassShield ? 0 : Math.min(incoming, passiveShield || (bot?.shield ?? 0));
+  const shieldAbsorbed = bypassShield ? 0 : Math.min(incoming, bot?.shield ?? 0);
   const finalDamage = incoming - shieldAbsorbed;
   // Split only after resistance, rounding and the single shield resolution.
   const damageSplit = splitPhysicalMagic
@@ -145,8 +143,6 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
     finalDamage,
     isCrit,
     ...(damageSplit ? { damageSplit } : {}),
-    passiveTriggered,
-    passiveShield,
     shieldAbsorbed,
     note: shieldAbsorbed > 0 ? `Khiên chặn ${shieldAbsorbed}` : isCrit ? 'Chí mạng' : 'Thường',
   };
@@ -169,8 +165,6 @@ export interface IncomingDamageInput {
 export interface IncomingDamageResult {
   mitigated: number;
   finalDamage: number;
-  passiveTriggered: boolean;
-  passiveShield: number;
   shieldAbsorbed: number;
   note: string;
 }
@@ -182,10 +176,7 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
     kind = 'physical',
     defense,
     champion,
-    passiveCd,
     yoneShield,
-    shieldTimer = 0,
-    maxHp = 0,
     ireliaWHolding = false,
   } = input;
 
@@ -198,12 +189,8 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
 
   let remaining = mitigated;
   let note = mode === 'execute' ? 'Kết liễu' : kind === 'crit' ? 'Chí mạng' : 'Trúng trực tiếp';
-  const passiveShield = mode !== 'execute' && champion === 'yasuo' && passiveCd <= 0 && shieldTimer <= 0 && mitigated > 0
-    ? Math.round(maxHp * YASUO_PASSIVE_SHIELD_RATIO)
-    : 0;
-  const passiveTriggered = passiveShield > 0;
   let shieldAbsorbed = 0;
-  const activeShield = passiveShield || yoneShield;
+  const activeShield = yoneShield;
   if (mode !== 'execute' && activeShield > 0) {
     shieldAbsorbed = Math.min(remaining, activeShield);
     remaining -= shieldAbsorbed;
@@ -213,15 +200,11 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
   return {
     mitigated,
     finalDamage: remaining,
-    passiveTriggered,
-    passiveShield,
     shieldAbsorbed,
     note,
   };
 }
 
-export const YASUO_PASSIVE_SHIELD_DURATION = 1.25;
-export const YASUO_PASSIVE_SHIELD_RATIO = 0.03;
 export function tickChampionShield(
   shield: number, shieldTimer: number, passiveCd: number, dt: number,
   yasuoCooldown: number
@@ -308,7 +291,7 @@ export function spawnDamageText(
 }
 
 export function knockupEnemy(ctx: GameEngineContext, e: EnemyEntity): void {
-  if (e.dead || e.suspendedTimer > 0) return;
+  if (e.dead || e.suspendedTimer > 0 || isYoneBotUntargetable(e)) return;
 
   e.knockedUpAt = ctx.time;
   e.airborneTimer = Math.max(e.airborneTimer, Q3_STUN_DURATION);
@@ -341,6 +324,12 @@ export function knockupDuelPlayer(ctx: GameEngineContext): void {
   spawnFloatingText(ctx, p.x + p.w / 2, p.y - 44, 'HẤT TUNG!', '#a5f3fc', 0.92, false, 'status');
 }
 
+/** Percentage-health skills must use the finite practice HP pool, not the dummy's immortal sentinel. */
+export function combatTargetMaxHp(target: Pick<EnemyEntity,'isDummy'|'maxHp'|'dummyHealth'>): number {
+  const hp = target.isDummy ? target.dummyHealth?.maxHp ?? target.maxHp : target.maxHp;
+  return Number.isFinite(hp) ? Math.max(0,hp) : 0;
+}
+
 export function damageEnemy(
   ctx: GameEngineContext,
   e: EnemyEntity,
@@ -354,12 +343,15 @@ export function damageEnemy(
   bypassShield = false,
   { allowRandomCrit = true, splitPhysicalMagic = false, hitAudio = true, applyArmorPenBonus = true, ireliaPassive }:
     { allowRandomCrit?: boolean; splitPhysicalMagic?: boolean; hitAudio?: boolean; applyArmorPenBonus?: boolean; ireliaPassive?: IreliaPassiveCast | 'basic' } = {}
-): void {
-  if (e.bridgeSkirmish && !ctx.bridgeAssist?.opened) return;
-  if (hitType === 'basic' && (e.bot?.ionian?.visual.shenDomeTimer ?? 0) > 0) {
+): number {
+  // Reject invalid damage rather than contaminating stats, health, or damage text.
+  if (!Number.isFinite(rawDamage) || isYoneBotUntargetable(e)) return 0;
+  if (e.bridgeSkirmish && (!ctx.bridgeAssist?.opened || bridgeCinematicLocked(ctx.bridgeAssist))) return 0;
+  if (hitType === 'basic' && !!e.bot && ctx.enemies.some(guard => !guard.dead && guard.bot?.champion === 'shen' &&
+      guard.bot.ionian && shenRefugeProtects(guard.bot.ionian.visual,e))) {
     if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
     spawnFloatingText(ctx, e.x + e.w / 2, e.y - 14, 'BẢO HỘ · CHẶN', '#93c5fd', .75);
-    return;
+    return 0;
   }
   const result = computeOutgoingDamage({
     rawDamage,
@@ -375,21 +367,13 @@ export function damageEnemy(
     bypassShield,
   });
 
-  if (result.passiveTriggered && e.bot) {
-    e.bot.shield = result.passiveShield;
-    e.bot.shieldTimer = YASUO_PASSIVE_SHIELD_DURATION;
-    spawnFloatingText(
-      ctx,
-      e.x + e.w / 2,
-      e.y - 8,
-      `KHIÊN +${result.passiveShield}`,
-      '#67e8f9',
-      0.86
-    );
+  if (!Number.isFinite(result.finalDamage) || !Number.isFinite(result.shieldAbsorbed)) return 0;
+  if (e.bot) {
+    if (e.bot.champion === 'yasuo' && result.shieldAbsorbed > 0 && e.bot.shieldTimer <= 0) e.bot.shieldTimer = YASUO_FLOW_SHIELD_WINDOW;
+    e.bot.shield -= result.shieldAbsorbed;
   }
-
-  if (e.bot) e.bot.shield -= result.shieldAbsorbed;
-  const dmg = result.finalDamage;
+  const hpFloor = e.bridgeSkirmish && ctx.bridgeAssist?.enemy === e ? bridgePhaseHpFloor(ctx.bridgeAssist) : 0;
+  const dmg = hpFloor > 0 ? Math.min(result.finalDamage, Math.max(0,e.hp-hpFloor)) : result.finalDamage;
   if (dmg > 0 && ireliaPassive && ctx.getChampion() === 'irelia' && ctx.allyChampion) {
     recordIreliaPassiveHit(ctx.allyChampion,ireliaPassive,e.isBoss || isChampionTarget(e));
   }
@@ -451,12 +435,12 @@ export function damageEnemy(
       e.dummyHealth.hp = Math.max(0, e.dummyHealth.hp - dmg);
       e.dummyHealth.recoveryTimer = 1;
     }
-    return;
+    return dmg;
   }
 
   if (ctx.dev.isDevMode && ctx.dev.godMode && e.bot) {
     e.hp = Math.max(1, e.hp - dmg);
-    return;
+    return dmg;
   }
 
   if (e.bridgeSkirmish && dmg > 0 && ctx.bridgeAssist) ctx.bridgeAssist.contributed = true;
@@ -469,6 +453,7 @@ export function damageEnemy(
   if ((e.hp <= 0 || (e.bridgeSkirmish && e.hp <= 100)) && onDeath) {
     onDeath(e);
   }
+  return dmg;
 }
 
 export function resetPlayerCombatState(
@@ -496,6 +481,8 @@ export function resetPlayerCombatState(
   p.cdR = 0;
   p.passiveCd = 0;
   p.hpPotionCooldown = 0;
+  p.manaPotionRegen = 0;
+  p.manaPotionCooldown=p.manaPotionRegenTickTimer=p.manaPotionRegenMaxDuration=0;
   p.hpPotionRegenTimer = 0;
   p.hpPotionRegenMaxDuration = 0;
   p.hpPotionRegenTickTimer = 0;
@@ -551,11 +538,13 @@ export function damagePlayer(
 ): number | null {
   const p = ctx.player;
   const champ = ctx.getChampion();
+  if (bridgeCinematicLocked(ctx.bridgeAssist)) return null;
+  if(isYonePlayerUntargetable(champ,ctx.yone.action)) return null;
   const unstoppable = champ === 'yone' && (ctx.yone.action?.kind === 'r' || ctx.yone.action?.kind === 'eBack');
   if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable && !sameStrike) || ctx.gameState !== 'PLAYING') return null;
 
   const assist = ctx.bridgeAssist;
-  if (champ === 'shen' && ctx.allyChampion.shenDomeTimer > 0 && hitType === 'basic' && mode === 'normal') {
+  if (champ === 'shen' && shenRefugeProtects(ctx.allyChampion,p) && hitType === 'basic' && mode === 'normal') {
     if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
     spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, 'BẢO HỘ · CHẶN', '#93c5fd', 0.85);
     return 0;
@@ -568,6 +557,8 @@ export function damagePlayer(
     if (rawAtk <= 0) return 0;
   }
   const resistanceKind = kind === 'crit' ? 'physical' : kind;
+  const guardingIrelia=champ === 'irelia' && ctx.allyChampion?.ireliaWHold !== undefined &&
+    !(ctx.duelKnockup > 0 || ctx.duelStunnedUntilLanding || (ctx.duelStunTimer ?? 0) > 0 || (ctx.duelRoot ?? 0) > 0);
   const result = computeIncomingDamage({
     rawAtk,
     hitType,
@@ -579,19 +570,11 @@ export function damagePlayer(
     yoneShield: ctx.yone.shield,
     shieldTimer: ctx.yone.shieldTimer,
     maxHp: p.maxHp,
-    ireliaWHolding: champ === 'irelia' && ctx.allyChampion?.ireliaWHold !== undefined &&
-      !(ctx.duelKnockup > 0 || ctx.duelStunnedUntilLanding || (ctx.duelStunTimer ?? 0) > 0 || (ctx.duelRoot ?? 0) > 0),
+    ireliaWHolding: guardingIrelia,
   });
 
-  if (result.passiveTriggered) {
-    ctx.yone.shield = result.passiveShield;
-    ctx.yone.shieldTimer = YASUO_PASSIVE_SHIELD_DURATION;
-    ctx.hudVitalDirty = true;
-    if (!soundFX.playYasuoSfx('shieldOn')) soundFX.playBlockProjectile();
-    spawnFloatingText(ctx, p.x + p.w / 2, p.y - 16, `KHIÊN +${result.passiveShield}`, '#67e8f9', 0.95);
-  }
-
   if (result.shieldAbsorbed > 0) {
+    if (champ === 'yasuo' && ctx.yone.shieldTimer <= 0) ctx.yone.shieldTimer = YASUO_FLOW_SHIELD_WINDOW;
     ctx.yone.shield -= result.shieldAbsorbed;
     ctx.hudVitalDirty = true;
   }
@@ -606,7 +589,7 @@ export function damagePlayer(
       hitType,
       rawDamage: Math.round(rawAtk),
       finalDamage: remaining,
-      note: `${critical && kind === 'magic' ? 'Chí mạng phép · ' : ''}${result.note} (Sau giáp: ${result.mitigated})`,
+      note: `${critical && kind === 'magic' ? 'Chí mạng phép · ' : ''}${result.note} (Sau ${kind === 'magic' ? 'kháng phép' : 'giáp'}: ${result.mitigated})`,
     });
   }
 
@@ -619,10 +602,10 @@ export function damagePlayer(
     if (!periodic) {
       if (!unstoppable) p.invulnTimer = 0.55;
       if (!ionianAudio || !soundFX.playIonianImpact(ionianAudio.champion, ionianAudio.impact)) soundFX.playHurt();
-      addShake(ctx, 6, 0.18);
+      addShake(ctx, guardingIrelia?1.5:6, guardingIrelia?.08:.18);
     }
     spawnDamageText(ctx, p.x + p.w / 2, p.y - 10, remaining, kind, true, critical);
-    spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#ef4444', 8, 130);
+    spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, guardingIrelia?'#a5b4fc':'#ef4444', guardingIrelia?3:8,130);
   }
 
   if (ctx.dev.isDevMode && ctx.dev.godMode && p.hp <= 0) {

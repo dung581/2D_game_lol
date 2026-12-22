@@ -1,10 +1,11 @@
-import { RESOURCE_STYLE } from './combatResource';
+import { resourceStyle } from './combatResource';
 import { drawIreliaE } from './ireliaE';
 import { drawIreliaMark } from './ireliaMarkVisual';
+import { drawYasuoEMark } from './yasuoEMarkVisual';
 import { enemyControlStatus } from './stunBirds';
 import { drawChampionBot } from '../champions/botRenderer';
 import type { EnemyEntity } from '../types';
-import { ENEMY_TEMPLATES, SWEEPING_BLADE } from '../worldData';
+import { ENEMY_TEMPLATES } from '../worldData';
 import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
 import { drawAtakhanSprite } from './atakhanRenderer';
 import { getCachedImage } from './imageCache';
@@ -88,6 +89,39 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: numbe
   ctx.scale(e.facing, 1);
 
   if (e.kind === ATAKHAN_LEGACY_KIND && drawAtakhanSprite(ctx, e, time)) {
+    ctx.restore();
+    return;
+  }
+
+  if (e.kind==='temple_sentinel' || e.kind==='temple_echo' || e.kind==='falls_skimmer' || e.kind==='falls_channeler') {
+    const sentinel=e.kind==='temple_sentinel';
+    const water=e.kind==='falls_skimmer'||e.kind==='falls_channeler';
+    ctx.fillStyle=flash?'#ffffff':tmpl.primaryColor;
+    ctx.strokeStyle=tmpl.accentColor;ctx.lineWidth=1.4;
+    ctx.beginPath();
+    if(water) {
+      const curl=Math.sin(time*6+e.uid)*4;
+      ctx.moveTo(-23,-9);ctx.quadraticCurveTo(-17,-17,-11,-22);
+      ctx.bezierCurveTo(3,-31,-13-curl,-43,3,-53);
+      ctx.bezierCurveTo(-1+curl,-39,32,-29,21,-9);
+      ctx.quadraticCurveTo(2,9,-23,-9);
+    } else if(sentinel) {
+      ctx.moveTo(-21,-8);ctx.lineTo(-23,-38);ctx.lineTo(-13,-52);ctx.lineTo(12,-54);
+      ctx.lineTo(23,-38);ctx.lineTo(20,-8);ctx.lineTo(12,-2);ctx.lineTo(-14,-2);
+    } else {
+      ctx.moveTo(-23,-7);ctx.bezierCurveTo(-12,-22,-23,-48,0,-53);
+      ctx.bezierCurveTo(23,-48,12,-22,23,-7);ctx.quadraticCurveTo(0,7,-23,-7);
+    }
+    ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle=tmpl.accentColor;
+    ctx.fillRect(sentinel?-9:-6,-35,sentinel?18:12,3);
+    if(sentinel) {
+      ctx.fillStyle='#778778';
+      ctx.fillRect(-28,-37,10,16);ctx.fillRect(18,-37,10,16);
+      ctx.strokeStyle='#263d34';ctx.beginPath();ctx.moveTo(-7,-47);ctx.lineTo(4,-24);ctx.lineTo(-2,-16);ctx.stroke();
+    } else {
+      ctx.beginPath();ctx.arc(0,-3,4,0,Math.PI*2);ctx.fill();
+    }
     ctx.restore();
     return;
   }
@@ -241,7 +275,7 @@ export function drawEnemy(
       const ratio = Math.max(0, Math.min(1, e.resource.current / e.resource.max));
       const tween = health.resource ??= { from: ratio, to: ratio, startAt: time };
       drawBarFrame(resourceY);
-      ctx.fillStyle = RESOURCE_STYLE[e.resource.kind].color;
+      ctx.fillStyle = resourceStyle(e.resource.kind,e.bot?.champion).color;
       ctx.fillRect(bx, resourceY, barW * sampleHealthTween(tween, ratio, time), barH);
     }
     if (yoneExecuteReady) {
@@ -272,19 +306,7 @@ export function drawEnemy(
 
   drawIreliaMark(ctx, e, bob);
 
-  if (e.markedByETimer > 0) {
-    const markX = cx + Math.max(e.w / 2, 24) + 5;
-    const markY = e.y + bob - 17;
-    ctx.save();
-    ctx.fillStyle = '#172033';
-    ctx.fillRect(markX, markY, 16, 16);
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = '700 10px "Beaufort for LoL", Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('E', markX + 8, markY + 11);
-    ctx.fillRect(markX, markY + 14, 16 * (e.markedByETimer / SWEEPING_BLADE.markDuration), 2);
-    ctx.restore();
-  }
+  drawYasuoEMark(ctx, e, bob);
 
   if (!e.isDummy && !e.devPracticeMinion && (e.aggroAlert || (!enemyControlStatus(e) && e.aiState === 'windup'))) {
     ctx.save();

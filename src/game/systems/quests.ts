@@ -1,3 +1,9 @@
+import { FALLS_QUEST, nearFallsMarker, nearFallsRope, startFallsClimb } from './spiritFalls';
+import { nearbyTempleBell, nextTempleBellStep, TEMPLE_GATE_X,TEMPLE_GATE_Y, WIND_TEMPLE_QUEST } from './windTemple';
+import { recordCampaignChampions, TRIAL_CAPACITY, TRIAL_COST } from './championTrial';
+import { BAG_GROUND_LIMIT,BAG_ITEM_LABELS,manaPotionCapacity,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isBagItem,isGear,type BagAction,type BagItemId } from './bagItems';
+import { changeResource } from './combatResource';
+import { BRIDGE_FIGHT_X } from './bridgeEncounter';
 import { getNearbyDeathGold, recoverDeathGold } from './deathGold';
 import { soundFX } from '../audio';
 import type { EnemyEntity, Portal, RegionId, NpcId } from '../types';
@@ -14,7 +20,7 @@ import {
 import { grantFirstPoroPotions } from '../save';
 import { IONIA_GEAR, type IoniaGear } from './ioniaGear';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
-import { ATAKHAN_LEGACY_KIND, ATAKHAN_QUEST, ATAKHAN_TRACE_HINT, getAtakhanTracePosition, hasPendingAtakhanTrace, isAtakhanOutroPlaying, unlockNoxusFromAtakhan } from './atakhanStory';
+import { ATAKHAN_LEGACY_KIND, ATAKHAN_QUEST, ATAKHAN_TRACE_HINT, getAtakhanTracePosition, hasPendingAtakhanTrace, isAtakhanOutroPlaying, unlockTempleFromAtakhan } from './atakhanStory';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../yone';
 import { addShake, resetPlayerCombatState, spawnBurst, spawnFloatingText } from './combat';
 import { getWalkableSpanAt } from './terrainAwareness';
@@ -40,10 +46,22 @@ export function useHpPotion(ctx: GameEngineContext): void {
   ctx.emitHud();
 }
 
-export function buyPotion(ctx: GameEngineContext, type: 'hp'): { ok: boolean; message: string } {
+export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolean; message: string } {
   const combatLock = getNpcCombatLockReason(ctx);
   if (combatLock) return { ok: false, message: combatLock };
-  if (type !== 'hp' || !ctx.save.firstPotionGranted) {
+  if (type==='mp') {
+    if (ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo')) return {ok:false,message:'Dạng này không mua được bình hồi năng lượng.'};
+    if (!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng cạnh Karma để mua.'};
+    if ((ctx.save.manaPotions??0)>=manaPotionCapacity(ctx.dev.isDevMode,ctx.save.manaPotionHealPercent)) return {ok:false,message:'Đã mang đủ bình hồi năng lượng.'};
+    if (ctx.save.gold<MANA_POTION_COST) return {ok:false,message:'Không đủ vàng.'};
+    ctx.save.gold-=MANA_POTION_COST;
+    ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
+    soundFX.playCoin();
+    ctx.persistSave();
+    ctx.emitHud();
+    return {ok:true,message:'Đã mua Bình hồi năng lượng!'};
+  }
+  if (!ctx.save.firstPotionGranted) {
     return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
   }
   if (ctx.save.hpPotions >= getPoroPotionCapacity(ctx.save.hpPotionHealPercent)) {
@@ -62,6 +80,18 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'): { ok: boolean; me
     ok: true,
     message: 'Đã mua Bình máu Poro!',
   };
+}
+
+export function upgradeManaPotion(ctx: GameEngineContext): {ok:boolean;message:string} {
+  if (!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng cạnh Karma để nâng cấp bình MP.'};
+  if (ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo')) return {ok:false,message:'Dạng này không nâng cấp bình MP.'};
+  const next=getNextManaPotionUpgrade(sanitizeManaPotionPercent(ctx.save.manaPotionHealPercent));
+  if (!next) return {ok:false,message:'Bình MP đã đạt mức tối đa.'};
+  if(ctx.save.gold<next.cost)return {ok:false,message:`Cần ${next.cost} vàng để nâng cấp bình MP.`};
+  ctx.save.gold-=next.cost;ctx.save.manaPotionHealPercent=next.healPercent;
+  if(next.addsPotion)ctx.save.manaPotions=Math.min(manaPotionCapacity(ctx.dev.isDevMode,next.healPercent),(ctx.save.manaPotions??0)+1);
+  soundFX.playLevelUp();ctx.persistSave();ctx.emitHud();
+  return {ok:true,message:`Bình MP hồi ${next.healPercent}% trong 6 giây${next.addsPotion?' và thêm 1 bình':''}!`};
 }
 
 export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message: string } {
@@ -109,7 +139,7 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   const item = IONIA_GEAR[key];
   if (ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village'
     || getNearbyInteraction(ctx).npcId !== item.merchant) return { ok: false, message: 'Đứng cạnh đúng cửa hàng để mua.' };
-  if (ctx.save.ioniaGear?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
+  if (ctx.save.ioniaGear?.[key] || ctx.save.ioniaGearStored?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
   if (ctx.save.gold < item.cost) return { ok: false, message: 'Không đủ vàng.' };
   ctx.save.gold -= item.cost;
   ctx.save.ioniaGear = { ...ctx.save.ioniaGear, [key]: true };
@@ -127,9 +157,28 @@ export function canOpenShenShop(ctx: GameEngineContext): boolean {
   return ctx.gameState === 'PLAYING' && getNearbyInteraction(ctx).npcId === 'merchant_shen';
 }
 
+export function canOpenHayunShop(ctx: GameEngineContext): boolean {
+  return ctx.gameState === 'PLAYING' && ctx.save.currentRegion === 'ionia_village' &&
+    getNearbyInteraction(ctx).npcId === 'merchant_hayun';
+}
+
+export function buyTrialCard(ctx: GameEngineContext): { ok: boolean; message: string } {
+  if (!canOpenHayunShop(ctx)) return { ok:false,message:'Hãy đến cửa hàng của Hayun.' };
+  if ((ctx.save.trialCards ?? 0) >= TRIAL_CAPACITY) return { ok:false,message:'Ba lô đã đủ thẻ.' };
+  if (ctx.save.gold < TRIAL_COST) return { ok:false,message:'Không đủ vàng.' };
+  ctx.save.gold -= TRIAL_COST;
+  ctx.save.trialCards = (ctx.save.trialCards ?? 0) + 1;
+  soundFX.playCoin();
+  ctx.persistSave(); ctx.emitHud();
+  return { ok:true,message:'Đã mua Thẻ Thử Tướng.' };
+}
+
 export function canOpenAreliaShop(ctx: GameEngineContext): boolean {
-  if (ctx.gameState !== 'PLAYING' || (!ctx.save.firstPotionGranted && !ctx.dev.isDevMode)) return false;
-  return getNearbyInteraction(ctx).npcId === 'merchant_arelia';
+  if (ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village' ||
+      (!ctx.save.firstPotionGranted && !ctx.dev.isDevMode) || getNpcCombatLockReason(ctx)) return false;
+  const p=ctx.player;
+  return REGIONS.ionia_village.npcs.some(npc=>npc.id==='merchant_arelia' &&
+    Math.hypot(npc.x-p.x-p.w/2,npc.y-p.y-p.h)<=95);
 }
 
 export function finishAreliaIntro(ctx: GameEngineContext): boolean {
@@ -148,6 +197,11 @@ export function getPortalLockReason(ctx: GameEngineContext, portal: Portal): str
   const minimum = ctx.dev.isDevMode ? undefined
     : getForwardLevelRequirement(ctx.save.currentRegion, portal.targetRegion, ctx.save.level);
   if (minimum !== undefined) return `Cần cấp ${minimum} (hiện cấp ${ctx.save.level})`;
+  if (!ctx.dev.isDevMode && portal.targetRegion === 'ionia_wind_temple' &&
+      !ctx.save.bossesDefeated.some(kind=>kind==='boss_yone'||kind===ATAKHAN_LEGACY_KIND))
+    return 'Thắng Yone để mở đường vào đền';
+  if (!ctx.dev.isDevMode && portal.targetRegion==='ionia_spirit_falls' && !ctx.save.templeBellsSolved)
+    return 'Giải phong ấn ba chuông trước';
   if (portal.requiredQuestIndex !== undefined && ctx.save.questIndex < portal.requiredQuestIndex) {
     return 'Chưa hoàn thành nhiệm vụ';
   }
@@ -179,6 +233,10 @@ export function travelToRegion(ctx: GameEngineContext, regionId: RegionId): bool
     ctx.showBanner(`Cần cấp ${minimum} để tới ${REGIONS[regionId].name}.`);
     return false;
   }
+  if (!ctx.dev.isDevMode && regionId==='ionia_spirit_falls' && !ctx.save.templeBellsSolved) {
+    ctx.showBanner('Giải phong ấn ba chuông trước.');
+    return false;
+  }
   if (!ctx.dev.isDevMode && regionId === 'ionia_forest' && !ctx.save.firstPotionGranted) {
     ctx.showBanner('Hãy gặp Karma ở Làng Cổ Ionia trước khi vào Rừng Linh Hồn.');
     return false;
@@ -193,22 +251,176 @@ export function travelToRegion(ctx: GameEngineContext, regionId: RegionId): bool
   return true;
 }
 
+export function useManaPotion(ctx:GameEngineContext):boolean {
+  const p=ctx.player;
+  if (ctx.gameState!=='PLAYING' || p.hp<=0 || p.resource?.kind!=='mana' || p.resource.current>=p.resource.max ||
+      (ctx.save.manaPotions??0)<=0 || (p.manaPotionCooldown??0)>0) return false;
+  ctx.save.manaPotions=(ctx.save.manaPotions??0)-1;
+  p.manaPotionCooldown=p.maxPotionCooldown;
+  p.manaPotionRegen=(p.manaPotionRegen??0)+MANA_POTION_SECONDS;
+  p.manaPotionRegenMaxDuration=(p.manaPotionRegenMaxDuration??0)+MANA_POTION_SECONDS;
+  soundFX.playPotion();
+  spawnFloatingText(ctx,p.x+p.w/2,p.y-16,'HỒI NĂNG LƯỢNG · 6s','#38bdf8',.78);
+  ctx.persistSave();ctx.emitHud();
+  return true;
+}
+
+export function tickManaPotion(ctx:GameEngineContext,dt:number):void {
+  const p=ctx.player;
+  p.manaPotionCooldown=Math.max(0,(p.manaPotionCooldown??0)-dt);
+  if(p.resource?.kind!=='mana'){p.manaPotionRegen=p.manaPotionRegenTickTimer=p.manaPotionRegenMaxDuration=0;return;}
+  const slice=Math.min(dt,p.manaPotionRegen??0);
+  if(slice<=0)return;
+  p.manaPotionRegen=Math.max(0,(p.manaPotionRegen??0)-slice);
+  p.manaPotionRegenTickTimer=(p.manaPotionRegenTickTimer??0)+slice;
+  while(p.manaPotionRegenTickTimer>=1-1e-6){
+    p.manaPotionRegenTickTimer=Math.max(0,p.manaPotionRegenTickTimer-1);
+    const before=p.resource.current;
+    changeResource(p.resource,p.resource.max*sanitizeManaPotionPercent(ctx.save.manaPotionHealPercent)/100/MANA_POTION_SECONDS);
+    const restored=p.resource.current-before;
+    if(restored>0)spawnFloatingText(ctx,p.x+p.w/2,p.y-12,`+${Math.round(restored)} MP`,'#38bdf8',.78);
+  }
+  if((p.manaPotionRegen??0)<=1e-8)p.manaPotionRegen=p.manaPotionRegenTickTimer=p.manaPotionRegenMaxDuration=0;
+}
+
+export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagAction):{ok:boolean;message:string} {
+  if (!isBagItem(item)||ctx.gameState!=='PLAYING'||ctx.player.hp<=0) return {ok:false,message:'Chưa thể thao tác.'};
+  if (action==='use' && item==='mp') return useManaPotion(ctx)?{ok:true,message:'Đang hồi năng lượng.'}:{ok:false,message:'Không thể dùng bình lúc này.'};
+  if (action==='use' && item==='hp') {
+    const before=ctx.save.hpPotions;useHpPotion(ctx);
+    return ctx.save.hpPotions<before ? {ok:true,message:'Đang hồi máu.'}:{ok:false,message:'Không thể dùng bình lúc này.'};
+  }
+  const locked=getNpcCombatLockReason(ctx);
+  if (locked) return {ok:false,message:'Không thể đổi hoặc thả đồ khi đang giao chiến.'};
+  if ((action==='equip'||action==='unequip') && isGear(item)) {
+    const equip=action==='equip';
+    if (equip ? !ctx.save.ioniaGearStored?.[item] : !ctx.save.ioniaGear?.[item]) return {ok:false,message:'Không có trang bị phù hợp.'};
+    ctx.save.ioniaGear={...ctx.save.ioniaGear,[item]:equip};
+    ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:!equip};
+    ctx.persistSave();ctx.emitHud();
+    return {ok:true,message:equip?'Đã trang bị.':'Đã gỡ vào ba lô.'};
+  }
+  if (action==='drop') {
+    const p=ctx.player,region=REGIONS[ctx.save.currentRegion], x=p.x+p.w/2;
+    const span=getWalkableSpanAt(region,x,p.y+p.h,p.w);
+    if (!p.onGround||!span) return {ok:false,message:'Hãy đứng trên sàn rồi thả vật phẩm.'};
+    if ((ctx.save.bagDrops?.length??0)>=BAG_GROUND_LIMIT) return {ok:false,message:'Đã có quá nhiều vật phẩm dưới đất.'};
+    if (isGear(item)) {
+      if (ctx.save.ioniaGear?.[item]) return {ok:false,message:'Gỡ trang bị trước khi thả.'};
+      if (!ctx.save.ioniaGearStored?.[item]) return {ok:false,message:'Không có vật phẩm.'};
+      ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:false};
+    } else if (item==='hp' && ctx.save.hpPotions>0) ctx.save.hpPotions--;
+    else if (item==='mp' && (ctx.save.manaPotions??0)>0) ctx.save.manaPotions=(ctx.save.manaPotions??0)-1;
+    else if (item==='trial' && (ctx.save.trialCards??0)>0) ctx.save.trialCards=(ctx.save.trialCards??0)-1;
+    else return {ok:false,message:'Không có vật phẩm.'};
+    const at=Math.max(span.minCenter,Math.min(span.maxCenter,x+p.facing*25));
+    (ctx.save.bagDrops??=[]).push({item,regionId:region.id,x:at,y:span.y});
+    ctx.persistSave();ctx.emitHud();
+    return {ok:true,message:`Đã thả ${BAG_ITEM_LABELS[item]}. Đến gần và bấm F để nhặt.`};
+  }
+  return {ok:false,message:'Vật phẩm không hỗ trợ thao tác này.'};
+}
+
+export function nearbyBagDrop(ctx:GameEngineContext):number {
+  const p=ctx.player;
+  return ctx.save.bagDrops?.findIndex(d=>d.regionId===ctx.save.currentRegion &&
+    Math.hypot(d.x-p.x-p.w/2,d.y-p.y-p.h)<=64) ?? -1;
+}
+
+export function pickUpBagDrop(ctx:GameEngineContext):boolean {
+  const index=nearbyBagDrop(ctx),d=ctx.save.bagDrops?.[index];
+  if (!d) return false;
+  const item=d.item;
+  if (item==='mp') {
+    if((ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo')) || (ctx.save.manaPotions??0)>=manaPotionCapacity(ctx.dev.isDevMode,ctx.save.manaPotionHealPercent)) return false;
+    ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
+  } else if(item==='hp') {
+    if(ctx.save.hpPotions>=getPoroPotionCapacity(ctx.save.hpPotionHealPercent)) return false;
+    ctx.save.hpPotions++;
+  } else if (item==='trial') {
+    if ((ctx.save.trialCards??0)>=TRIAL_CAPACITY) return false;
+    ctx.save.trialCards=(ctx.save.trialCards??0)+1;
+  } else {
+    if(ctx.save.ioniaGear?.[item]||ctx.save.ioniaGearStored?.[item]) return false;
+    ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:true};
+  }
+  ctx.save.bagDrops!.splice(index,1);
+  soundFX.playCoin();ctx.showBanner(`Đã nhặt ${BAG_ITEM_LABELS[item]}.`);ctx.persistSave();ctx.emitHud();
+  return true;
+}
+
 export function tryInteract(ctx: GameEngineContext): void {
   const region = REGIONS[ctx.save.currentRegion];
   const px = ctx.player.x + ctx.player.w / 2;
   const py = ctx.player.y + ctx.player.h;
   const trace = getAtakhanTracePosition(region, ctx.save, ctx.dev.isDevMode);
   if (trace && !isAtakhanOutroPlaying(ctx) && Math.hypot(trace.x - px, trace.y - py) <= 95) {
-    unlockNoxusFromAtakhan(ctx);
+    unlockTempleFromAtakhan(ctx);
     return;
   }
 
-  if (recoverDeathGold(ctx)) return;
+  if (ctx.fallsClimb) return;
+  if (recoverDeathGold(ctx) || pickUpBagDrop(ctx)) return;
+  const rope=nearFallsRope(ctx);
+  if (rope) {
+    if (startFallsClimb(ctx,rope)) {soundFX.playUiClick();ctx.emitHud();}
+    return;
+  }
+  if (nearFallsMarker(ctx)) {
+    if (ctx.dev.isDevMode || ctx.save.spiritFallsCleared) {
+      ctx.showBanner('Mốc đường Ionia · Chặng biên giới chưa mở trong bản này.');
+    } else if (QUESTS[ctx.save.questIndex]?.id===FALLS_QUEST) {
+      ctx.save.spiritFallsCleared=true;
+      completeCurrentQuest(ctx);
+      ctx.emitHud();
+    }
+    return;
+  }
+
+  const bell=nearbyTempleBell(ctx);
+  if (bell) {
+    if (ctx.save.templeBellsSolved || ctx.templeBellStep===3) return;
+    if (!ctx.save.templeQuestAccepted && !ctx.dev.isDevMode) {
+      ctx.showBanner('Gặp Shen ở cửa đền để tìm hiểu phong ấn.');
+      return;
+    }
+    const step=nextTempleBellStep(ctx.templeBellStep??0,bell.id);
+    ctx.templeBellStep=step;
+    (ctx.templeBellRings??={})[bell.id]=ctx.time;
+    soundFX.playTempleBell(bell.note,step>0);
+    if (step===3) {
+      if (!ctx.dev.isDevMode) ctx.save.templeBellsSolved=true;
+      if (!ctx.dev.isDevMode && QUESTS[ctx.save.questIndex]?.id===WIND_TEMPLE_QUEST) {
+        ctx.save.questKills=step;
+        completeCurrentQuest(ctx);
+      } else ctx.showBanner('Ba chuông hòa nhịp. Phong ấn đã mở!');
+    } else {
+      if (QUESTS[ctx.save.questIndex]?.id===WIND_TEMPLE_QUEST) ctx.save.questKills=step;
+      ctx.showBanner(step ? `Tiếng chuông hòa nhịp · ${step}/3` : 'Sai nhịp. Ba chuông trở lại ban đầu.');
+    }
+    ctx.persistSave();ctx.emitHud();
+    return;
+  }
+
+  if (region.id==='ionia_wind_temple' && !ctx.save.templeBellsSolved && ctx.templeBellStep!==3 && Math.abs(TEMPLE_GATE_X-px)<82 && Math.abs(TEMPLE_GATE_Y-py)<62) {
+    ctx.showBanner(ctx.save.templeBellsSolved || ctx.templeBellStep===3
+      ? 'Phong ấn đã mở. Đi qua cửa đá tới Thác Linh Thủy.'
+      : 'Cửa đá vẫn bị phong ấn. Hãy tìm ba chiếc chuông.');
+    return;
+  }
 
   for (const npc of region.npcs) {
     if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
       const combatLock = getNpcCombatLockReason(ctx);
       if (combatLock) { ctx.showBanner(combatLock); return; }
+      if (npc.id === 'merchant_shen' || npc.id === 'temple_shen') recordCampaignChampions(ctx, 'shen');
+      if (npc.id === 'temple_shen' && !ctx.dev.isDevMode && !ctx.save.templeQuestAccepted) {
+        ctx.save.templeQuestAccepted=true;
+        ctx.persistSave();
+        ctx.emitHud();
+      }
+      if (npc.id === 'merchant_irelia') recordCampaignChampions(ctx, 'irelia');
+      if (npc.id === 'merchant_arelia') recordCampaignChampions(ctx, 'karma');
       soundFX.playUiClick();
       const needsIntro = npc.id === 'merchant_arelia' && !ctx.dev.isDevMode && !ctx.save.firstPotionGranted;
       ctx.callbacks.onOpenNpc(npc.id, needsIntro);
@@ -249,6 +461,18 @@ export function getNearbyInteraction(
 
   const pouch = getNearbyDeathGold(ctx);
   if (pouch) return { prompt: `[F] Nhặt lại ${pouch.amount} vàng`, npcId: null };
+  const bagDrop=ctx.save.bagDrops?.[nearbyBagDrop(ctx)];
+  if (bagDrop) return {prompt:`[F] Nhặt ${BAG_ITEM_LABELS[bagDrop.item]}`,npcId:null};
+
+  if (ctx.fallsClimb) return {prompt:null,npcId:null};
+  const rope=nearFallsRope(ctx);
+  if (rope) return {prompt:rope==='up'?'[F] Bám dây lên đỉnh thác':'[F] Bám dây xuống chân thác',npcId:null};
+  if (nearFallsMarker(ctx)) return {prompt:'[F] Kiểm tra mốc đường bên kia thác',npcId:null};
+  const bell=nearbyTempleBell(ctx);
+  if (bell && !ctx.save.templeBellsSolved && ctx.templeBellStep!==3)
+    return {prompt: `[F] Rung Chuông ${bell.label}`,npcId:null};
+  if (region.id==='ionia_wind_temple' && !ctx.save.templeBellsSolved && ctx.templeBellStep!==3 && Math.abs(TEMPLE_GATE_X-px)<82 && Math.abs(TEMPLE_GATE_Y-py)<62)
+    return {prompt:ctx.save.templeBellsSolved || ctx.templeBellStep===3 ? 'Phong ấn đã mở' : 'Cửa đá đang bị phong ấn',npcId:null};
 
   for (const npc of region.npcs) {
     if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
@@ -297,7 +521,7 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
   const isRavineQuest = q.id === 'q_tutorial_wasteland';
   if (!isRavineQuest || !ctx.save.ravineQuestRewardClaimed) {
     ctx.save.gold += q.rewardGold;
-    grantExp(ctx, q.rewardExp * (REGION_EXP_MULTIPLIER[ctx.save.currentRegion] ?? 1));
+    grantExp(ctx, q.rewardExp * ((q.id===WIND_TEMPLE_QUEST || q.id===FALLS_QUEST) ? 1 : REGION_EXP_MULTIPLIER[ctx.save.currentRegion] ?? 1));
     if (isRavineQuest) ctx.save.ravineQuestRewardClaimed = true;
   }
 
@@ -310,7 +534,7 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
   soundFX.playLevelUp();
 
   if (q.id === ATAKHAN_QUEST) {
-    ctx.showBanner('Yone: Ta đã thấy bóng đen đi về Noxus. Hãy theo dấu nó.');
+    ctx.showBanner('Yone: Vệt bóng còn vương ở Đền Ba Chuông Gió. Hãy tìm nó trong đền.');
   } else if (q.id === 'q_tutorial_wasteland') {
     ctx.showBanner('Đã dọn lối! Hãy dùng cổng trên đỉnh đèo để ra Cầu Gió Ionia.');
   } else {
@@ -325,9 +549,14 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
     ctx.showBanner(`Hoàn thành: ${q.title} (+${q.rewardGold} Vàng)${unlockedMsg}`);
   }
 
-  // The player may defeat Atakhan before the five spirits; that win must still count later.
+  // The player may defeat Yone before the five spirits; that win must still count later.
   if (q.id === 'q_ionia_spirits' && ctx.save.bossesDefeated.includes('boss_yone')
       && QUESTS[ctx.save.questIndex]?.id === ATAKHAN_QUEST) {
+    completeCurrentQuest(ctx);
+    return;
+  }
+
+  if (QUESTS[ctx.save.questIndex]?.id===WIND_TEMPLE_QUEST && ctx.save.templeBellsSolved) {
     completeCurrentQuest(ctx);
     return;
   }
@@ -416,6 +645,7 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
     addShake(ctx, 12, 0.35);
     if (!ctx.save.bossesDefeated.includes(e.kind)) {
       ctx.save.bossesDefeated.push(e.kind);
+      if (e.kind==='boss_yone' && !ctx.save.unlockedRegions.includes('ionia_wind_temple')) ctx.save.unlockedRegions.push('ionia_wind_temple');
     }
     ctx.showBanner(`Đã hạ gục ${e.name}!`);
   }
@@ -442,15 +672,19 @@ export function respawnInVillage(ctx: GameEngineContext, onStartDevDuel: (kind: 
     ctx.emitHud();
     return;
   }
+  const retryAtakhan = !ctx.dev.isDevMode && ctx.save.currentRegion === 'ionia_bridge' &&
+    !!ctx.bridgeAssist?.phase && !ctx.bridgeAssist.enemy.dead && !bridgeCleared(ctx.save);
   soundFX.playPortal();
   resetPlayerCombatState(ctx);
   ctx.recalcPlayerStats(true);
   const retryRavine = !ctx.dev.isDevMode && ctx.save.currentRegion === 'wasteland_prologue';
-  const targetRegion = retryRavine ? 'wasteland_prologue' : getStoryRespawnRegion(ctx.save.unlockedRegions);
-  ctx.loadRegion(targetRegion);
+  const targetRegion = retryAtakhan ? 'ionia_bridge' : retryRavine ? 'wasteland_prologue' : getStoryRespawnRegion(ctx.save.unlockedRegions);
+  const checkpoint = retryAtakhan ? {x:BRIDGE_FIGHT_X-ctx.player.w/2-55,y:REGIONS.ionia_bridge.groundY} : undefined;
+  ctx.loadRegion(targetRegion,checkpoint);
   ctx.setGameState('PLAYING');
   ctx.showBanner(
-    retryRavine ? 'Đèo Gió · Thử lại từ đầu, giữ nguyên cấp và kinh nghiệm'
+    retryAtakhan ? 'Cầu Gió · Thử lại trận Atakhan'
+      : retryRavine ? 'Đèo Gió · Thử lại từ đầu, giữ nguyên cấp và kinh nghiệm'
       : targetRegion === 'ionia_village' ? 'Hồi sinh tại Làng Cổ Ionia'
       : 'Hồi sinh tại Đèo Gió Hoang Vắng'
   );

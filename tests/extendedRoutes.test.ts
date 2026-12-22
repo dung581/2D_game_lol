@@ -14,8 +14,10 @@ test('each campaign route is one third longer with solid ground and valid spawn 
   for (const id of REGION_ORDER) {
     if (id === 'ionia_bridge') continue;
     const r = REGIONS[id];
-    assert.equal(r.width, beforeWidths[id] + Math.round(beforeWidths[id] / 3));
-    if (id !== 'wasteland_prologue') assert.ok(r.platforms.some((p) => p.x === 0 && p.y === r.groundY && p.w === r.width && !p.oneWay));
+    if (id==='ionia_wind_temple') assert.equal(r.width,2180);
+    else if (id==='ionia_spirit_falls') assert.equal(r.width,2360);
+    else assert.equal(r.width, beforeWidths[id] + Math.round(beforeWidths[id] / 3));
+    if (id !== 'wasteland_prologue' && id !== 'ionia_wind_temple' && id !== 'ionia_spirit_falls') assert.ok(r.platforms.some((p) => p.x === 0 && p.y === r.groundY && p.w === r.width && !p.oneWay));
     assert.ok(r.platforms.every((p) => p.x >= 0 && p.x + p.w <= r.width));
     assert.ok(r.npcs.every((n) => n.x > 0 && n.x < r.width));
     for (const p of r.portals) {
@@ -41,7 +43,7 @@ test('forward and return portals are moved with their routes and retain progress
   assert.equal(REGIONS.wasteland_prologue.portals[0].requiredQuestIndex, 1);
   const cases: Array<[RegionId, RegionId, number, number]> = [
     ['ionia_forest', 'ionia_village', 2273, 120],
-    ['noxus_bastion', 'ionia_forest', 3740, 150],
+    ['ionia_wind_temple', 'ionia_forest', 3780, 110],
     ['shurima_ruins', 'noxus_bastion', 3853, 160],
   ];
   for (const [from, to, targetX, distanceFromExit] of cases) {
@@ -81,5 +83,34 @@ test('Yasuo can walk through the longer village and use the relocated forest gat
     engine.destroy();
     soundFX.setMuted(muted);
     Object.assign(globalThis, { window: w, Image: img });
+  }
+});
+
+test('the wind temple route trends upward then downward, and its stone face can be crossed with one jump', () => {
+  const w = globalThis.window, img=globalThis.Image;
+  const muted=soundFX.isMuted(), noop=()=>{};
+  Object.assign(globalThis,{window:{innerWidth:390,innerHeight:844,addEventListener:noop,removeEventListener:noop},Image:class{}});
+  soundFX.setMuted(true);
+  const engine:any=new YasuoGameEngine({clientWidth:390,clientHeight:844,getContext:()=>({setTransform:noop})} as any,{onHudUpdate:noop,onGameStateChange:noop,onOpenNpc:noop,onToggleMap:noop,onToggleBag:noop});
+  try {
+    engine.startNewGame();
+    engine.loadRegion('ionia_wind_temple');
+    const s=engine.state,p=s.player;
+    s.enemies=[];
+    Object.assign(p,{x:665,y:700-p.h,onGround:true,vx:0,vy:0});
+    engine.setTouchKey('ArrowRight',true);
+    for(let i=0;i<25;i++)engine.update(1/60);
+    assert.ok(p.x+p.w<=715.001,'plateau stops ground movement without clipping');
+    engine.setTouchKey('Space',true);
+    for(let i=0;i<45;i++)engine.update(1/60);
+    engine.setTouchKey('Space',false);
+    assert.equal(p.y+p.h,645,'one jump reaches the crest');
+    for(let i=0;i<150;i++)engine.update(1/60);
+    engine.setTouchKey('ArrowRight',false);
+    assert.ok(p.x>1400);
+    assert.equal(p.y+p.h,750,'walk off the high courtyard to the valley below');
+    assert.ok(p.x+p.w<=1920.001,'sealed gate cannot be walked through');
+  } finally {
+    engine.destroy();soundFX.setMuted(muted);Object.assign(globalThis,{window:w,Image:img});
   }
 });

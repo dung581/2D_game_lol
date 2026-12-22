@@ -444,6 +444,19 @@ export class SoundFXEngine {
     source.start(ctx.currentTime + delay);
   }
 
+  public playAtakhanCollapseRoar(): void {
+    this.playTone(92,43,.61,'sawtooth',.13);
+    this.playTone(136,57,.55,'triangle',.12,.035);
+    this.playNoiseBurst(.62,680,.18,.045);
+    this.playNoiseBurst(.28,1510,.11,.12);
+  }
+
+  public playTempleBell(note:number, correct:boolean):void {
+    const base=correct ? note : note*.67;
+    this.playTone(base,base*.99,.57,'sine',.095);
+    this.playTone(base*2.76,base*2.71,.32,'sine',.035);
+  }
+
   public playJump(): void {
     this.playTone(210, 460, 0.11, 'sine', 0.09);
     this.playNoiseBurst(0.08, 1200, 0.05);

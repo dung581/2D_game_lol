@@ -1,3 +1,6 @@
+import { metTrialChampions } from './championTrial';
+import { BRIDGE_INTEGRITY_MAX } from './bridgeBossPhases';
+import { SHEN_PASSIVE_COOLDOWN, shenQSpeed } from '../champions/shenKit';
 import { snapshotResource } from './combatResource';
 import { isChampionTarget } from './targetKind';
 import { ireliaPassiveAttackBonus, ireliaPassiveAttackSpeedMultiplier } from '../champions/ireliaPassive';
@@ -25,6 +28,11 @@ export function getOpeningHint(ctx: GameEngineContext): string | undefined {
       : 'Màn 2 · Đã dọn sạch cầu. Đi về phía đông gặp Irelia, Shen và Karma.';
   }
   if (id === 'ionia_forest' && hasPendingAtakhanTrace(ctx.save)) return isAtakhanOutroPlaying(ctx) ? ATAKHAN_TRACE_HINT : ATAKHAN_TRACE_RECOVERY_HINT;
+  if (id==='ionia_wind_temple') return ctx.save.templeBellsSolved || ctx.templeBellStep===3
+    ? 'Phong ấn đã mở. Đi qua cửa đá tới Thác Linh Thủy.'
+    : !ctx.save.templeQuestAccepted && !ctx.dev.isDevMode ? 'Nhiệm vụ chính · Gặp Shen trước phù điêu.'
+    : `Giải phong ấn · ${ctx.templeBellStep??0}/3 chuông. Theo ký hiệu trên phù điêu.`;
+  if (id==='ionia_spirit_falls') return ctx.save.spiritFallsCleared ? 'Đã tìm thấy mốc đường Ionia.' : 'Bám dây lên đỉnh hoặc men theo hồ xuống hang. Tìm mốc đường bên kia thác.';
   if (id !== 'wasteland_prologue') return undefined;
   if (p.y + p.h > 535) {
     if (!ctx.tutorialFlags.moved) return 'Màn 1 · Dùng mũi tên hoặc nút ◀ ▶ để tiến đến chân vách.';
@@ -73,21 +81,31 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     hp: Math.ceil(p.hp),
     resource: snapshotResource(p.resource),
     maxHp: p.maxHp,
-    passiveCd: Number(p.passiveCd.toFixed(1)),
-    passiveMaxCd: p.passiveMaxCd,
+    passiveCd: Number((champion === 'shen' ? ctx.allyChampion.shenPassiveCd ?? 0 : p.passiveCd).toFixed(1)),
+    passiveMaxCd: champion === 'shen' ? SHEN_PASSIVE_COOLDOWN : p.passiveMaxCd,
     yasuoShieldWindow: ctx.getChampion() === 'yasuo' ? ctx.yone.shieldTimer : 0,
     level: ctx.save.level,
     attackDamage: computedStats.attack + ireliaPassiveAttackBonus(ireliaStacks),
     magicPower: computedStats.magicPower,
     armor: computedStats.armor,
     magicResist: computedStats.magicResist,
-    attackSpeed: ireliaPassiveAttackSpeedMultiplier(ireliaStacks) / getChampionBasicAttackTime(champion, ctx.save.level),
+    attackSpeed: (champion === 'shen' ? shenQSpeed(ctx.allyChampion) : ireliaPassiveAttackSpeedMultiplier(ireliaStacks)) / getChampionBasicAttackTime(champion, ctx.save.level),
     moveSpeed: getChampionMoveSpeed(champion),
     exp: ctx.save.exp,
     expToNext: ctx.save.expToNext,
     gold: ctx.save.gold,
     deathGoldAmount: ctx.dev.isDevMode ? undefined : ctx.save.deathGoldPouch?.amount,
     hpPotions: ctx.save.hpPotions,
+    manaPotions:ctx.save.manaPotions ?? 0,
+    manaPotionHealPercent:ctx.save.manaPotionHealPercent??20,
+    trialCards:ctx.save.trialCards ?? 0,
+    templeBellProgress:region.id==='ionia_wind_temple' ? ctx.templeBellStep??0 : undefined,
+    metChampions:metTrialChampions(ctx.save),
+    trialRemaining:ctx.trialRemaining,
+    manaPotionRegen:p.manaPotionRegen ?? 0,
+    manaPotionCooldown:p.manaPotionCooldown??0,
+    manaPotionRegenMaxDuration:p.manaPotionRegenMaxDuration??0,
+    ioniaGearStored:ctx.save.ioniaGearStored,
     firstPotionGranted: ctx.save.firstPotionGranted,
     hpPotionHealPercent: ctx.save.hpPotionHealPercent,
     hpPotionCapacity: getPoroPotionCapacity(ctx.save.hpPotionHealPercent),
@@ -120,6 +138,11 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     openingHint: getOpeningHint(ctx),
     nearbyNpcId: nearby.npcId,
     ioniaGear: ctx.save.ioniaGear,
+    bridgeEncounter: ctx.bridgeAssist?.bridgeIntegrity !== undefined && !ctx.bridgeAssist.enemy.dead
+      ? { integrity:Math.ceil(ctx.bridgeAssist.bridgeIntegrity),maxIntegrity:BRIDGE_INTEGRITY_MAX,
+          phase:ctx.bridgeAssist.phase ?? 1,collapsing:!!ctx.bridgeAssist.collapse } : undefined,
+    bridgeCollapsed:!!ctx.bridgeAssist?.collapse,
+    bridgeRetryAvailable:!!ctx.bridgeAssist?.phase && !ctx.bridgeAssist.enemy.dead,
     activeBoss: activeBossEntity
       ? {
           uid: activeBossEntity.uid,
@@ -131,13 +154,14 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
           shield: activeBossEntity.bot?.shield ?? 0,
           champion: activeBossEntity.bot?.champion,
           level: activeBossEntity.bot?.level ?? activeBossEntity.level,
-          passiveCd: activeBossEntity.bot?.passiveCd ?? 0,
+          passiveCd: (activeBossEntity.bot?.champion === 'shen' ? activeBossEntity.bot.ionian?.visual.shenPassiveCd : activeBossEntity.bot?.passiveCd) ?? 0,
           hpPotionRegenTimer: activeBossEntity.bot?.hpPotionRegenTimer ?? 0,
           hpPotionRegenMaxDuration: activeBossEntity.bot?.hpPotionRegenMaxDuration ?? 0,
           yoneShieldTimer: activeBossEntity.bot?.shieldTimer ?? 0,
           yoneSpiritTimer: activeBossEntity.bot?.spirit?.remaining ?? null,
           yoneSpiritMaxDuration: YONE_SPIRIT_DURATION,
           markedByETimer: activeBossEntity.markedByETimer,
+          shenRRemaining: activeBossEntity.bot?.champion === 'shen' && activeBossEntity.bot.ionian?.visual.shenRBot ? Math.max(0,activeBossEntity.bot.ionian.visual.shenRBot.until-ctx.time) : undefined,
           stunRemaining: isStunned(activeBossEntity) ? Math.max(0, activeBossEntity.stunTimer ?? 0,
             activeBossEntity.stunnedUntilLanding ? activeBossEntity.suspendedTimer : 0) : 0,
           airborneRemaining: Math.max(0, activeBossEntity.airborneTimer),
@@ -166,6 +190,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
       ireliaPassiveRemaining: ireliaStacks > 0 ? ctx.allyChampion.ireliaPassiveRemaining : undefined,
       ireliaWHoldRemaining: champion === 'irelia' && ctx.allyChampion.ireliaWHold !== undefined ? ctx.allyChampion.actionTimer : undefined,
       shenEmpowerStacks: ctx.allyChampion.shenEmpowerStacks,
+      shenRRemaining: champion === 'shen' && ctx.allyChampion.shenR ? Math.max(0,ctx.allyChampion.shenR.until-ctx.time) : undefined,
       shenDomeTimer: ctx.allyChampion.shenDomeTimer,
       moveBoostTimer: ctx.allyChampion.moveBoostTimer,
       actionTimer: ctx.allyChampion.actionTimer,
@@ -179,7 +204,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     devGodMode: ctx.dev.godMode,
     devNoCooldown: ctx.dev.noCooldown,
     devEnemyAiActive: ctx.dev.enemyAiActive,
-    devYasuoAnimOverride: ctx.dev.yasuoAnimOverride,
+    devAnimationOverride: ctx.dev.animationOverride,
     devActiveEnemiesCount: ctx.enemies.filter((e) => !e.dead).length,
     devLastDamageDealt: ctx.dev.lastDamageDealt,
     devTotalDamageDealt: ctx.dev.totalDamageDealt,

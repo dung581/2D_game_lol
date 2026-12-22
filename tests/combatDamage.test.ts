@@ -70,16 +70,15 @@ test('computeOutgoingDamage applies crit, armor penetration, and echo rules', ()
 test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone bot shield', () => {
   const botStats = computeChampionStats(1, 'yasuo');
 
-  // Yasuo bot starts a shield against the triggering hit.
+  // Yasuo bot already has a shield earned by moving.
   const blockedBasic = computeOutgoingDamage({
     rawDamage: 100,
     forceCrit: false,
     hitType: 'basic',
     armorPenActive: false,
     randomValue: 0.9,
-    bot: { champion: 'yasuo', level: 1, passiveCd: 0, shield: 0 },
+    bot: { champion: 'yasuo', level: 1, passiveCd: 0, shield: 15 },
   });
-  assert.equal(blockedBasic.passiveTriggered, true);
   assert.equal(blockedBasic.finalDamage, 74);
 
   // Skills use the same finite shield as basic attacks.
@@ -89,10 +88,8 @@ test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone 
     hitType: 'skill',
     armorPenActive: false,
     randomValue: 0.9,
-    bot: { champion: 'yasuo', level: 1, passiveCd: 0, shield: 0 },
+    bot: { champion: 'yasuo', level: 1, passiveCd: 0, shield: 15 },
   });
-  assert.equal(reducedSkill.passiveTriggered, true);
-  assert.equal(reducedSkill.passiveShield, 15);
   assert.equal(reducedSkill.shieldAbsorbed, 15);
   assert.equal(reducedSkill.finalDamage, 175);
 
@@ -107,7 +104,6 @@ test('computeOutgoingDamage applies bot resistance, Yasuo bot passive, and Yone 
     randomValue: 0.9,
     bot: { champion: 'yone', level: 1, passiveCd: 0, shield: 30 },
   });
-  assert.equal(shieldedHit.passiveTriggered, false);
   assert.equal(shieldedHit.shieldAbsorbed, Math.min(30, mitigatedMagic));
   assert.equal(shieldedHit.finalDamage, mitigatedMagic - 30);
 });
@@ -129,16 +125,14 @@ test('computeIncomingDamage enforces armor floor, Yasuo passive shield, and Yone
   // At 500 maximum HP a 15-point shield can absorb only 15 of this attack.
   const yasuoBlock = computeIncomingDamage({
     rawAtk: 120, hitType: 'basic', defense: 20, champion: 'yasuo',
-    passiveCd: 0, yoneShield: 0, maxHp: 500,
+    passiveCd: 0, yoneShield: 15, maxHp: 500,
   });
-  assert.equal(yasuoBlock.passiveShield, 15);
   assert.equal(yasuoBlock.finalDamage, 94);
 
   const yasuoSkill = computeIncomingDamage({
     rawAtk: 111, hitType: 'skill', defense: 20, champion: 'yasuo',
-    passiveCd: 0, yoneShield: 0, maxHp: 10_000,
+    passiveCd: 0, yoneShield: 300, maxHp: 10_000,
   });
-  assert.equal(yasuoSkill.passiveShield, 300);
   assert.equal(yasuoSkill.shieldAbsorbed, 100);
   assert.equal(yasuoSkill.finalDamage, 0);
 
@@ -174,10 +168,9 @@ test('Yasuo waits out the full shield window even if the shield breaks early', (
     rawAtk: 150, hitType: 'skill', defense: 0, champion: 'yasuo',
     passiveCd: 0, shieldTimer: 1.5, yoneShield: 0, maxHp: 10_000,
   });
-  assert.equal(hit.passiveTriggered, false);
   assert.equal(hit.finalDamage, 150);
   assert.deepEqual(tickChampionShield(0, 1.25, 0, 1, 11), { shield: 0, shieldTimer: 0.25, passiveCd: 0 });
-  assert.deepEqual(tickChampionShield(0, 0.25, 0, 0.25, 11), { shield: 0, shieldTimer: 0, passiveCd: 11 });
+  assert.deepEqual(tickChampionShield(0, 0.25, 0, 0.25, 0), { shield: 0, shieldTimer: 0, passiveCd: 0 });
   assert.equal(tickChampionShield(0, 0, 9, 8, 9).passiveCd, 1);
   assert.equal(tickChampionShield(0, 0, 1, 1, 9).passiveCd, 0);
   assert.equal(tickChampionShield(20, 1, 0, 1, 0).shield, 0);

@@ -4,6 +4,12 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **R Trăn Trối** | Tầm dùng R **285 → 400 px**, không phụ thuộc hướng nhìn hoặc khung camera; bot cùng tầm. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Dấu E** | Icon E không viền vàng trên đầu địch với vòng quét từ 12 giờ, không đếm số. |
+| 22/12/2026 | Bản vá | 🔵 **Sửa cơ chế** | **E Quét Kiếm** | Sát thương riêng E lướt là phép, tính qua kháng phép; Q xoáy giữ loại sát thương vật lý. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **R Trăn Trối** | R hợp lệ tạo ngay khiên nội tại 4% máu tối đa, kéo dài hết hoạt ảnh + 1 giây; không cộng chồng. Nội tại di chuyển vẫn 3%. |
+| 22/12/2026 | Bản vá | 🟢 **Buff AI** | **Bot E+Q1 / E+Q2** | Bot biết lướt và chém xoay cả hai tầng thường, chỉ cộng tầng khi trúng; không hất tung, không ép chí mạng. Kiểm tra riêng hồi E/Q và địa hình an toàn. |
+| 22/12/2026 | Bản vá | 🔵 **Làm lại** | **Nội tại** | Tích Nộ xanh theo quãng đường, đủ 100 tạo khiên 3% máu tối đa ngay; không hồi theo thời gian và không dùng bình mana. |
 | 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách mặc định** | Chọn Yasuo trong Dev là dùng bản Thử thách, không cần tham số URL; Campaign không đổi. |
 | 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách** | Nhịp xem xét hành động 0,135 → 0,060 giây (chưa cộng độ trễ theo bot); cho phép bắt đầu E từ xa hơn trên cùng mặt sàn và tận dụng sơ hở bằng Q. Không đổi quãng lướt hay tầm trúng; bật trực tiếp trong mục Độ khó bot của Dev. |
 | 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot nơ-ron** | Thử mạng 6→6→1 học chọn cự ly. Bot mặc định giữ nguyên; ứng viên chỉ bật bằng `?neuralYasuo=1`. Không đổi phòng thủ, chỉ số hay Campaign. |

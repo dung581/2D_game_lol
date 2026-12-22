@@ -5,7 +5,7 @@ import type { GameEngineContext } from '../src/game/systems/context';
 import { soundFX } from '../src/game/audio';
 import { updateIonianBot } from '../src/game/champions/ionianBot';
 
-test('trained Shen prioritizes a safe gap-close in Dev but keeps the old campaign opener', () => {
+test('Shen can choose a safe gap-close and does not R without an ally', () => {
   const before = { window: globalThis.window, Image: globalThis.Image };
   const muted = soundFX.isMuted();
   const noop = () => {};
@@ -20,7 +20,7 @@ test('trained Shen prioritizes a safe gap-close in Dev but keeps the old campaig
   );
   const { state: ctx } = engine as unknown as { state: GameEngineContext };
   try {
-    for (const [dev, opener] of [[true, 'e'], [false, 'r']] as const) {
+    for (const [dev, opener] of [[true, 'e'], [false, 'e']] as const) {
       engine.startDevMode();
       engine.selectDevUnit('shen_bot');
       Object.assign(ctx.dev, { isDevMode: dev, panelOpen: false });

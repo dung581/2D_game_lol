@@ -1,0 +1,5 @@
+Mana Potion icon © Riot Games, Inc.
+Riot Games Data Dragon classic item 2004 (patch 5.21.1):
+https://ddragon.leagueoflegends.com/cdn/5.21.1/img/item/2004.png
+champion-trial.png: Riot Games Data Dragon; Spellthief’s Edge icon (13.24.1), used as Thẻ Thử Tướng in this fangame.
+https://ddragon.leagueoflegends.com/cdn/13.24.1/img/item/3850.png

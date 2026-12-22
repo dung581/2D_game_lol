@@ -4,6 +4,15 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 22/12/2026 | Bản vá | 🛠️ **Sửa lỗi** | **Q và R** | Q tính theo máu luyện tập hữu hạn của bù nhìn; status bar hiện icon R và thời gian vận sức còn lại. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **R solo** | Không có đồng minh thì vận sức 3 giây để dịch chuyển tới điểm có sàn an toàn, xa địch tối thiểu 250 px. Đáp thành công nhận khiên bằng 5% máu tối đa trong 2 giây và hồi 15% máu đã mất. R cứu đồng minh giữ nguyên. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **R Nhất Thống** | Khiên bằng 20% máu tối đa + 22% máu đã mất của đồng minh, cộng thêm 5% Sức mạnh phép của Shen. Người chơi và bot dùng chung. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **E Vô Ảnh Bộ** | Vật lý → phép. Công thức 35 + 9% phần máu tối đa vượt 700 + 15% Sức mạnh phép; giữ khiêu khích 1,5 giây cho tướng và quái. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tư thế / E** | Kiếm thép có bao sau lưng, rút ra khi đánh thường. Q giữ Kiếm Hồn ngoài sân và thêm kiếm linh lực trên tay Shen, kể cả hết cộng dồn ở đầu đòn cuối. E giữ hướng đang quay mặt và khiêu khích cả tướng lẫn quái. Q dùng cùng hệ số sát thương cho cả hai. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Kiếm Hồn / Nội năng** | Asset Kiếm Hồn độc lập khỏi sprite thân. Tối đa 100 nội năng, hồi 5/giây; Q/W/E/R tốn 35/10/40/0. Đòn Q cường hóa và E gây sát thương hồi 10. Giữ bộ icon Riot hiện tại. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Lá Chắn Kiếm Khí** | Khiên bằng 25 + 5% máu tối đa, duy trì 2 giây; hồi 10 giây, kỹ năng tác động lên tướng trừ 4 giây. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Q** | Kéo kiếm trong 0,23 giây; xuyên địch làm chậm 90% trong 0,25 giây. Ba đòn thường thêm 4% máu tối đa mục tiêu + 20% Sức mạnh phép; riêng mục tiêu đã bị xuyên nhận 6,5% + 30%. Xuyên tướng địch tăng tốc đánh 50%. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **W / E / R** | W chặn đòn thường trong vùng quanh kiếm 1,75 giây; E khiêu khích 1,5 giây thay hất tung; R tạo khiên cho đồng minh thấp máu nhất rồi dịch chuyển sau 3 giây vận sức, không gây sát thương. Không có đồng minh hợp lệ thì không thi triển R. |
 | 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot tập đấu** | Khoảng áp sát 76 → 48 px; xét hành động sớm hơn và ưu tiên E khi có đường lướt an toàn. Không đổi sức mạnh kỹ năng. |
 | 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Thoại và SFX** | Bật thoại và SFX riêng cho bản web: di chuyển, đánh thường và các kỹ năng có clip tương ứng. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Campaign** | Chạy ra hỗ trợ Yasuo tại Cầu Gió, tham gia hội thoại, có thanh máu riêng và có thể bị Atakhan chọn làm mục tiêu. |

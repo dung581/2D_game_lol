@@ -1,52 +1,53 @@
+import { GameVersionLabel } from './GameVersionLabel';
+import { MANA_POTION_ICON_SRC, sanitizeManaPotionPercent, MANA_POTION_SECONDS } from '../game/systems/bagItems';
 import { SkillResourceCost, type SkillResourceCostValue } from './SkillResourceCost';
-import { championSkillCost, RESOURCE_STYLE, type ResourceMeter } from '../game/systems/combatResource';
+import { championSkillCost, RESOURCE_STYLE, resourceStyle, type ResourceMeter } from '../game/systems/combatResource';
 import type { CombatSkill } from '../game/types';
+import { SHEN_R_CHANNEL_SECONDS } from '../game/champions/shenKit';
 import { IRELIA_PASSIVE_SECONDS } from '../game/champions/ireliaPassive';
 import { AIRBORNE_ICON, STUN_ICON } from '../game/systems/stunBirds';
-import { Backpack, ChevronDown, Eye, Link2, Map as MapIcon, Pause, ScrollText, Volume2, VolumeX } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import { Link2, Map as MapIcon, Pause, ScrollText } from 'lucide-react';
+import React, { useRef } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
-  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, KARMA_ICONS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS, IRELIA_ICONS,
-  SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN,
+  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, KARMA_ICONS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS, IRELIA_ICONS, SHEN_ICONS,
+  SWEEPING_BLADE,
 } from '../game/worldData';
 import { ALLY_CHAMPION_SKILLS, IRELIA_W_MAX_HOLD, SHEN_Q_EMPOWER_STACKS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 import { YONE_W_SHIELD_DURATION } from '../game/champions/yoneWShield';
 import { KARMA_MANTRA_HOLD_SECONDS } from '../game/champions/karmaPassive';
-import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
+import { MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
+const NPC_PROMPT_BUTTON = "pointer-events-auto min-h-11 border border-amber-400/80 bg-[#090f1c]/95 px-4 py-2 text-center text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 cursor-pointer";
 const YASUO_Q3_ICON = '/assets/aistudio/image_748dc827.png';
 const YONE_Q3_ICON = `${YONE_ASSETS}/q3.png`;
 
 interface GameHudProps {
   hud: HudSnapshot;
-  muted: boolean;
-  onOpenAudio: () => void;
   onPause: () => void;
   onOpenMap: () => void;
   onOpenStats: () => void;
-  onOpenBag: () => void;
   onOpenQuestLog: () => void;
   onOpenNearbyShop: () => void;
-  onTriggerSkill: (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'INTERACT') => void;
+  onTriggerSkill: (skill: 'Q' | 'W' | 'E' | 'R' | 'HP' | 'MP' | 'INTERACT') => void;
+  onCycleTarget?: () => void;
   onTouchKey: (code: string, down: boolean) => void;
 }
 
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
-  muted,
-  onOpenAudio,
   onPause,
   onOpenMap,
   onOpenStats,
-  onOpenBag,
   onOpenQuestLog,
   onOpenNearbyShop,
   onTriggerSkill,
+  onCycleTarget,
   onTouchKey,
 }) => {
   const mantraSeconds = hud.champion === 'karma' ? hud.allyChampion?.karmaMantraTimer ?? 0 : 0;
+  const shenRRemaining = hud.champion === 'shen' ? hud.allyChampion?.shenRRemaining ?? 0 : 0;
   const ireliaWRemaining = hud.champion === 'irelia' ? hud.allyChampion?.ireliaWHoldRemaining ?? 0 : 0;
   const mantraActive = mantraSeconds > 0;
   const mantraLock = mantraActive ? 'R đang khóa. Dùng chiêu cường hóa hoặc đợi hết thời gian để R bắt đầu hồi.' : undefined;
@@ -66,128 +67,15 @@ export const GameHud: React.FC<GameHudProps> = ({
   const statusTimer = hud.yoneRecallTimer ?? hud.yoneSpiritTimer;
   const activeBoss = hud.activeBoss;
   const showTouchControls = useShowTouchControls();
-  const [questsOpen, setQuestsOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    return !window.matchMedia('(max-width: 767px), (pointer: coarse), (max-height: 520px)').matches;
-  });
+  const pendingQuests = Math.max(0,QUESTS.length-hud.questIndex) +
+    Number(hud.unlockedRegions.includes('ionia_village') && !hud.firstPotionGranted) + Number(!!hud.atakhanTracePending);
 
-  return (
-    <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
-      {/* Top Row: Player Stats | Boss | Action Icons and Quests (independently anchored so tall quests never push bottom controls off-screen) */}
-      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] z-20 flex items-start justify-between gap-2 sm:gap-3">
-        {/* Top-Left: Champion Portrait & Meters */}
-        <div className="flex shrink-0 items-center gap-2 bg-[#090f1c]/88 border border-slate-700/80 p-2">
-          <div className="flex shrink-0 flex-col items-center gap-0.5">
-            <button
-              type="button"
-              onClick={onOpenStats}
-              title={`Xem chỉ số · EXP ${Math.floor(expPct)}%`}
-              aria-label={`Xem chỉ số và kỹ năng, EXP ${Math.floor(expPct)}%`}
-              className="pointer-events-auto h-10 w-10 rounded-full p-[2px] transition-transform hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:h-12 sm:w-12"
-              style={{
-                background: `conic-gradient(from 180deg, ${portraitRingColor} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
-              }}
-            >
-              <div className="h-full w-full overflow-hidden rounded-full bg-slate-950">
-                <img
-                  src={CHAMPION_PORTRAITS[hud.champion]}
-                  alt={CHAMPION_NAMES[hud.champion]}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </button>
-            <span className="border border-amber-400/50 bg-[#070b14]/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-300 font-mono-num">
-              Lv.{hud.level}
-            </span>
-          </div>
-
-          <div className="w-28 sm:w-36 md:w-40 space-y-1">
-            <div className="space-y-1">
-              <VitalCaption label={<>HP{hud.yoneShield > 0 && <span className="ml-1 text-white">+{Math.ceil(hud.yoneShield)}</span>}</>}
-                value={`${hud.hp}/${hud.maxHp}`} />
-              <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
-            </div>
-            {hud.resource && <CombatResourceBar resource={hud.resource} />}
-            <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
-              <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
-              {q3Seconds > 0 && (
-                <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
-                  <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
-                    <img src={q3Icon} alt="" className="h-full w-full object-cover" />
-                    <StatusCountdownBadge remaining={hud.qStackTimer} />
-                  </span>
-                </StatusTooltip>
-              )}
-              {isYone && hud.yoneShield > 0 && hud.yoneWShieldTimer > 0 && (
-                <TimedStatusIcon
-                  src={`${YONE_ASSETS}/w.png`}
-                  remaining={hud.yoneWShieldTimer}
-                  maxDuration={YONE_W_SHIELD_DURATION}
-                  title="Khiên W của Yone"
-                  description="Hấp thụ sát thương cho đến khi khiên bị phá hoặc hết thời gian."
-                  borderClass="border-rose-700"
-                />
-              )}
-              {ireliaWRemaining > 0 && (
-                <TimedStatusIcon
-                  src={IRELIA_ICONS.w}
-                  remaining={ireliaWRemaining}
-                  maxDuration={IRELIA_W_MAX_HOLD}
-                  title="Đang gồng W Irelia"
-                  description="Thả W để chém hoặc chờ hết thời gian."
-                  borderClass="border-sky-300/80"
-                  precision={1}
-                />
-              )}
-              {mantraActive && (
-                <TimedStatusIcon
-                  src={KARMA_ICONS.r}
-                  remaining={mantraSeconds}
-                  maxDuration={KARMA_MANTRA_HOLD_SECONDS}
-                  title="Cường hóa sẵn sàng"
-                  description="Dùng Q, W hoặc E để cường hóa trước khi R chuyển sang hồi chiêu."
-                  borderClass="border-emerald-400/70"
-                />
-              )}
-              {hud.hpPotionRegenTimer > 0 && (
-                <TimedStatusIcon
-                  src={PORO_POTION_ICON_SRC}
-                  remaining={hud.hpPotionRegenTimer}
-                  maxDuration={hud.hpPotionRegenMaxDuration}
-                  title="Bình máu Poro"
-                  description={`Hồi ${hud.hpPotionHealPercent}% HP tối đa trong 6 nhịp, mỗi giây một nhịp.`}
-                  borderClass="border-emerald-700"
-                />
-              )}
-              {statusTimer !== null && (
-                <TimedStatusIcon
-                  src={`${YONE_ASSETS}/${recallActive ? 'e-back' : 'e-start'}.png`}
-                  remaining={statusTimer}
-                  maxDuration={recallActive ? YONE_RECALL_MAX_DURATION : YONE_SPIRIT_DURATION}
-                  title={recallActive ? 'Yone nhập xác' : 'Yone xuất hồn'}
-                  description={recallActive ? 'Yone đang được kéo về bóng.' : 'Yone đang ở dạng linh hồn; hết thời gian sẽ trở về bóng.'}
-                  borderClass="border-rose-700"
-                />
-              )}
-            </div>
-            <div className="flex items-center justify-between gap-1 text-[10px] text-slate-300 font-mono-num whitespace-nowrap">
-              <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                <img src="/assets/icons/money_icon.svg" alt="" className="h-4 w-4" />
-                {hud.gold}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Top-Center: Tutorial and Boss Bar */}
-        <div className="hidden sm:flex flex-col items-center gap-2 max-w-md text-center">
-          {activeBoss && (
-            <div key={activeBoss.uid} className="w-48 lg:w-64 bg-[#090f1c]/92 border border-rose-500/60 px-2.5 py-1.5">
+  const bossCard = (compact:boolean) => activeBoss && (
+            <div key={activeBoss.uid} data-enemy-card={compact ? 'mobile' : 'desktop'} className={`bg-[#090f1c]/92 border border-rose-500/60 px-2 py-1.5 ${compact?'w-full':'w-48 lg:w-64'}`}>
               <div className="mb-1"><VitalCaption boss label={<>{activeBoss.name}{activeBoss.level !== undefined && <span className="ml-1 text-amber-300">Lv.{activeBoss.level}</span>}</>}
                 value={<>{activeBoss.isDummy ? '∞/∞' : `${Math.ceil(activeBoss.hp)}/${Math.ceil(activeBoss.maxHp)}`}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{Math.ceil(activeBoss.shield)}</span>}</>} /></div>
               <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} infinite={activeBoss.isDummy} />
-              {activeBoss.resource && <CombatResourceBar boss resource={activeBoss.resource} />}
+              {activeBoss.resource && <CombatResourceBar boss champion={activeBoss.champion} resource={activeBoss.resource} shield={activeBoss.shield} />}
               {(activeBoss.isDummy || activeBoss.champion || activeBoss.hpPotionRegenTimer > 0 || activeBoss.shield > 0 ||
                 activeBoss.yoneSpiritTimer !== null || activeBoss.markedByETimer > 0 || activeBoss.crowdControl) && (
                 <div className="mt-1 flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái kẻ địch">
@@ -197,7 +85,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                     </StatusTooltip>
                   )}
                   {activeBoss.champion && (
-                  <PassiveStatus champion={activeBoss.champion} cd={activeBoss.passiveCd} maxCd={YASUO_PASSIVE_COOLDOWN} shieldWindow={activeBoss.yoneShieldTimer} />
+                  <PassiveStatus champion={activeBoss.champion} cd={activeBoss.passiveCd} maxCd={activeBoss.champion === 'shen' ? 10 : 0} shieldWindow={activeBoss.yoneShieldTimer} shield={activeBoss.shield} />
                   )}
                   {activeBoss.hpPotionRegenTimer > 0 && (
                     <TimedStatusIcon
@@ -228,6 +116,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                       description="Yone đang ở dạng linh hồn; hết thời gian sẽ trở về bóng."
                       borderClass="border-rose-700"
                     />
+                  )}
+                  {activeBoss.champion === 'shen' && (activeBoss.shenRRemaining ?? 0) > 0 && (
+                    <TimedStatusIcon src={SHEN_ICONS.r} remaining={activeBoss.shenRRemaining!}
+                      maxDuration={SHEN_R_CHANNEL_SECONDS} title="Shen địch đang vận R"
+                      description="Vận sức Nhất Thống để dịch chuyển." borderClass="border-violet-300/80" precision={1} />
                   )}
                   {activeBoss.markedByETimer > 0 && (
                     <TimedStatusIcon
@@ -271,7 +164,151 @@ export const GameHud: React.FC<GameHudProps> = ({
                 </div>
               )}
             </div>
-          )}
+          );
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+      {/* Top Row: Player Stats | Boss | Action Icons and Quests (independently anchored so tall quests never push bottom controls off-screen) */}
+      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] z-20 flex items-start justify-between gap-2 sm:gap-3">
+        {/* Top-Left: Champion Portrait & Meters */}
+        <div className="flex shrink-0 flex-col items-stretch gap-1" data-player-hud-stack>
+        <div className="flex shrink-0 items-center gap-2 bg-[#090f1c]/88 border border-slate-700/80 p-2">
+          <div className="flex shrink-0 flex-col items-center gap-0.5">
+            <button
+              type="button"
+              onClick={onOpenStats}
+              title={`Xem chỉ số · EXP ${Math.floor(expPct)}%`}
+              aria-label={`Xem chỉ số và kỹ năng, EXP ${Math.floor(expPct)}%`}
+              className="pointer-events-auto h-10 w-10 rounded-full p-[2px] transition-transform hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:h-12 sm:w-12"
+              style={{
+                background: `conic-gradient(from 180deg, ${portraitRingColor} ${expPct}%, rgba(51,65,85,0.8) ${expPct}% 100%)`,
+              }}
+            >
+              <div className="h-full w-full overflow-hidden rounded-full bg-slate-950">
+                <img
+                  src={CHAMPION_PORTRAITS[hud.champion]}
+                  alt={CHAMPION_NAMES[hud.champion]}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            </button>
+            <span className="border border-amber-400/50 bg-[#070b14]/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-300 font-mono-num">
+              Lv.{hud.level}
+            </span>
+            {hud.trialRemaining !== undefined && <span data-trial-timer className="border border-amber-500/60 bg-[#14182b] px-1 text-[10px] font-mono-num text-amber-200" title="Thời gian thử tướng">
+              {Math.floor(Math.ceil(hud.trialRemaining)/60)}:{String(Math.ceil(hud.trialRemaining)%60).padStart(2,'0')}
+            </span>}
+
+          </div>
+
+          <div className="w-28 sm:w-36 md:w-40 space-y-1">
+            <div className="space-y-1">
+              <VitalCaption label={<>HP{hud.yoneShield > 0 && <span className="ml-1 text-white">+{Math.ceil(hud.yoneShield)}</span>}</>}
+                value={`${hud.hp}/${hud.maxHp}`} />
+              <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
+            </div>
+            {hud.resource && <CombatResourceBar champion={hud.champion} resource={hud.resource} shield={hud.yoneShield} />}
+            <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
+              <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} shield={hud.yoneShield} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
+              {q3Seconds > 0 && (
+                <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
+                  <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
+                    <img src={q3Icon} alt="" className="h-full w-full object-cover" />
+                    <StatusCountdownBadge remaining={hud.qStackTimer} />
+                  </span>
+                </StatusTooltip>
+              )}
+              {isYone && hud.yoneShield > 0 && hud.yoneWShieldTimer > 0 && (
+                <TimedStatusIcon
+                  src={`${YONE_ASSETS}/w.png`}
+                  remaining={hud.yoneWShieldTimer}
+                  maxDuration={YONE_W_SHIELD_DURATION}
+                  title="Khiên W của Yone"
+                  description="Hấp thụ sát thương cho đến khi khiên bị phá hoặc hết thời gian."
+                  borderClass="border-rose-700"
+                />
+              )}
+              {ireliaWRemaining > 0 && (
+                <TimedStatusIcon
+                  src={IRELIA_ICONS.w}
+                  remaining={ireliaWRemaining}
+                  maxDuration={IRELIA_W_MAX_HOLD}
+                  title="Đang gồng W Irelia"
+                  description="Thả W để chém hoặc chờ hết thời gian."
+                  borderClass="border-sky-300/80"
+                  precision={1}
+                />
+              )}
+              {shenRRemaining > 0 && (
+                <TimedStatusIcon src={SHEN_ICONS.r} remaining={shenRRemaining}
+                  maxDuration={SHEN_R_CHANNEL_SECONDS} title="Shen đang vận R"
+                  description="Vận sức Nhất Thống để dịch chuyển." borderClass="border-violet-300/80" precision={1} />
+              )}
+              {mantraActive && (
+                <TimedStatusIcon
+                  src={KARMA_ICONS.r}
+                  remaining={mantraSeconds}
+                  maxDuration={KARMA_MANTRA_HOLD_SECONDS}
+                  title="Cường hóa sẵn sàng"
+                  description="Dùng Q, W hoặc E để cường hóa trước khi R chuyển sang hồi chiêu."
+                  borderClass="border-emerald-400/70"
+                />
+              )}
+              {hud.hpPotionRegenTimer > 0 && (
+                <TimedStatusIcon
+                  src={PORO_POTION_ICON_SRC}
+                  remaining={hud.hpPotionRegenTimer}
+                  maxDuration={hud.hpPotionRegenMaxDuration}
+                  title="Bình máu Poro"
+                  description={`Hồi ${hud.hpPotionHealPercent}% HP tối đa trong 6 nhịp, mỗi giây một nhịp.`}
+                  borderClass="border-emerald-700"
+                />
+              )}
+              {(hud.manaPotionRegen??0)>0 && (
+                <TimedStatusIcon src={MANA_POTION_ICON_SRC} remaining={hud.manaPotionRegen!}
+                  maxDuration={hud.manaPotionRegenMaxDuration??MANA_POTION_SECONDS}
+                  title="Bình hồi năng lượng" description={`Hồi ${sanitizeManaPotionPercent(hud.manaPotionHealPercent)}% MP trong 6 nhịp, mỗi giây một nhịp.`} borderClass="border-sky-400/70" />
+              )}
+              {statusTimer !== null && (
+                <TimedStatusIcon
+                  src={`${YONE_ASSETS}/${recallActive ? 'e-back' : 'e-start'}.png`}
+                  remaining={statusTimer}
+                  maxDuration={recallActive ? YONE_RECALL_MAX_DURATION : YONE_SPIRIT_DURATION}
+                  title={recallActive ? 'Yone nhập xác' : 'Yone xuất hồn'}
+                  description={recallActive ? 'Yone đang được kéo về bóng.' : 'Yone đang ở dạng linh hồn; hết thời gian sẽ trở về bóng.'}
+                  borderClass="border-rose-700"
+                />
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-1 text-[10px] text-slate-300 font-mono-num whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                <img src="/assets/icons/money_icon.svg" alt="" className="h-4 w-4" />
+                {hud.gold}
+              </span>
+            </div>
+          </div>
+        </div>
+
+          <div className="hidden portrait:max-md:block" aria-label="Máu và trạng thái kẻ địch trên điện thoại">
+            {bossCard(true)}
+          </div>
+        </div>
+
+        {hud.bridgeEncounter && (
+          <div className="pointer-events-none fixed left-1/2 top-[max(4.5rem,calc(env(safe-area-inset-top)+4.25rem))] z-20 w-[min(52vw,16rem)] -translate-x-1/2 rounded border border-amber-400/60 bg-[#0b1220]/95 px-2 py-1 text-left text-[10px] text-amber-100 sm:top-[max(.75rem,env(safe-area-inset-top))] sm:left-[62%] sm:w-40 lg:left-[65%] lg:w-48">
+            <div className="mb-0.5 flex justify-between gap-1">
+              <span>Cầu Gió · P{hud.bridgeEncounter.phase}/3</span><strong>{hud.bridgeEncounter.integrity}%</strong>
+            </div>
+            <div role="meter" aria-label="Độ bền Cầu Gió" aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={hud.bridgeEncounter.integrity} className="h-1.5 bg-slate-800">
+              <div style={{width:`${hud.bridgeEncounter.integrity}%`}} className={`h-full ${hud.bridgeEncounter.integrity<=30?'bg-red-500':'bg-amber-400'}`} />
+            </div>
+          </div>
+        )}
+        {/* Top-Center: Tutorial and Boss Bar */}
+        <div className="hidden sm:flex portrait:max-md:hidden flex-col items-center gap-2 max-w-md text-center">
+          {bossCard(false)}
         </div>
 
         {/* Top-Right: Utility Buttons and Quest List */}
@@ -286,26 +323,12 @@ export const GameHud: React.FC<GameHudProps> = ({
             <MapIcon className="h-4 w-4" />
             <span className="hidden md:inline">Bản Đồ</span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenBag}
-            title="Túi đồ & Vật phẩm (B)"
-            className="flex h-10 items-center gap-1.5 border border-slate-700/80 bg-[#090f1c]/90 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-amber-400/70 hover:text-amber-300 whitespace-nowrap shrink-0 cursor-pointer sm:h-11 sm:px-3"
-          >
-            <Backpack className="h-4 w-4" />
-            <span className="hidden md:inline">Túi Đồ</span>
-          </button>
-          {showTouchControls && <MobileFullscreenButton />}
-          <button
-            type="button"
-            onClick={onOpenAudio}
-            aria-label="Cài đặt âm thanh"
-            aria-haspopup="dialog"
-            title={muted ? 'Cài đặt âm thanh (đang tắt tiếng)' : 'Cài đặt âm thanh'}
-            className="flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 shrink-0 cursor-pointer sm:h-11 sm:w-11"
-          >
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
+          {!hud.isDevMode && <button type="button" onClick={onOpenQuestLog}
+            title={`Nhiệm vụ · Còn ${pendingQuests}`} aria-label={`Nhiệm vụ, còn ${pendingQuests}`}
+            className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 hover:border-amber-400 hover:text-amber-300 sm:h-11 sm:w-11">
+            <ScrollText aria-hidden="true" className="size-4" />
+            {pendingQuests>0 && <span aria-hidden="true" data-quest-badge className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-0.5 text-[10px] font-bold leading-4 text-white">{pendingQuests}</span>}
+          </button>}
           <button
             type="button"
             onClick={onPause}
@@ -316,80 +339,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           </button>
           </div>
 
-          {!hud.isDevMode && (
-            <section className="hidden w-64 border border-slate-600/60 bg-[#090f1c]/45 text-left shadow-lg shadow-black/10 sm:block lg:w-72" aria-label="Danh sách nhiệm vụ">
-              <div className="flex items-stretch bg-[#090f1c]/35">
-                <button
-                  type="button"
-                  onClick={() => setQuestsOpen((open) => !open)}
-                  aria-expanded={questsOpen}
-                  className="flex flex-1 items-center justify-between gap-2 px-2.5 py-2 text-xs font-semibold text-amber-300 hover:bg-slate-800/50 cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5"><ScrollText className="h-4 w-4" />Nhiệm vụ</span>
-                  <span className="flex items-center gap-1 text-[10px] font-mono-num text-slate-300">
-                    {Math.min(hud.questIndex + 1, QUESTS.length)}/{QUESTS.length}
-                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${questsOpen ? '' : '-rotate-90'}`} />
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenQuestLog}
-                  title="Xem lại toàn bộ nhiệm vụ"
-                  aria-label="Xem lại toàn bộ nhiệm vụ"
-                  className="flex items-center justify-center border-l border-slate-700/70 px-2.5 text-slate-300 transition-colors hover:bg-slate-800/60 hover:text-amber-300 cursor-pointer"
-                >
-                  <Eye className="h-4 w-4" />
-                </button>
-              </div>
-              {questsOpen && (() => {
-                const remainingQuests = QUESTS.slice(hud.questIndex);
-                const showKarmaQuest = hud.unlockedRegions.includes('ionia_village') && !hud.firstPotionGranted;
-                return (
-                  <ol className="max-h-36 space-y-0.5 overflow-y-auto border-t border-slate-700/70 p-1.5 sm:max-h-64 [@media(max-height:480px)]:max-h-28">
-                    {hud.atakhanTracePending && (
-                      <li className="bg-amber-950/25 px-1.5 py-1.5 text-[11px] text-amber-200">
-                        ◆ Dấu vết của Atakhan
-                        <p className="mt-1 text-[10px] text-slate-300">Theo dấu về phía đông Rừng Linh Hồn.</p>
-                      </li>
-                    )}
-                    {remainingQuests.map((quest, offset) => {
-                      const active = offset === 0 && !hud.atakhanTracePending;
-                      return (
-                        <li key={quest.id} className={`flex gap-2 px-1.5 py-1.5 text-[11px] ${active ? 'bg-amber-950/25 text-amber-200' : 'text-slate-300/80'}`}>
-                          <span className="w-3 shrink-0 text-center">{active ? '◆' : '○'}</span>
-                          <div className="min-w-0 flex-1">
-                            <div className="font-semibold leading-tight">{quest.title}</div>
-                            {active && (
-                              <>
-                                <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">{quest.description}</p>
-                                <div className="mt-1 font-mono-num text-[10px] text-amber-300">
-                                  Tiến độ {Math.min(hud.questKills, quest.targetCount)}/{quest.targetCount}
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                    {showKarmaQuest && (
-                      <li className="flex gap-2 bg-teal-950/30 px-1.5 py-1.5 text-[11px] text-teal-200">
-                        <span className="w-3 shrink-0 text-center">◆</span>
-                        <div className="min-w-0 flex-1">
-                          <div className="font-semibold leading-tight">Gặp Karma nhận 2 Bình máu Poro</div>
-                          <p className="mt-1 text-[10px] font-normal leading-snug text-slate-300">Nói chuyện với Karma ở Làng Cổ Ionia.</p>
-                        </div>
-                      </li>
-                    )}
-                    {remainingQuests.length === 0 && !showKarmaQuest && (
-                      <li className="px-1.5 py-2 text-[11px] text-emerald-300">
-                        Đã hoàn thành tất cả nhiệm vụ hiện tại.
-                      </li>
-                    )}
-                  </ol>
-                );
-              })()}
-            </section>
-          )}
+
         </div>
       </div>
 
@@ -412,15 +362,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             <button
               type="button"
               onClick={() => onTriggerSkill('INTERACT')}
-              className="pointer-events-auto min-h-11 border border-amber-400/80 bg-[#090f1c]/95 px-4 py-2 text-center text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 cursor-pointer"
+              className={NPC_PROMPT_BUTTON}
             >
               {hud.nearbyNpcId === 'merchant_arelia' ? '[F] Trò chuyện' : hud.nearbyPrompt}
             </button>
-            {(hud.nearbyNpcId === 'merchant_shen' || hud.nearbyNpcId === 'merchant_irelia' || (hud.nearbyNpcId === 'merchant_arelia' && (hud.firstPotionGranted || hud.isDevMode))) && (
+            {(hud.nearbyNpcId === 'merchant_hayun' || hud.nearbyNpcId === 'merchant_shen' || hud.nearbyNpcId === 'merchant_irelia' || (hud.nearbyNpcId === 'merchant_arelia' && (hud.firstPotionGranted || hud.isDevMode))) && (
               <button
                 type="button"
                 onClick={onOpenNearbyShop}
-                className="pointer-events-auto min-h-11 rounded-lg border border-amber-500/80 bg-amber-950/90 px-4 py-2 text-xs font-bold text-amber-100 shadow-lg sm:text-sm"
+                className={NPC_PROMPT_BUTTON}
               >
                 Cửa hàng <kbd className="ml-1 hidden opacity-75 sm:inline">[P]</kbd>
               </button>
@@ -458,6 +408,8 @@ export const GameHud: React.FC<GameHudProps> = ({
             ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
             : 'Ô vật phẩm trống · Gặp Karma ở Làng Cổ Ionia';
 
+          const canUseMp = hud.resource?.kind === 'mana';
+          const mpDisabled = !hud.resource || hud.resource.current>=hud.resource.max || !(hud.manaPotions??0) || (hud.manaPotionCooldown??0)>0;
           const costBadge = (skill: CombatSkill): SkillResourceCostValue | undefined => {
             if (!hud.resource || (skill === 'W' && ireliaWRemaining > 0) || (skill === 'R' && mantraActive)) return;
             const amount = championSkillCost(hud.champion, skill, (hud.allyChampion?.ireliaERecastRemaining ?? 0) > 0);
@@ -480,6 +432,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <WildRiftCombatCluster
                   isYone={isYone}
                   onTouchKey={onTouchKey}
+                  onCycleTarget={onCycleTarget}
                   skills={[
                     {
                       hotkey: 'Q',
@@ -558,6 +511,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                       bottom: 26,
                       onClick: () => onTriggerSkill('HP'),
                     },
+                    ...(canUseMp ? [{
+                      hotkey:'2',label:'Bình hồi năng lượng',cd:hud.manaPotionCooldown??0,maxCd:hud.maxPotionCooldown,
+                      quantity:hud.manaPotions??0,disabled:mpDisabled,iconSrc:MANA_POTION_ICON_SRC,
+                      size:40,right:151,bottom:75,onClick:()=>onTriggerSkill('MP'),
+                    }] : []),
                   ]}
                 />
               </div>
@@ -631,11 +589,15 @@ export const GameHud: React.FC<GameHudProps> = ({
                   onClick={() => onTriggerSkill('HP')}
                   iconSrc={potionUnlocked ? PORO_POTION_ICON_SRC : undefined}
                 />
+                {canUseMp && <SkillSlot hotkey="2" label="" titleText="Bình hồi năng lượng"
+                  cd={hud.manaPotionCooldown??0} maxCd={hud.maxPotionCooldown} quantity={hud.manaPotions??0}
+                  disabled={mpDisabled} iconSrc={MANA_POTION_ICON_SRC} onClick={()=>onTriggerSkill('MP')} />}
               </div>
             </div>
           );
         })()}
       </div>
+      {!showTouchControls && <GameVersionLabel location="game" className="fixed bottom-0.5 right-1 z-20 hidden [@media(hover:hover)_and_(pointer:fine)_and_(min-width:768px)]:block" />}
     </div>
   );
 };
@@ -656,12 +618,16 @@ function VitalCaption({ label, value, boss = false, color }: {
   );
 }
 
-function CombatResourceBar({ resource, boss = false }: { resource: ResourceMeter; boss?: boolean }) {
-  const { label, color } = RESOURCE_STYLE[resource.kind];
+function CombatResourceBar({ resource, champion, boss = false, shield = 0 }: { resource: ResourceMeter; champion?:HudSnapshot['champion']; boss?: boolean; shield?:number }) {
+  const { label, color } = resourceStyle(resource.kind,champion);
+  // Yasuo spends the internal Flow resource when the shield is prepared.
+  // Show full blue Flow while that shield exists; no extra charge is granted.
+  const flowPrepared=champion==='yasuo'&&resource.kind==='rage'&&shield>0;
+  const visibleCurrent=flowPrepared?resource.max:resource.current;
   return (
     <div className={`space-y-1 ${boss ? 'mt-1' : ''}`} data-combat-resource={resource.kind}>
-      <VitalCaption boss={boss} label={label} value={`${resource.current}/${resource.max}`} color={color} />
-      <VitalMeter value={resource.current} capacity={resource.max} label={label} color={color} />
+      <VitalCaption boss={boss} label={label} value={`${visibleCurrent}/${resource.max}`} color={color} />
+      <VitalMeter value={visibleCurrent} capacity={resource.max} label={label} color={color} />
     </div>
   );
 }
@@ -780,15 +746,15 @@ function TimedStatusIcon({ src, remaining, maxDuration, title, description, bord
   );
 }
 
-function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0, ireliaStacks = 0, ireliaRemaining = 0 }: { champion: HudSnapshot['champion']; cd: number; maxCd: number; shieldWindow?: number; ireliaStacks?: number; ireliaRemaining?: number }) {
+function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0, shield = 0, ireliaStacks = 0, ireliaRemaining = 0 }: { champion: HudSnapshot['champion']; cd: number; maxCd: number; shieldWindow?: number; shield?:number; ireliaStacks?: number; ireliaRemaining?: number }) {
   const passive = CHAMPION_PASSIVES[champion];
   const inShieldWindow = champion === 'yasuo' && shieldWindow > 0;
   const isIrelia = champion === 'irelia';
-  const remaining = champion === 'yasuo' ? (inShieldWindow ? shieldWindow : cd) : isIrelia ? ireliaRemaining : 0;
+  const remaining = champion === 'yasuo' ? (inShieldWindow ? shieldWindow : cd) : isIrelia ? ireliaRemaining : champion === 'shen' ? cd : 0;
   const detail = champion === 'yasuo'
-    ? (inShieldWindow ? `Pha khiên còn ${remaining.toFixed(1)} giây; sau đó mới bắt đầu hồi.`
-      : remaining > 0 ? `Hồi sau ${remaining.toFixed(1)} giây.`
-        : 'Nhận sát thương sẽ tạo khiên bằng 3% máu tối đa trong 1,25 giây rồi mới hồi nội tại.')
+    ? (inShieldWindow ? `Pha khiên còn ${remaining.toFixed(1)} giây.`
+      : shield > 0 ? 'Đã có khiên nội tại. Thời lượng bắt đầu tính khi chịu đòn.'
+        : 'Di chuyển để tích Nộ. Đủ 100 Nộ sẽ tự tạo khiên bằng 3% Máu tối đa.')
     : isPlayableIonianAlly(champion)
     ? ALLY_CHAMPION_SKILLS[champion].passiveDetail
     : 'Đòn đánh có tỉ lệ chí mạng tăng.';

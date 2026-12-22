@@ -133,3 +133,14 @@ test('loadSaveData preserves the latest recoverable gold pouch', () => {
   writeSaveData({ ...data, deathGoldPouch: { ...data.deathGoldPouch, y: 1425 } });
   assert.equal(loadSaveData()?.deathGoldPouch, undefined);
 });
+
+test('MP potion upgrade is stored separately from HP and old saves retain their 20% base and stock',()=>{
+ const legacy={...createInitialSave(),manaPotions:3,hpPotionHealPercent:15};
+ delete legacy.manaPotionHealPercent;
+ writeSaveData(legacy);
+ const old=loadSaveData()!;
+ assert.equal(old.manaPotionHealPercent,20);assert.equal(old.manaPotions,3);assert.equal(old.hpPotionHealPercent,15);
+ writeSaveData({...old,manaPotionHealPercent:27,manaPotions:5});
+ const result=loadSaveData()!;
+ assert.equal(result.manaPotionHealPercent,27);assert.equal(result.manaPotions,5);assert.equal(result.hpPotionHealPercent,15);
+});

@@ -126,7 +126,7 @@ test('all village NPCs provide their own in-world dialogue and an anchor', () =>
       assert.equal(bubble?.line, npc.dialog);
       assert.ok(Number.isFinite(bubble?.x) && Number.isFinite(bubble?.y));
     }
-    assert.deepEqual(opens, [['elder_souma', false], ['merchant_arelia', true], ['merchant_shen', false], ['merchant_irelia', false]]);
+    assert.deepEqual(opens, [['merchant_hayun', false], ['merchant_arelia', true], ['merchant_shen', false], ['merchant_irelia', false]]);
     assert.equal(state.save.hpPotions, 0);
   });
 });

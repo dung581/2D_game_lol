@@ -21,7 +21,7 @@ test('Dev Yone player R deals 296 on the dummy and 269 to an unshielded level 30
     engine.setDevConfig({level:30,enemyAiActive:false,noCooldown:false,godMode:false});engine.setDevPanelOpen(false);
     const state=engine.state,target=state.enemies[0];
     target.x=state.player.x+95;
-    if(target.bot) target.bot.passiveCd=shield?0:5;
+    if(target.bot) target.bot.shield=shield?Math.round(target.maxHp*.03):0;
     const hpBefore=(target.isDummy?target.dummyHealth:target).hp;
     engine.clearDevLogs();engine.triggerSkillFromUi('R');
     for(let i=0;i<156;i++)engine.update(1/120);
@@ -55,7 +55,6 @@ test('mixed Yone R keeps the old one-hit magic budget even when armor and magic 
    const after=computeOutgoingDamage({ ...input, splitPhysicalMagic: true });
    assert.equal(after.finalDamage,before.finalDamage);
    assert.equal(after.shieldAbsorbed,before.shieldAbsorbed);
-   assert.equal(after.passiveTriggered,before.passiveTriggered);
    assert.equal(after.isCrit,true);
    assert.ok(after.damageSplit);
    assert.equal(after.damageSplit.physical+after.damageSplit.magic,before.finalDamage);

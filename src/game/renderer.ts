@@ -1,9 +1,17 @@
+import { drawDevAnimation } from './systems/animationPreview';
+import { drawSpiritFalls } from './systems/spiritFallsRenderer';
+import { drawWindTemple } from './systems/windTempleRenderer';
+import type { TempleBell } from './systems/windTemple';
+import { TRIAL_ITEM_ICON } from './systems/championTrial';
+import { BAG_ITEM_LABELS,MANA_POTION_ICON_SRC,type BagGroundDrop } from './systems/bagItems';
+import { CHAMPION_STAT_ICONS,PORO_POTION_ICON_SRC } from './worldData';
+import { bridgeArenaBounds } from './systems/bridgeBossPhases';
 import { drawIreliaRWall } from './systems/ireliaRVisual';
 import { drawIreliaMarkOnPlayer } from './systems/ireliaMarkVisual';
 import { CHANNELING_ICON, drawSkillChannelBadge, enemySkillChannel, type SkillChannel } from './systems/skillChannel';
 import type { DeathGoldPouch } from './types';
 import { drawReferenceRavineRock } from './systems/referenceRavine';
-import { drawReferenceBridge, drawReferenceBridgeBank } from './systems/referenceBridge';
+import { drawBridgeFractureWarnings, drawCollapsedReferenceBridge, drawReferenceBridge, drawReferenceBridgeBank } from './systems/referenceBridge';
 import { AIRBORNE_ICON, drawEnemyControl, STUN_BIRDS_SRC, STUN_ICON } from './systems/stunBirds';
 import { drawKarmaBlast, type KarmaBlast } from './champions/karmaMantraBlast';
 import { drawRangedBasicTarget, isTargetInView, selectRangedBasicTarget } from './systems/rangedBasicTarget';
@@ -69,6 +77,19 @@ import { YONE_ASSETS, type YoneSpirit, isYoneExecuteReady } from './yone';
 
 export { selectYasuoAnimFrame };
 
+function drawYasuoReadyShield(ctx:CanvasRenderingContext2D,body:{x:number;y:number;w:number;h:number}):void {
+  const cx=body.x+body.w/2,cy=body.y+body.h/2;
+  ctx.save();
+  ctx.strokeStyle='rgba(125,211,252,.66)';
+  ctx.fillStyle='rgba(56,189,248,.07)';
+  ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.ellipse(cx,cy,body.w*.8,body.h*.64,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 export interface RenderPlayerState {
   x: number;
   y: number;
@@ -97,6 +118,7 @@ export interface RenderPlayerState {
   scarfPoints: Array<{ x: number; y: number }>;
   afterimages: Array<{ x: number; y: number; facing: 1 | -1; alpha: number; anim: YasuoAnimName; frameIndex: number }>;
   devYasuoAnimOverride?: YasuoAnimName | 'auto';
+  devAnimationOverride?: string;
 }
 
 export interface RenderWorldState {
@@ -108,6 +130,8 @@ export interface RenderWorldState {
   shakeY: number;
   windBridge?: WindBridge;
   bridgeAssist?: BridgeAssist;
+  templeBellStep?: number;
+  templeBellRings?: Partial<Record<TempleBell,number>>;
   atakhanTrace?: { x: number; y: number } | null;
   player: RenderPlayerState;
   playerSkillChannel?: SkillChannel;
@@ -125,6 +149,7 @@ export interface RenderWorldState {
   windWalls: WindWallEntity[];
   slashArcs: SlashArcEffect[];
   drops: DropItem[];
+  bagDrops?:readonly BagGroundDrop[];
   deathGold?: DeathGoldPouch;
   particles: Particle[];
   floatingTexts: FloatingText[];
@@ -170,7 +195,9 @@ export function renderGameWorld(
   for (const plat of region.platforms) {
     if (plat.x + plat.w < world.cameraX - 80 || plat.x > world.cameraX + viewW + 80) continue;
     if (world.windBridge?.deck === plat) {
-      if (!drawReferenceBridge(ctx, world.windBridge, world.cameraX, viewW))
+      if (world.bridgeAssist?.collapse) {
+        drawCollapsedReferenceBridge(ctx,world.windBridge,time-world.bridgeAssist.collapse.startAt,world.cameraX,viewW);
+      } else if (!drawReferenceBridge(ctx, world.windBridge, world.cameraX, viewW))
         drawWindBridgeDeck(ctx, world.windBridge, world.cameraX, viewW);
     } else if (paintedBridgeBanks.has(plat)) {
       continue;
@@ -180,6 +207,29 @@ export function renderGameWorld(
     else if (!drawCampaignTerrainDepth(ctx, plat, region.id, world.cameraX, viewW)) drawPlatform(ctx, plat);
   }
 
+  if (world.windBridge && world.bridgeAssist?.bridgeIntegrity !== undefined && !world.bridgeAssist.collapse) {
+    drawBridgeFractureWarnings(ctx,world.windBridge,world.bridgeAssist.bridgeIntegrity,world.cameraX,viewW,time);
+  }
+  const arena=bridgeArenaBounds(world.bridgeAssist);
+  if (arena) {
+    ctx.save();
+    for (const [x,dir] of [[arena.left,1],[arena.right,-1]] as const) {
+      if (x<world.cameraX-48||x>world.cameraX+viewW+48) continue;
+      const y=region.groundY;
+      const glow=ctx.createLinearGradient(x-dir*11,0,x+dir*22,0);
+      glow.addColorStop(0,'rgba(251,113,133,0)');
+      glow.addColorStop(.42,'rgba(251,113,133,.65)');
+      glow.addColorStop(1,'rgba(251,113,133,0)');
+      ctx.fillStyle=glow;
+      ctx.fillRect(x-22,y-136,44,139);
+      ctx.strokeStyle='rgba(254,205,211,.86)';
+      ctx.lineWidth=2.5;
+      for(let i=0;i<3;i++){
+        ctx.beginPath();ctx.moveTo(x+dir*3,y-34-i*34);ctx.lineTo(x+dir*11,y-42-i*34);ctx.lineTo(x+dir*3,y-50-i*34);ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   for (const blast of world.karmaBlasts ?? []) drawKarmaBlast(ctx, blast);
   const rWalls = world.slashArcs.filter(arc => arc.kind === 'irelia_r_wall' &&
     arc.x + 180 >= world.cameraX && arc.x - 180 <= world.cameraX + viewW);
@@ -198,6 +248,8 @@ export function renderGameWorld(
     if (action) drawYoneRGround(ctx, enemy, action, region);
   }
 
+  if (region.id==='ionia_wind_temple') drawWindTemple(ctx,region.groundY,world.templeBellStep??0,time,world.templeBellRings??{},world.cameraX,viewW);
+  if (region.id==='ionia_spirit_falls') drawSpiritFalls(ctx,world.cameraX,viewW,time);
   if (world.atakhanTrace) drawAtakhanTrace(ctx, world.atakhanTrace, time);
   for (const enemy of world.enemies) drawAtakhanAttack(ctx, enemy);
 
@@ -207,7 +259,7 @@ export function renderGameWorld(
 
   for (const npc of region.npcs) {
     const playerX = world.player.x + world.player.w / 2;
-    if (region.id !== 'ionia_village' || !drawVillageShopkeeper(ctx, npc, playerX, time)) drawNpc(ctx, npc, time, playerX);
+    if ((region.id !== 'ionia_village' && npc.id!=='temple_shen') || !drawVillageShopkeeper(ctx, npc, playerX, time)) drawNpc(ctx, npc, time, playerX);
   }
 
   if (world.deathGold?.regionId === region.id) {
@@ -215,6 +267,23 @@ export function renderGameWorld(
     const dy = world.windBridge && Math.abs(pouch.y - world.windBridge.deck.y) < 6
       ? windBridgeSurfaceDip(world.windBridge, pouch.x) : 0;
     drawDeathGoldPouch(ctx, pouch.x, pouch.y + dy, time);
+  }
+  for (const item of world.bagDrops ?? []) {
+    if (item.regionId!==region.id || item.x<world.cameraX-60 || item.x>world.cameraX+viewW+60) continue;
+    const asset = item.item==='trial' ? TRIAL_ITEM_ICON : item.item==='mp' ? MANA_POTION_ICON_SRC : item.item==='hp' ? PORO_POTION_ICON_SRC
+      : item.item==='blade' ? CHAMPION_STAT_ICONS.attack : CHAMPION_STAT_ICONS.armor;
+    const art=getCachedImage(asset);
+    const deckOffset = world.windBridge && Math.abs(item.y-world.windBridge.deck.y)<2 ? windBridgeSurfaceDip(world.windBridge,item.x) : 0;
+    const y=item.y + deckOffset - 18 + Math.sin(time*5+item.x*.01)*2;
+    ctx.save();
+    ctx.fillStyle='rgba(7,11,20,.9)';ctx.strokeStyle='#e4ba64';ctx.lineWidth=1.1;
+    ctx.fillRect(item.x-10,y-9,20,19);ctx.strokeRect(item.x-10,y-9,20,19);
+    if(art)ctx.drawImage(art,item.x-8,y-7,16,16);
+    if(Math.abs(item.x-world.player.x-world.player.w/2)<64) {
+      ctx.font='600 10px Georgia';ctx.textAlign='center';ctx.fillStyle='#ffecb0';
+      ctx.fillText('[F] '+BAG_ITEM_LABELS[item.item],item.x,y-14);
+    }
+    ctx.restore();
   }
   for (const drop of world.drops) {
     drawDrop(ctx, drop, time);
@@ -250,6 +319,7 @@ export function renderGameWorld(
     if (enemy.x + enemy.w < world.cameraX - 120 || enemy.x - enemy.w > world.cameraX + viewW + 120) continue;
     const offset = world.windBridge ? windBridgeBodyOffset(world.windBridge, enemy) : 0;
     if (offset) { ctx.save(); ctx.translate(0, offset); }
+    if (enemy.bot?.champion==='yasuo' && enemy.bot.shield>0) drawYasuoReadyShield(ctx,enemy);
     drawEnemy(ctx, enemy, time, isYoneExecuteReady(enemy, world.yone?.spirit));
     if (enemy === rangedTarget && !drawTargetReticle(ctx, enemy, time, enemy.uid === world.rangedBasicTargetUid)) {
       drawRangedBasicTarget(ctx, enemy);
@@ -301,7 +371,9 @@ export function renderGameWorld(
     );
   }
 
-  if (world.yone) {
+  if (world.player.devAnimationOverride && world.player.devAnimationOverride !== 'auto' && world.player.hp > 0 && drawDevAnimation(ctx, world.champion ?? 'yasuo', world.player.devAnimationOverride,time,world.player)) {
+    // Preview replaces the player render in the existing game canvas.
+  } else if (world.yone) {
     drawYone(ctx, world.player, world.yone, time);
   } else if (world.champion && isPlayableIonianAlly(world.champion) && world.allyChampion) {
     const p = world.player;
@@ -313,10 +385,12 @@ export function renderGameWorld(
       : undefined;
     drawPlayableIonianChampion(ctx, world.champion, p, world.allyChampion, world.shield ?? 0, time, world.enemies, clearance);
   } else {
+    if (world.player.hp>0 && (world.shield??0)>0) drawYasuoReadyShield(ctx,world.player);
     drawYasuo(ctx, world.player, time);
   }
 
   if (playerDeckOffset) ctx.restore();
+  if (region.id==='ionia_spirit_falls') drawSpiritFalls(ctx,world.cameraX,viewW,time,true);
   for (const wall of rWalls) drawIreliaRWall(ctx, wall, 'front', rDeckOffset(wall));
 
   for (const tor of world.tornadoes) {
