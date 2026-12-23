@@ -49,6 +49,7 @@ import {
   updateAllyChampionCombat,
 } from './champions/ioniaAlliesCombat';
 import { renderGameWorld, RenderWorldState } from './renderer';
+import { castZedSkill, createZedState, tryBasicAttackZed, updateZed } from './champions/zedCombat';
 import { createInitialSave, loadSaveData, writeSaveData } from './save';
 import { yasuoSprites } from './sprites';
 import { computeChampionStats, resetPlayerCombatState, spawnBurst, spawnFloatingText, tickChampionShield, tickDoranRing } from './systems/combat';
@@ -184,6 +185,7 @@ export class YasuoGameEngine {
         q3Recovery: 0,
       },
       allyChampion: createInitialAllyChampionState(),
+      zed: createZedState(),
       player: createInitialPlayerState(),
       duelKnockup: 0,
       duelStunnedUntilLanding: false,
@@ -282,6 +284,7 @@ export class YasuoGameEngine {
     window.addEventListener('blur', this.handleWindowBlur);
     window.addEventListener('resize', this.resizeCanvas);
     this.canvas.addEventListener?.('pointerdown', this.handleAttackPointer);
+    this.canvas.addEventListener?.('pointermove', this.handleZedPointerMove);
   }
 
   public destroy(): void {
@@ -295,6 +298,7 @@ export class YasuoGameEngine {
     window.removeEventListener('blur', this.handleWindowBlur);
     window.removeEventListener('resize', this.resizeCanvas);
     this.canvas.removeEventListener?.('pointerdown', this.handleAttackPointer);
+    this.canvas.removeEventListener?.('pointermove', this.handleZedPointerMove);
   }
 
   private resizeCanvas = (): void => {
@@ -312,6 +316,15 @@ export class YasuoGameEngine {
     this.cancelMeleeOrder();
     this.heldKeys.clear();
     this.justPressedKeys.clear();
+  };
+
+  private handleZedPointerMove = (e: PointerEvent): void => {
+    if (this.state.getChampion() !== 'zed') return;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const { viewW, viewH } = this.state.getViewportSize();
+    this.state.zed.cursorX = (e.clientX - rect.left) * viewW / rect.width + this.state.cameraX;
+    this.state.zed.cursorY = (e.clientY - rect.top) * viewH / rect.height + this.state.cameraY;
   };
 
   public canOpenAreliaShop(): boolean {
@@ -808,6 +821,7 @@ export class YasuoGameEngine {
       tryCastYoneSkill(this.state, skill);
       return;
     }
+    if (champ === 'zed' && (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) { castZedSkill(this.state, skill); return; }
     if (isPlayableIonianAlly(champ) && (skill === 'Q' || skill === 'W' || skill === 'E' || skill === 'R')) {
       tryCastAllyChampionSkill(this.state, skill, holdIreliaW);
       return;
@@ -980,6 +994,7 @@ export class YasuoGameEngine {
     if (bridgeCinematicLocked(this.state.bridgeAssist)) this.cancelMeleeOrder();
     if (this.state.getChampion() === 'yone') updateYoneCombat(this.state, dt);
     else if (isPlayableIonianAlly(this.state.getChampion())) updateAllyChampionCombat(this.state, dt, this.isIreliaWHeld());
+    if (this.state.getChampion() === 'zed') updateZed(this.state, dt);
     const wasGrounded = p.onGround;
     const beforeWalkX = p.x;
     const flowSpeed = p.dashingTimer>0 ? Math.abs(p.dashVx) : getChampionMoveSpeed('yasuo',this.state.save.ioniaGear);
@@ -1330,6 +1345,7 @@ export class YasuoGameEngine {
     const champ = this.state.getChampion();
     const cooldown = this.state.player.basicAttackCooldown;
     if (champ === 'yone') tryBasicAttackYone(this.state);
+    else if (champ === 'zed') tryBasicAttackZed(this.state);
     else if (isPlayableIonianAlly(champ)) tryBasicAttackAllyChampion(this.state);
     else tryBasicAttackYasuo(this.state);
     return this.state.player.basicAttackCooldown > cooldown;
@@ -1465,6 +1481,7 @@ export class YasuoGameEngine {
       meleeTargetingEnabled: this.state.meleeTargetingEnabled,
       champion: this.state.getChampion(),
       allyChampion: this.state.allyChampion,
+      zed: this.state.zed,
       shield: this.state.yone.shield,
       yone: this.state.getChampion() === 'yone'
         ? { action: this.state.yone.action, spirit: this.state.yone.spirit, shield: this.state.yone.shield, wShieldRemaining: this.state.yone.shieldTimer }

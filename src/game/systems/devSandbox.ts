@@ -27,8 +27,10 @@ import { YONE_COOLDOWNS } from '../yone';
 import { computeChampionStats, knockupEnemy, resetPlayerCombatState } from './combat';
 import type { GameEngineContext } from './context';
 import { spawnEnemyFromTemplate } from './enemies';
+import { blockYoneSpiritTravel } from './quests';
 import { cancelBotPlatformRoute } from './botPlatformPursuit';
-import { blockYoneSpiritTravel, getBossTravelLockReason } from './quests';
+import { getBossTravelLockReason } from './quests';
+import { castZedSkill } from '../champions/zedCombat';
 
 /** The village prop is part of the map, not one of the manually spawned sparring targets. */
 function replaceSandboxTargets(ctx: GameEngineContext, kind?: EnemyKind): void {
@@ -122,6 +124,8 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   if (ctx.dev.isDevMode) {ctx.save.shopPurchased={...ctx.save.shopPurchased,mp:0};ctx.save.shopPurchasedPrices={...ctx.save.shopPurchasedPrices,mp:{}};ctx.save.manaPotions=p.resource?.kind==='mana'?DEV_MANA_POTION_STARTING_STOCK:0;p.manaPotionRegen=p.manaPotionCooldown=p.manaPotionRegenTickTimer=p.manaPotionRegenMaxDuration=0;}
   const cooldowns = champion === 'yone'
     ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, ctx.save.level) }
+    : champion === 'zed'
+    ? { Q: 4.2, W: 9, E: 5.5, R: 16 }
     : isPlayableIonianAlly(champion)
     ? getAllyChampionCooldowns(champion, ctx.save.level)
     : { Q: getChampionQCooldown(champion, ctx.save.level), W: 8.5, E: SWEEPING_BLADE.missCooldown, R: DUELIST_R_COOLDOWN };
@@ -136,6 +140,7 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   p.basicAttackCooldown = 0;
   p.ultTargets = [];
   p.afterimages = [];
+  if (champion === 'zed') { ctx.zed.shadows = []; ctx.zed.rShadow = null; ctx.zed.passiveCooldowns.clear(); }
 }
 
 export function startDevDuel(ctx: GameEngineContext, kind: EnemyKind): void {
@@ -243,6 +248,11 @@ export function triggerDevUnitAttack(ctx: GameEngineContext): void {
   if (ctx.dev.selectedUnit === 'yasuo') {
     ctx.dev.animationOverride = 'auto';
     tryCastQ(ctx);
+    ctx.emitHud();
+    return;
+  }
+  if (ctx.dev.selectedUnit === 'zed') {
+    castZedSkill(ctx, 'Q');
     ctx.emitHud();
     return;
   }

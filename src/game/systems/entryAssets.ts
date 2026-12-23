@@ -13,7 +13,19 @@ import { REFERENCE_BRIDGE_ASSETS } from './referenceBridge';
 import type { EntryAsset } from './entryPreparation';
 
 export function getEntryVisuals(region: RegionId, dev: boolean): EntryAsset[] {
-  const images = new Set([REGIONS[region].bgImage, CHAMPION_PORTRAITS.yasuo, CHANNELING_ICON, IRELIA_MARK_ICON, YASUO_E_MARK_ICON]);
+  const images = new Set([
+    REGIONS[region].bgImage,
+    CHAMPION_PORTRAITS.yasuo,
+    CHAMPION_PORTRAITS.zed,
+    '/assets/zed-body.png',
+    '/assets/zed-animation/movement-sheet.png',
+    '/assets/zed-animation/attack-sheet.png',
+    '/assets/zed-animation/zed-sprite-sheet.png',
+    '/assets/zed-animation/zed-sprite-sheet-packed.png',
+  ]);
+  images.add(CHANNELING_ICON);
+  images.add(IRELIA_MARK_ICON);
+  images.add(YASUO_E_MARK_ICON);
   for (const spawn of REGIONS[region].spawns) { const src=monsterAnimationSrc(spawn.kind)??monsterModelSrc(spawn.kind); if(src) images.add(src); }
   if (region === 'wasteland_prologue' || region === 'ionia_bridge') {
     images.add('/assets/terrain/ionia-ravine/rock-face.svg');

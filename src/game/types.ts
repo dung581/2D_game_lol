@@ -8,7 +8,7 @@ import type { ProjectileHoming } from './systems/homingProjectile';
 import type { ChampionBotState } from './championBot';
 
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY';
-export type ChampionKind = 'yasuo' | 'yone' | 'karma' | 'shen' | 'irelia';
+export type ChampionKind = 'yasuo' | 'yone' | 'karma' | 'shen' | 'irelia' | 'zed';
 export type CombatSkill = 'Q' | 'W' | 'E' | 'R';
 export type AttackAnimKind = 'basic' | 'q1' | 'q2' | 'q3' | 'eq' | 'w' | 'e' | 'r';
 export type DevUnitKind = ChampionKind | EnemyKind;
@@ -18,6 +18,7 @@ export type RegionId = 'wasteland_prologue' | 'ionia_bridge' | 'ionia_village' |
 export type EnemyKind =
   | 'yasuo_bot'
   | 'yone_bot'
+  | 'zed_bot'
   | 'karma_bot'
   | 'shen_bot'
   | 'irelia_bot'
@@ -179,6 +180,8 @@ export interface AtakhanAction {
 }
 
 export interface EnemyEntity {
+  zedMark?: { remaining: number; recordedDamage: number };
+  zedHitSources?: Set<string>;
   atakhanAction?: AtakhanAction;
   atakhanMoveIndex?: number;
   atakhanLastMove?: AtakhanAction['kind'];

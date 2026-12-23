@@ -24,6 +24,7 @@ import { DUELIST_R_COOLDOWN, SWEEPING_BLADE } from '../worldData';
 import type { BridgeAssist } from './bridgeEncounter';
 import type { YoneAction, YoneSpirit } from '../yone';
 import type { AllyChampionState } from '../champions/ioniaAlliesCombat';
+import type { ZedState } from '../champions/zedCombat';
 
 export interface PlayerCombatState {
   resource?: CombatResource;
@@ -142,6 +143,7 @@ export interface GameEngineContext {
   dev: DevSandboxState;
   yone: YoneCombatState;
   allyChampion: AllyChampionState;
+  zed: ZedState;
   player: PlayerCombatState;
   duelKnockup: number;
   duelRoot?: number;

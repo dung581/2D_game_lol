@@ -18,7 +18,8 @@ const MENUS: readonly Binding[] = [
 const CHAMPION_SKILLS = {
   yasuo: [['Q', 'Bão Kiếm'], ['W', 'Tường Gió'], ['E', 'Quét Kiếm'], ['R', 'Trăn Trối']],
   yone: [['Q', 'Tử Kiếm'], ['W', 'Trảm Hồn'], ['E', 'Xuất Hồn / Nhập Xác'], ['R', 'Đoạt Mệnh']],
-} as const satisfies Record<'yasuo' | 'yone', readonly Binding[]>;
+  zed: [['Q', 'Phi Tiêu Sắc Lẻm'], ['W', 'Phân Thân Bóng Tối'], ['E', 'Đường Kiếm Bóng Tối'], ['R', 'Dấu Ấn Tử Thần']],
+} as const satisfies Record<'yasuo' | 'yone' | 'zed', readonly Binding[]>;
 
 function ControlGroup({ title, controls }: { title: string; controls: readonly Binding[] }) {
   return (
@@ -39,7 +40,7 @@ function ControlGroup({ title, controls }: { title: string; controls: readonly B
 export function KeyboardControlsGuide({ champion }: { champion: ChampionKind }) {
   const skills: readonly Binding[] = isPlayableIonianAlly(champion)
     ? ALLY_CHAMPION_SKILLS[champion].skills.map(({ key, name }) => [key, name] as const)
-    : CHAMPION_SKILLS[champion];
+    : CHAMPION_SKILLS[champion as keyof typeof CHAMPION_SKILLS];
   return (
     <div>
       <p className="mb-3 text-xs leading-relaxed text-slate-400">Phím điều khiển mặc định trên máy tính. Điện thoại dùng joystick, Đánh, Đổi mục tiêu và các nút Q/W/E/R.</p>

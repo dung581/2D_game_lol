@@ -21,10 +21,11 @@ export const CHAMPION_NAMES: Record<ChampionKind, string> = {
   karma: 'Karma',
   shen: 'Shen',
   irelia: 'Irelia',
+  zed: 'Zed',
 };
 
 export function isChampionKind(value: string): value is ChampionKind {
-  return value === 'yasuo' || value === 'yone' || value === 'karma' || value === 'shen' || value === 'irelia';
+  return value === 'yasuo' || value === 'yone' || value === 'karma' || value === 'shen' || value === 'irelia' || value === 'zed';
 }
 
 // Official Riot Data Dragon icons, vendored for local/offline play.
@@ -69,6 +70,7 @@ export const CHAMPION_PASSIVES: Record<ChampionKind, { icon: string; label: stri
   karma: { icon: KARMA_ICONS.passive, label: 'Tụ Hỏa' },
   shen: { icon: SHEN_ICONS.passive, label: 'Lá Chắn Kiếm Khí' },
   irelia: { icon: IRELIA_ICONS.passive, label: 'Tinh Thần Ionia' },
+  zed: { icon: '/assets/zed-portrait.png', label: 'Khinh Thường Kẻ Yếu' },
 };
 export const Q3_MIN_COOLDOWN = 1.25;
 export const DUELIST_R_COOLDOWN = 14;
@@ -115,7 +117,8 @@ export function getChampionAttackSpeedScale(champion: ChampionKind, level: numbe
 
 export function getChampionQCooldown(champion: ChampionKind, level: number): number {
   const baseCooldown =
-    champion === 'yone' ? 0.8
+    champion === 'zed' ? 4.2
+    : champion === 'yone' ? 0.8
     : champion === 'karma' ? 3.2
     : champion === 'shen' ? 4.2
     : champion === 'irelia' ? 3.8
@@ -130,6 +133,7 @@ export const CHAMPION_PORTRAITS: Record<ChampionKind, string> = {
   karma: '/assets/aistudio/image_3bef3627.png',
   shen: '/assets/aistudio/image_b3857438.png',
   irelia: '/assets/aistudio/image_a3e267bf.png',
+  zed: '/assets/zed-portrait.png',
 };
 export const DEV_CHAMPION_LEVEL = 30;
 export const DEV_LEVEL_LIMIT = 9999;
@@ -266,6 +270,7 @@ const DUEL_BOT = {
 export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   yasuo_bot: { ...DUEL_BOT, name: 'Bot Yasuo', botChampion: 'yasuo', accentColor: '#67e8f9' },
   yone_bot: { ...DUEL_BOT, name: 'Bot Yone', botChampion: 'yone', accentColor: '#fb7185' },
+  zed_bot: { ...DUEL_BOT, name: 'Bot Zed', botChampion: 'zed', accentColor: '#a78bfa' },
   karma_bot: { ...DUEL_BOT, name: 'Bot Karma', botChampion: 'karma', speed: DUEL_BOT.speed * getChampionMoveSpeed('karma') / CHAMPION_BASE_STATS.moveSpeed, attackType: 'ranged', attackRange: 480, accentColor: '#6ee7b7' },
   shen_bot: { ...DUEL_BOT, name: 'Bot Shen', botChampion: 'shen', accentColor: '#a5b4fc' },
   irelia_bot: { ...DUEL_BOT, name: 'Bot Irelia', botChampion: 'irelia', accentColor: '#7dd3fc' },

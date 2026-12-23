@@ -96,6 +96,7 @@ export const DevPanel: React.FC<DevPanelProps> = ({
     const tmpl = ENEMY_TEMPLATES[kind];
     if (tmpl.botChampion === 'yasuo') return 'Tích Q3, nối E + Q3 và dùng R khi đối thủ trên không';
     if (tmpl.botChampion === 'yone') return 'Dùng khiên W, xuất hồn áp sát và thu hồn kết liễu';
+    if (tmpl.botChampion === 'zed') return 'Đánh thường và Phi Tiêu Sắc Lẻm để áp sát mục tiêu';
     if (tmpl.botChampion === 'karma') return 'Giữ khoảng cách, dùng Q bám đuổi và Mantra';
     if (tmpl.botChampion === 'shen') return 'Áp sát bằng E, đánh Kiếm Hồn và dựng vòm chặn đòn';
     if (tmpl.botChampion === 'irelia') return 'Đánh dấu bằng E hoặc R, rồi dùng Q để áp sát và đặt lại hồi chiêu';

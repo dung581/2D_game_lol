@@ -19,7 +19,7 @@ import { ALLY_CHAMPION_SKILLS, IRELIA_W_MAX_HOLD, SHEN_Q_EMPOWER_STACKS, isPlaya
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 import { YONE_W_SHIELD_DURATION } from '../game/champions/yoneWShield';
 import { KARMA_MANTRA_HOLD_SECONDS } from '../game/champions/karmaPassive';
-import { MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
+import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
 const NPC_PROMPT_BUTTON = "pointer-events-auto min-h-11 border border-amber-400/80 bg-[#090f1c]/95 px-4 py-2 text-center text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 cursor-pointer";
 const YASUO_Q3_ICON = '/assets/aistudio/image_748dc827.png';
@@ -397,6 +397,8 @@ export const GameHud: React.FC<GameHudProps> = ({
           const allySkills = allyChamp ? ALLY_CHAMPION_SKILLS[allyChamp].skills : null;
           const qIcon = allySkills
             ? allySkills[0].icon
+            : hud.champion === 'zed'
+            ? ZED_ICONS.q
             : hud.qStacks >= 2
             ? q3Icon
             : isYone
@@ -406,13 +408,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             : '/assets/aistudio/image_aae412ae.png';
           const qLabel = allySkills
             ? allySkills[0].label
+            : hud.champion === 'zed'
+            ? 'Phi Tiêu Sắc Lẻm'
             : isYone ? (hud.qStacks >= 2 ? 'Tử Kiếm Q3' : 'Tử Kiếm') : (hud.qStacks >= 2 ? 'Lốc Xoáy' : 'Bão Kiếm');
-          const wIcon = allySkills ? allySkills[1].icon : isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png';
-          const wLabel = allySkills ? allySkills[1].label : isYone ? 'Trảm Hồn' : 'Tường Gió';
-          const eIcon = allySkills ? allySkills[2].icon : isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png';
-          const eLabel = allySkills ? allySkills[2].label : isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm';
-          const rIcon = allySkills ? allySkills[3].icon : isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
-          const rLabel = allySkills ? allySkills[3].label : isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
+          const wIcon = allySkills ? allySkills[1].icon : hud.champion === 'zed' ? ZED_ICONS.w : isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png';
+          const wLabel = allySkills ? allySkills[1].label : hud.champion === 'zed' ? 'Phân Thân Bóng Tối' : isYone ? 'Trảm Hồn' : 'Tường Gió';
+          const eIcon = allySkills ? allySkills[2].icon : hud.champion === 'zed' ? ZED_ICONS.e : isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png';
+          const eLabel = allySkills ? allySkills[2].label : hud.champion === 'zed' ? 'Đường Kiếm Bóng Tối' : isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm';
+          const rIcon = allySkills ? allySkills[3].icon : hud.champion === 'zed' ? ZED_ICONS.r : isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
+          const rLabel = allySkills ? allySkills[3].label : hud.champion === 'zed' ? 'Dấu Ấn Tử Thần' : isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
           const qHighlight = mantraActive || hud.qStacks >= 2 || (hud.champion === 'shen' && (hud.allyChampion?.shenEmpowerStacks ?? 0) > 0);
           const qStacks = hud.champion === 'shen' ? hud.allyChampion?.shenEmpowerStacks : hud.qStacks;
           const maxQStacks = hud.champion === 'shen' ? SHEN_Q_EMPOWER_STACKS : 2;
@@ -553,6 +557,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   maxStacks={maxQStacks}
                   onClick={() => onTriggerSkill('Q')}
                   iconSrc={qIcon}
+                  twoLineLabel={hud.champion === 'zed'}
                 />
                 <SkillSlot
                   hotkey="W"
@@ -567,6 +572,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   onHoldChange={hud.champion === 'irelia' ? down => onTouchKey('KeyW', down) : undefined}
                   titleText={hud.champion === 'irelia' ? 'Giữ W hoặc giữ biểu tượng, thả để chém (tối đa 2,75 giây)' : undefined}
                   iconSrc={wIcon}
+                  twoLineLabel={hud.champion === 'zed'}
                 />
                 <SkillSlot
                   hotkey="E"
@@ -579,6 +585,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   lockReason={eLock}
                   onClick={() => onTriggerSkill('E')}
                   iconSrc={eIcon}
+                  twoLineLabel={hud.champion === 'zed'}
                 />
                 <SkillSlot
                   hotkey="R"
@@ -591,6 +598,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   lockReason={rLock}
                   onClick={() => onTriggerSkill('R')}
                   iconSrc={rIcon}
+                  twoLineLabel={hud.champion === 'zed'}
                 />
                 <div className="h-8 w-px bg-slate-700 sm:mx-1 sm:h-10" />
                 <SkillSlot
@@ -831,6 +839,7 @@ interface SkillSlotProps {
   onClick: () => void;
   onHoldChange?: (down: boolean) => void;
   iconSrc?: string;
+  twoLineLabel?: boolean;
 }
 
 const SkillSlot: React.FC<SkillSlotProps> = ({
@@ -850,6 +859,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   onClick,
   onHoldChange,
   iconSrc,
+  twoLineLabel,
 }) => {
   const onCd = cd > 0;
   const activePointer = useRef<number | null>(null);
@@ -909,6 +919,11 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
       {quantity !== undefined && (
         <span className="absolute bottom-0 right-0 z-20 min-w-3 bg-[#070b14]/92 px-0.5 text-center text-[9px] font-bold leading-3 text-slate-100 font-mono-num">
           {quantity}
+        </span>
+      )}
+      {label && (
+        <span className="relative z-10 w-full truncate bg-[#070b14]/82 py-0.5 text-center text-[9px] font-medium leading-none text-slate-100 sm:text-[10px]">
+          {label}
         </span>
       )}
 

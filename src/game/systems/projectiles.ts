@@ -43,7 +43,7 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
         const critical = Math.random() < getChampionCritChance(tor.owner.bot?.level ?? ctx.save.level);
         const dealt = damagePlayer(
           ctx, tor.damage * (critical ? CRITICAL_DAMAGE_MULTIPLIER : 1),
-          'skill', `${tor.owner.name} (Q3 Lốc)`, 'normal', critical ? 'crit' : 'physical'
+          'skill', `${tor.owner.name} (Q3 Lá»‘c)`, 'normal', critical ? 'crit' : 'physical'
         );
         if (dealt !== null) { soundFX.playYasuoSfx('q3Hit'); knockupDuelPlayer(ctx); }
         ctx.tornadoes.splice(i, 1);
@@ -63,7 +63,7 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
           tor.damage,
           true,
           true,
-          'Q3 Lốc',
+          'Q3 Lá»‘c',
           'skill',
           'physical',
           (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
@@ -138,19 +138,42 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
           removed = true;
           if (!soundFX.playYasuoSfx('wBlock')) soundFX.playBlockProjectile();
           spawnBurst(ctx, proj.x, proj.y, '#5eead4', 10, 140);
-          spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#5eead4', 0.85);
+          spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHáº¶N!', '#5eead4', 0.85);
           if (ctx.dev.isDevMode) {
             pushDevLog(ctx, {
-              sourceName: proj.sourceName || 'Đạn kẻ địch',
-              targetName: 'Tường Gió (W)',
+              sourceName: proj.sourceName || 'Äáº¡n káº» Ä‘á»‹ch',
+              targetName: 'TÆ°á»ng GiÃ³ (W)',
               hitType: proj.isSkill ? 'skill' : 'basic',
               rawDamage: Math.round(proj.damage),
               finalDamage: 0,
-              note: 'Chặn bởi Tường Gió (W)',
+              note: 'Cháº·n bá»Ÿi TÆ°á»ng GiÃ³ (W)',
             });
           }
           break;
         }
+      }
+    }
+
+    // Shen Spirit's Refuge dome blocks enemy projectiles
+    if (!removed && !proj.fromPlayer && ctx.getChampion() === 'shen' && ctx.allyChampion.shenDomeTimer > 0) {
+      const sx = p.x + p.w / 2;
+      const sy = p.y + p.h * 0.45;
+      if (Math.hypot(proj.x - sx, proj.y - sy) <= 78 + proj.radius) {
+        removed = true;
+        if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
+        spawnBurst(ctx, proj.x, proj.y, '#93c5fd', 8, 130);
+        spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#93c5fd', 0.85);
+      }
+    }
+
+    if (!removed && proj.fromPlayer) {
+      const dome = ctx.enemies.find(e => !e.dead && (e.bot?.ionian?.visual.shenDomeTimer ?? 0) > 0 &&
+        Math.hypot(proj.x - (e.x + e.w / 2), proj.y - (e.y + e.h * .45)) <= 78 + proj.radius);
+      if (dome) {
+        removed = true;
+        if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
+        spawnBurst(ctx, proj.x, proj.y, '#93c5fd', 8, 130);
+        spawnFloatingText(ctx, proj.x, proj.y - 10, 'CHẶN!', '#93c5fd', 0.85);
       }
     }
 
@@ -222,6 +245,9 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
             proj.sourceName || 'Kỹ năng', proj.isSkill ? 'skill' : 'basic', kind,
             (deadEnemy) => handleEnemyDeath(ctx, deadEnemy), false, {ireliaPassive:proj.ireliaPassiveCast}
           );
+          if (ctx.getChampion() === 'zed' && proj.sourceName === 'Zed') {
+            (e.zedHitSources ??= new Set<string>()).add('Zed');
+          }
           if (rVolley || !proj.piercing) {
             removed = true;
             break;
@@ -340,7 +366,7 @@ export function updateDrops(ctx: GameEngineContext, dt: number): void {
     if (Math.hypot(px - d.x, py - d.y) <= 42) {
       ctx.save.gold += d.amount;
       soundFX.playCoin();
-      spawnFloatingText(ctx, d.x, d.y - 10, `+${d.amount} Vàng`, '#fbbf24', 0.85);
+      spawnFloatingText(ctx, d.x, d.y - 10, `+${d.amount} VÃ ng`, '#fbbf24', 0.85);
       ctx.drops.splice(i, 1);
       collectedAny = true;
       continue;

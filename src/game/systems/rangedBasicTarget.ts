@@ -4,7 +4,7 @@ import type { ChampionKind, EnemyEntity } from '../types';
 export const RANGED_BASIC_TURN_RATE = 11;
 export const KARMA_TARGET_RANGE = { basic: 480, q: 520, w: 360 } as const;
 const BASIC_RANGES: Record<ChampionKind, number> = {
-  karma: KARMA_TARGET_RANGE.basic, yasuo: 480, yone: 480, shen: 480, irelia: 480,
+  karma: KARMA_TARGET_RANGE.basic, yasuo: 480, yone: 480, shen: 480, irelia: 480, zed: 480,
 };
 
 type Target = Pick<EnemyEntity, 'uid' | 'x' | 'y' | 'w' | 'h' | 'dead'> & Partial<Pick<EnemyEntity,'bot'>>;

@@ -41,6 +41,8 @@ import { drawAtakhanAttack, drawAtakhanRetreat, drawAtakhanTrace } from './syste
 import { drawEnemy } from './systems/enemyRenderer';
 import { IRELIA_DEFEAT_SECONDS, ireliaDefeatAge } from './systems/ireliaSprites';
 import { getCachedImage } from './systems/imageCache';
+import { drawZed } from './champions/zedRenderer';
+import type { ZedState } from './champions/zedCombat';
 import { drawIoniaRavineMist, drawIoniaRavinePlatform } from './systems/ioniaRavineRenderer';
 import {
   drawAmbientMotes,
@@ -139,6 +141,7 @@ export interface RenderWorldState {
   playerSkillChannel?: SkillChannel;
   champion?: ChampionKind;
   allyChampion?: AllyChampionState;
+  zed?: ZedState;
   yone?: Omit<YoneRenderState, 'spirit'> & { spirit: YoneSpirit | null };
   shield?: number;
   enemies: EnemyEntity[];
@@ -333,10 +336,26 @@ export function renderGameWorld(
     if (enemy.x + enemy.w < world.cameraX - 120 || enemy.x - enemy.w > world.cameraX + viewW + 120) continue;
     const offset = world.windBridge ? windBridgeBodyOffset(world.windBridge, enemy) : 0;
     if (offset) { ctx.save(); ctx.translate(0, offset); }
-    if (enemy.bot?.champion==='yasuo' && enemy.bot.shield>0) drawYasuoReadyShield(ctx,enemy);
-    drawEnemy(ctx, enemy, time, isYoneExecuteReady(enemy, world.yone?.spirit),relativeDeck(offset));
-    const allyMark=world.bridgeAssist?.enemy===enemy?(world.bridgeAssist.allies?.irelia.brain?.markedUntil??0)-time:0;
-    if(allyMark>0&&(enemy.ireliaMarkTimer??0)<=0)drawIreliaMark(ctx,{...enemy,ireliaMarkTimer:allyMark});
+    if (enemy.bot?.champion === 'yasuo' && enemy.bot.shield > 0) drawYasuoReadyShield(ctx, enemy);
+    drawEnemy(ctx, enemy, time, isYoneExecuteReady(enemy, world.yone?.spirit), relativeDeck(offset));
+    const allyMark = world.bridgeAssist?.enemy === enemy ? (world.bridgeAssist.allies?.irelia.brain?.markedUntil ?? 0) - time : 0;
+    if (allyMark > 0 && (enemy.ireliaMarkTimer ?? 0) <= 0) drawIreliaMark(ctx, { ...enemy, ireliaMarkTimer: allyMark });
+    if (enemy.zedMark) {
+      const lethal = enemy.zedMark.recordedDamage * .35 + 45 >= enemy.hp;
+      ctx.save();
+      ctx.translate(enemy.x + enemy.w / 2, enemy.y - 22);
+      ctx.rotate(time * 5);
+      ctx.fillStyle = lethal ? '#fff1f2' : '#fb334e';
+      ctx.shadowColor = '#fb334e'; ctx.shadowBlur = lethal ? 16 : 8;
+      ctx.beginPath();
+      for (let point = 0; point < 8; point++) {
+        const angle = point * Math.PI / 4;
+        const radius = point % 2 === 0 ? 9 : 3;
+        const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+        if (point === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    }
     if (enemy === rangedTarget && !drawTargetReticle(ctx, enemy, time, enemy.uid === world.rangedBasicTargetUid)) {
       drawRangedBasicTarget(ctx, enemy);
     }
@@ -389,6 +408,8 @@ export function renderGameWorld(
 
   if (world.player.devAnimationOverride && world.player.devAnimationOverride !== 'auto' && world.player.hp > 0 && drawDevAnimation(ctx, world.champion ?? 'yasuo', world.player.devAnimationOverride,time,world.player)) {
     // Preview replaces the player render in the existing game canvas.
+  } else if (world.champion === 'zed' && world.zed) {
+    drawZed(ctx, world.player, world.zed, time);
   } else if (world.yone) {
     drawYone(ctx, world.player, world.yone, time,relativeDeck(playerDeckOffset));
   } else if (world.champion && isPlayableIonianAlly(world.champion) && world.allyChampion) {
