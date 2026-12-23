@@ -5,6 +5,8 @@ import { isPlayableIonianAlly, createInitialAllyChampionState } from './ioniaAll
 import { drawPlayableIonianChampion } from '../systems/ioniaAlliesRenderer';
 import { drawYasuo } from './yasuoRenderer';
 import { drawYone, yoneBotPose } from './yoneRenderer';
+import { drawZed } from './zedRenderer';
+import { createZedState } from './zedCombat';
 
 export function drawChampionBot(
   ctx: CanvasRenderingContext2D,
@@ -42,6 +44,8 @@ export function drawChampionBot(
   };
   if (bot.champion === 'yone') {
     drawYone(ctx, pose, { action: yoneBotPose(bot), spirit: bot.spirit, shield: bot.shield, wShieldRemaining: bot.yoneWShieldRemaining }, time);
+  } else if (bot.champion === 'zed') {
+    drawZed(ctx, pose, createZedState(), time);
   } else {
     drawYasuo(ctx, pose, time);
   }

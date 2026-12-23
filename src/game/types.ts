@@ -13,6 +13,7 @@ export type RegionId = 'wasteland_prologue' | 'ionia_bridge' | 'ionia_village' |
 export type EnemyKind =
   | 'yasuo_bot'
   | 'yone_bot'
+  | 'zed_bot'
   | 'karma_bot'
   | 'shen_bot'
   | 'irelia_bot'
@@ -390,7 +391,6 @@ export interface HudSnapshot {
   devDuel: boolean;
   duelPlayerExecuteReady: boolean;
   champion: ChampionKind;
-  zedEnergy?: number;
   yoneShield: number;
   yoneWShieldTimer: number;
   yoneSpiritTimer: number | null;

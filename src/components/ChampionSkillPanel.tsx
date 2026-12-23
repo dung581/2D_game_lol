@@ -4,6 +4,7 @@ import { CHAMPION_PASSIVES, LAST_BREATH_ICON_SRC, Q3_MIN_COOLDOWN, YASUO_PASSIVE
 import { YONE_ASSETS, YONE_EXECUTE_HP_RATIO, YONE_MOVES, YONE_Q3_RECOVERY, YONE_SPIRIT_DURATION } from '../game/yone';
 
 import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
+import { ZED_ICONS } from '../game/champions/zedAssets';
 
 const vi = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 
@@ -24,11 +25,11 @@ export function ChampionSkillPanel({ hud }: { hud: HudSnapshot }) {
       mantraDetail: skill.mantraDetail,
     })),
   ] : hud.champion === 'zed' ? [
-    { key: 'Nội tại', name: passive.label, icon: passive.icon, detail: 'Đòn đánh lên mục tiêu dưới 50% máu gây thêm sát thương phép bằng 6% máu tối đa của chúng. Khi Zed và Bóng cùng đánh trúng, hồi 20 Nội năng.' },
-    { key: 'Q', name: 'Phi Tiêu Sắc Lẻm', icon: passive.icon, note: `50 Nội năng · ${cd(hud.maxCdQ)}`, detail: 'Phóng phi tiêu xuyên thẳng theo hướng đang nhìn. Mọi Bóng còn tồn tại cũng phóng phi tiêu cùng hướng.' },
-    { key: 'W', name: 'Phân Thân Bóng Tối', icon: passive.icon, note: `60 Nội năng · ${cd(hud.maxCdW)}`, detail: 'Lần đầu tạo Bóng tồn tại 4,5 giây. Bấm W lần nữa để đổi chỗ với Bóng trong tầm 460.' },
-    { key: 'E', name: 'Đường Kiếm Bóng Tối', icon: passive.icon, note: `50 Nội năng · ${cd(hud.maxCdE)}`, detail: 'Chém vòng tròn quanh Zed và các Bóng. Bóng trúng mục tiêu làm chậm; đòn đánh từ nhiều nguồn chỉ gây sát thương một lần.' },
-    { key: 'R', name: 'Dấu Ấn Tử Thần', icon: passive.icon, note: cd(hud.maxCdR), detail: 'Lao ra sau mục tiêu gần nhất, để lại Bóng R và đặt dấu ấn 3 giây. Dấu ấn phát nổ theo sát thương đã gây; bấm R lần nữa để đổi về Bóng R.' },
+    { key: 'Nội tại', name: passive.label, icon: ZED_ICONS.passive, detail: 'Đòn đánh lên mục tiêu dưới 50% máu gây thêm sát thương phép bằng 6% máu tối đa của chúng.' },
+    { key: 'Q', name: 'Phi Tiêu Sắc Lẻm', icon: ZED_ICONS.q, note: cd(hud.maxCdQ), detail: 'Tự động phóng phi tiêu đến vị trí mục tiêu đã chọn cách đây 0,5 giây. Zed và mọi Bóng tồn tại cùng ném một phi tiêu.' },
+    { key: 'W', name: 'Phân Thân Bóng Tối', icon: ZED_ICONS.w, note: cd(hud.maxCdW), detail: 'Lần đầu tạo Bóng tồn tại 4,5 giây. Bấm W lần nữa để đổi chỗ với Bóng trong tầm 460.' },
+    { key: 'E', name: 'Đường Kiếm Bóng Tối', icon: ZED_ICONS.e, note: cd(hud.maxCdE), detail: 'Chém vòng tròn quanh Zed và các Bóng. Bóng trúng mục tiêu làm chậm; đòn đánh từ nhiều nguồn chỉ gây sát thương một lần.' },
+    { key: 'R', name: 'Dấu Ấn Tử Thần', icon: ZED_ICONS.r, note: cd(hud.maxCdR), detail: 'Lao ra sau mục tiêu gần nhất, để lại Bóng R và đặt dấu ấn 3 giây. Dấu ấn phát nổ theo sát thương đã gây; bấm R lần nữa để đổi về Bóng R.' },
   ] : yone ? [
     { key: 'Nội tại', name: passive.label, icon: passive.icon, detail: 'Đòn đánh thường luân phiên hai kiếm: một gây sát thương vật lý, một gây sát thương phép. Cả hai đều có thể chí mạng.' },
     { key: 'Q', name: 'Tử Kiếm', icon: `${YONE_ASSETS}/q.png`, note: `Q1–Q2: ${cd(hud.maxCdQ)} · Q3: ${cd(Q3_MIN_COOLDOWN)}`, detail: `Q1 và Q2: mỗi cú ${damage(YONE_MOVES.qLeft.strike.multiplier)} sát thương vật lý gốc, có thể chí mạng. Trúng hai lần mở Q3: lao tới, hất tung và chí mạng khi trúng; hồi động tác ${vi.format(YONE_Q3_RECOVERY)} giây.` },

@@ -134,7 +134,7 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
   p.basicAttackCooldown = 0;
   p.ultTargets = [];
   p.afterimages = [];
-  if (champion === 'zed') { ctx.zed.energy = 200; ctx.zed.shadows = []; ctx.zed.rShadow = null; ctx.zed.passiveCooldowns.clear(); }
+  if (champion === 'zed') { ctx.zed.shadows = []; ctx.zed.rShadow = null; ctx.zed.passiveCooldowns.clear(); }
 }
 
 function setDevChampionLevel(ctx: GameEngineContext): void {

@@ -49,7 +49,11 @@ export const BOT_MOVES: Record<ChampionKind, Partial<Record<BotMoveId, BotMove>>
   karma: {},
   shen: {},
   irelia: {},
-  zed: {},
+  zed: {
+    basic: { duration: 0.39, at: 0.20, reach: 81, power: 0.78, slot: 'basic', cooldown: 0.9 },
+    q1: { duration: 0.42, at: 0.20, reach: 132, power: 1.08, slot: 'q', cooldown: 4.2 },
+    q2: { duration: 0.42, at: 0.20, reach: 132, power: 1.08, slot: 'q', cooldown: 4.2 },
+  },
 };
 
 export interface BotAction {
@@ -138,9 +142,11 @@ export function chooseBotMove(bot: ChampionBotState, sense: BotSituation): BotMo
     if (q3Ready && canHitSoon && aligned && distance <= 227) return 'q3';
     if (e <= 0 && !bot.spirit && aligned && distance >= 106 && distance < 235) return 'e';
     if (w <= 0 && bot.shield <= 0 && canHitSoon && aligned && distance <= 156) return 'w';
+  } else if (bot.champion === 'zed') {
+    if (q <= 0 && canHitSoon && aligned && distance <= 132) return q3Ready ? 'q2' : 'q1';
   }
 
-  if (bot.champion !== 'yasuo' && bot.champion !== 'yone') return undefined;
+  if (bot.champion !== 'yasuo' && bot.champion !== 'yone' && bot.champion !== 'zed') return undefined;
   if (q <= 0 && canHitSoon && aligned && distance <= (bot.champion === 'yasuo' ? 132 : 172)) {
     return bot.qStacks >= 2 ? 'q3' : bot.qStacks === 1 ? 'q2' : 'q1';
   }

@@ -250,6 +250,7 @@ export class YasuoGameEngine {
     window.addEventListener('blur', this.handleWindowBlur);
     window.addEventListener('resize', this.resizeCanvas);
     this.canvas.addEventListener?.('pointerdown', this.handleAttackPointer);
+    this.canvas.addEventListener?.('pointermove', this.handleZedPointerMove);
   }
 
   public destroy(): void {
@@ -263,6 +264,7 @@ export class YasuoGameEngine {
     window.removeEventListener('blur', this.handleWindowBlur);
     window.removeEventListener('resize', this.resizeCanvas);
     this.canvas.removeEventListener?.('pointerdown', this.handleAttackPointer);
+    this.canvas.removeEventListener?.('pointermove', this.handleZedPointerMove);
   }
 
   private resizeCanvas = (): void => {
@@ -279,6 +281,15 @@ export class YasuoGameEngine {
     this.cancelMeleeOrder();
     this.heldKeys.clear();
     this.justPressedKeys.clear();
+  };
+
+  private handleZedPointerMove = (e: PointerEvent): void => {
+    if (this.state.getChampion() !== 'zed') return;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const { viewW, viewH } = this.state.getViewportSize();
+    this.state.zed.cursorX = (e.clientX - rect.left) * viewW / rect.width + this.state.cameraX;
+    this.state.zed.cursorY = (e.clientY - rect.top) * viewH / rect.height + this.state.cameraY;
   };
 
   public canOpenAreliaShop(): boolean {

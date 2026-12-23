@@ -210,12 +210,6 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
             proj.sourceName || 'Ká»¹ nÄƒng', proj.isSkill ? 'skill' : 'basic', kind,
             (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
           );
-          if (ctx.getChampion() === 'zed' && proj.sourceName?.includes('Shadow')) {
-            const sources = e.zedHitSources ??= new Set<string>();
-            const source = 'Shadow';
-            if (sources.has('Zed') && !sources.has(source)) ctx.zed.energy = Math.min(200, ctx.zed.energy + 20);
-            sources.add(source);
-          }
           if (ctx.getChampion() === 'zed' && proj.sourceName === 'Zed') {
             (e.zedHitSources ??= new Set<string>()).add('Zed');
           }

@@ -24,7 +24,8 @@ import { isPlayableIonianAlly, type AllyChampionState } from './champions/ioniaA
 import { drawAtakhanAttack, drawAtakhanRetreat, drawAtakhanTrace } from './systems/atakhanRenderer';
 import { drawEnemy } from './systems/enemyRenderer';
 import { getCachedImage } from './systems/imageCache';
-import { drawZed, type ZedState } from './champions/zedCombat';
+import { drawZed } from './champions/zedRenderer';
+import type { ZedState } from './champions/zedCombat';
 import { drawIoniaRavineMist, drawIoniaRavinePlatform } from './systems/ioniaRavineRenderer';
 import {
   drawAmbientMotes,

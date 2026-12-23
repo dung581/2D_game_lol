@@ -10,6 +10,7 @@ import { ALLY_CHAMPION_SKILLS, SHEN_Q_EMPOWER_STACKS, isPlayableIonianAlly } fro
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 import { YONE_W_SHIELD_DURATION } from '../game/champions/yoneWShield';
 import { KARMA_MANTRA_HOLD_SECONDS } from '../game/champions/karmaPassive';
+import { ZED_ICONS } from '../game/champions/zedAssets';
 import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
 const YASUO_Q3_ICON = '/assets/aistudio/image_748dc827.png';
@@ -105,7 +106,6 @@ export const GameHud: React.FC<GameHudProps> = ({
             <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} />
-              {hud.champion === 'zed' && <div className="mt-1 text-[10px] font-semibold tracking-wide text-violet-200">NỘI NĂNG {Math.floor(hud.zedEnergy ?? 0)} / 200</div>}
               {q3Seconds > 0 && (
                 <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
                   <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
@@ -419,6 +419,8 @@ export const GameHud: React.FC<GameHudProps> = ({
           const allySkills = allyChamp ? ALLY_CHAMPION_SKILLS[allyChamp].skills : null;
           const qIcon = allySkills
             ? allySkills[0].icon
+            : hud.champion === 'zed'
+            ? ZED_ICONS.q
             : hud.qStacks >= 2
             ? q3Icon
             : isYone
@@ -428,13 +430,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             : '/assets/aistudio/image_aae412ae.png';
           const qLabel = allySkills
             ? allySkills[0].label
+            : hud.champion === 'zed'
+            ? 'Phi Tiêu Sắc Lẻm'
             : isYone ? (hud.qStacks >= 2 ? 'Tử Kiếm Q3' : 'Tử Kiếm') : (hud.qStacks >= 2 ? 'Lốc Xoáy' : 'Bão Kiếm');
-          const wIcon = allySkills ? allySkills[1].icon : isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png';
-          const wLabel = allySkills ? allySkills[1].label : isYone ? 'Trảm Hồn' : 'Tường Gió';
-          const eIcon = allySkills ? allySkills[2].icon : isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png';
-          const eLabel = allySkills ? allySkills[2].label : isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm';
-          const rIcon = allySkills ? allySkills[3].icon : isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
-          const rLabel = allySkills ? allySkills[3].label : isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
+          const wIcon = allySkills ? allySkills[1].icon : hud.champion === 'zed' ? ZED_ICONS.w : isYone ? `${YONE_ASSETS}/w.png` : '/assets/aistudio/image_f4f11d62.png';
+          const wLabel = allySkills ? allySkills[1].label : hud.champion === 'zed' ? 'Phân Thân Bóng Tối' : isYone ? 'Trảm Hồn' : 'Tường Gió';
+          const eIcon = allySkills ? allySkills[2].icon : hud.champion === 'zed' ? ZED_ICONS.e : isYone ? `${YONE_ASSETS}/${spiritActive ? 'e-back' : 'e-start'}.png` : '/assets/aistudio/image_a2c359c0.png';
+          const eLabel = allySkills ? allySkills[2].label : hud.champion === 'zed' ? 'Đường Kiếm Bóng Tối' : isYone ? (recallActive ? 'Đang Về' : spiritActive ? 'Nhập Xác' : 'Xuất Hồn') : 'Quét Kiếm';
+          const rIcon = allySkills ? allySkills[3].icon : hud.champion === 'zed' ? ZED_ICONS.r : isYone ? `${YONE_ASSETS}/r.png` : LAST_BREATH_ICON_SRC;
+          const rLabel = allySkills ? allySkills[3].label : hud.champion === 'zed' ? 'Dấu Ấn Tử Thần' : isYone ? 'Đoạt Mệnh' : 'Trăn Trối';
           const qHighlight = mantraActive || hud.qStacks >= 2 || (hud.champion === 'shen' && (hud.allyChampion?.shenEmpowerStacks ?? 0) > 0);
           const qStacks = hud.champion === 'shen' ? hud.allyChampion?.shenEmpowerStacks : hud.qStacks;
           const maxQStacks = hud.champion === 'shen' ? SHEN_Q_EMPOWER_STACKS : 2;
@@ -542,6 +546,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   maxStacks={maxQStacks}
                   onClick={() => onTriggerSkill('Q')}
                   iconSrc={qIcon}
+                  twoLineLabel={hud.champion === 'zed'}
                 />
                 <SkillSlot
                   hotkey="W"
@@ -551,6 +556,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   highlight={wHighlight}
                   onClick={() => onTriggerSkill('W')}
                   iconSrc={wIcon}
+                  twoLineLabel={hud.champion === 'zed'}
                 />
                 <SkillSlot
                   hotkey="E"
@@ -561,6 +567,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   disabled={isYone && recallActive}
                   onClick={() => onTriggerSkill('E')}
                   iconSrc={eIcon}
+                  twoLineLabel={hud.champion === 'zed'}
                 />
                 <SkillSlot
                   hotkey="R"
@@ -572,6 +579,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   lockReason={mantraLock}
                   onClick={() => onTriggerSkill('R')}
                   iconSrc={rIcon}
+                  twoLineLabel={hud.champion === 'zed'}
                 />
                 <div className="h-8 w-px bg-slate-700 sm:mx-1 sm:h-10" />
                 <SkillSlot
@@ -727,6 +735,7 @@ interface SkillSlotProps {
   titleText?: string;
   onClick: () => void;
   iconSrc?: string;
+  twoLineLabel?: boolean;
 }
 
 const SkillSlot: React.FC<SkillSlotProps> = ({
@@ -744,6 +753,7 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
   titleText,
   onClick,
   iconSrc,
+  twoLineLabel,
 }) => {
   const onCd = cd > 0;
 
@@ -785,7 +795,11 @@ const SkillSlot: React.FC<SkillSlotProps> = ({
         </span>
       )}
       {label && (
-        <span className="relative z-10 w-full truncate bg-[#070b14]/82 py-0.5 text-center text-[9px] font-medium leading-none text-slate-100 sm:text-[10px]">
+        <span className={`relative z-10 w-full bg-[#070b14]/82 py-0.5 text-center font-medium text-slate-100 ${
+          twoLineLabel
+            ? 'line-clamp-2 px-0.5 text-[8px] leading-[9px]'
+            : 'truncate text-[9px] leading-none sm:text-[10px]'
+        }`}>
           {label}
         </span>
       )}
