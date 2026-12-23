@@ -22,6 +22,7 @@ export const STYLES:Style[]=[
 ];
 export type Defense=YasuoBotPolicy|YoneBotPolicy|IonianBotPolicy;
 export function baseline(champ:ChampionKind):Defense {
+ if(champ==='zed')throw new Error('Zed self-play policy not implemented yet');
  return champ==='yasuo'?HARD_DEV_YASUO_BOT_POLICY:champ==='yone'?HARD_DEV_YONE_BOT_POLICY:CHALLENGE_IONIAN_BOT_POLICIES[champ];
 }
 export function variants(champ:ChampionKind,base:Defense):Defense[]{
@@ -34,6 +35,7 @@ export function variants(champ:ChampionKind,base:Defense):Defense[]{
 export const rng=(seed:number)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 const noop=()=>{};
 export function duel(left:ChampionKind,right:ChampionKind,style:Style,policy:Defense,seed:number,record=true,loadout:{equipped?:boolean;stock?:number;leftGear?:PlayerSaveData['ioniaGear'];rightGear?:PlayerSaveData['ioniaGear'];level?:number}={}){
+ if(left==='zed'||right==='zed')throw new Error('Zed self-play policy not implemented yet');
  const original=Math.random,random=rng(seed);Math.random=rng(seed);
  Object.assign(globalThis,{window:{innerWidth:1280,innerHeight:720,addEventListener:noop,removeEventListener:noop},Image:class{}});
  soundFX.setMuted(true);

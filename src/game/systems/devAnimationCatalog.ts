@@ -12,6 +12,7 @@ export const ANIMATION_CLIPS: Record<ChampionKind,readonly PreviewClip[]> = {
   yone:[...basic,clip('slashLeft','Đánh trái',.36),clip('slashRight','Đánh phải',.36),
     clip('qLeft','Q1',.36),clip('qRight','Q2',.36),clip('q3','Q3',.46),clip('w','W',.46),clip('eStart','E · Xuất hồn',.24),
     clip('eBack','E · Nhập xác',.9),clip('r','R',1.12),clip('spirit','Linh hồn',1.2)],
+  zed:[...basic,clip('basic','Đánh thường',.26),...['q','w','e','r'].map(id=>clip(id,id.toUpperCase(),.24))],
   karma:[...basic,clip('basic','Đánh thường',.5),...skills,clip('mantra','Mantra',1.6)],
   shen:[...basic,clip('basic','Đánh thường',.5),...skills,clip('empowered','Q · Kiếm Hồn',.5)],
   irelia:[...basic,clip('basicDown','Chém xuống',.3),clip('basicUp','Chém lên',.3),clip('q','Q',.45),clip('w','W · Gồng',2.75),clip('e','E · Tư thế',.5),clip('r','R',1.12)],

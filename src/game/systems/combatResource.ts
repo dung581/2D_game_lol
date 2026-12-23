@@ -32,6 +32,7 @@ export function resourceStyle(kind: CombatResourceKind, champion?: ChampionKind)
 export const CHAMPION_RESOURCE: Record<ChampionKind, CombatResourceConfig> = {
   yasuo: { kind: 'rage', max: 100, initial: 'empty' },
   yone: { kind: 'none' },
+  zed: { kind: 'none' }, // Preserve resource-free behavior of the merged kit.
   shen: { kind: 'energy', max: 100, perSecond: 5 },
   karma: { kind: 'mana', max: 420, perLevel: 35, perSecond: 12 },
   irelia: { kind: 'mana', max: 350, perLevel: 30, perSecond: 10 },

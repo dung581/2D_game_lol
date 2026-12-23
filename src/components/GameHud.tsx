@@ -1,3 +1,4 @@
+import { ZED_ICONS } from '../game/champions/zedAssets';
 import {buildQuestJournal} from '../game/systems/questJournal';
 import { BOOT_PROC_SECONDS } from '../game/systems/bootEffects';
 import { HELMET_HOLD_SECONDS, HELMET_DECAY_SECONDS } from '../game/systems/doranHelmet';
@@ -22,7 +23,7 @@ import { ALLY_CHAMPION_SKILLS, IRELIA_W_MAX_HOLD, SHEN_Q_EMPOWER_STACKS, isPlaya
 import { YONE_ASSETS, YONE_RECALL_MAX_DURATION, YONE_SPIRIT_DURATION } from '../game/yone';
 import { YONE_W_SHIELD_DURATION } from '../game/champions/yoneWShield';
 import { KARMA_MANTRA_HOLD_SECONDS } from '../game/champions/karmaPassive';
-import { MobileFullscreenButton, MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
+import { MobileMovePad, useShowTouchControls, WildRiftCombatCluster } from './MobileControls';
 
 const NPC_PROMPT_BUTTON = "pointer-events-auto min-h-11 border border-amber-400/80 bg-[#090f1c]/95 px-4 py-2 text-center text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 cursor-pointer";
 const YASUO_Q3_ICON = '/assets/aistudio/image_748dc827.png';

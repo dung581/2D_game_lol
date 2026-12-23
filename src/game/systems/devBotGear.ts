@@ -8,6 +8,7 @@ export const DEV_POTION_STOCK=99;
 const BUILDS:Record<ChampionKind,readonly IoniaGear[]>={
  yasuo:['doranBlade','scythe','bootsGlutton'],
  yone:['doranBlade','scythe','bootsImmortal'],
+ zed:['doranBlade','scythe','bootsImmortal'],
  irelia:['doranBlade','doranHelmet','bootsSilver'],
  karma:['doranRing','darkSeal','bootsInsight'],
  shen:['doran','doranHelmet','bootsAgility'],

@@ -2,6 +2,8 @@ import type { ChampionKind } from '../types';
 import type { RenderPlayerState } from '../renderer';
 import { drawYasuo, drawTornado, drawWindWall } from '../champions/yasuoRenderer';
 import { drawYone } from '../champions/yoneRenderer';
+import { drawZed } from '../champions/zedRenderer';
+import { createZedState } from '../champions/zedCombat';
 import { KARMA_MANTRA_HOLD_SECONDS } from '../champions/karmaPassive';
 import { createInitialAllyChampionState } from '../champions/ioniaAlliesCombat';
 import { drawPlayableIonianChampion } from './ioniaAlliesRenderer';
@@ -45,6 +47,13 @@ export function drawDevAnimation(ctx:CanvasRenderingContext2D,champion:ChampionK
     const action:YoneAction|null=move?{kind,elapsed:progress*move.duration,duration:move.duration,x:p.x,y:p.y,endX:p.x,facing,impacts:[]}:null;
     const spirit=clip.id==='spirit'||clip.id==='eBack'||clip.id==='eStart'?{x:p.x-facing*70,y:p.y,facing,remaining:1}:null;
     drawYone(ctx,p,{action,spirit,shield:0},t);
+  }else if(champion==='zed'){
+    if(['basic','q','w','e','r'].includes(clip.id)){
+      p.attackAnimKind=(clip.id==='q'?'q1':clip.id) as typeof p.attackAnimKind;
+      p.attackAnimTimer=clip.duration-t;
+    }
+    if(clip.id==='defeat')ctx.globalAlpha*=1-progress;
+    drawZed(ctx,p,createZedState(),t);
   }else{
     const state=createInitialAllyChampionState();
     const id=clip.id;

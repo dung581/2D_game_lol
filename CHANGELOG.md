@@ -10,6 +10,7 @@
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |
 | :--- | :--- | :--- | :--- |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Tương thích Zed sau merge** | Khôi phục build: icon Q/W/E/R Zed, bỏ import fullscreen cũ, thêm khai báo tài nguyên và preview Zed, cấu hình trang bị Dev khi có hệ trang bị mới. Self-play giữ 5 tướng đã hỗ trợ, chưa đánh giá AI Zed. Không sửa chỉ số hay kỹ năng Zed. |
 | **Giao diện** | 🟠 **Sửa lỗi** | **Lưới ba lô** | Ba lô 8×8 ô vuông sát đều theo cả hai chiều, thu gọn chiều rộng popup, bỏ vùng cuộn riêng của lưới. Giữ 64 ô/trang, 2 trang và 6 ô trang bị. |
 | **AI / Self-play** | 🔵 **Cập nhật** | **Phản xạ E Yone, đối sách Irelia** | Yone dùng E né đòn đã tung sắp trúng trong đúng 0,1 giây không thể chọn; không dùng khi không có thời cơ. Irelia Dev có đối sách riêng khi gặp Yone. Công cụ self-play thêm mốc level, R Shen và E hồi về Yone. Không buff chỉ số. |
 | **Giao diện / HUD** | 🔵 **Cập nhật** | **Đồng hồ status** | Tất cả hiệu ứng có thời hạn dùng vòng quét chung và số thời gian ở giữa icon. Đồng bộ Lưỡi hái, giày, Mũ Doran, Q3 và khống chế; số stack/vàng phụ ở góc, không đổi cơ chế. |
