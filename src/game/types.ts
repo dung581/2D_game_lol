@@ -404,6 +404,8 @@ export interface HudSnapshot {
   ioniaGearStored?: PlayerSaveData['ioniaGearStored'];
   darkSealStacks?: number;
   doranHelmetStacks?: number;
+  bootBuff?: {id:'bootsGlutton'|'bootsImmortal';bonus:number;remaining:number};
+  scytheProcGold?: number;
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   hpPotionCooldown: number;

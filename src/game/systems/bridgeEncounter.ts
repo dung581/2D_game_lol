@@ -1,3 +1,4 @@
+import {grantBootKill} from './bootEffects';
 import { updateBridgeAllyTactics, cancelBridgeAllyCasts, bridgeAllyBox, type BridgeAllyBrain } from './bridgeAllyCombat';
 import { ireliaWGuardMultiplier } from '../champions/ireliaWBalance';
 import { scytheKillGold, grantDarkSealKill } from './ioniaGear';
@@ -286,9 +287,12 @@ export function updateBridgeEncounter(ctx: GameEngineContext, dt = 0) {
     if (!bridgeCleared(ctx.save) && ctx.time - (fight.enemy.retreatTime ?? ctx.time) >= ATAKHAN_OUTRO_SEC) {
       ctx.save.bridgeAtakhanCleared = true;
       delete ctx.save.bridgeWaveKills;
-      const winGold = BRIDGE_WIN_GOLD + scytheKillGold(ctx.save.ioniaGear,true);
+      const scytheBonus=scytheKillGold(ctx.save.ioniaGear,true);
+      const winGold = BRIDGE_WIN_GOLD + scytheBonus;
+      if(scytheBonus>0)ctx.scytheProc={gold:scytheBonus,until:ctx.time+1.5};
       ctx.save.gold += winGold;
       grantDarkSealKill(ctx.save,true);
+      grantBootKill(ctx,true);
       grantExp(ctx, BRIDGE_WIN_EXP);
       ctx.showBanner(`Atakhan đã rút lui · +${winGold} vàng · +${BRIDGE_WIN_EXP} EXP. Cả nhóm, vào làng!`);
       ctx.persistSave();

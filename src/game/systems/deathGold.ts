@@ -1,3 +1,4 @@
+import {deathGoldScale} from './bootEffects';
 import { soundFX } from '../audio';
 import type { DeathGoldPouch, RegionId } from '../types';
 import { REGIONS } from '../worldData';
@@ -28,7 +29,7 @@ export function recordDeathGold(ctx: GameEngineContext, lastSafe?: DeathGoldFoot
   if (ctx.dev.isDevMode) return;
   const { save, player: p } = ctx;
   const region = REGIONS[save.currentRegion];
-  const amount = Math.floor(Math.max(0, save.gold) * deathGoldPercent(save.level) / 100);
+  const amount = Math.floor(Math.max(0, save.gold) * deathGoldPercent(save.level) / 100 * deathGoldScale(save.ioniaGear));
   const footing = resolveDeathGoldFooting(region.id, p.x + p.w / 2, p.y + p.h)
     ?? (lastSafe?.regionId === region.id ? lastSafe : undefined)
     ?? resolveDeathGoldFooting(region.id, region.spawnX + p.w / 2, region.spawnY);

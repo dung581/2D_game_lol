@@ -1,4 +1,6 @@
 import { getQuestAcceptedIds, getQuestCompletionOrder } from './questJournal';
+import {bootOmnivamp,bootProc,skillCooldownScale} from './bootEffects';
+import {isIoniaGearEquipped} from './ioniaGear';
 import {helmetStacks,helmetDefense} from './doranHelmet';
 import { MANA_POTION_BASE_HEAL_PERCENT } from './bagItems';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_PATROL_COUNT, cleanBorderWaveKills } from './borderSkirmish';
@@ -93,7 +95,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     yasuoShieldWindow: ctx.getChampion() === 'yasuo' ? ctx.yone.shieldTimer : 0,
     level: ctx.save.level,
     attackDamage: computedStats.attack + ireliaPassiveAttackBonus(ireliaStacks),
-    omnivamp:computedStats.omnivamp,
+    omnivamp:computedStats.omnivamp+bootOmnivamp(ctx),
     magicPower: computedStats.magicPower,
     armor: computedStats.armor+helmetDefense(ctx),
     magicResist: computedStats.magicResist+helmetDefense(ctx),
@@ -117,7 +119,9 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     manaPotionRegenMaxDuration:p.manaPotionRegenMaxDuration??0,
     ioniaGearStored:ctx.save.ioniaGearStored,
     darkSealStacks:ctx.save.darkSealStacks,
+    bootBuff:bootProc(ctx)>0&&ctx.bootProc?{id:ctx.bootProc.id,bonus:ctx.bootProc.bonus,remaining:ctx.bootProc.until-ctx.time}:undefined,
     doranHelmetStacks:helmetStacks(ctx),
+    scytheProcGold:ctx.scytheProc&&ctx.player.hp>0&&ctx.time<ctx.scytheProc.until&&isIoniaGearEquipped(ctx.save.ioniaGear,'scythe')?ctx.scytheProc.gold:undefined,
     firstPotionGranted: ctx.save.firstPotionGranted,
     hpPotionHealPercent: ctx.save.hpPotionHealPercent,
     hpPotionCooldown: p.hpPotionCooldown,
@@ -126,14 +130,14 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     maxPotionCooldown: p.maxPotionCooldown,
     qStacks: p.qStacks,
     qStackTimer: p.qStackTimer,
-    cdQ: p.cdQ,
-    maxCdQ: p.maxCdQ,
-    cdW: p.cdW,
-    maxCdW: p.maxCdW,
-    cdE: p.cdE,
-    maxCdE: p.maxCdE,
-    cdR: p.cdR,
-    maxCdR: p.maxCdR,
+    cdQ: p.cdQ*skillCooldownScale(ctx.save.ioniaGear),
+    maxCdQ: p.maxCdQ*skillCooldownScale(ctx.save.ioniaGear),
+    cdW: p.cdW*skillCooldownScale(ctx.save.ioniaGear),
+    maxCdW: p.maxCdW*skillCooldownScale(ctx.save.ioniaGear),
+    cdE: p.cdE*skillCooldownScale(ctx.save.ioniaGear),
+    maxCdE: p.maxCdE*skillCooldownScale(ctx.save.ioniaGear),
+    cdR: p.cdR*skillCooldownScale(ctx.save.ioniaGear),
+    maxCdR: p.maxCdR*skillCooldownScale(ctx.save.ioniaGear),
     rReadyAirborne,
     regionId: region.id,
     regionName: region.name,

@@ -5,11 +5,22 @@ export const IONIA_GEAR = {
   doranRing: { title: 'Nhẫn Doran', cost: 450, slot: 'starter', attack: 0, defense: 0, magicPower: 10, merchant: 'merchant_arelia', icon: '/assets/items/doran-ring.png', minLevel: 3 },
   doran: { title: 'Khiên Doran', cost: 450, slot: 'starter', attack: 0, defense: 3, merchant: 'merchant_shen', icon: '/assets/items/doran-shield.png', minLevel: 3 },
   boots: { title: 'Giày thường', cost: 400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 10, merchant: 'merchant_hayun', icon: '/assets/items/boots.png', minLevel: 3 },
+  bootsGlutton: { title: 'Giày Phàm Ăn', cost: 1400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 25, merchant: 'merchant_hayun', icon: '/assets/items/boots-glutton.png', minLevel: 10 },
+  bootsInsight: { title: 'Giày Khai Sáng', cost: 1400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 25, merchant: 'merchant_hayun', icon: '/assets/items/boots-insight.png', minLevel: 10 },
+  bootsAgility: { title: 'Giày Nhanh Nhẹn', cost: 1400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 25, merchant: 'merchant_hayun', icon: '/assets/items/boots-agility.png', minLevel: 10 },
+  bootsImmortal: { title: 'Giày Bất Tử', cost: 1400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 25, merchant: 'merchant_hayun', icon: '/assets/items/boots-immortal.png', minLevel: 10 },
+  bootsSilver: { title: 'Giày Bạc', cost: 1400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 30, merchant: 'merchant_hayun', icon: '/assets/items/boots-silver.png', minLevel: 10 },
   scythe: { title: 'Lưỡi hái', cost: 650, slot: 'advanced', attack: 15, defense: 0, merchant: 'merchant_irelia', icon: '/assets/items/scythe.png', minLevel: 10, monsterGold: 2, bossGold: 6 },
   darkSeal: { title: 'Phong ấn hắc ám', cost: 650, slot: 'advanced', attack: 0, defense: 0, magicPower: 15, maxHp: 50, merchant: 'merchant_arelia', icon: '/assets/items/dark-seal.png', minLevel: 10 },
   doranHelmet: { title: 'Mũ Doran', cost: 650, slot: 'advanced', attack: 0, defense: 10, maxHp: 100, merchant: 'merchant_shen', icon: '/assets/items/doran-helmet.png', minLevel: 10 },
 } as const;
 export type IoniaGear = keyof typeof IONIA_GEAR;
+export const UPGRADED_BOOTS = ['bootsGlutton','bootsInsight','bootsAgility','bootsImmortal','bootsSilver'] as const;
+export type UpgradedBoots=typeof UPGRADED_BOOTS[number];
+export function isUpgradedBoots(id:IoniaGear):id is UpgradedBoots{return (UPGRADED_BOOTS as readonly string[]).includes(id);}
+export const BOOTS_UPGRADE_COST=1000;
+export function ownsBasicBoots(s:Pick<PlayerSaveData,'ioniaGear'|'ioniaGearStored'>):boolean{return !!(s.ioniaGear?.boots||s.ioniaGearStored?.boots);}
+export function gearPurchasePrice(id:IoniaGear,s:Pick<PlayerSaveData,'ioniaGear'|'ioniaGearStored'>):number{return isUpgradedBoots(id)&&ownsBasicBoots(s)?BOOTS_UPGRADE_COST:IONIA_GEAR[id].cost;}
 export const IONIA_GEAR_IDS = Object.keys(IONIA_GEAR) as IoniaGear[];
 export type IoniaGearSlot = typeof IONIA_GEAR[IoniaGear]['slot'];
 export const IONIA_GEAR_SLOT_LABELS:Record<IoniaGearSlot,string>={starter:'Starter',boots:'Giày',advanced:'T2'};
@@ -74,13 +85,21 @@ export function getGearDescription(id:IoniaGear):string {
     case 'doranBlade':return DORAN_BLADE_DESCRIPTION;
     case 'doranRing':return DORAN_RING_DESCRIPTION;
     case 'boots':return BOOTS_DESCRIPTION;
+    case 'bootsGlutton':return '+25 Tốc độ di chuyển · +3% hút máu toàn phần; hạ địch thêm 2% trong 2,5 giây, chỉ làm mới thời gian. Nâng từ Giày thường: 1.000 vàng; mua thẳng: 1.400 vàng.';
+    case 'bootsInsight':return '+25 Tốc độ di chuyển · giảm 5% hồi chiêu Q/W/E/R; giảm 5% lượng vàng rơi khi tử vong. Nâng từ Giày thường: 1.000 vàng; mua thẳng: 1.400 vàng.';
+    case 'bootsAgility':return '+25 Tốc độ di chuyển · +22,5% kháng hiệu ứng (giảm thời gian choáng, trói, làm chậm; không giảm hất tung). Nâng từ Giày thường: 1.000 vàng; mua thẳng: 1.400 vàng.';
+    case 'bootsImmortal':return '+25 Tốc độ di chuyển · kỹ năng +5% sát thương lên unit thường, +6% lên boss; hạ unit/boss thêm 2%/4% sát thương kỹ năng trong 2,5 giây, không cộng dồn. Nâng từ Giày thường: 1.000 vàng; mua thẳng: 1.400 vàng.';
+    case 'bootsSilver':return '+30 Tốc độ di chuyển · +8% độ cao nhảy. Nâng từ Giày thường: 1.000 vàng; mua thẳng: 1.400 vàng.';
+
     case 'scythe':return SCYTHE_DESCRIPTION;
     case 'darkSeal':return DARK_SEAL_DESCRIPTION;
     case 'doranHelmet':return DORAN_HELMET_DESCRIPTION;
   }
 }
 export function getEquippedMoveSpeedBonus(owned?:PlayerSaveData['ioniaGear']):number {
-  return isIoniaGearEquipped(owned,'boots')?IONIA_GEAR.boots.moveSpeed:0;
+  const id=equippedGearInSlot(owned,'boots');
+  const gear=id?IONIA_GEAR[id]:undefined;
+  return gear&&'moveSpeed' in gear?gear.moveSpeed:0;
 }
 export const getIoniaGearIcon = (id:IoniaGear):string => IONIA_GEAR[id].icon;
 
@@ -98,7 +117,7 @@ export function scytheKillGold(owned:PlayerSaveData['ioniaGear'],boss:boolean):n
 export function ioniaGearBonus(owned?: PlayerSaveData['ioniaGear'],darkSealStacks=0) {
   const sealEquipped=isIoniaGearEquipped(owned,'darkSeal');
   const helmetEquipped=isIoniaGearEquipped(owned,'doranHelmet');
-  return { attack: (isIoniaGearEquipped(owned,'doranBlade') ? IONIA_GEAR.doranBlade.attack : 0)+(isIoniaGearEquipped(owned,'scythe')?IONIA_GEAR.scythe.attack:0), defense: (isIoniaGearEquipped(owned,'doran') ? IONIA_GEAR.doran.defense : 0)+(helmetEquipped?IONIA_GEAR.doranHelmet.defense:0), magicPower: (isIoniaGearEquipped(owned,'doranRing') ? IONIA_GEAR.doranRing.magicPower : 0)+(sealEquipped?IONIA_GEAR.darkSeal.magicPower+sanitizeDarkSealStacks(darkSealStacks)/2:0), maxHp:(sealEquipped?IONIA_GEAR.darkSeal.maxHp:0)+(helmetEquipped?IONIA_GEAR.doranHelmet.maxHp:0), omnivamp: isIoniaGearEquipped(owned,'doranBlade') ? IONIA_GEAR.doranBlade.omnivamp : 0 };
+  return { attack: (isIoniaGearEquipped(owned,'doranBlade') ? IONIA_GEAR.doranBlade.attack : 0)+(isIoniaGearEquipped(owned,'scythe')?IONIA_GEAR.scythe.attack:0), defense: (isIoniaGearEquipped(owned,'doran') ? IONIA_GEAR.doran.defense : 0)+(helmetEquipped?IONIA_GEAR.doranHelmet.defense:0), magicPower: (isIoniaGearEquipped(owned,'doranRing') ? IONIA_GEAR.doranRing.magicPower : 0)+(sealEquipped?IONIA_GEAR.darkSeal.magicPower+sanitizeDarkSealStacks(darkSealStacks)/2:0), maxHp:(sealEquipped?IONIA_GEAR.darkSeal.maxHp:0)+(helmetEquipped?IONIA_GEAR.doranHelmet.maxHp:0), omnivamp: (isIoniaGearEquipped(owned,'doranBlade') ? IONIA_GEAR.doranBlade.omnivamp : 0)+(isIoniaGearEquipped(owned,'bootsGlutton')?.03:0) };
 }
 
 /** Omnivamp uses resolved damage after mitigation, before shield and HP caps. */

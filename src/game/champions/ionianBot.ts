@@ -1,4 +1,5 @@
 import { karmaHandOrigin, karmaProjectileFlight } from '../systems/karmaProjectileOrigin';
+import {crowdControlScale} from '../systems/bootEffects';
 import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { findShenSoloLandingFor, shenSoloRecovery } from '../systems/shenSoloRecall';
 import { beginShenQ, beginShenW, shenCenter, shenEDamage, shenQDamage, shenQSpeed, shenRShield, shenRefugeProtects, tickShenKit, refundShenEnergy, refreshShenPassive,
@@ -102,7 +103,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   });
   if (champ === 'shen') {
     tickShenKit(v,e,ctx.time,dt,p.hp > 0 ? [p] : [], () => {
-      ctx.shenQSlowUntil = Math.max(ctx.shenQSlowUntil ?? 0,ctx.time + SHEN_Q_SLOW_SECONDS);
+      ctx.shenQSlowUntil = Math.max(ctx.shenQSlowUntil ?? 0,ctx.time + SHEN_Q_SLOW_SECONDS*crowdControlScale(ctx.save.ioniaGear));
       return true;
     },shenAllies);
     if (v.shenRBot) {
@@ -156,7 +157,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
         const dealt = damagePlayer(ctx,getEnemyOffense(e, 'magic') * IRELIA_E_MAGIC_RATIO,'skill',e.name+' · E','normal','magic',false,false,{champion:'irelia',impact:'eHit'});
         if (dealt !== null) {
           brain.marked = 3;
-          ctx.duelStunTimer = Math.max(ctx.duelStunTimer ?? 0, IRELIA_E_STUN_SECONDS);
+          ctx.duelStunTimer = Math.max(ctx.duelStunTimer ?? 0, IRELIA_E_STUN_SECONDS*crowdControlScale(ctx.save.ioniaGear));
           p.vx = 0;
           p.dashingTimer = 0;
           ctx.jumpBufferTimer = 0;
@@ -448,7 +449,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
           if (dealt !== null) {
             if (dealt > 0) refundShenEnergy(e.resource);
             refreshShenPassive(v);
-            ctx.shenTaunt = {uid:e.uid,until:ctx.time + SHEN_E_TAUNT_SECONDS};
+            ctx.shenTaunt = {uid:e.uid,until:ctx.time + SHEN_E_TAUNT_SECONDS*crowdControlScale(ctx.save.ioniaGear)};
           }
         }
       }
@@ -519,7 +520,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
 }
 
 function stunKarmaWPlayer(ctx: GameEngineContext, duration: number) {
-  ctx.duelStunTimer = Math.max(ctx.duelStunTimer ?? 0, duration);
+  ctx.duelStunTimer = Math.max(ctx.duelStunTimer ?? 0, duration*crowdControlScale(ctx.save.ioniaGear));
   ctx.player.vx = 0;
   ctx.player.dashingTimer = 0;
   ctx.jumpBufferTimer = 0;

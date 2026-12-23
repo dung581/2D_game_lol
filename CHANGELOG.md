@@ -6,10 +6,19 @@
 
 **Chi tiết từng tướng:** [Yasuo](update/yasuo.md) · [Yone](update/yone.md) · [Karma](update/karma.md) · [Shen](update/shen.md) · [Irelia](update/irelia.md).
 
+## 23/12/2026 · v0.2.4
+
+| Nhóm | Loại | Mục | Thay đổi người chơi thấy |
+| :--- | :--- | :--- | :--- |
+| **Trang bị** | 🟢 **Thêm mới** | **5 giày nâng cấp** | Phàm Ăn, Khai Sáng, Nhanh Nhẹn, Bất Tử, Bạc tại Hayun từ Lv10, nâng từ Giày thường 1.000&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">; mua thẳng 1.400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. Xem chỉ số trong ITEMS.md. |
+| **Giao diện** | 🔵 **Cập nhật** | **Shop giày** | Hiển thị toàn bộ lựa chọn, mờ khi không đủ điều kiện; tooltip cho biết giá nâng cấp và nguyên liệu. Buff giày khi hạ địch hiện icon đếm ngược ở status bar. |
+| **Cơ chế** | 🔵 **Cập nhật** | **Giày** | Hút máu toàn phần tạm thời, giảm hồi chiêu/giảm vàng rơi, kháng hiệu ứng, sát thương kỹ năng lên unit/boss và độ cao nhảy hoạt động theo trang bị. |
+
 ## 23/12/2026 · v0.2.3
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |
 | :--- | :--- | :--- | :--- |
+| **Giao diện** | 🔵 **Cập nhật** | **Status trang bị T2** | Lưỡi hái hiện icon và vàng thưởng +2/+6 trong 1,5 giây sau khi hạ mục tiêu có thưởng thật; Mũ Doran hiện số stack 0–30 khi đang đeo. |
 | **Cân bằng** | 🔵 **Cập nhật** | **Ô T2** | Lưỡi hái, Phong ấn hắc ám và Mũ Doran dùng chung một ô T2; có thể sở hữu cả ba, chỉ một món có hiệu lực. Starter và Giày độc lập. |
 | **Trang bị** | 🟢 **Thêm mới** | **Mũ Doran** | Shen bán **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, Lv10+, +10 Giáp/Kháng phép, +100 HP. Nhận sát thương thực tế +0,5 mỗi loại (hồi nội tại 0,5s), tối đa +15; sau 6s không trúng đòn mất dần trong 2s. |
 | **Cân bằng** | 🟢 **Buff** | **Khiên Doran** | Thêm **+3 Giáp và +3 Kháng phép** khi đang trang bị; giữ nguyên giá và hiệu ứng giảm sát thương theo HP đã mất. |

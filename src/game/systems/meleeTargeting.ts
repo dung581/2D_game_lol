@@ -1,3 +1,4 @@
+import {jumpSpeedScale} from './bootEffects';
 import {isYoneBotUntargetable} from '../yone';
 import type { ChampionKind, EnemyEntity } from '../types';
 import { IRELIA_BASIC_REACH, REGIONS, getChampionMoveSpeed } from '../worldData';
@@ -161,7 +162,7 @@ export function findMeleeJumpPlan(ctx: GameEngineContext, target: EnemyEntity, d
   return findSafePlatformRoute(region, p, centerX(target), target.y + target.h, dt, getChampionMoveSpeed(ctx.getChampion(),ctx.save.ioniaGear), span => {
     const safeX = clamp(centerX(target), safeMin(span), safeMax(span));
     return canAttackFromApproach(ctx, { ...p, x: safeX - p.w / 2, y: span.y - p.h }, target);
-  });
+  },{jumpSpeed:JUMP_SPEED*jumpSpeedScale(ctx.save.ioniaGear)});
 }
 
 export function findSafePlatformRoute(

@@ -18,6 +18,7 @@ import {
   Q3_MIN_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
+import {bootOmnivamp,bootSkillDamageScale} from './bootEffects';
 import { ioniaGearBonus, getDoranShieldReduction, getOmnivampHeal, DORAN_RING_RESTORE, DORAN_RING_INTERVAL, isIoniaGearEquipped, loseDarkSealStacks } from './ioniaGear';
 import { changeResource } from './combatResource';
 import { resetAllyChampionState } from '../champions/ioniaAlliesCombat';
@@ -378,7 +379,7 @@ export function damageEnemy(
     return 0;
   }
   const result = computeOutgoingDamage({
-    rawDamage,
+    rawDamage:hitType==='skill'?rawDamage*bootSkillDamageScale(ctx,e.isBoss):rawDamage,
     forceCrit,
     hitType,
     kind,
@@ -458,7 +459,7 @@ export function damageEnemy(
   // A training dummy, absorbed damage and overkill still count; instant executes do not.
   if (!e.dead && !(hitType==='echo' && bypassShield)) {
     if (result.finalDamage+result.shieldAbsorbed>0) armDoranRing(ctx);
-    const heal=getOmnivampHeal(result.finalDamage+result.shieldAbsorbed,ctx.player.hp,ctx.player.maxHp,ioniaGearBonus(ctx.save.ioniaGear).omnivamp);
+    const heal=getOmnivampHeal(result.finalDamage+result.shieldAbsorbed,ctx.player.hp,ctx.player.maxHp,ioniaGearBonus(ctx.save.ioniaGear).omnivamp+bootOmnivamp(ctx));
     if (heal>0) {ctx.player.hp=Math.min(ctx.player.maxHp,ctx.player.hp+heal);ctx.hudVitalDirty=true;}
   }
   if (e.isDummy) {
@@ -515,6 +516,7 @@ export function resetPlayerCombatState(
 ): void {
   const p = ctx.player;
   ctx.doranRingRecovery=undefined;
+  ctx.bootProc=undefined;
   p.vx = 0;
   if (!keepVy) p.vy = 0;
   p.dashingTimer = 0;

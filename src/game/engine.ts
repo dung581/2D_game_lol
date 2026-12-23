@@ -1,4 +1,5 @@
 import {recordQuestAcceptance} from './systems/questJournal';
+import {skillCooldownScale,jumpSpeedScale} from './systems/bootEffects';
 import { loseDarkSealStacks, type IoniaGear } from './systems/ioniaGear';
 import {spendShopStock} from './systems/shopResale';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_BRIEFING, cleanBorderWaveKills } from './systems/borderSkirmish';
@@ -526,7 +527,7 @@ export class YasuoGameEngine {
   }
 
   public setGameState(state: GameScreenState): void {
-    if(state==='GAME_OVER'){this.state.doranHelmet=undefined;if(loseDarkSealStacks(this.state.save))this.state.persistSave();}
+    if(state==='GAME_OVER'){this.state.doranHelmet=undefined;this.state.scytheProc=undefined;this.state.bootProc=undefined;if(loseDarkSealStacks(this.state.save))this.state.persistSave();}
     if (state !== 'PLAYING') { cancelIreliaW(this.state); soundFX.setYasuoWindWallActive(false); }
     this.cancelMeleeOrder();
     if (state === 'TITLE_MENU' && this.trialChampion) this.switchTrialForm();
@@ -671,6 +672,8 @@ export class YasuoGameEngine {
     p.maxCdQ = stats.maxCdQ;
     if (restoreFull) {
       this.state.doranHelmet=undefined;
+      this.state.scytheProc=undefined;
+      this.state.bootProc=undefined;
       p.hp = p.maxHp;
       p.passiveCd = 0;
       p.defeatTimer = 0;
@@ -1162,10 +1165,11 @@ export class YasuoGameEngine {
     this.state.duelKnockup = Math.max(0, this.state.duelKnockup - dt);
     this.state.duelRoot = Math.max(0, (this.state.duelRoot ?? 0) - dt);
     this.state.duelStunTimer = Math.max(0, (this.state.duelStunTimer ?? 0) - dt);
-    p.cdQ = Math.max(0, p.cdQ - dt);
-    p.cdW = Math.max(0, p.cdW - dt);
-    p.cdE = Math.max(0, p.cdE - dt);
-    p.cdR = Math.max(0, p.cdR - dt);
+    const skillDt=dt/skillCooldownScale(this.state.save.ioniaGear);
+    p.cdQ = Math.max(0, p.cdQ - skillDt);
+    p.cdW = Math.max(0, p.cdW - skillDt);
+    p.cdE = Math.max(0, p.cdE - skillDt);
+    p.cdR = Math.max(0, p.cdR - skillDt);
     p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
     p.invulnTimer = Math.max(0, p.invulnTimer - dt);
     p.wAnimTimer = Math.max(0, p.wAnimTimer - dt);
@@ -1287,7 +1291,7 @@ export class YasuoGameEngine {
 
       if (this.state.jumpBufferTimer > 0) {
         if (p.onGround || this.state.coyoteTimer > 0) {
-          p.vy = -JUMP_SPEED;
+          p.vy = -JUMP_SPEED*jumpSpeedScale(this.state.save.ioniaGear);
           p.onGround = false;
           p.jumpsLeft = 1;
           this.state.coyoteTimer = 0;
@@ -1297,7 +1301,7 @@ export class YasuoGameEngine {
           soundFX.playJump();
           spawnBurst(this.state, p.x + p.w / 2, p.y + p.h, '#99f6e4', 6, 90);
         } else if (canUseSecondJump(p.jumpsLeft, p.vy)) {
-          p.vy = -DOUBLE_JUMP_SPEED;
+          p.vy = -DOUBLE_JUMP_SPEED*jumpSpeedScale(this.state.save.ioniaGear);
           p.jumpsLeft -= 1;
           this.state.jumpBufferTimer = 0;
           p.scaleX = 0.85;
@@ -1382,7 +1386,7 @@ export class YasuoGameEngine {
       const travel = plan.landingX - (p.x + p.w / 2);
       p.vx = Math.max(-moveSpeed, Math.min(moveSpeed, travel / Math.max(dt, 1e-6)));
       if (travel !== 0 && !pressed) p.facing = travel > 0 ? 1 : -1;
-      p.vy = plan.dropThrough ? 0 : -JUMP_SPEED;
+      p.vy = plan.dropThrough ? 0 : -JUMP_SPEED*jumpSpeedScale(s.save.ioniaGear);
       if (plan.dropThrough) {
         p.dropThroughTimer = 0.24;
         p.y += 4;

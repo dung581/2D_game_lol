@@ -47,3 +47,5 @@
 
 
 - T2 dùng chung đúng 1 ô (Lưỡi hái, Phong ấn hắc ám, Mũ Doran). Mũ Doran stack chống chịu theo trận, không lưu save; đổi/gỡ/chết xóa stack, chỉ mất HP thực mới tích.
+
+- Giày nâng cấp tại Hayun tiêu thụ Giày thường + phí nâng (hoặc mua thẳng tổng giá); giữ nguyên một ô Giày. Buff tạm thời xóa khi gỡ, đổi hoặc chết.

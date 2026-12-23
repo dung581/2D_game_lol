@@ -232,7 +232,11 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} shield={hud.yoneShield} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
               {isIoniaGearEquipped(hud.ioniaGear,'darkSeal') && <DarkSealStatus stacks={hud.darkSealStacks} />}
+              {hud.bootBuff&&<StatusTooltip label={IONIA_GEAR[hud.bootBuff.id].title} detail={`+${Math.round(hud.bootBuff.bonus*100)}% · ${hud.bootBuff.remaining.toFixed(1)}s`}>
+                <span className="relative block h-6 w-6 overflow-hidden border border-amber-400/80" data-boot-buff={hud.bootBuff.id}><img src={IONIA_GEAR[hud.bootBuff.id].icon} alt="" className="h-full w-full object-cover"/><span className="absolute bottom-0 right-0 bg-slate-950/90 px-0.5 text-[10px] leading-none text-amber-200">{hud.bootBuff.remaining.toFixed(1)}</span></span>
+              </StatusTooltip>}
               {isIoniaGearEquipped(hud.ioniaGear,'doranHelmet') && <DoranHelmetStatus stacks={hud.doranHelmetStacks} />}
+              {isIoniaGearEquipped(hud.ioniaGear,'scythe') && (hud.scytheProcGold??0)>0 && <ScytheStatus gold={hud.scytheProcGold!} />}
               {q3Seconds > 0 && (
                 <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
                   <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
@@ -755,6 +759,15 @@ function TimedStatusIcon({ src, remaining, maxDuration, title, description, bord
       </span>
     </StatusTooltip>
   );
+}
+
+function ScytheStatus({gold}:{gold:number}) {
+  return <StatusTooltip label="Lưỡi hái" detail={`Nhận thêm ${gold} vàng khi hạ mục tiêu.`}>
+    <span data-scythe-status="" className="relative block h-6 w-6 overflow-hidden border border-amber-400/80">
+      <img src={IONIA_GEAR.scythe.icon} alt="" className="h-full w-full object-cover" />
+      <span data-scythe-gold="" aria-hidden="true" className="absolute bottom-0 right-0 bg-slate-950/90 px-0.5 text-[10px] font-bold leading-none text-amber-200 font-mono-num">+{gold}</span>
+    </span>
+  </StatusTooltip>;
 }
 
 function DoranHelmetStatus({stacks=0}: {stacks?:number}) {

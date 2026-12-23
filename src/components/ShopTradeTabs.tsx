@@ -9,7 +9,7 @@ import { PORO_POTION_ICON_SRC } from '../game/worldData';
 
 export type ShopSellAction=(item:BagItemId,quantity:number)=>{ok:boolean;message:string};
 type ShopResult={ok:boolean;message:string};
-export type ShopOffer={id:BagItemId;description:string;count:number;disabledReason?:string;buy:()=>ShopResult;
+export type ShopOffer={id:BagItemId;description:string;count:number;disabledReason?:string;buy:()=>ShopResult;actionLabel?:string;
   upgrade?:{label:string;disabled:boolean;run:()=>ShopResult};level?:number};
 function itemIcon(id:BagItemId):string {
   if(id==='hp')return PORO_POTION_ICON_SRC;
@@ -22,9 +22,9 @@ const goldIcon='/assets/icons/money_icon.svg';
 const gold=(value:number)=>value.toLocaleString('vi-VN');
 function Price({value,max=value}:{value:number;max?:number}){return <span className="inline-flex items-center justify-center gap-0.5 whitespace-nowrap font-bold text-amber-300">{gold(value)}{max>value?`–${gold(max)}`:null}<img src={goldIcon} alt="" className="size-3 shrink-0"/></span>;}
 const primary='min-h-8 rounded border border-amber-600 bg-amber-950/50 px-2 py-1 text-[11px] font-bold text-amber-100 hover:border-amber-300 disabled:opacity-40 disabled:cursor-not-allowed';
-function ShopSlot({id,price,maxPrice=price,count,selected,onSelect,mode,description,detail}:{id:BagItemId;price:number;maxPrice?:number;count:number;selected:boolean;onSelect:()=>void;mode:'buy'|'sell';description:string;detail?:string}){
+function ShopSlot({id,price,maxPrice=price,count,selected,onSelect,mode,description,detail,unavailable}:{id:BagItemId;price:number;maxPrice?:number;count:number;selected:boolean;onSelect:()=>void;mode:'buy'|'sell';description:string;detail?:string;unavailable?:boolean}){
  return <ItemTooltip id={id} description={description} price={itemPriceLabel(mode,price,maxPrice)} detail={detail}><button type="button" data-shop-item={id} data-shop-mode={mode} aria-label={BAG_ITEM_LABELS[id]+' · '+price+(maxPrice>price?'–'+maxPrice:'')+' vàng'} aria-pressed={selected}
-   onClick={onSelect} className="flex min-w-0 flex-col items-center gap-0.5 text-[11px] leading-tight">
+   onClick={onSelect} data-unavailable={unavailable||undefined} className={`flex min-w-0 flex-col items-center gap-0.5 text-[11px] leading-tight ${unavailable?'opacity-45 grayscale-[35%]':''}`}>
    <span className={`relative size-[42px] shrink-0 rounded border p-0.5 sm:size-[40px] ${selected?'border-amber-200 bg-amber-900/35 ring-1 ring-amber-200':'border-amber-700/70 bg-gradient-to-b from-[#202034] to-[#111726] hover:border-amber-300'}`}>
     <img src={itemIcon(id)} alt="" className="h-full w-full rounded-sm object-contain"/>
     {count>0&&<span className="absolute bottom-0 right-0 rounded bg-black/85 px-0.5 text-[9px] leading-none font-bold text-amber-100">{count}</span>}
@@ -56,7 +56,7 @@ export function ShopTradeTabs({hud,onSell,offers}:{hud:HudSnapshot;onSell?:ShopS
     </div>
     {tab==='buy'?<section aria-label="Vật phẩm có thể mua">
       {offers.length===0&&<p className="border border-slate-800 p-3 text-center text-xs text-slate-400">Hiện không có vật phẩm đang bán.</p>}
-      <div data-shop-grid="buy" className={grid}>{offers.map(o=><ShopSlot key={o.id} id={o.id} mode="buy" description={o.description} detail={o.disabledReason} price={shopBuyPrice(o.id,hud)} count={o.count} selected={o.id===selected} onSelect={()=>select(o.id)}/>)}</div>
+      <div data-shop-grid="buy" className={grid}>{offers.map(o=><ShopSlot key={o.id} id={o.id} mode="buy" description={o.description} detail={o.disabledReason} unavailable={!!o.disabledReason} price={shopBuyPrice(o.id,hud)} count={o.count} selected={o.id===selected} onSelect={()=>select(o.id)}/>)}</div>
       {offer&&<section className="mt-2 space-y-1.5 rounded border border-slate-700 bg-slate-950/55 p-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
           <h3 className="text-xs font-bold text-amber-200">{BAG_ITEM_LABELS[offer.id]}</h3>
@@ -64,7 +64,7 @@ export function ShopTradeTabs({hud,onSell,offers}:{hud:HudSnapshot;onSell?:ShopS
         </div>
         <p className="text-[11px] leading-snug text-slate-300">{offer.description}</p>
         <div className="flex flex-wrap gap-1">
-          <button type="button" disabled={!!offer.disabledReason} onClick={()=>setMessage(offer.buy())} className={primary+' flex-1'}>{offer.disabledReason??'Mua · '+gold(shopBuyPrice(offer.id,hud))+' vàng'}</button>
+          <button type="button" disabled={!!offer.disabledReason} onClick={()=>setMessage(offer.buy())} className={primary+' flex-1'}>{offer.disabledReason??(offer.actionLabel??'Mua')+' · '+gold(shopBuyPrice(offer.id,hud))+' vàng'}</button>
           {offer.upgrade&&<button type="button" disabled={offer.upgrade.disabled} onClick={()=>setMessage(offer.upgrade!.run())} className={primary+' flex-1 border-teal-600 bg-teal-950/45 text-teal-100'}>{offer.upgrade.label}</button>}
         </div>
       </section>}

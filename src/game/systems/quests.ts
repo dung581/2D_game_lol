@@ -1,4 +1,5 @@
 import { recordQuestAcceptance, recordQuestCompletion } from './questJournal';
+import {grantBootKill} from './bootEffects';
 import {markShopPurchase,spendShopStock,spendShopStockPrice,removeShopSale,shopBuyPrice,shopOriginalPrice} from './shopResale';
 import { BORDER_REGION, BORDER_QUEST, BORDER_PATROL_COUNT, BORDER_FINISHED, cleanBorderWaveKills } from './borderSkirmish';
 import { FALLS_QUEST, nearFallsMarker, nearFallsRope, startFallsClimb } from './spiritFalls';
@@ -20,7 +21,7 @@ import {
   getStoryRespawnRegion,
 } from '../worldData';
 import { grantFirstPoroPotions } from '../save';
-import { IONIA_GEAR, equipIoniaGear, isIoniaGearEquipped, scytheKillGold, grantDarkSealKill, loseDarkSealStacks, type IoniaGear } from './ioniaGear';
+import { IONIA_GEAR, gearPurchasePrice, isUpgradedBoots, ownsBasicBoots, equipIoniaGear, isIoniaGearEquipped, scytheKillGold, grantDarkSealKill, loseDarkSealStacks, type IoniaGear } from './ioniaGear';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import { ATAKHAN_LEGACY_KIND, ATAKHAN_QUEST, ATAKHAN_TRACE_HINT, getAtakhanTracePosition, hasPendingAtakhanTrace, isAtakhanOutroPlaying, unlockTempleFromAtakhan } from './atakhanStory';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../yone';
@@ -139,11 +140,17 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   if ((key==='doranRing'||key==='darkSeal')&&!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng gần Karma và hoàn thành trò chuyện đầu tiên.'};
   if (ctx.save.level < item.minLevel) return { ok: false, message: `Cần cấp ${item.minLevel} để mua trang bị.` };
   if (ctx.save.ioniaGear?.[key] || ctx.save.ioniaGearStored?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
-  if (ctx.save.gold < item.cost) return { ok: false, message: 'Không đủ vàng.' };
-  ctx.save.gold -= item.cost;
+  const cost=gearPurchasePrice(key,ctx.save);
+  if (ctx.save.gold < cost) return { ok: false, message: 'Không đủ vàng.' };
+  ctx.save.gold -= cost;
+  if(isUpgradedBoots(key)&&ownsBasicBoots(ctx.save)){
+    ctx.save.ioniaGear={...ctx.save.ioniaGear,boots:false};
+    ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,boots:false};
+  }
+  if(item.slot==='boots')ctx.bootProc=undefined;
   const previous=equipIoniaGear(ctx.save,key);
   if(key==='darkSeal')ctx.save.darkSealStacks=0;
-  if(item.slot==='advanced'){ctx.doranHelmet=undefined;ctx.recalcPlayerStats();}
+  if(item.slot==='advanced'){ctx.doranHelmet=undefined;ctx.scytheProc=undefined;ctx.recalcPlayerStats();}
   if(previous==='doranRing')ctx.doranRingRecovery=undefined;
   soundFX.playCoin();
   ctx.persistSave();
@@ -160,7 +167,7 @@ export function sellShopItem(ctx:GameEngineContext,item:BagItemId,quantity:numbe
   if(!isBagItem(item))return {ok:false,message:'Vật phẩm không hợp lệ.'};
   const gold=removeShopSale(ctx.save,item,quantity);
   if(gold===undefined)return {ok:false,message:'Không có đủ vật phẩm mua từ cửa hàng để bán.'};
-  if(isGear(item)){if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranHelmet'))ctx.doranHelmet=undefined;ctx.recalcPlayerStats();}
+  if(isGear(item)){if(IONIA_GEAR[item].slot==='boots')ctx.bootProc=undefined;if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranHelmet'))ctx.doranHelmet=undefined;if(!isIoniaGearEquipped(ctx.save.ioniaGear,'scythe'))ctx.scytheProc=undefined;ctx.scytheProc=undefined;ctx.recalcPlayerStats();}
   soundFX.playCoin();ctx.persistSave();ctx.emitHud();
   return {ok:true,message:`Đã bán ${quantity} × ${BAG_ITEM_LABELS[item]} · +${gold} vàng.`};
 }
@@ -324,7 +331,8 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
       ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:true};
     }
     if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;
-    if(IONIA_GEAR[item].slot==='advanced'){ctx.doranHelmet=undefined;ctx.recalcPlayerStats();}
+    if(IONIA_GEAR[item].slot==='boots')ctx.bootProc=undefined;
+    if(IONIA_GEAR[item].slot==='advanced'){ctx.doranHelmet=undefined;ctx.scytheProc=undefined;ctx.recalcPlayerStats();}
     ctx.persistSave();ctx.emitHud();
     return {ok:true,message:equip?(previous?`Đã đổi trang bị; ${IONIA_GEAR[previous].title} về ba lô.`:'Đã trang bị.'):'Đã gỡ vào ba lô.'};
   }
@@ -633,6 +641,7 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
     return;
   }
 
+  if(!e.isDummy)grantBootKill(ctx,e.isBoss);
   if (ctx.dev.isDevMode) {
     spawnBurst(ctx, e.x + e.w / 2, e.y + e.h / 2, e.isBoss ? '#fbbf24' : '#5eead4', e.isBoss ? 24 : 12, 210);
     if (e.bot) ctx.showBanner(`Đã hạ ${e.name}`);
@@ -657,6 +666,7 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
   const scytheBonus = !e.isDummy && (e.isBoss || !e.bot) ? scytheKillGold(ctx.save.ioniaGear,e.isBoss) : 0;
   if(scytheBonus>0){
     ctx.save.gold+=scytheBonus;
+    ctx.scytheProc={gold:scytheBonus,until:ctx.time+1.5};
     spawnFloatingText(ctx,e.x+e.w/2,e.y-16,`+${scytheBonus} vàng · Lưỡi hái`,'#facc15',.8);
   }
   const sealBonus=!e.isDummy&&(e.isBoss||!e.bot)?grantDarkSealKill(ctx.save,e.isBoss):0;

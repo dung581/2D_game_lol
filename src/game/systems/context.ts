@@ -132,7 +132,9 @@ export interface GameEngineCallbacks {
 
 export interface GameEngineContext {
   time: number;
+  bootProc?: {id:'bootsGlutton'|'bootsImmortal';bonus:number;until:number};
   doranHelmet?: import('./doranHelmet').DoranHelmetState;
+  scytheProc?: {gold:number;until:number};
   doranRingRecovery?: {remaining:number;kind:'mana'};
   bridgeAssist?: BridgeAssist;
   gameState: GameScreenState;

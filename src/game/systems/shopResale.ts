@@ -1,7 +1,7 @@
 import type { PlayerSaveData } from '../types';
 import { BAG_ITEM_LABELS, MANA_POTION_COST, HP_POTION_COST, normalizePotionCount, isGear, potionBuyPrice, validPotionPaidPrice, type PotionId, type BagItemId } from './bagItems';
 import { TRIAL_COST } from './championTrial';
-import { IONIA_GEAR, normalizeIoniaGearLoadout, isIoniaGearEquipped, loseDarkSealStacks, type IoniaGear } from './ioniaGear';
+import { IONIA_GEAR, gearPurchasePrice, normalizeIoniaGearLoadout, isIoniaGearEquipped, loseDarkSealStacks, type IoniaGear } from './ioniaGear';
 
 export type ShopConsumable='hp'|'mp'|'trial';
 export type PurchasedStock=Partial<Record<ShopConsumable,number>>;
@@ -17,7 +17,7 @@ export function shopOriginalPrice(id:BagItemId):number {
   return isGear(id)?IONIA_GEAR[id].cost:id==='hp'?HP_POTION_COST:id==='mp'?MANA_POTION_COST:TRIAL_COST;
 }
 export function shopBuyPrice(id:BagItemId,s:Partial<Inventory>):number {
-  return id==='hp'?potionBuyPrice('hp',s.hpPotionHealPercent):id==='mp'?potionBuyPrice('mp',s.manaPotionHealPercent):shopOriginalPrice(id);
+  return id==='hp'?potionBuyPrice('hp',s.hpPotionHealPercent):id==='mp'?potionBuyPrice('mp',s.manaPotionHealPercent):isGear(id)?gearPurchasePrice(id,s):shopOriginalPrice(id);
 }
 export const shopSellPrice=(id:BagItemId)=>Math.floor(shopOriginalPrice(id)/3);
 function stock(s:Inventory,id:ShopConsumable):number {
