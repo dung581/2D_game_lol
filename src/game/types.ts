@@ -154,6 +154,7 @@ export interface PlayerSaveData {
   /** IDs in chronological completion order (oldest first). */
   questCompletionOrder?: string[];
   questAcceptedIds?: string[];
+  starterQuestCompletedIds?: string[];
   questKills: number;
   totalKills: number;
   bossesDefeated: EnemyKind[];
@@ -231,6 +232,7 @@ export interface EnemyEntity {
   stunMaxDuration?: number;
   shenQSlowUntil?: number;
   shenTauntedUntil?: number;
+  shenTauntMaxDuration?: number;
   hitFlashTimer: number;
   aiState: 'patrol' | 'chase' | 'windup' | 'attack' | 'recover';
   aiTimer: number;
@@ -377,6 +379,8 @@ export interface DevDamageLogEntry {
 }
 
 export interface HudSnapshot {
+  tauntRemaining?: number;
+  tauntMaxDuration?: number;
   resource?: ResourceMeter;
   hp: number;
   maxHp: number;
@@ -437,6 +441,7 @@ export interface HudSnapshot {
   /** IDs in chronological completion order (oldest first). */
   questCompletionOrder?: string[];
   questAcceptedIds?: string[];
+  starterQuestCompletedIds?: string[];
   templeQuestAccepted?: boolean;
   borderQuestAccepted?: boolean;
   questKills: number;
@@ -475,6 +480,8 @@ export interface HudSnapshot {
     yoneSpiritTimer: number | null;
     yoneSpiritMaxDuration: number;
     markedByETimer: number;
+    tauntRemaining?: number;
+    tauntMaxDuration?: number;
     shenRRemaining?: number;
     crowdControl: 'airborne' | 'stunned' | 'suspended' | null;
     stunRemaining?: number;

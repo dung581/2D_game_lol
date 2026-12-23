@@ -8,8 +8,7 @@ export const SHEN_SOLO_R_MIN_ENEMY_DISTANCE = 250;
 export const SHEN_SOLO_R_HEAL_MISSING_RATIO = .15;
 export const SHEN_SOLO_R_SHIELD_RATIO = .05;
 const TELEPORT_MIN_DISTANCE = 120;
-const TELEPORT_MAX_HORIZONTAL = 660;
-const TELEPORT_MAX_VERTICAL = 290;
+// Solo recall can traverse the entire current region, subject to safe landing and gate checks.
 const EDGE_GAP = 26;
 
 type Box = { x:number; y:number; w:number; h:number };
@@ -22,39 +21,42 @@ function boxGap(a: Box,b: Box): number {
   return Math.hypot(Math.max(0,a.x-b.x-b.w,b.x-a.x-a.w),Math.max(0,a.y-b.y-b.h,b.y-a.y-a.h));
 }
 
-/** Sample only supported, clear platforms, then choose from the safest few. */
+/** Pick the farthest safe, supported landing from Shen's current position. */
 export function findShenSoloLanding(
   region: RegionDef, caster: Box, threats: readonly Box[], hazards: readonly Box[],
-  blockedPortalX: readonly number[], roll: number,
+  blockedPortalX: readonly number[], _roll: number,
 ): ShenSoloLanding | undefined {
   const startX = caster.x + caster.w/2;
   const startY = caster.y + caster.h;
-  const choices: Array<ShenSoloLanding & { clearance:number; distance:number }> = [];
+  let best: (ShenSoloLanding & { clearance:number; distance:number }) | undefined;
   for (const floor of region.platforms) {
-    if (Math.abs(floor.y-startY)>TELEPORT_MAX_VERTICAL || floor.y<caster.h+12 || floor.y>region.height-32) continue;
-    const min=Math.max(20 + caster.w/2,floor.x + caster.w/2 + EDGE_GAP,startX-TELEPORT_MAX_HORIZONTAL);
-    const max=Math.min(region.width-20-caster.w/2,floor.x+floor.w-caster.w/2-EDGE_GAP,startX+TELEPORT_MAX_HORIZONTAL);
+    if (floor.y<caster.h+12 || floor.y>region.height-32) continue;
+    const min=Math.ceil(Math.max(20 + caster.w/2,floor.x + caster.w/2 + EDGE_GAP));
+    const max=Math.floor(Math.min(region.width-20-caster.w/2,floor.x+floor.w-caster.w/2-EDGE_GAP));
     if (max<min) continue;
-    const steps=Math.max(1,Math.ceil((max-min)/52));
-    for (let step=0;step<=steps;step++) {
-      const cx=Math.round(min+(max-min)*step/steps);
-      if (cx < min-.001 || cx > max+.001) continue;
-      const distance=Math.hypot(cx-startX,floor.y-startY);
-      if (distance<TELEPORT_MIN_DISTANCE) continue;
-      if (blockedPortalX.some(x=>Math.abs(cx-x)<caster.w/2+36 || (startX-x)*(cx-x)<0)) continue;
-      const candidate={x:cx-caster.w/2,y:floor.y-caster.h,w:caster.w,h:caster.h};
-      if (region.platforms.some(other=>other!==floor && other.y<floor.y && overlaps(candidate,other))) continue;
-      if (hazards.some(h=>boxGap(candidate,h)<24)) continue;
-      const clearance=threats.length ? Math.min(...threats.map(body=>boxGap(candidate,body))) : Infinity;
-      if (clearance<SHEN_SOLO_R_MIN_ENEMY_DISTANCE) continue;
-      choices.push({x:candidate.x,footY:floor.y,clearance,distance});
-    }
+    // Within each side of the starting X, distance decreases monotonically as
+    // we approach Shen. Test from the extreme inward, stopping at the first
+    // safe pixel; this avoids a coarse grid missing a farther legal landing.
+    const scan = (from:number,to:number,step:1|-1) => {
+      for (let cx=from; step===1 ? cx<=to : cx>=to; cx+=step) {
+        const distance=Math.hypot(cx-startX,floor.y-startY);
+        if (distance<TELEPORT_MIN_DISTANCE || (best && distance<best.distance)) break;
+        if (blockedPortalX.some(x=>Math.abs(cx-x)<caster.w/2+36 || (startX-x)*(cx-x)<0)) continue;
+        const candidate={x:cx-caster.w/2,y:floor.y-caster.h,w:caster.w,h:caster.h};
+        if (region.platforms.some(other=>other!==floor && other.y<floor.y && overlaps(candidate,other))) continue;
+        if (hazards.some(h=>boxGap(candidate,h)<24)) continue;
+        const clearance=threats.length ? Math.min(...threats.map(body=>boxGap(candidate,body))) : Infinity;
+        if (clearance<SHEN_SOLO_R_MIN_ENEMY_DISTANCE) continue;
+        if (!best || distance>best.distance || (distance===best.distance && clearance>best.clearance)) {
+          best={x:candidate.x,footY:floor.y,clearance,distance};
+        }
+        break;
+      }
+    };
+    scan(min,Math.min(max,Math.floor(startX)),1);
+    scan(max,Math.max(min,Math.ceil(startX)),-1);
   }
-  choices.sort((a,b)=>a.clearance===b.clearance ? a.distance-b.distance : b.clearance-a.clearance);
-  const index=Math.min(choices.length,4);
-  if (!index) return;
-  const best=choices[Math.min(index-1,Math.max(0,Math.floor(roll*index)))];
-  return {x:best.x,footY:best.footY};
+  return best && {x:best.x,footY:best.footY};
 }
 
 export function findShenSoloLandingFor(ctx:GameEngineContext,caster:Box,roll:number,hostile=false): ShenSoloLanding|undefined {

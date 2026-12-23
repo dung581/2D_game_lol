@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **R / Nộ** | R nạp 100 Nộ, khiên 4% trong R + 1 giây. Không nhận sát thương thì về khiên 3% và giữ 100 Nộ; mất Nộ khi khiên hấp thụ sát thương. Cả player và bot, không cộng dồn. |
 | 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Tường gió, lốc Q3 và dấu/tàn ảnh R hiển thị theo độ võng cầu. |
 | 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **E / R** | E ngừng ở vách; R tìm điểm đáp có sàn phù hợp. Bot không chọn E qua khe không an toàn. |
 | 22/12/2026 | Bản vá | 🟢 **Buff** | **R Trăn Trối** | Tầm dùng R **285 → 400 px**, không phụ thuộc hướng nhìn hoặc khung camera; bot cùng tầm. |

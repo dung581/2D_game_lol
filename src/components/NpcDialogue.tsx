@@ -8,7 +8,7 @@ const LINES = [
   'Giữ lấy hai bình Poro này. Nếu bị thương trong rừng, chúng sẽ giúp ngươi hồi lại sức.',
 ];
 
-export function NpcDialogue({ anchor, mode, speaker, line, advanceRef, onClaim, onClose, onMenu }: {
+export function NpcDialogue({ anchor, mode, speaker, line, advanceRef, onClaim, onClose, onMenu, canOpenShop }: {
   anchor: { x: number; y: number };
   mode: NpcDialogueMode;
   speaker: string;
@@ -17,6 +17,7 @@ export function NpcDialogue({ anchor, mode, speaker, line, advanceRef, onClaim, 
   onClaim: () => boolean;
   onClose: () => void;
   onMenu: () => void;
+  canOpenShop?: boolean;
 }) {
   const stepRef = useRef(0);
   const [step, setStep] = useState(0);
@@ -63,14 +64,17 @@ export function NpcDialogue({ anchor, mode, speaker, line, advanceRef, onClaim, 
         <div className="mb-1 font-display text-sm font-bold text-amber-900">{speaker}</div>
         <div aria-live="polite" className="text-sm leading-snug">
           {received ? (
-            <div className="flex items-center gap-2 font-bold text-emerald-800">
-              <img src={PORO_POTION_ICON_SRC} alt="" className="size-6 object-contain" />
-              Đã nhận 2 Bình máu Poro
+            <div>
+              <div className="flex items-center gap-2 font-bold text-emerald-800">
+                <img src={PORO_POTION_ICON_SRC} alt="" className="size-6 object-contain" />
+                Đã nhận 2 Bình máu Poro
+              </div>
+              <p className="mt-1">{line}</p>
             </div>
           ) : mode === 'intro' ? LINES[step] : line}
         </div>
         <div className="mt-1.5 flex items-center justify-end gap-3">
-          {received && <button type="button" onClick={onMenu} className="pointer-events-auto min-h-10 rounded px-1 text-xs font-bold text-amber-900 underline">
+          {(received || (mode === 'merchant' && canOpenShop)) && <button type="button" onClick={onMenu} className="pointer-events-auto min-h-10 rounded px-1 text-xs font-bold text-amber-900 underline">
             Mở cửa hàng
           </button>}
           <button type="button" onClick={advance} className="pointer-events-auto min-h-10 rounded-lg border border-amber-900/30 bg-amber-100 px-2.5 text-xs font-bold text-amber-950 hover:bg-amber-200">

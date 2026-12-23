@@ -12,10 +12,6 @@ const optimized = [
   ['public/assets/aistudio/karma_jump_spritesheet_transparent_0403ac9b.webp', 2520, 522],
   ['public/assets/aistudio/karma_run_spritesheet_transparent_1746f35f.webp', 2520, 407],
   ['public/assets/aistudio/karma_skill_spritesheet_transparent_5ab1dbeb.webp', 2048, 430],
-  ['public/assets/ionia-allies/shen/hit.webp', 2048, 313],
-  ['public/assets/ionia-allies/shen/idle.webp', 2048, 310],
-  ['public/assets/ionia-allies/shen/jump.webp', 2048, 438],
-  ['public/assets/ionia-allies/shen/run.webp', 2048, 535],
   ['public/assets/irelia/model/irelia-aa-diagonal.webp', 1774, 887],
   ['public/assets/irelia/model/irelia-aa-whirl.webp', 1774, 887],
   ['public/assets/irelia/model/irelia-blades.webp', 1824, 1376],
@@ -28,7 +24,7 @@ const optimized = [
   ['public/assets/yone/q3-forward-wind.webp', 1774, 887],
 ] as const;
 
-test('all 20 optimized large sprite assets are transparent lossless WebP with unchanged geometry', () => {
+test('remaining 16 optimized large sprite assets are transparent lossless WebP with unchanged geometry', () => {
   for (const [path, width, height] of optimized) {
     assert.deepEqual(spriteImageHeader(readFileSync(path)), { width, height, alpha: true, lossless: true, format: 'webp' }, path);
     assert.equal(existsSync(path.replace(/\.webp$/, '.png')), false, path);

@@ -36,7 +36,7 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
     p.vx = p.dashVx;
     p.vy = 0;
 
-    if (Math.random() < 0.7) {
+    if (ctx.getChampion()==='yasuo' && Math.random() < 0.7) {
       const frame = selectYasuoAnimFrame(p, ctx.time);
       p.afterimages.push({
         x: p.x,
@@ -63,7 +63,8 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
     if (p.x !== intended) p.vx = 0;
   }
 
-  if (dashDt > 0) {
+  // Shared movement is not a shared spell hit: only Yasuo E owns this mark, damage and cooldown.
+  if (dashDt > 0 && ctx.getChampion()==='yasuo') {
     const sweptLeft = Math.min(prevX, p.x);
     const sweptRight = Math.max(prevX, p.x) + p.w;
     const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
@@ -87,9 +88,9 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
           false,
           'E Lướt',
           'skill',
-          ctx.getChampion()==='yasuo'?'magic':'physical',
+          'magic',
           (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
-          false, {applyArmorPenBonus:ctx.getChampion()!=='yasuo'}
+          false, {applyArmorPenBonus:false}
         );
         ctx.slashArcs.push({
           x: e.x + e.w / 2,

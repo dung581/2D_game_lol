@@ -1,9 +1,10 @@
+import { cleanStarterQuestIds, STARTER_QUESTS, STARTER_QUEST_EXP, STARTER_QUEST_GOLD, starterQuestInstruction } from './starterQuests';
 import type { HudSnapshot, PlayerSaveData, RegionId } from '../types';
 import { QUESTS } from '../worldData';
 
 export const POTION_QUEST_ID = 'q_karma_first_potions';
 export const TRACE_QUEST_ID = 'q_atakhan_trace';
-type CompletionState = Pick<PlayerSaveData, 'questIndex' | 'firstPotionGranted' | 'unlockedRegions' | 'bossesDefeated' | 'questCompletionOrder'>;
+type CompletionState = Pick<PlayerSaveData, 'questIndex' | 'firstPotionGranted' | 'unlockedRegions' | 'bossesDefeated' | 'questCompletionOrder' | 'starterQuestCompletedIds'>;
 
 /** Reconstruct a route-ordered history for saves which predate the journal.
  * Keep the exact historical order from recorded completions whenever available.
@@ -16,6 +17,7 @@ export function getQuestCompletionOrder(save: CompletionState): string[] {
     const afterYone = completed.indexOf('q_ionia_boss') + 1;
     completed.splice(afterYone, 0, TRACE_QUEST_ID);
   }
+  completed.push(...cleanStarterQuestIds(save.starterQuestCompletedIds));
   const known = new Set(completed);
   const history = Array.isArray(save.questCompletionOrder)
     ? [...new Set(save.questCompletionOrder.filter(id => known.has(id)))]
@@ -41,7 +43,7 @@ const autoQuestRegion:Record<string,RegionId>={
   q_noxus_boss:'noxus_bastion',
   q_shurima_final:'shurima_ruins',
 };
-type AcceptanceState=Pick<PlayerSaveData,'questIndex'|'questKills'|'firstPotionGranted'|'questAcceptedIds'|'templeQuestAccepted'|'borderQuestAccepted'> & {
+type AcceptanceState=Pick<PlayerSaveData,'questIndex'|'questKills'|'firstPotionGranted'|'questAcceptedIds'|'templeQuestAccepted'|'borderQuestAccepted'|'starterQuestCompletedIds'> & {
   currentRegion?:RegionId;regionId?:RegionId;
 };
 export function getQuestAcceptedIds(s:AcceptanceState):string[]{
@@ -57,6 +59,8 @@ export function getQuestAcceptedIds(s:AcceptanceState):string[]{
   }
   // The village arrival banner automatically assigns the Poro objective.
   if(!s.firstPotionGranted&&(region==='ionia_village'||stored.includes(POTION_QUEST_ID)))accepted.push(POTION_QUEST_ID);
+  const done=new Set(cleanStarterQuestIds(s.starterQuestCompletedIds));
+  accepted.push(...cleanStarterQuestIds(stored).filter(id=>!done.has(id)));
   return accepted;
 }
 export function recordQuestAcceptance(save:PlayerSaveData):void {
@@ -92,6 +96,12 @@ export function buildQuestJournal(hud: JournalState): { pending: QuestJournalEnt
     regionHint: 'Làng Cổ Ionia', rewardItem: '+2 Bình máu Poro', routeOrder: 5,
     status: hud.firstPotionGranted ? 'done' : 'active',
   });
+  const starterDone=new Set(cleanStarterQuestIds(hud.starterQuestCompletedIds));
+  for(const [index,q] of STARTER_QUESTS.entries())if(starterDone.has(q.id)||accepted.has(q.id)){
+    entries.push({id:q.id,title:'Nhiệm vụ phụ · '+q.title,description:starterQuestInstruction(q),
+      regionHint:'Làng Cổ Ionia',giver:q.giver,rewardGold:STARTER_QUEST_GOLD,rewardExp:STARTER_QUEST_EXP,
+      routeOrder:6+index,status:starterDone.has(q.id)?'done':'active',progress:starterDone.has(q.id)?undefined:'0/1'});
+  }
   if (hud.atakhanTracePending || history.includes(TRACE_QUEST_ID)) entries.push({
     id: TRACE_QUEST_ID, title: 'Dấu vết của Atakhan',
     description:'Theo dấu về phía đông Rừng Linh Hồn.', regionHint:'Rừng Linh Hồn Ionia',

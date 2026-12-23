@@ -15,7 +15,7 @@
 | <img src="public/assets/stat-icons/attack-speed.png" width="28" alt="Tốc đánh"> | Khoảng cách giữa đòn đánh | 900 ms | −3 ms | Trần tổng 2,5 đòn/giây (400 ms), kể cả trang bị/nội tại. Yasuo không đồ đạt trần Lv168; Karma có thêm 150 ms độ trễ cơ bản. |
 | <img src="public/assets/aistudio/criticon.png" width="28" alt="Chí mạng"> | Tỉ lệ chí mạng | 5% | +0,25 điểm % | Tối đa 100%. |
 | <img src="public/assets/aistudio/criticon.png" width="28" alt="Sát thương chí mạng"> | Hệ số chí mạng | 130% | — | Đòn hợp lệ gây 1,3 lần sát thương gốc. |
-| — | Hút máu toàn phần | 0% | — | Tăng từ trang bị; quy tắc ở mục 3. |
+| <img src="public/assets/stat-icons/lifesteal.png" width="28" alt="Hút máu toàn phần"> | Hút máu toàn phần | 0% | — | Tăng từ trang bị; quy tắc ở mục 3. |
 | <img src="public/assets/stat-icons/level.svg" width="28" alt="Cấp độ"> | EXP cần lên cấp đầu | 100 | Theo công thức | Ngưỡng tiếp theo = làm tròn(ngưỡng hiện tại × 1,38 + 40). |
 
 Các giá trị là **mốc cơ sở chung**, chưa tính ngoại lệ lớp nhân vật, nội tại, hiệu ứng trong trận hoặc trang bị. Giá trị tăng theo cấp tính từ cấp 1: `giá trị cấp 1 + (cấp − 1) × tăng trưởng`.
@@ -26,7 +26,7 @@ Các giá trị là **mốc cơ sở chung**, chưa tính ngoại lệ lớp nh�
 | :--- | :--- | :--- |
 | Mana (MP) | Tiêu hao khi dùng kỹ năng; hồi theo thời gian. | Hai cấu hình hiện tại: 350–420 MP cơ sở, +30–35/cấp, hồi 10–12 MP/s. |
 | Nội năng | Tiêu hao theo kỹ năng; hồi theo thời gian. | 100 tối đa, hồi 5/s. |
-| Nộ | Tích theo hành động phù hợp; không hồi tự động theo giây. | 100 tối đa. |
+| Nộ | Tích theo hành động phù hợp; không hồi tự động theo giây. Nộ dùng để chuẩn bị khiên giữ đầy đến lúc khiên thực sự hấp thụ sát thương. | 100 tối đa. |
 | Không tài nguyên | Không có thanh tài nguyên và không mất MP khi tung chiêu. | — |
 | Thiếu tài nguyên | Không thể tung kỹ năng nếu không đủ chi phí. | Không trừ tài nguyên cho lượt tung không hợp lệ. |
 | Dùng lại / vận chiêu | Một số kỹ năng có lần nhấn thứ hai hoặc gồng/thả. | Chi phí và thời điểm bắt đầu CD tùy luật kỹ năng; không mặc định trừ hai lần. |
@@ -48,7 +48,7 @@ Các giá trị là **mốc cơ sở chung**, chưa tính ngoại lệ lớp nh�
 | Hồi MP từ trang bị | Kích hoạt bằng sát thương hợp lệ; hồi sau khoảng thời gian quy định. Không cộng dồn hoặc kéo dài nếu đang chờ hồi; chỉ áp dụng tướng có Mana. |
 | Giới hạn hồi HP | Không thể vượt HP tối đa; không tự hồi sinh từ hút máu khi đã chết. |
 | Ví dụ | Với 2,5% hút máu toàn phần, 10.000 sát thương hợp lệ hồi 250 HP nếu còn thiếu đủ lượng HP. |
-| Khống chế | Hất tung, choáng, trói, làm chậm, khiêu khích; mỗi trạng thái có thời gian và điều kiện tác dụng. |
+| Khống chế | Hất tung, choáng, trói, làm chậm, khiêu khích (<img src="public/assets/icons/lol-taunt.png" width="20" alt="Khiêu khích">); mỗi trạng thái có thời gian và điều kiện tác dụng. Khiêu khích chỉ hiện icon + chữ trên đầu địch; đồng hồ và số thời gian thực chỉ ở status bar. Khiêu khích buộc mục tiêu quay mặt, tiếp cận và đánh thường nguồn khiêu khích; khống chế cứng và hồi đòn đánh vẫn áp dụng. |
 | Không thể bị chọn / miễn nhiễm | Là trạng thái có thời hạn; không đồng nghĩa với khiên hoặc giảm sát thương. |
 | Projectile | Đạn có vị trí, hướng, quỹ đạo, tầm và thời gian sống; có thể bay thẳng hoặc bám mục tiêu tùy loại. |
 | Va chạm đạn | Đạn hợp lệ có thể bị chặn bởi cơ chế chặn projectile. Không mặc định chặn đòn cận chiến. |
@@ -100,6 +100,7 @@ Giá, loại, tier và hiệu ứng của từng món được quản lý riêng
 | :--- | :--- |
 | EXP | Tích EXP để tăng cấp; ngưỡng tăng theo công thức ở mục 1. EXP thưởng có thể nhân theo vùng hoặc cố định theo nhiệm vụ. |
 | Tiến độ nhiệm vụ | Chỉ hiển thị nhiệm vụ đã nhận; chia Chưa hoàn thành / Đã hoàn thành. Nhiệm vụ đang cần làm ở trên; nhiệm vụ đã xong mới nhất ở trên. |
+| Nhiệm vụ phụ Starter | Chỉ nhận qua NPC; mua đúng món hoặc đã sở hữu khi gặp NPC, thưởng vàng và EXP cố định đúng một lần; không bắt buộc tuyến chính, không tính Dev. |
 | Chuyển vùng | Phải đáp ứng cấp yêu cầu, nhiệm vụ/mốc đã mở và không bị khóa bởi giao tranh. |
 | Tử vong | Giữ cấp độ, EXP, trang bị; mất một phần vàng đang mang nếu điều kiện làm rơi hợp lệ. |
 | Tỉ lệ vàng rơi | Cấp 1–5: 20%; mỗi 5 cấp tăng 2 điểm %, tối đa 30% từ cấp 26. |

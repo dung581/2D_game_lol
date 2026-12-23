@@ -374,7 +374,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       { label: 'Kháng phép', value: num(hud.magicResist), icon: CHAMPION_STAT_ICONS.magicResist, detail: 'Giảm sát thương phép nhận vào.' },
       { label: 'Tốc độ đánh', value: hud.attackSpeed.toFixed(2), icon: CHAMPION_STAT_ICONS.attackSpeed, detail: 'Số đòn đánh thường mỗi giây.' },
       { label: 'Tốc độ di chuyển', value: num(Math.round(hud.moveSpeed)), icon: CHAMPION_STAT_ICONS.moveSpeed, detail: 'Tốc độ di chuyển tính theo đơn vị mỗi giây.' },
-      { label: 'Hút máu toàn phần', value: percent(hud.omnivamp ?? 0), icon: null, color: '#34d399', detail: 'Hồi máu theo sát thương đòn đánh và kỹ năng sau giảm thiểu, tính cả khiên, bù nhìn và sát thương dư. Không tính kết liễu tức thì.' },
+      { label: 'Hút máu toàn phần', value: percent(hud.omnivamp ?? 0), icon: CHAMPION_STAT_ICONS.omnivamp, color: '#34d399', detail: 'Hồi máu theo sát thương đòn đánh và kỹ năng sau giảm thiểu, tính cả khiên, bù nhìn và sát thương dư. Không tính kết liễu tức thì.' },
       { label: 'Tỉ lệ chí mạng', value: percent(getChampionCritChance(hud.level)), icon: CRITICAL_HIT_ICON_SRC, detail: `Sát thương chí mạng: ${percent(CRITICAL_DAMAGE_MULTIPLIER)} sát thương gốc, trước giáp hoặc kháng phép.` },
     ];
     return (

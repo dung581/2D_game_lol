@@ -410,6 +410,7 @@ export function resetDevPlayerState(ctx: GameEngineContext): void {
     cancelBotPlatformRoute(enemy);
     enemy.vx = enemy.vy = 0;
     enemy.ireliaMarkTimer = enemy.markedByETimer = enemy.hitFlashTimer = 0;
+    enemy.shenTauntedUntil=enemy.shenTauntMaxDuration=undefined;
     enemy.attackCooldown = enemy.aiTimer = 0;
     enemy.aiState = 'patrol';
     enemy.botEngaged = enemy.bossEngaged = false;

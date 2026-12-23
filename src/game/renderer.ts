@@ -1,3 +1,4 @@
+import { shenDefeatAge, SHEN_DEFEAT_SECONDS } from './systems/shenSprites';
 import { karmaProjectileDeckOffset } from './systems/karmaProjectileOrigin';
 import { getIoniaGearIcon } from './systems/ioniaGear';
 import { drawDevAnimation } from './systems/animationPreview';
@@ -317,6 +318,15 @@ export function renderGameWorld(
   if (!rangedTarget) eraseTargetReticleHistory(ctx);
   const controlImages = { birds: getCachedImage(STUN_BIRDS_SRC), stun: getCachedImage(STUN_ICON), airborne: getCachedImage(AIRBORNE_ICON) };
   for (const enemy of world.enemies) {
+    if (enemy.bot?.champion==='shen') {
+      const age=shenDefeatAge(enemy,enemy.dead,time);
+      if(age!==undefined&&age<SHEN_DEFEAT_SECONDS+.15){
+        const x=enemy.x+enemy.w/2,floor=enemy.y+enemy.h+(world.windBridge?windBridgeBodyOffset(world.windBridge,enemy):0);
+        ctx.save();ctx.globalAlpha*=Math.max(0,1-Math.max(0,age-SHEN_DEFEAT_SECONDS)/.15);
+        drawIonianModel(ctx,'shen',x,floor,90,enemy.facing,false,0,false,time,undefined,undefined,{defeatAge:age});
+        ctx.restore();
+      }
+    }
     if (enemy.bot?.champion === 'irelia') {
       const defeatAge = ireliaDefeatAge(enemy, enemy.dead, time);
       if (defeatAge !== undefined && defeatAge < IRELIA_DEFEAT_SECONDS + 0.15) {

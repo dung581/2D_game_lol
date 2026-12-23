@@ -55,6 +55,9 @@ export const IRELIA_ICONS = {
 } as const;
 const STAT_ICON_ROOT = '/assets/stat-icons';
 export const CHAMPION_STAT_ICONS = {
+  lifesteal: `${STAT_ICON_ROOT}/lifesteal.png`,
+  spellVamp: `${STAT_ICON_ROOT}/lifesteal.png`,
+  omnivamp: `${STAT_ICON_ROOT}/lifesteal.png`,
   health: `${STAT_ICON_ROOT}/health.png`,
   attack: `${STAT_ICON_ROOT}/attack.svg`,
   magicPower: `${STAT_ICON_ROOT}/magic-power.svg`,
@@ -135,7 +138,7 @@ export const CHAMPION_PORTRAITS: Record<ChampionKind, string> = {
   karma: '/assets/aistudio/image_3bef3627.png',
   shen: '/assets/aistudio/image_b3857438.png',
   irelia: '/assets/aistudio/image_a3e267bf.png',
-  zed: '/assets/zed-portrait.png',
+  zed: '/assets/zed-avatar.png',
 };
 export const DEV_CHAMPION_LEVEL = 30;
 export const DEV_LEVEL_LIMIT = 9999;

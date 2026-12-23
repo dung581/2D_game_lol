@@ -14,7 +14,7 @@ export const ANIMATION_CLIPS: Record<ChampionKind,readonly PreviewClip[]> = {
     clip('eBack','E · Nhập xác',.9),clip('r','R',1.12),clip('spirit','Linh hồn',1.2)],
   zed:[...basic,clip('basic','Đánh thường',.26),...['q','w','e','r'].map(id=>clip(id,id.toUpperCase(),.24))],
   karma:[...basic,clip('basic','Đánh thường',.5),...skills,clip('mantra','Mantra',1.6)],
-  shen:[...basic,clip('basic','Đánh thường',.5),...skills,clip('empowered','Q · Kiếm Hồn',.5)],
+  shen:[...basic,clip('basic','Đánh thường 1',.5),clip('shenBasic2','Đánh thường 2',.5),clip('shenIdleQ','Đứng · Q cường hóa'),clip('shenRunQ','Chạy · Q cường hóa'),clip('q','Q',.5),clip('w','W',1.75),clip('e','E',.5),clip('r','R',3),clip('empowered','Q · Đánh thường 1',.5),clip('shenEmpowered2','Q · Đánh thường 2',.5)],
   irelia:[...basic,clip('basicDown','Chém xuống',.3),clip('basicUp','Chém lên',.3),clip('q','Q',.45),clip('w','W · Gồng',2.75),clip('e','E · Tư thế',.5),clip('r','R',1.12)],
 };
 export function getDevAnimation(champion: ChampionKind, id: string) { return ANIMATION_CLIPS[champion].find(clip => clip.id === id); }

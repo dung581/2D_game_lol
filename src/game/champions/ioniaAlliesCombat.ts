@@ -188,7 +188,7 @@ export const ALLY_CHAMPION_SKILLS: Record<PlayableIonianAlly, {
       { key: 'Q', name: 'Công Kích Hoàng Hôn', label: 'Kiếm Hồn', icon: SHEN_ICONS.q, detail: 'Kéo Kiếm Hồn về, cường hóa 3 đòn: thêm 4% máu tối đa mục tiêu + 20% Sức mạnh phép. Chỉ mục tiêu bị kiếm xuyên mới chịu 6,5% + 30%; xuyên tướng địch còn tăng tốc đánh. Kẻ địch bị kiếm xuyên chậm 90% trong 0,25 giây.' },
       { key: 'W', name: 'Bảo Hộ Linh Hồn', label: 'Bảo Hộ', icon: SHEN_ICONS.w, detail: 'Dựng vùng quanh Kiếm Hồn chặn đòn đánh thường cho Shen và đồng minh trong 1,75 giây. Vùng kích hoạt khi đồng minh vào, hoặc sau 2 giây.' },
       { key: 'E', name: 'Vô Ảnh Bộ', label: 'Vô Ảnh Bộ', icon: SHEN_ICONS.e, detail: 'Lướt thẳng theo hướng đang quay mặt, gây sát thương phép (35 + 9% phần máu tối đa vượt 700 + 15% Sức mạnh phép) và khiêu khích 1,5 giây. Đòn Q cường hóa hoặc E gây sát thương giúp hồi 10 nội năng.' },
-      { key: 'R', name: 'Nhất Thống', label: 'Nhất Thống', icon: SHEN_ICONS.r, detail: 'Tạo khiên cho đồng minh trong 5 giây: 20% máu tối đa + 22% máu đã mất của đồng minh + 5% Sức mạnh phép của Shen. Vận sức 3 giây rồi cùng Kiếm Hồn dịch chuyển đến họ. Khi solo, dịch chuyển đến điểm an toàn xa địch rồi nhận khiên bằng 5% máu tối đa và hồi 15% máu đã mất. Không gây sát thương.' },
+      { key: 'R', name: 'Nhất Thống', label: 'Nhất Thống', icon: SHEN_ICONS.r, detail: 'Tạo khiên cho đồng minh trong 5 giây: 20% máu tối đa + 22% máu đã mất của đồng minh + 5% Sức mạnh phép của Shen. Vận sức 3 giây rồi cùng Kiếm Hồn dịch chuyển đến họ. Khi solo, dịch chuyển đến điểm an toàn xa nhất trên toàn bản đồ hiện tại (xa địch ít nhất 250 px, không vượt cổng khóa) rồi nhận khiên bằng 5% máu tối đa và hồi 15% máu đã mất. Không gây sát thương.' },
     ],
   },
   irelia: {
@@ -266,7 +266,7 @@ function hitEnemiesInRadius(
   label: string,
   kind: 'physical' | 'magic',
   hitType: 'basic' | 'skill' = 'skill',
-  opts: { heavy?: boolean; knockup?: boolean; suspendSec?: number; markSec?: number } = {}
+  opts: { heavy?: boolean; knockup?: boolean; suspendSec?: number } = {}
 ): EnemyEntity[] {
   const hit: EnemyEntity[] = [];
   for (const e of ctx.enemies) {
@@ -275,7 +275,7 @@ function hitEnemiesInRadius(
     const ey = e.y + e.h / 2;
     if (Math.hypot(ex - centerX, ey - centerY) <= radius + Math.max(e.w, e.h) * 0.35) {
       hit.push(e);
-      if (opts.markSec) e.markedByETimer = Math.max(e.markedByETimer, opts.markSec);
+      // Yasuo E marks belong only to Yasuo dash resolution.
       damageEnemy(ctx, e, rawDamage, false, Boolean(opts.heavy), label, hitType, kind, (dead) => handleEnemyDeath(ctx, dead));
       if (!e.dead && opts.knockup) knockupEnemy(ctx, e);
       if (!e.dead && opts.suspendSec) {
@@ -688,7 +688,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
         grantBridgeAllyShield(target, shenRShield(target,stats.magicPower), SHEN_R_SHIELD_SECONDS, ctx.time);
         state.shenR = {target:target.id,until};
       } else {
-        const soloRoll = Math.random();
+        const soloRoll = 0; // Solo R always chooses the farthest safe landing.
         if (!findShenSoloLandingFor(ctx,p,soloRoll)) {
           spawnFloatingText(ctx, px, p.y - 22, 'KHÔNG CÓ CHỖ ĐÁP AN TOÀN', '#bfdbfe', .8, false, 'status');
           return;
@@ -1127,9 +1127,11 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number, ire
         if (dealt > 0 && !state.shenERefunded) { state.shenERefunded = true; refundShenEnergy(p.resource); }
         if (e.bot) refreshShenPassive(state);
         if (!e.dead && !e.isDummy) {
-          e.shenTauntedUntil = ctx.time + SHEN_E_TAUNT_SECONDS*botCrowdControlScale(e);
+          e.shenTauntMaxDuration = SHEN_E_TAUNT_SECONDS*botCrowdControlScale(e);
+          e.shenTauntedUntil = ctx.time + e.shenTauntMaxDuration;
+          ctx.hudVitalDirty=true;
           e.facing = e.x + e.w / 2 < p.x + p.w / 2 ? 1 : -1;
-          spawnFloatingText(ctx, e.x + e.w / 2, e.y - 30, 'KHIÊU KHÍCH!', '#a5b4fc', 0.85, false, 'status');
+          // The active taunt label is drawn once above the enemy.
         }
       }
     }

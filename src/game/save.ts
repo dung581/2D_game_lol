@@ -1,3 +1,4 @@
+import { cleanStarterQuestIds } from './systems/starterQuests';
 import { getQuestCompletionOrder, POTION_QUEST_ID, recordQuestCompletion, recordQuestAcceptance } from './systems/questJournal';
 import { IONIA_GEAR_IDS,normalizeIoniaGearLoadout } from './systems/ioniaGear';
 import {normalizePurchasedStock,normalizePurchasedPotionPrices} from './systems/shopResale';
@@ -117,6 +118,7 @@ export function loadSaveData(): PlayerSaveData | null {
         bridgeWaveKills: [...new Set(bridgeWaveKills.filter((i) => Number.isInteger(i) && i >= 0 && i < REGIONS.ionia_bridge.spawns.length))],
       } : {}),
     };
+    save.starterQuestCompletedIds = cleanStarterQuestIds(save.starterQuestCompletedIds);
     save.questCompletionOrder = getQuestCompletionOrder(save);
     recordQuestAcceptance(save);
     return save;

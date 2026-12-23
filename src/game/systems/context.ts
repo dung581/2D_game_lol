@@ -148,7 +148,7 @@ export interface GameEngineContext {
   duelKnockup: number;
   duelRoot?: number;
   shenQSlowUntil?: number;
-  shenTaunt?: { uid: number; until: number };
+  shenTaunt?: { uid: number; until: number; maxDuration?: number };
   duelStunTimer?: number;
   duelStunnedUntilLanding: boolean;
   coyoteTimer: number;

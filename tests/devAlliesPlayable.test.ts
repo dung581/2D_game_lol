@@ -272,6 +272,27 @@ test('Shen W only blocks basic attacks in the blade zone, and E taunts without k
   assert.ok(s.floatingTexts.some((x:any)=>x.color === '#5ab9ff'), 'player E displays magic damage');
 }));
 
+test('Shen E real dash only applies Shen damage and taunt, never Yasuo mark or cooldown', () => withDevEngine((engine,s) => {
+  engine.selectDevUnit('shen');
+  const p=s.player,e=s.enemies[0];
+  s.dev.panelOpen=false;s.dev.enemyAiActive=false;s.dev.noCooldown=false;
+  p.facing=1;
+  Object.assign(e,{kind:'wasteland_stalker',isDummy:false,bot:undefined,x:p.x+65,y:p.y,hp:1000,maxHp:1000,onGround:true,markedByETimer:0});
+  s.enemies=[e];s.dev.damageLogs=[];
+  const random=Math.random;Math.random=()=>.99;
+  try {
+    engine.triggerSkillFromUi('E');
+    const cooldown=p.cdE;
+    assert.ok(p.dashingTimer>0);
+    for(let i=0;i<12;i++)engine.update(1/60);
+    assert.equal(e.markedByETimer,0,'Shen does not create Yasuo E mark');
+    assert.ok(e.shenTauntedUntil>s.time,'Shen still taunts');
+    assert.equal(s.dev.damageLogs.filter((x:any)=>x.sourceName.includes('E Vô Ảnh Bộ')).length,1);
+    assert.equal(s.dev.damageLogs.filter((x:any)=>x.sourceName.includes('E Lướt')).length,0,'no bonus Yasuo hit');
+    assert.ok(p.cdE>=cooldown-.25,'no Yasuo cooldown reduction');
+  }finally{Math.random=random;}
+}));
+
 test('Shen E magic scales by 15% AP for player and bot', () => withDevEngine((engine,s) => {
   assert.equal(Math.round(shenEDamage(2240,100)),189);
   assert.equal(shenEDamage(1000,100)-shenEDamage(1000,0),15);
@@ -356,7 +377,7 @@ test('Shen solo R rechecks a safe landing and heals only on successful arrival',
   s.time+=3;
   p.vy=560;
   updateAllyChampionCombat(s,3);
-  assert.ok(Math.abs(p.x-from)>=120);
+  assert.ok(Math.abs(p.x-from)>660,'whole-map self R exceeds its old range');
   assert.equal(p.hp,1150);
   assert.equal(s.yone.shield,100);
   assert.equal(p.vy,0);
@@ -375,7 +396,7 @@ test('Shen solo R aborts without a free heal or cooldown when enemies occupy eve
   s.enemies=[];
   tryCastAllyChampionSkill(s,'R');
   assert.ok(p.cdR>0);
-  s.enemies=Array.from({length:30},(_,i)=>({...seed,isDummy:false,dead:false,hp:100,x:i*60,y:floor-p.h}));
+  s.enemies=REGIONS.ionia_village.platforms.flatMap(platform=>Array.from({length:Math.ceil(platform.w/60)+1},(_,i)=>({...seed,isDummy:false,dead:false,hp:100,x:platform.x+i*60,y:platform.y-p.h})));
   s.time+=3;
   updateAllyChampionCombat(s,3);
   assert.equal(p.hp,1000);
@@ -3466,7 +3487,7 @@ test('Hayun opens shop from P in Dev and allows test purchase without campaign s
  s.player.x+=200;assert.equal(engine.canOpenHayunShop(),false);
 }));
 
-test('Yasuo bot R grants the same 4% Flow shield and keeps it one second after the cast',()=>withDevEngine((engine,s)=>{
+test('Yasuo bot R grants the same 4% Flow shield and preserves unused Flow after the cast',()=>withDevEngine((engine,s)=>{
  engine.selectDevUnit('yasuo_bot');
  const e=s.enemies[0],b=e.bot,p=s.player;
  s.enemies=[e];s.dev.panelOpen=false;s.dev.enemyAiActive=true;s.dev.godMode=false;
@@ -3480,7 +3501,12 @@ test('Yasuo bot R grants the same 4% Flow shield and keeps it one second after t
  assert.equal(b.action,null);assert.ok(b.shieldTimer>.96&&b.shieldTimer<=1);
  s.duelKnockup=0;s.duelStunnedUntilLanding=false;b.cooldowns.r=99;
  for(let i=0;i<70;i++)updateChampionBot(s,e,b,1/60);
- assert.equal(b.shield,0);
+ assert.equal(b.shield,Math.round(e.maxHp*.03));assert.equal(e.resource.current,100);assert.equal(b.shieldTimer,0);
+ const shield=b.shield;
+ assert.equal(damageEnemy(s,e,5,false,false,'Test','skill','true',undefined,false,{allowRandomCrit:false}),0);
+ assert.equal(e.resource.current,0);assert.equal(b.shield,shield-5);assert.equal(b.shieldTimer,1.25);
+ for(let i=0;i<90;i++)updateChampionBot(s,e,b,1/60);
+ assert.equal(b.shield,0);assert.equal(e.resource.current,0);
 }));
 test('Trial champion picker is a separate native dialog with confirmed choice only',async()=>withDevEngine((_engine,s)=>{
  const hud=buildHudSnapshot(s);Object.assign(hud,{isDevMode:false,trialCards:1,metChampions:['karma','shen']});

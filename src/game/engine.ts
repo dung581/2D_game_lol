@@ -1,3 +1,4 @@
+import { starterQuestDialogue } from './systems/starterQuests';
 import {recordQuestAcceptance} from './systems/questJournal';
 import {skillCooldownScale,jumpSpeedScale} from './systems/bootEffects';
 import { loseDarkSealStacks, type IoniaGear } from './systems/ioniaGear';
@@ -395,7 +396,7 @@ export class YasuoGameEngine {
           : this.state.save.borderQuestAccepted && (this.state.save.borderWaveKills?.length??0)>0
             ? `Còn ${7-cleanBorderWaveKills(this.state.save.borderWaveKills).length} tên Noxus ở các chốt. Hãy giữ vững tuyến phòng thủ!`
             : BORDER_BRIEFING
-        : npc.dialog,
+        : (!this.state.dev.isDevMode ? starterQuestDialogue(this.state.save,npcId) : undefined) ?? npc.dialog,
       x: npc.x - this.state.cameraX,
       y: npc.y - this.state.cameraY - 114,
     };
@@ -1211,11 +1212,11 @@ export class YasuoGameEngine {
     const previousShield = this.state.yone.shield;
     const previousShieldTimer = this.state.yone.shieldTimer;
     const defense = tickChampionShield(previousShield, previousShieldTimer, p.passiveCd, dt,
-      0);
+      0,this.state.getChampion()==='yasuo'&&p.resource?.kind==='rage'&&p.resource.current>=p.resource.max?p.maxHp:undefined);
     this.state.yone.shield = defense.shield;
     this.state.yone.shieldTimer = defense.shieldTimer;
     if (this.state.getChampion() === 'yone' && previousShieldTimer > 0 && defense.shieldTimer <= 0) soundFX.playYoneGameSfx('wShieldEnd');
-    if (this.state.getChampion() === 'yasuo' && previousShieldTimer > 0 && defense.shieldTimer <= 0) soundFX.playYasuoSfx('shieldOff');
+    if (this.state.getChampion() === 'yasuo' && previousShieldTimer > 0 && defense.shieldTimer <= 0 && defense.shield===0) soundFX.playYasuoSfx('shieldOff');
     p.passiveCd = defense.passiveCd;
     if (previousShield !== defense.shield) this.state.hudVitalDirty = true;
     p.q3ReadyFadeTimer = Math.max(0, p.q3ReadyFadeTimer - dt);

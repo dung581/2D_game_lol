@@ -1,3 +1,4 @@
+import { cleanStarterQuestIds, ownsStarterQuestItem, STARTER_QUEST_EXP, STARTER_QUEST_GOLD, starterQuestDone, starterQuestForItem, starterQuestForNpc, type StarterQuest } from './starterQuests';
 import { recordQuestAcceptance, recordQuestCompletion } from './questJournal';
 import {getCampaignEnemyBaseLevel} from './encounterBalance';
 import {DEV_POTION_STOCK} from './devBotGear';
@@ -136,8 +137,36 @@ function getNpcCombatLockReason(ctx: GameEngineContext): string | undefined {
   return getActiveEncounter(ctx) ? 'Đang giao chiến. Không thể nói chuyện hay mở cửa hàng NPC.' : undefined;
 }
 
+function completeStarterQuest(ctx:GameEngineContext,q:StarterQuest):boolean {
+  const save=ctx.save;
+  if(ctx.dev.isDevMode||starterQuestDone(save,q)||!save.questAcceptedIds?.includes(q.id)||!ownsStarterQuestItem(save,q))return false;
+  recordQuestCompletion(save,q.id);
+  save.starterQuestCompletedIds=[...cleanStarterQuestIds(save.starterQuestCompletedIds),q.id];
+  recordQuestAcceptance(save);
+  save.gold+=STARTER_QUEST_GOLD;
+  grantExp(ctx,STARTER_QUEST_EXP);
+  ctx.showBanner(`Hoàn thành: ${q.title} · +${STARTER_QUEST_GOLD} vàng · +${STARTER_QUEST_EXP} EXP`);
+  return true;
+}
+
+function acceptStarterQuest(ctx:GameEngineContext,npc:NpcId):void {
+  if(ctx.dev.isDevMode||ctx.save.currentRegion!=='ionia_village')return;
+  const q=starterQuestForNpc(npc);
+  if(!q||starterQuestDone(ctx.save,q))return;
+  const alreadyAccepted=ctx.save.questAcceptedIds?.includes(q.id);
+  if(!alreadyAccepted){
+    ctx.save.questAcceptedIds=[...(ctx.save.questAcceptedIds??[]),q.id];
+    recordQuestAcceptance(ctx.save);
+  }
+  const completed=completeStarterQuest(ctx,q);
+  if(!alreadyAccepted||completed){
+    ctx.persistSave();ctx.emitHud();
+  }
+}
+
 export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: boolean; message: string } {
   if (!isGear(key)) return {ok:false,message:'Trang bị không còn bán.'};
+  if(ctx.player.hp<=0||getNpcCombatLockReason(ctx))return {ok:false,message:'Hãy mua trang bị ngoài giao chiến.'};
   const item = IONIA_GEAR[key];
   if (ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village'
     || getNearbyInteraction(ctx).npcId !== item.merchant) return { ok: false, message: 'Đứng cạnh đúng cửa hàng để mua.' };
@@ -158,9 +187,12 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   if(item.slot==='advanced'){ctx.doranHelmet=undefined;ctx.scytheProc=undefined;ctx.recalcPlayerStats();}
   if(previous==='doranRing')ctx.doranRingRecovery=undefined;
   soundFX.playCoin();
+  const starterQuest=starterQuestForItem(key);
+  const completed=starterQuest ? completeStarterQuest(ctx,starterQuest) : false;
   ctx.persistSave();
   ctx.emitHud();
-  return { ok: true, message: previous?`Đã trang bị ${item.title}; ${IONIA_GEAR[previous].title} về ba lô.`:`Đã trang bị ${item.title}.` };
+  const purchaseMessage=previous?`Đã trang bị ${item.title}; ${IONIA_GEAR[previous].title} về ba lô.`:`Đã trang bị ${item.title}.`;
+  return { ok: true, message: completed?`${purchaseMessage} Nhận +${STARTER_QUEST_GOLD} vàng, +${STARTER_QUEST_EXP} EXP.`:purchaseMessage };
 }
 
 /** Only merchants in the village can buy back possessions. */
@@ -479,6 +511,7 @@ export function tryInteract(ctx: GameEngineContext): void {
         ctx.persistSave();ctx.emitHud();
       }
       if (npc.id === 'merchant_arelia') recordCampaignChampions(ctx, 'karma');
+      acceptStarterQuest(ctx,npc.id);
       soundFX.playUiClick();
       const needsIntro = npc.id === 'merchant_arelia' && !ctx.dev.isDevMode && !ctx.save.firstPotionGranted;
       ctx.callbacks.onOpenNpc(npc.id, needsIntro);

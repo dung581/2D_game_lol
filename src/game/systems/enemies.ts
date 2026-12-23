@@ -132,8 +132,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       }
     }
     const shenTaunt = !e.isDummy && (e.shenTauntedUntil ?? 0) > ctx.time;
-    if (shenTaunt) { cancelBotPlatformRoute(e); cancelRavinePursuit(e); }
-    const followingPlatformRoute = !shenTaunt && updateBotPlatformPursuit(ctx, e, dt);
+    const followingPlatformRoute = updateBotPlatformPursuit(ctx, e, dt);
     const controlledDevDescent = !shenTaunt && !followingPlatformRoute && updateFallbackBossDescent(ctx, e);
     const controlledPlatformRoute = followingPlatformRoute || controlledDevDescent;
     if (!controlledDevDescent && e.bot && updateChampionBot(ctx, e, e.bot, dt, followingPlatformRoute)) continue;
@@ -165,23 +164,29 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     const timedStun = (e.stunTimer ?? 0) > 0;
     if (timedStun) e.vx = 0;
     const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding || timedStun;
-    if (shenTaunt && aiActive && !e.bot && !stunned) {
+    if (shenTaunt && ctx.player.hp>0 && (!ctx.dev.isDevMode || !ctx.dev.panelOpen) && !e.bot && !stunned) {
       cancelAtakhanAttack(e);
+      e.aiTimer=Math.max(0,e.aiTimer-dt);
+      if(e.aiState==='windup')e.aiState='chase';
       e.aggroAlert = true;
       e.facing = px >= ex ? 1 : -1;
-      const reach = e.attackType === 'ranged' ? Math.min(150,tmpl.attackRange) : 82;
+      const ranged=e.attackType==='ranged'||e.attackType==='summon';
+      const reach = ranged ? tmpl.attackRange : 82;
       if (distToPlayer <= reach) {
         e.vx = 0;
         if (e.attackCooldown <= 0) {
           e.attackCooldown = 1.15;
           e.aiState = 'recover';
           e.aiTimer = .32;
-          damagePlayer(ctx, e.atk, 'basic', e.name + ' · Khiêu khích');
+          if(ranged){
+            const angle=Math.atan2(py-ey,px-ex),speed=440;
+            ctx.projectiles.push({owner:e,x:ex+e.facing*20,y:ey-6,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,radius:7,damage:e.atk,damageKind:'physical',color:tmpl.accentColor,glowColor:tmpl.accentColor,fromPlayer:false,life:2.6,homing:{target:{kind:'player'},turnRate:RANGED_BASIC_TURN_RATE},style:e.kind==='shadow_archer'?'arrow':'orb',isSkill:false,sourceName:e.name+' · Khiêu khích'});
+          }else damagePlayer(ctx, e.atk, 'basic', e.name + ' · Khiêu khích');
         }
       } else {
         e.aiState = 'chase';
         if (ravinePursuer) ravineChasing = updateRavinePursuit(ctx, e, dt);
-        if (!ravineChasing) e.vx = groundedSpan && canStepInDirection(region,ex,e.y + e.h,e.w,e.facing,4) ? e.facing * tmpl.speed : 0;
+        if (!ravineChasing && !followingPlatformRoute) e.vx = groundedSpan && canStepInDirection(region,ex,e.y + e.h,e.w,e.facing,4) ? e.facing * tmpl.speed : 0;
       }
     } else if (ctx.dev.isDevMode && e.devPracticeMinion && !stunned) {
       e.vx = 0;

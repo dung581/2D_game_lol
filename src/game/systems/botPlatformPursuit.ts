@@ -85,8 +85,9 @@ function targetFooting(ctx:GameEngineContext):{span:WalkableSpan;x:number}|undef
  * trial bosses can also opt in; campaign sentries keep their explicit patrol boundaries. */
 export function updateBotPlatformPursuit(ctx: GameEngineContext, e: EnemyEntity, dt: number): boolean {
   const { player, dev } = ctx, bot=e.bot;
-  const active=dev.isDevMode ? dev.enemyAiActive&&!dev.panelOpen :
-    !!bot&&(e.bossEngaged||e.botEngaged||e.aggroAlert);
+  const taunted=(e.shenTauntedUntil??0)>ctx.time;
+  const active=dev.isDevMode ? (dev.enemyAiActive||taunted)&&!dev.panelOpen :
+    !!bot&&(taunted||e.bossEngaged||e.botEngaged||e.aggroAlert);
   if(!active||(!bot&&(!e.isBoss||ctx.save.currentRegion!=='ionia_village'))||e.bridgeSkirmish||
       player.hp<=0||e.dead||e.suspendedTimer>0||e.airborneTimer>0||
       e.stunnedUntilLanding||(e.stunTimer??0)>0||bot?.action||

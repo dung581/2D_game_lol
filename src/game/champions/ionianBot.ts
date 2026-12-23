@@ -95,6 +95,14 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   const a = center(e), b = center(p), dx = b.x - a.x, dy = b.y - a.y;
   const d = Math.hypot(dx, dy), x = Math.abs(dx), y = Math.abs(dy);
   const cd = bot.cooldowns, facing: 1 | -1 = dx >= 0 ? 1 : -1;
+  const taunted=(e.shenTauntedUntil??0)>ctx.time;
+  const tauntReach=champ==='karma'?460:champ==='irelia'?IRELIA_BOT_BASIC_CAST_REACH:92;
+  const inTauntReach=champ==='karma'?d<=tauntReach:x<=tauntReach&&y<=53;
+  if(taunted&&brain.cast?.move!=='basic') {
+    if(champ==='irelia'&&v.ireliaWHold!==undefined){v.ireliaWHold=undefined;v.ireliaWReleased=true;cd.w=IRELIA_W_COOLDOWN;}
+    if(champ==='irelia'&&v.ireliaEPlacement){v.ireliaEPlacement=undefined;cd.e=getAllyChampionCooldowns('irelia',bot.level).E;}
+    brain.cast=undefined;v.actionTimer=0;
+  }
   if (champ === 'karma') {
     const overshoot = tickKarmaMantra(v, dt);
     if (overshoot !== null) cd.r = Math.max(0, getAllyChampionCooldowns('karma', bot.level).R - overshoot);
@@ -179,7 +187,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     }
   }
   const controlled = e.airborneTimer > 0 || e.stunnedUntilLanding || (e.stunTimer ?? 0) > 0 || (champ === 'irelia' && e.suspendedTimer > 0);
-  if (controlled || !ctx.dev.enemyAiActive || ctx.dev.panelOpen || p.hp <= 0) {
+  if (controlled || (!ctx.dev.enemyAiActive && !taunted) || ctx.dev.panelOpen || p.hp <= 0) {
     if (champ === 'irelia' && brain.cast?.move === 'w' && !brain.cast.spent) {
       if (controlled) {
         finishW(brain.cast.facing, x <= 205 && y <= 70);
@@ -234,6 +242,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     || ctx.tornadoes.some(s => !s.owner && Math.abs(s.y - a.y) < 80 && Math.abs(s.x - a.x) < 235 && (a.x - s.x) * s.vx > 0);
   const cast = brain.cast;
   if (cast) {
+    if(taunted&&cast.move==='basic')cast.facing=facing;
     e.vx = 0;
     if (champ === 'irelia' && cast.move === 'e' && v.ireliaEPlacement) v.ireliaEPlacement.remaining -= dt;
     const chargingW = champ === 'irelia' && cast.move === 'w' && !cast.spent;
@@ -258,11 +267,13 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
   const vulnerable = p.invulnTimer <= .20;
   const nearSkill = policy.nearSkill;
 
-  if (bot.thinkDelay <= 0) {
+  if (taunted || bot.thinkDelay <= 0) {
     bot.thinkDelay = policy.think + (e.uid % 3) * .025;
     let move: Move | undefined;
     const canCast = (skill: 'Q' | 'W' | 'E' | 'R') => (e.shenTauntedUntil ?? 0) <= ctx.time && canSpendResource(e.resource, championSkillCost(champ, skill));
-    if (champ === 'karma') {
+    if (taunted) {
+      if (cd.basic<=0&&inTauntReach) move='basic';
+    } else if (champ === 'karma') {
       if (policy.prioritizeGapClose && !v.karmaMantra && vulnerable && cd.q <= 0 && canCast('Q') && d <= 500 && cd.r > 0 && !threatened) move = 'q';
       else if (!v.karmaMantra && cd.r <= 0 && canCast('R') && ((cd.e <= 0 && canCast('E') && (low || threatened)) || vulnerable && (cd.q <= 0 && canCast('Q') && d <= 490 || cd.w <= 0 && canCast('W') && d <= 235))) move = 'r';
       else if (cd.e <= 0 && canCast('E') && (low || threatened || v.karmaMantra && cd.q > .7 && cd.w > .7)) move = 'e';
@@ -322,6 +333,10 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
     }
   }
 
+  if(taunted){
+    e.vx=!inTauntReach&&lane&&canStepInDirection(region,a.x,e.y+e.h,e.w,facing,6)?facing*botMoveSpeed(e):0;
+    return false;
+  }
   const approachRange = policy.approach;
   const holdTether = champ === 'karma' && policy.pursueTether && brain.tether > 0;
   const direction = holdTether && x > 280 ? facing
@@ -449,7 +464,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
           v.shenRBot = {uid:ally.uid,until:ctx.time + SHEN_R_CHANNEL_SECONDS};
           ctx.hudVitalDirty = true;
         } else {
-          const soloRoll = Math.random();
+          const soloRoll = 0; // Solo R always chooses the farthest safe landing.
           if (findShenSoloLandingFor(ctx,e,soloRoll,true)) v.shenRBot = {until:ctx.time+SHEN_R_CHANNEL_SECONDS,soloRoll};
           else cd.r = 0;
         }
@@ -469,7 +484,9 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
           if (dealt !== null) {
             if (dealt > 0) refundShenEnergy(e.resource);
             refreshShenPassive(v);
-            ctx.shenTaunt = {uid:e.uid,until:ctx.time + SHEN_E_TAUNT_SECONDS*crowdControlScale(ctx.save.ioniaGear)};
+            const maxDuration=SHEN_E_TAUNT_SECONDS*crowdControlScale(ctx.save.ioniaGear);
+            ctx.shenTaunt = {uid:e.uid,until:ctx.time + maxDuration,maxDuration};
+            ctx.hudVitalDirty=true;
           }
         }
       }
