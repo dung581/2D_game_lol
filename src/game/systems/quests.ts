@@ -1,9 +1,10 @@
 import { recordQuestAcceptance, recordQuestCompletion } from './questJournal';
+import {markShopPurchase,spendShopStock,removeShopSale} from './shopResale';
 import { BORDER_REGION, BORDER_QUEST, BORDER_PATROL_COUNT, BORDER_FINISHED, cleanBorderWaveKills } from './borderSkirmish';
 import { FALLS_QUEST, nearFallsMarker, nearFallsRope, startFallsClimb } from './spiritFalls';
 import { nearbyTempleBell, nextTempleBellStep, TEMPLE_GATE_X,TEMPLE_GATE_Y, WIND_TEMPLE_QUEST } from './windTemple';
 import { recordCampaignChampions, TRIAL_CAPACITY, TRIAL_COST } from './championTrial';
-import { BAG_GROUND_LIMIT,BAG_ITEM_LABELS,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isBagItem,isGear,type BagAction,type BagItemId } from './bagItems';
+import { BAG_GROUND_LIMIT,BAG_ITEM_LABELS,HP_POTION_COST,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isBagItem,isGear,type BagAction,type BagItemId } from './bagItems';
 import { changeResource } from './combatResource';
 import { BRIDGE_FIGHT_X } from './bridgeEncounter';
 import { getNearbyDeathGold, recoverDeathGold } from './deathGold';
@@ -36,6 +37,7 @@ export function blockYoneSpiritTravel(ctx: GameEngineContext): boolean {
 export function useHpPotion(ctx: GameEngineContext): void {
   const p = ctx.player;
   if (ctx.save.hpPotions <= 0 || p.hp >= p.maxHp || p.hpPotionCooldown > 0) return;
+  spendShopStock(ctx.save,'hp');
   ctx.save.hpPotions -= 1;
   p.hpPotionCooldown = p.maxPotionCooldown;
   p.hpPotionRegenTimer += 6;
@@ -56,6 +58,7 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolea
     if (!Number.isSafeInteger((ctx.save.manaPotions??0)+1)) return {ok:false,message:'Số lượng vượt phạm vi lưu trữ.'};
     if (ctx.save.gold<MANA_POTION_COST) return {ok:false,message:'Không đủ vàng.'};
     ctx.save.gold-=MANA_POTION_COST;
+    markShopPurchase(ctx.save,'mp');
     ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
     soundFX.playCoin();
     ctx.persistSave();
@@ -66,11 +69,12 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolea
     return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
   }
   if (!Number.isSafeInteger(ctx.save.hpPotions+1)) return {ok:false,message:'Số lượng vượt phạm vi lưu trữ.'};
-  const cost = 35;
+  const cost = HP_POTION_COST;
   if (ctx.save.gold < cost) {
     return { ok: false, message: 'Không đủ Vàng!' };
   }
   ctx.save.gold -= cost;
+  markShopPurchase(ctx.save,'hp');
   ctx.save.hpPotions += 1;
   soundFX.playCoin();
   ctx.persistSave();
@@ -127,9 +131,11 @@ function getNpcCombatLockReason(ctx: GameEngineContext): string | undefined {
 }
 
 export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: boolean; message: string } {
+  if (!isGear(key)) return {ok:false,message:'Trang bị không còn bán.'};
   const item = IONIA_GEAR[key];
   if (ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village'
     || getNearbyInteraction(ctx).npcId !== item.merchant) return { ok: false, message: 'Đứng cạnh đúng cửa hàng để mua.' };
+  if (ctx.save.level < item.minLevel) return { ok: false, message: `Cần cấp ${item.minLevel} để mua trang bị.` };
   if (ctx.save.ioniaGear?.[key] || ctx.save.ioniaGearStored?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
   if (ctx.save.gold < item.cost) return { ok: false, message: 'Không đủ vàng.' };
   ctx.save.gold -= item.cost;
@@ -138,6 +144,20 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   ctx.persistSave();
   ctx.emitHud();
   return { ok: true, message: `Đã trang bị ${item.title}.` };
+}
+
+/** Only merchants in the village can buy back possessions. */
+export function sellShopItem(ctx:GameEngineContext,item:BagItemId,quantity:number):{ok:boolean;message:string} {
+  const npcId=getNearbyInteraction(ctx).npcId;
+  if(ctx.gameState!=='PLAYING'||ctx.player.hp<=0||ctx.save.currentRegion!=='ionia_village'||getNpcCombatLockReason(ctx)||
+    !['merchant_hayun','merchant_arelia','merchant_shen','merchant_irelia'].includes(npcId??'')||
+    (npcId==='merchant_arelia'&&!ctx.save.firstPotionGranted&&!ctx.dev.isDevMode))return {ok:false,message:'Hãy mở cửa hàng khi đứng cạnh NPC và ngoài giao chiến.'};
+  if(!isBagItem(item))return {ok:false,message:'Vật phẩm không hợp lệ.'};
+  const gold=removeShopSale(ctx.save,item,quantity);
+  if(gold===undefined)return {ok:false,message:'Không có đủ vật phẩm mua từ cửa hàng để bán.'};
+  if(isGear(item))ctx.recalcPlayerStats();
+  soundFX.playCoin();ctx.persistSave();ctx.emitHud();
+  return {ok:true,message:`Đã bán ${quantity} × ${BAG_ITEM_LABELS[item]} · +${gold} vàng.`};
 }
 
 export function canOpenIreliaShop(ctx: GameEngineContext): boolean {
@@ -158,6 +178,7 @@ export function buyTrialCard(ctx: GameEngineContext): { ok: boolean; message: st
   if ((ctx.save.trialCards ?? 0) >= TRIAL_CAPACITY) return { ok:false,message:'Ba lô đã đủ thẻ.' };
   if (ctx.save.gold < TRIAL_COST) return { ok:false,message:'Không đủ vàng.' };
   ctx.save.gold -= TRIAL_COST;
+  markShopPurchase(ctx.save,'trial');
   ctx.save.trialCards = (ctx.save.trialCards ?? 0) + 1;
   soundFX.playCoin();
   ctx.persistSave(); ctx.emitHud();
@@ -258,6 +279,7 @@ export function useManaPotion(ctx:GameEngineContext):boolean {
   const p=ctx.player;
   if (ctx.gameState!=='PLAYING' || p.hp<=0 || p.resource?.kind!=='mana' || p.resource.current>=p.resource.max ||
       (ctx.save.manaPotions??0)<=0 || (p.manaPotionCooldown??0)>0) return false;
+  spendShopStock(ctx.save,'mp');
   ctx.save.manaPotions=(ctx.save.manaPotions??0)-1;
   p.manaPotionCooldown=p.maxPotionCooldown;
   p.manaPotionRegen=(p.manaPotionRegen??0)+MANA_POTION_SECONDS;
@@ -297,6 +319,7 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
   if (locked) return {ok:false,message:'Không thể đổi hoặc thả đồ khi đang giao chiến.'};
   if ((action==='equip'||action==='unequip') && isGear(item)) {
     const equip=action==='equip';
+    if (equip && ctx.save.level < IONIA_GEAR[item].minLevel) return {ok:false,message:`Cần cấp ${IONIA_GEAR[item].minLevel} để trang bị.`};
     if (equip ? !ctx.save.ioniaGearStored?.[item] : !ctx.save.ioniaGear?.[item]) return {ok:false,message:'Không có trang bị phù hợp.'};
     ctx.save.ioniaGear={...ctx.save.ioniaGear,[item]:equip};
     ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:!equip};
@@ -308,16 +331,17 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
     const span=getWalkableSpanAt(region,x,p.y+p.h,p.w);
     if (!p.onGround||!span) return {ok:false,message:'Hãy đứng trên sàn rồi thả vật phẩm.'};
     if ((ctx.save.bagDrops?.length??0)>=BAG_GROUND_LIMIT) return {ok:false,message:'Đã có quá nhiều vật phẩm dưới đất.'};
+    let shopPurchased=false;
     if (isGear(item)) {
       if (ctx.save.ioniaGear?.[item]) return {ok:false,message:'Gỡ trang bị trước khi thả.'};
       if (!ctx.save.ioniaGearStored?.[item]) return {ok:false,message:'Không có vật phẩm.'};
       ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:false};
-    } else if (item==='hp' && ctx.save.hpPotions>0) ctx.save.hpPotions--;
-    else if (item==='mp' && (ctx.save.manaPotions??0)>0) ctx.save.manaPotions=(ctx.save.manaPotions??0)-1;
-    else if (item==='trial' && (ctx.save.trialCards??0)>0) ctx.save.trialCards=(ctx.save.trialCards??0)-1;
+    } else if (item==='hp' && ctx.save.hpPotions>0) {shopPurchased=spendShopStock(ctx.save,item);ctx.save.hpPotions--;}
+    else if (item==='mp' && (ctx.save.manaPotions??0)>0) {shopPurchased=spendShopStock(ctx.save,item);ctx.save.manaPotions=(ctx.save.manaPotions??0)-1;}
+    else if (item==='trial' && (ctx.save.trialCards??0)>0) {shopPurchased=spendShopStock(ctx.save,item);ctx.save.trialCards=(ctx.save.trialCards??0)-1;}
     else return {ok:false,message:'Không có vật phẩm.'};
     const at=Math.max(span.minCenter,Math.min(span.maxCenter,x+p.facing*25));
-    (ctx.save.bagDrops??=[]).push({item,regionId:region.id,x:at,y:span.y});
+    (ctx.save.bagDrops??=[]).push({item,regionId:region.id,x:at,y:span.y,shopPurchased});
     ctx.persistSave();ctx.emitHud();
     return {ok:true,message:`Đã thả ${BAG_ITEM_LABELS[item]}. Đến gần và bấm F để nhặt.`};
   }
@@ -337,12 +361,15 @@ export function pickUpBagDrop(ctx:GameEngineContext):boolean {
   if (item==='mp') {
     if((ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo'))) return false;
     if(!Number.isSafeInteger((ctx.save.manaPotions??0)+1))return false;
+    if(d.shopPurchased)markShopPurchase(ctx.save,item);
     ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
   } else if(item==='hp') {
     if(!Number.isSafeInteger(ctx.save.hpPotions+1))return false;
+    if(d.shopPurchased)markShopPurchase(ctx.save,item);
     ctx.save.hpPotions++;
   } else if (item==='trial') {
     if ((ctx.save.trialCards??0)>=TRIAL_CAPACITY) return false;
+    if(d.shopPurchased)markShopPurchase(ctx.save,item);
     ctx.save.trialCards=(ctx.save.trialCards??0)+1;
   } else {
     if(ctx.save.ioniaGear?.[item]||ctx.save.ioniaGearStored?.[item]) return false;
@@ -416,7 +443,7 @@ export function tryInteract(ctx: GameEngineContext): void {
   for (const npc of region.npcs) {
     if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
       const combatLock = getNpcCombatLockReason(ctx);
-      if (combatLock) { ctx.showBanner(combatLock); return; }
+      if (combatLock) return; // Hide NPC interaction during combat; no obstructive banner.
       if (npc.id === 'merchant_shen' || npc.id === 'temple_shen') recordCampaignChampions(ctx, 'shen');
       if (npc.id === 'temple_shen' && !ctx.dev.isDevMode && !ctx.save.templeQuestAccepted) {
         ctx.save.templeQuestAccepted=true;
@@ -489,7 +516,7 @@ export function getNearbyInteraction(
   for (const npc of region.npcs) {
     if (Math.hypot(npc.x - px, npc.y - py) <= 95) {
       const combatLock = getNpcCombatLockReason(ctx);
-      if (combatLock) return { prompt: combatLock, npcId: null };
+      if (combatLock) return { prompt: null, npcId: null };
       return { prompt: `[F] Nói chuyện với ${npc.name}`, npcId: npc.id };
     }
   }

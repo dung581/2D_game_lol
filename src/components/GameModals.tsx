@@ -1,15 +1,16 @@
 import { QuestJournal } from './QuestJournal';
+import {ShopTradeTabs,type ShopSellAction,type ShopOffer} from './ShopTradeTabs';
 import { GameVersionLabel } from './GameVersionLabel';
-import { TRIAL_CAPACITY, TRIAL_COST, TRIAL_ITEM_ICON, type TrialChampion } from '../game/systems/championTrial';
+import { TRIAL_CAPACITY, TRIAL_COST, type TrialChampion } from '../game/systems/championTrial';
 import { PlayerInventory, type BagItemAction } from './PlayerInventory';
-import { MANA_POTION_COST,MANA_POTION_ICON_SRC,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS } from '../game/systems/bagItems';
+import { HP_POTION_COST,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS } from '../game/systems/bagItems';
 import { Droplet } from 'lucide-react';
 import { resourceStyle } from '../game/systems/combatResource';
 import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/systems/combat';
 import { TARGET_RETICLE_SRC } from '../game/systems/targetReticle';
 import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
-import { IONIA_GEAR, type IoniaGear } from '../game/systems/ioniaGear';
+import { IONIA_GEAR, DORAN_BLADE_DESCRIPTION, DORAN_SHIELD_DESCRIPTION, type IoniaGear } from '../game/systems/ioniaGear';
 import { Keyboard, Settings, Swords, Volume2, VolumeX, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
@@ -17,7 +18,6 @@ import {
   CHAMPION_NAMES,
   CHAMPION_STAT_ICONS,
   CRITICAL_HIT_ICON_SRC,
-  PORO_POTION_ICON_SRC,
   REGION_ORDER,
   REGIONS,
   REGION_MIN_LEVEL,
@@ -77,6 +77,7 @@ interface GameModalsProps {
   onReturnTitle: () => void;
   onBagAction?: BagItemAction;
   onBuyTrial?: () => {ok:boolean;message:string};
+  onSellShopItem?: ShopSellAction;
   onTrial?: (champion:TrialChampion) => {ok:boolean;message:string};
   onBuyPotion: (type: 'hp'|'mp') => { ok: boolean; message: string };
   onUpgradeManaPotion?: () => {ok:boolean;message:string};
@@ -228,19 +229,13 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onBuyPotion,
   onBagAction,
   onBuyTrial,
+  onSellShopItem,
   onTrial,
   onUpgradeHpPotion,
   onUpgradeManaPotion,
   onTravelRegion,
 }) => {
   const [playerTab, setPlayerTab] = useState<'stats' | 'skills'>('stats');
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [upgradeResult, setUpgradeResult] = useState<{ ok: boolean; message: string } | null>(null);
-
-  const showFeedback = (msg: string) => {
-    setFeedback(msg);
-  };
-
   const audioMixer = { muted, onToggleMute, volume, onVolume, channelVolumes, onChannelVolume };
   const combatSettings = { meleeTargeting, onMeleeTargeting, autoAttackOnFocus, onAutoAttackOnFocus };
   if (activeModal === 'CONFIRM_NEW_GAME') return <NewGameConfirmation onCancel={onCloseModal} onConfirm={onConfirmNewGame} />;
@@ -358,24 +353,6 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   if (!activeModal) return null;
 
-  if (activeModal === 'NPC_HAYUN') {
-    return <ModalShell title="Hayun · Người Buôn Cổ Vật" onClose={onCloseModal}>
-      <section className="flex gap-3 rounded border border-amber-700 bg-amber-950/25 p-3">
-        <img src={TRIAL_ITEM_ICON} alt="" className="size-12 rounded border border-amber-800" />
-        <div className="min-w-0">
-          <h3 className="font-display font-bold text-amber-200">Thẻ Thử Tướng</h3>
-          <p className="mb-3 text-sm text-slate-300">Thử một tướng đã gặp trong chiến dịch trong 90 giây. Có {hud.trialCards??0}/{TRIAL_CAPACITY} thẻ.</p>
-          <button type="button" disabled={hud.gold<TRIAL_COST || (hud.trialCards??0)>=TRIAL_CAPACITY}
-            onClick={()=>{const result=onBuyTrial?.();if(result)showFeedback(result.message);}}
-            className="min-h-10 rounded border border-amber-700 bg-amber-900/50 px-3 text-sm font-bold text-amber-100 disabled:opacity-40">
-            Mua · {TRIAL_COST} vàng
-          </button>
-          {feedback && <p role="status" className="mt-2 text-xs text-teal-200">{feedback}</p>}
-        </div>
-      </section>
-    </ModalShell>;
-  }
-
   if (activeModal === 'QUEST_LOG') {
     return (
       <ModalShell title="Danh Sách Nhiệm Vụ" onClose={onCloseModal}>
@@ -396,6 +373,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       { label: 'Kháng phép', value: num(hud.magicResist), icon: CHAMPION_STAT_ICONS.magicResist, detail: 'Giảm sát thương phép nhận vào.' },
       { label: 'Tốc độ đánh', value: hud.attackSpeed.toFixed(2), icon: CHAMPION_STAT_ICONS.attackSpeed, detail: 'Số đòn đánh thường mỗi giây.' },
       { label: 'Tốc độ di chuyển', value: num(Math.round(hud.moveSpeed)), icon: CHAMPION_STAT_ICONS.moveSpeed, detail: 'Tốc độ di chuyển tính theo đơn vị mỗi giây.' },
+      { label: 'Hút máu toàn phần', value: percent(hud.omnivamp ?? 0), icon: null, color: '#34d399', detail: 'Hồi máu theo sát thương đòn đánh và kỹ năng sau giảm thiểu, tính cả khiên, bù nhìn và sát thương dư. Không tính kết liễu tức thì.' },
       { label: 'Tỉ lệ chí mạng', value: percent(getChampionCritChance(hud.level)), icon: CRITICAL_HIT_ICON_SRC, detail: `Sát thương chí mạng: ${percent(CRITICAL_DAMAGE_MULTIPLIER)} sát thương gốc, trước giáp hoặc kháng phép.` },
     ];
     return (
@@ -451,147 +429,36 @@ export const GameModals: React.FC<GameModalsProps> = ({
     );
   }
 
-  if (activeModal === 'NPC_MERCHANT' || activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA') {
-    const merchant = true;
-    const weaponMerchant = activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA';
-    const gearKey = activeModal === 'NPC_SHEN' ? 'guard' : 'blade';
-    const gear = IONIA_GEAR[gearKey];
-    const nextPotionUpgrade = getNextPoroPotionUpgrade(hud.hpPotionHealPercent);
+  if (activeModal === 'NPC_MERCHANT' || activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA' || activeModal === 'NPC_HAYUN') {
+    const unavailable = () => ({ok:false,message:'Cửa hàng chưa sẵn sàng.'});
+    const gearOffer = (id:IoniaGear):ShopOffer => {
+      const gear=IONIA_GEAR[id], equipped=!!hud.ioniaGear?.[id], stored=!!hud.ioniaGearStored?.[id];
+      return {id,count:Number(equipped||stored),level:gear.minLevel,
+        description:id==='doran'?DORAN_SHIELD_DESCRIPTION:id==='doranBlade'?DORAN_BLADE_DESCRIPTION:'+10 Giáp · +10 Kháng phép',
+        disabledReason:equipped?'Đã trang bị':stored?'Đã có trong ba lô':hud.level<gear.minLevel?`Cần cấp ${gear.minLevel}`:hud.gold<gear.cost?'Không đủ vàng':undefined,
+        buy:()=>onBuyIoniaGear?.(id)??unavailable()};
+    };
     const manaPercent=sanitizeManaPotionPercent(hud.manaPotionHealPercent);
-    const nextManaUpgrade=getNextManaPotionUpgrade(manaPercent);
+    const hpUpgrade=getNextPoroPotionUpgrade(hud.hpPotionHealPercent),mpUpgrade=getNextManaPotionUpgrade(manaPercent);
     const mayBuyMana=hud.resource?.kind==='mana'||(!hud.isDevMode&&hud.champion==='yasuo');
-    const canUpgradeMana=!!nextManaUpgrade&&mayBuyMana&&hud.gold>=nextManaUpgrade.cost&&!!onUpgradeManaPotion;
-    const canUpgradePotion = Boolean(nextPotionUpgrade && hud.gold >= nextPotionUpgrade.cost);
-
-    return (
-      <ModalShell
-        title={activeModal === 'NPC_MERCHANT' ? 'Karma · Cửa hàng bình hồi phục' : activeModal === 'NPC_SHEN' ? 'Shen · Vũ khí phòng thủ' : activeModal === 'NPC_IRELIA' ? 'Irelia · Vũ khí tấn công' : 'Túi Đồ & Vật Phẩm'}
-        onClose={onCloseModal}
-        merchant={merchant}
-      >
-        <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3 text-sm font-mono-num">
-          <span className="text-slate-300">Tài sản hiện có</span>
-          <span className="inline-flex items-center gap-1 text-base font-bold text-amber-300"><img src="/assets/icons/money_icon.svg" alt="" className="h-5 w-5" />{hud.gold}</span>
-        </div>
-
-        {feedback && (
-          <div className="mb-4 border border-teal-500/40 bg-teal-950/40 px-3 py-2 text-xs text-teal-200">
-            {feedback}
-          </div>
-        )}
-
-        {weaponMerchant && (
-          <section className="mb-3 border border-sky-700/60 bg-sky-950/40 p-3 text-sm text-sky-100">
-            <div className="font-bold">{gear.title}</div>
-            <p className="mt-1 text-xs">{gearKey === 'blade' ? '+12 Công' : '+10 Giáp · +10 Kháng phép'}</p>
-            <button className="mt-2 min-h-9 rounded bg-sky-600 px-3 text-xs font-bold disabled:opacity-40" type="button"
-              disabled={!!hud.ioniaGear?.[gearKey] || !!hud.ioniaGearStored?.[gearKey] || hud.gold < gear.cost}
-              onClick={() => showFeedback(onBuyIoniaGear(gearKey).message)}>
-              {hud.ioniaGear?.[gearKey] ? 'Đã trang bị' : hud.ioniaGearStored?.[gearKey] ? 'Đã có trong ba lô' : `Mua · ${gear.cost} vàng`}
-            </button>
-          </section>
-        )}
-        <div className={activeModal === 'NPC_MERCHANT' ? 'mx-auto max-w-xl' : ''}>
-        {activeModal === 'NPC_MERCHANT' && (
-          <div className="space-y-3">
-          <div className="flex items-center gap-2 border border-teal-700/50 bg-teal-950/30 p-2">
-            <img src="/assets/aistudio/image_3bef3627.png" alt="Karma" className="h-16 w-16 shrink-0 rounded object-cover" />
-            <div>
-              <div className="font-display text-sm font-bold text-teal-200">Karma</div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-200">
-                Hãy mang Bình máu Poro theo. Ta có thể giúp ngươi nâng cấp nó khi cần.
-              </p>
-            </div>
-          </div>
-          <section className="border border-amber-600/50 bg-amber-950/20 p-3">
-            <div className="font-display text-sm font-bold text-amber-200">Nâng cấp Bình máu Poro</div>
-            <p className="mt-1 text-xs text-slate-300">
-              Hiện tại: hồi {hud.hpPotionHealPercent}% HP / 6 giây
-            </p>
-            {nextPotionUpgrade ? (
-              <button
-                type="button"
-                disabled={!canUpgradePotion}
-                onClick={() => {
-                  if (!canUpgradePotion) return;
-                  setUpgradeResult(onUpgradeHpPotion());
-                }}
-                className={`mt-2 w-full px-3 py-2 text-xs font-semibold transition-colors ${
-                  canUpgradePotion
-                    ? 'bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer'
-                    : 'bg-slate-700 text-slate-400 cursor-not-allowed'
-                }`}
-              >
-                Nâng lên {nextPotionUpgrade.healPercent}% ({nextPotionUpgrade.cost.toLocaleString('vi-VN')} Vàng)
-              </button>
-            ) : (
-              <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 20% HP</div>
-            )}
-          </section>
-          <section className="border border-sky-600/50 bg-sky-950/20 p-3">
-            <div className="font-display text-sm font-bold text-sky-300">Nâng cấp Bình hồi năng lượng</div>
-            <p className="mt-1 text-xs text-slate-300">Hiện tại: hồi {manaPercent}% MP / 6 giây</p>
-            {nextManaUpgrade ? <button type="button" disabled={!canUpgradeMana} onClick={()=>{if(canUpgradeMana&&onUpgradeManaPotion)setUpgradeResult(onUpgradeManaPotion());}}
-              className="mt-2 w-full rounded bg-sky-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">
-              Nâng lên {nextManaUpgrade.healPercent}% ({nextManaUpgrade.cost.toLocaleString('vi-VN')} Vàng)
-            </button> : <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 32% MP</div>}
-          </section>
-          </div>
-        )}
-
-        {activeModal === 'NPC_MERCHANT' && (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <section className="rounded border border-rose-800/70 bg-slate-950/60 p-3">
-              <h3 className="flex items-center gap-2 text-xs font-semibold text-rose-200">
-                <img alt="" className="size-7 object-contain" src={PORO_POTION_ICON_SRC} /> Bình máu Poro
-              </h3>
-              <p className="mt-1 text-xs text-slate-300">Có {hud.hpPotions} bình</p>
-              <button type="button" onClick={()=>showFeedback(onBuyPotion('hp').message)}
-                disabled={!hud.firstPotionGranted||hud.gold<35}
-                className="mt-2 min-h-9 w-full rounded border border-rose-700 px-2 text-xs text-rose-100 disabled:opacity-40">Mua · 35 vàng</button>
-            </section>
-            <section className="rounded border border-sky-800/70 bg-slate-950/60 p-3">
-              <h3 className="flex items-center gap-2 text-xs font-semibold text-sky-200">
-                <img alt="" className="size-7 object-contain" src={MANA_POTION_ICON_SRC} /> Bình hồi năng lượng
-              </h3>
-              <p className="mt-1 text-xs text-slate-300">Hồi {manaPercent}% MP / {MANA_POTION_SECONDS} giây · Có {hud.manaPotions??0} bình</p>
-              <button type="button" onClick={()=>showFeedback(onBuyPotion('mp').message)}
-                disabled={(hud.resource?.kind!=='mana' && (hud.isDevMode || hud.champion!=='yasuo'))||hud.gold<MANA_POTION_COST}
-                className="mt-2 min-h-9 w-full rounded border border-sky-700 px-2 text-xs text-sky-100 disabled:opacity-40">
-                {mayBuyMana?`Mua · ${MANA_POTION_COST} vàng`:'Chỉ tướng dùng MP mới mua được'}
-              </button>
-            </section>
-          </div>
-        )}
-        </div>
-        {activeModal === 'NPC_MERCHANT' && upgradeResult && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="presentation">
-            <section
-              role="alertdialog"
-              aria-modal="true"
-              aria-labelledby="potion-upgrade-result-title"
-              className={`w-full max-w-sm border bg-[#0b1220] p-5 text-center shadow-2xl ${upgradeResult.ok ? 'border-emerald-500/70' : 'border-rose-500/70'}`}
-            >
-              <div className={`mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full text-2xl font-bold ${upgradeResult.ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}`}>
-                {upgradeResult.ok ? '✓' : '×'}
-              </div>
-              <h3 id="potion-upgrade-result-title" className={`font-display text-lg font-bold ${upgradeResult.ok ? 'text-emerald-200' : 'text-rose-200'}`}>
-                {upgradeResult.ok ? 'Nâng cấp thành công' : 'Nâng cấp thất bại'}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">{upgradeResult.message}</p>
-              <button
-                type="button"
-                autoFocus
-                onClick={() => setUpgradeResult(null)}
-                className={`mt-5 h-10 w-full font-semibold text-slate-950 cursor-pointer ${upgradeResult.ok ? 'bg-emerald-400 hover:bg-emerald-300' : 'bg-rose-400 hover:bg-rose-300'}`}
-              >
-                Đã hiểu
-              </button>
-            </section>
-          </div>
-        )}
-      </ModalShell>
-    );
+    const hpOffer:ShopOffer={id:'hp',count:hud.hpPotions,description:`Hồi ${hud.hpPotionHealPercent}% HP tối đa trong 6 giây.`,
+      disabledReason:!hud.firstPotionGranted?'Nhận quà Karma trước':hud.gold<HP_POTION_COST?'Không đủ vàng':undefined,
+      buy:()=>onBuyPotion?.('hp')??unavailable(),
+      upgrade:hpUpgrade?{label:`Nâng lên ${hpUpgrade.healPercent}% · ${hpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:hud.gold<hpUpgrade.cost||!onUpgradeHpPotion,run:()=>onUpgradeHpPotion?.()??unavailable()}
+        :{label:'Đã tối đa: 20% HP',disabled:true,run:unavailable}};
+    const mpOffer:ShopOffer={id:'mp',count:hud.manaPotions??0,description:`Hồi ${manaPercent}% MP tối đa trong ${MANA_POTION_SECONDS} giây · Chỉ tướng có Mana mới dùng được.`,
+      disabledReason:!mayBuyMana?'Chỉ tướng dùng MP mới mua được':hud.gold<MANA_POTION_COST?'Không đủ vàng':undefined,
+      buy:()=>onBuyPotion?.('mp')??unavailable(),
+      upgrade:mpUpgrade?{label:`Nâng lên ${mpUpgrade.healPercent}% · ${mpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:!mayBuyMana||hud.gold<mpUpgrade.cost||!onUpgradeManaPotion,run:()=>onUpgradeManaPotion?.()??unavailable()}
+        :{label:'Đã tối đa: 32% MP',disabled:true,run:unavailable}};
+    const trialOffer:ShopOffer={id:'trial',count:hud.trialCards??0,description:`Thử tướng đã gặp trong chiến dịch trong 90 giây. Sức chứa ${TRIAL_CAPACITY} thẻ.`,
+      disabledReason:(hud.trialCards??0)>=TRIAL_CAPACITY?'Đã đủ thẻ':hud.gold<TRIAL_COST?'Không đủ vàng':undefined,
+      buy:()=>onBuyTrial?.()??unavailable()};
+    const offers=activeModal==='NPC_SHEN'?[gearOffer('guard'),gearOffer('doran')]:activeModal==='NPC_IRELIA'?[gearOffer('doranBlade')]:activeModal==='NPC_HAYUN'?[trialOffer]:[hpOffer,mpOffer];
+    const title=activeModal==='NPC_SHEN'?'Shen · Vũ khí phòng thủ':activeModal==='NPC_IRELIA'?'Irelia · Vũ khí tấn công':activeModal==='NPC_HAYUN'?'Hayun · Người Buôn Cổ Vật':'Karma · Cửa hàng bình hồi phục';
+    return <ModalShell title={title} onClose={onCloseModal} merchant>
+      <ShopTradeTabs key={activeModal} hud={hud} onSell={onSellShopItem} offers={offers}/>
+    </ModalShell>;
   }
 
   if (activeModal === 'WORLD_MAP') {
@@ -692,9 +559,9 @@ interface ModalShellProps {
 }
 
 const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant, children }) => (
-  <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
+  <div data-merchant-layout={merchant?'responsive':undefined} className={`fixed inset-0 z-30 flex items-center justify-center p-3 ${merchant ? 'bg-black/40 [@media(min-width:768px)_and_(pointer:fine)]:justify-start' : 'bg-black/70 sm:p-4'}`}>
     <div
-      className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'max-w-xl p-4' : 'p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
+      className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'max-w-[23rem] p-3 sm:p-4' : 'p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
       style={wide ? { maxWidth: 'min(64rem, 88vw, calc((100dvh - 11rem) * 2.094 + 3rem))' } : undefined}
     >
       <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">

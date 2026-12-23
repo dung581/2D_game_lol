@@ -17,7 +17,7 @@ import {
   Q3_MIN_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
-import { ioniaGearBonus } from './ioniaGear';
+import { ioniaGearBonus, getDoranShieldReduction, getOmnivampHeal } from './ioniaGear';
 import { resetAllyChampionState } from '../champions/ioniaAlliesCombat';
 import type { GameEngineContext } from './context';
 
@@ -43,6 +43,7 @@ export interface ChampionComputedStats {
   armor: number;
   magicResist: number;
   maxCdQ: number;
+  omnivamp: number;
 }
 
 export function computeChampionStats(level: number, champion: ChampionKind, gear?: PlayerSaveData['ioniaGear']): ChampionComputedStats {
@@ -55,6 +56,7 @@ export function computeChampionStats(level: number, champion: ChampionKind, gear
     magicPower: Math.round(CHAMPION_BASE_STATS.magicPower + delta * CHAMPION_BASE_STATS.magicPowerPerLevel),
     armor: computePlayerDefense(safeLevel, 'physical', champion) + bonus.defense,
     magicResist: computePlayerDefense(safeLevel, 'magic', champion) + bonus.defense,
+    omnivamp: bonus.omnivamp,
     maxCdQ: Math.max(Q3_MIN_COOLDOWN, getChampionQCooldown(champion, safeLevel)),
   };
 }
@@ -160,6 +162,9 @@ export interface IncomingDamageInput {
   shieldTimer?: number;
   maxHp?: number;
   ireliaWHolding?: boolean;
+  doranShield?: boolean;
+  currentHp?: number;
+  bridgeShield?: number;
 }
 
 export interface IncomingDamageResult {
@@ -167,6 +172,7 @@ export interface IncomingDamageResult {
   finalDamage: number;
   shieldAbsorbed: number;
   note: string;
+  bridgeShieldAbsorbed?: number;
 }
 
 export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamageResult {
@@ -190,11 +196,23 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
   let remaining = mitigated;
   let note = mode === 'execute' ? 'Kết liễu' : kind === 'crit' ? 'Chí mạng' : 'Trúng trực tiếp';
   let shieldAbsorbed = 0;
+  let bridgeShieldAbsorbed = 0;
+  const doranReduction = input.doranShield && mode !== 'execute'
+    ? getDoranShieldReduction(remaining,input.currentHp ?? input.maxHp ?? 0,input.maxHp ?? 0,kind==='true'||mode==='echo')
+    : 0;
+  if (doranReduction > 0) {
+    remaining -= doranReduction;
+    note = `Khiên Doran -${doranReduction}`;
+  }
+  if (mode !== 'execute' && (input.bridgeShield ?? 0) > 0) {
+    bridgeShieldAbsorbed = Math.min(remaining,input.bridgeShield!);
+    remaining -= bridgeShieldAbsorbed;
+  }
   const activeShield = yoneShield;
   if (mode !== 'execute' && activeShield > 0) {
     shieldAbsorbed = Math.min(remaining, activeShield);
     remaining -= shieldAbsorbed;
-    note = `Khiên -${shieldAbsorbed}`;
+    note = doranReduction ? `${note} · Khiên -${shieldAbsorbed}` : `Khiên -${shieldAbsorbed}`;
   }
 
   return {
@@ -202,6 +220,7 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
     finalDamage: remaining,
     shieldAbsorbed,
     note,
+    ...(bridgeShieldAbsorbed>0 ? {bridgeShieldAbsorbed} : {}),
   };
 }
 
@@ -433,6 +452,12 @@ export function damageEnemy(
   }
   spawnBurst(ctx, e.x + e.w / 2, e.y + e.h * 0.45, result.isCrit ? '#5eead4' : '#e2e8f0', result.isCrit ? 10 : 6, 150);
 
+  // Omnivamp uses the full post-mitigation strike before the target's shield.
+  // A training dummy, absorbed damage and overkill still count; instant executes do not.
+  if (!e.dead && !(hitType==='echo' && bypassShield)) {
+    const heal=getOmnivampHeal(result.finalDamage+result.shieldAbsorbed,ctx.player.hp,ctx.player.maxHp,ioniaGearBonus(ctx.save.ioniaGear).omnivamp);
+    if (heal>0) {ctx.player.hp=Math.min(ctx.player.maxHp,ctx.player.hp+heal);ctx.hudVitalDirty=true;}
+  }
   if (e.isDummy) {
     if (e.dummyHealth && dmg > 0) {
       e.dummyHealth.hp = Math.max(0, e.dummyHealth.hp - dmg);
@@ -553,7 +578,11 @@ export function damagePlayer(
     spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, 'BẢO HỘ · CHẶN', '#93c5fd', 0.85);
     return 0;
   }
-  if (assist && !assist.enemy.dead && sourceName === assist.enemy.name && ctx.time < assist.guardUntil && assist.guardHp > 0) {
+  const doranShield = ctx.save.ioniaGear?.doran === true && ctx.save.level >= 3;
+  const guarded = assist && !assist.enemy.dead && sourceName===assist.enemy.name && ctx.time<assist.guardUntil && assist.guardHp>0;
+  // Preserve legacy guard behavior for players without Doran; with it, resolve
+  // the structural guard after the passive reduction just like the champion shield.
+  if (guarded && (!doranShield || mode==='execute')) {
     const blocked = Math.min(rawAtk, assist.guardHp);
     assist.guardHp -= blocked;
     rawAtk -= blocked;
@@ -575,7 +604,13 @@ export function damagePlayer(
     shieldTimer: ctx.yone.shieldTimer,
     maxHp: p.maxHp,
     ireliaWHolding: guardingIrelia,
+    doranShield,currentHp:p.hp,
+    bridgeShield: guarded && doranShield && mode !== 'execute' ? assist.guardHp : undefined,
   });
+  if (assist && (result.bridgeShieldAbsorbed ?? 0)>0) {
+    assist.guardHp -= result.bridgeShieldAbsorbed!;
+    spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, (assist.guardSource==='karma'?'KARMA':'SHEN')+' · CHẶN ĐÒN', '#93c5fd', .7);
+  }
 
   if (result.shieldAbsorbed > 0) {
     if (champ === 'yasuo' && ctx.yone.shieldTimer <= 0) ctx.yone.shieldTimer = YASUO_FLOW_SHIELD_WINDOW;

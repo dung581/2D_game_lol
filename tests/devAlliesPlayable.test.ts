@@ -1028,7 +1028,7 @@ test('Karma magic skills use spell power while attack gear still only boosts bas
     const [q, basic] = state.projectiles;
     assert.equal(q.damageKind, 'magic');
     assert.equal(basic.damageKind, 'physical');
-    state.save.ioniaGear = { blade: true };
+    state.save.ioniaGear = { doranBlade: true };
     const after = buildHudSnapshot(state);
     assert.ok(after.attackDamage > before.attackDamage);
     assert.equal(after.magicPower, before.magicPower);
@@ -1603,7 +1603,12 @@ test('P requests the nearby shop once without taking the F interaction key', () 
     assert.ok(engine.justPressedKeys.has('KeyF'));
     s.dev.panelOpen = true;
     engine.handleKeyDown({ code: 'KeyP', repeat: false, preventDefault() {} });
-    assert.equal(opens, 1);
+    assert.equal(opens, 2, 'Dev panel does not block gameplay P');
+    engine.handleKeyDown({ code: 'KeyP', repeat: false, preventDefault() {}, target: {closest:()=>({})} });
+    assert.equal(opens, 2, 'typing in Dev controls never opens the shop');
+    engine.setInputPaused(true);
+    engine.handleKeyDown({ code: 'KeyP', repeat: false, preventDefault() {} });
+    assert.equal(opens, 2, 'modal keeps input blocked');
   });
 });
 
@@ -3233,7 +3238,7 @@ test('portrait HUD puts the equipped enemy card after player vitals and avatar i
   engine.selectDevUnit('karma');
   engine.selectDevUnit('shen_bot');
   s.save.manaPotions=1;
-  s.save.ioniaGear={blade:true};
+  s.save.ioniaGear={doranBlade:true};
   const hud=buildHudSnapshot(s);
   const world=renderToStaticMarkup(createElement(GameHud,{hud} as ComponentProps<typeof GameHud>));
   assert.match(world,/data-player-hud-stack[\s\S]*data-enemy-card="mobile"/);
@@ -3242,7 +3247,7 @@ test('portrait HUD puts the equipped enemy card after player vitals and avatar i
   assert.doesNotMatch(world,/Túi đồ &amp; Vật phẩm/);
   const avatar=renderToStaticMarkup(createElement(GameModals,{gameState:'PLAYING',activeModal:'PLAYER_STATS',hud} as ComponentProps<typeof GameModals>));
   assert.match(avatar,/Chỉ số[\s\S]*Trang bị đang mang[\s\S]*aria-label="Ba lô"/);
-  assert.match(avatar,/Kiếm Phiến Ionia, đang trang bị/);
+  assert.match(avatar,/Kiếm Doran, đang trang bị/);
   assert.match(avatar,/Bình hồi năng lượng/);
 }));
 

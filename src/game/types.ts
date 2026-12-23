@@ -1,3 +1,4 @@
+import type { IoniaGear } from './systems/ioniaGear';
 import type { TrialChampion } from './systems/championTrial';
 import type { BagGroundDrop } from './systems/bagItems';
 import type { CombatResource, ResourceMeter } from './systems/combatResource';
@@ -129,6 +130,7 @@ export interface PlayerSaveData {
   manaPotions?: number;
   manaPotionHealPercent?: number;
   trialCards?: number;
+  shopPurchased?: import("./systems/shopResale").PurchasedStock;
   templeBellsSolved?: boolean;
   spiritFallsCleared?: boolean;
   templeQuestAccepted?: boolean;
@@ -138,7 +140,7 @@ export interface PlayerSaveData {
   campaignRouteVersion?: 2 | 3;
   metChampions?: TrialChampion[];
   bagDrops?: BagGroundDrop[];
-  ioniaGearStored?: { blade?: boolean; guard?: boolean };
+  ioniaGearStored?: Partial<Record<IoniaGear, boolean>>;
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   currentRegion: RegionId;
@@ -154,7 +156,7 @@ export interface PlayerSaveData {
   ravineQuestRewardClaimed?: boolean;
   bridgeAtakhanCleared?: boolean;
   bridgeWaveKills?: number[];
-  ioniaGear?: { blade?: boolean; guard?: boolean };
+  ioniaGear?: Partial<Record<IoniaGear, boolean>>;
 }
 
 export interface AtakhanAction {
@@ -374,6 +376,7 @@ export interface HudSnapshot {
   yasuoShieldWindow?: number;
   level: number;
   attackDamage: number;
+  omnivamp?: number;
   magicPower: number;
   armor: number;
   magicResist: number;
@@ -386,6 +389,7 @@ export interface HudSnapshot {
   manaPotions?: number;
   manaPotionHealPercent?: number;
   trialCards?: number;
+  shopPurchased?: import("./systems/shopResale").PurchasedStock;
   templeBellProgress?: number;
   metChampions?: TrialChampion[];
   trialRemaining?: number;

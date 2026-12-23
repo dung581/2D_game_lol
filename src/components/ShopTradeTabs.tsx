@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import type { HudSnapshot } from '../game/types';
+import { listShopSales,shopOriginalPrice } from '../game/systems/shopResale';
+import { BAG_ITEM_LABELS,isGear,MANA_POTION_ICON_SRC,type BagItemId } from '../game/systems/bagItems';
+import { getIoniaGearIcon } from '../game/systems/ioniaGear';
+import { TRIAL_ITEM_ICON } from '../game/systems/championTrial';
+import { PORO_POTION_ICON_SRC } from '../game/worldData';
+
+export type ShopSellAction=(item:BagItemId,quantity:number)=>{ok:boolean;message:string};
+type ShopResult={ok:boolean;message:string};
+export type ShopOffer={id:BagItemId;description:string;count:number;disabledReason?:string;buy:()=>ShopResult;
+  upgrade?:{label:string;disabled:boolean;run:()=>ShopResult};level?:number};
+function itemIcon(id:BagItemId):string {
+  if(id==='hp')return PORO_POTION_ICON_SRC;
+  if(id==='mp')return MANA_POTION_ICON_SRC;
+  if(id==='trial')return TRIAL_ITEM_ICON;
+  if(isGear(id))return getIoniaGearIcon(id);
+  return '';
+}
+const goldIcon='/assets/icons/money_icon.svg';
+const gold=(value:number)=>value.toLocaleString('vi-VN');
+function Price({value}:{value:number}){return <span className="inline-flex items-center justify-center gap-1 font-bold text-amber-300"><img src={goldIcon} alt="" className="size-3.5"/>{gold(value)}</span>;}
+const primary='min-h-10 rounded border border-amber-600 bg-amber-950/50 px-3 text-xs font-bold text-amber-100 hover:border-amber-300 disabled:opacity-40 disabled:cursor-not-allowed';
+function ShopSlot({id,price,count,selected,onSelect,mode}:{id:BagItemId;price:number;count:number;selected:boolean;onSelect:()=>void;mode:'buy'|'sell'}){
+ return <button type="button" data-shop-item={id} data-shop-mode={mode} aria-label={BAG_ITEM_LABELS[id]+' · '+price+' vàng'} aria-pressed={selected}
+   onClick={onSelect} title={BAG_ITEM_LABELS[id]} className="flex min-w-0 flex-col items-center gap-1 py-1 text-xs">
+   <span className={`relative size-[54px] shrink-0 rounded border p-0.5 sm:size-[42px] ${selected?'border-amber-200 bg-amber-900/35 ring-1 ring-amber-200':'border-amber-700/70 bg-gradient-to-b from-[#202034] to-[#111726] hover:border-amber-300'}`}>
+    <img src={itemIcon(id)} alt="" className="h-full w-full rounded-sm object-contain"/>
+    {count>0&&<span className="absolute bottom-0 right-0 rounded bg-black/85 px-0.5 text-[9px] leading-none font-bold text-amber-100">{count}</span>}
+   </span><Price value={price}/>
+ </button>;
+}
+
+export function ShopTradeTabs({hud,onSell,offers}:{hud:HudSnapshot;onSell?:ShopSellAction;offers:ShopOffer[]}) {
+  const [tab,setTab]=useState<'buy'|'sell'>('buy');
+  const [selected,setSelected]=useState<BagItemId|undefined>(offers[0]?.id);
+  const [quantity,setQuantity]=useState(1);
+  const [message,setMessage]=useState<ShopResult>();
+  const sales=listShopSales(hud);
+  const offer=offers.find(o=>o.id===selected);
+  const sale=sales.find(o=>o.id===selected);
+  const select=(id:BagItemId)=>{setSelected(id);setQuantity(1);setMessage(undefined);};
+  const grid='grid w-fit max-w-full grid-cols-4 gap-x-2 gap-y-1 sm:grid-cols-5';
+  const changeTab=(v:'buy'|'sell')=>{setTab(v);setSelected(v==='buy'?offers[0]?.id:undefined);setQuantity(1);setMessage(undefined);};
+  return <>
+    <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2 text-sm font-mono-num">
+      <span className="text-slate-300">Vàng hiện có</span><Price value={hud.gold}/>
+    </div>
+    <div role="group" aria-label="Mua hoặc bán vật phẩm" className="mb-3 grid grid-cols-2 gap-2">
+      {(['buy','sell'] as const).map(v=><button key={v} type="button" aria-pressed={tab===v}
+        onClick={()=>changeTab(v)}
+        className={`min-h-10 cursor-pointer border px-3 text-sm font-semibold ${tab===v?'border-teal-400 bg-teal-950/45 text-teal-100':'border-slate-700 text-slate-300'}`}>
+        {v==='buy'?'Mua':`Bán (${sales.length})`}
+      </button>)}
+    </div>
+    {tab==='buy'?<section aria-label="Vật phẩm có thể mua">
+      <div data-shop-grid="buy" className={grid}>{offers.map(o=><ShopSlot key={o.id} id={o.id} mode="buy" price={shopOriginalPrice(o.id)} count={o.count} selected={o.id===selected} onSelect={()=>select(o.id)}/>)}</div>
+      {offer&&<section className="mt-3 space-y-2 rounded border border-slate-700 bg-slate-950/55 p-3">
+        <h3 className="text-sm font-bold text-amber-200">{BAG_ITEM_LABELS[offer.id]}</h3>
+        <p className="text-xs leading-relaxed text-slate-300">{offer.description}</p>
+        <p className="text-xs text-slate-400">Đang sở hữu: {offer.count}{offer.level&&offer.level>1?` · Cần cấp ${offer.level}`:''}</p>
+        <button type="button" disabled={!!offer.disabledReason} onClick={()=>setMessage(offer.buy())} className={primary+' w-full'}>{offer.disabledReason??'Mua · '+gold(shopOriginalPrice(offer.id))+' vàng'}</button>
+        {offer.upgrade&&<button type="button" disabled={offer.upgrade.disabled} onClick={()=>setMessage(offer.upgrade!.run())} className={primary+' w-full border-teal-600 bg-teal-950/45 text-teal-100'}>{offer.upgrade.label}</button>}
+      </section>}
+    </section>:<section aria-label="Vật phẩm có thể bán">
+      <p className="mb-2 text-xs leading-relaxed text-slate-400">Giá bán lại bằng 1/3 giá mua gốc. Chỉ bán đồ đã mua từ cửa hàng.</p>
+      {sales.length===0?<p className="border border-slate-800 p-3 text-center text-xs text-slate-400">Không có vật phẩm nào có thể bán.</p>:<div data-shop-grid="sell" className={grid}>
+        {sales.map(entry=><ShopSlot key={entry.id} id={entry.id} mode="sell" price={entry.price} count={entry.count} selected={entry.id===selected} onSelect={()=>select(entry.id)}/>)}
+      </div>}
+      {sale&&<section className="mt-3 space-y-2 rounded border border-slate-700 bg-slate-950/55 p-3">
+        <h3 className="text-sm font-bold text-amber-200">{sale.label}</h3>
+        <p className="text-xs text-slate-300">Có thể bán: {sale.count} · Mua {gold(shopOriginalPrice(sale.id))} · Bán {gold(sale.price)} vàng</p>
+        {sale.equipped&&<p className="text-xs text-rose-300">Bán trang bị này sẽ tháo khỏi nhân vật.</p>}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+          <label className="flex items-center gap-2">Số lượng
+            <input type="number" min={1} max={sale.count} value={quantity||''} onChange={e=>setQuantity(Number(e.currentTarget.value))}
+              className="h-9 w-16 border border-slate-600 bg-slate-900 px-2 text-slate-100"/>
+          </label>
+          <button type="button" onClick={()=>setQuantity(sale.count)} className="min-h-9 border border-slate-700 px-2">Tất cả</button>
+          <span className="ml-auto font-bold text-amber-300">+{Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=sale.count?gold(sale.price*quantity):0} vàng</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={()=>setSelected(undefined)} className="min-h-10 border border-slate-700 text-xs text-slate-300">Hủy</button>
+          <button type="button" disabled={!Number.isSafeInteger(quantity)||quantity<1||quantity>sale.count||!onSell}
+            onClick={()=>{const result=onSell?.(sale.id,quantity);if(result){setMessage(result);setSelected(undefined);}}}
+            className="min-h-10 border border-rose-600 bg-rose-950/50 text-xs font-bold text-rose-100 disabled:opacity-40">Xác nhận bán</button>
+        </div>
+      </section>}
+    </section>}
+    {message&&<p role="status" className={`mt-3 border p-2 text-xs ${message.ok?'border-teal-500/40 bg-teal-950/40 text-teal-200':'border-rose-500/40 bg-rose-950/40 text-rose-200'}`}>{message.message}</p>}
+  </>;
+}

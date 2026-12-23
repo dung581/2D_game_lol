@@ -1,7 +1,9 @@
 import { getQuestCompletionOrder, POTION_QUEST_ID, recordQuestCompletion, recordQuestAcceptance } from './systems/questJournal';
+import { IONIA_GEAR_IDS } from './systems/ioniaGear';
+import {normalizePurchasedStock} from './systems/shopResale';
 import { migrateCampaignRoute } from './systems/campaignRoute';
 import { isTrialChampion, TRIAL_CAPACITY } from './systems/championTrial';
-import { cleanBagDrops, normalizePotionCount,sanitizeManaPotionPercent } from './systems/bagItems';
+import { BAG_GROUND_LIMIT, cleanBagDrops, normalizePotionCount,sanitizeManaPotionPercent } from './systems/bagItems';
 import { sanitizeDeathGoldPouch } from './systems/deathGold';
 import { PlayerSaveData } from './types';
 import { PORO_POTION_BASE_HEAL_PERCENT, PORO_POTION_MAX_HEAL_PERCENT, REGIONS } from './worldData';
@@ -15,6 +17,7 @@ export function createInitialSave(): PlayerSaveData {
     expToNext: 100,
     gold: 120,
     hpPotions: 0,
+    shopPurchased:{},
     manaPotionHealPercent:20,
     firstPotionGranted: false,
     hpPotionHealPercent: PORO_POTION_BASE_HEAL_PERCENT,
@@ -49,16 +52,29 @@ export function loadSaveData(): PlayerSaveData | null {
       return null;
     }
     const base = createInitialSave();
+    // legacyBladeMigrationV021: one-time full refund, no free Doran upgrade.
+    const legacyEquipped = parsed.ioniaGear as Record<string,unknown>|undefined;
+    const legacyStored = parsed.ioniaGearStored as Record<string,unknown>|undefined;
+    const legacyDrops = Array.isArray(parsed.bagDrops) ? parsed.bagDrops.slice(0,BAG_GROUND_LIMIT)
+      .filter(d=>d && (d.item as string)==='blade') : [];
+    const validLegacyDrops=cleanBagDrops(legacyDrops.map(d=>({...d,item:'guard'})))?.length??0;
+    const legacyCount=Number(legacyEquipped?.blade===true||legacyStored?.blade===true)+validLegacyDrops;
+    const legacyChanged=Boolean((legacyEquipped&&Object.hasOwn(legacyEquipped,'blade'))||(legacyStored&&Object.hasOwn(legacyStored,'blade'))||legacyDrops.length);
+    if(legacyChanged){
+      if(legacyEquipped)delete legacyEquipped.blade;
+      if(legacyStored)delete legacyStored.blade;
+      if(Array.isArray(parsed.bagDrops))parsed.bagDrops=parsed.bagDrops.filter(d=>!d||(d.item as string)!=='blade');
+      if(typeof parsed.gold==='number'&&Number.isSafeInteger(parsed.gold+legacyCount*180))parsed.gold+=legacyCount*180;
+      // Persist only the legacy item/refund migration; keep original loadSaveData returns untouched.
+      try { localStorage.setItem(SAVE_KEY,JSON.stringify(parsed)); } catch { /* Save storage unavailable. */ }
+    }
     const healPercent = typeof parsed.hpPotionHealPercent === 'number' && Number.isFinite(parsed.hpPotionHealPercent)
       ? Math.max(PORO_POTION_BASE_HEAL_PERCENT, Math.min(PORO_POTION_MAX_HEAL_PERCENT, Math.floor(parsed.hpPotionHealPercent)))
       : PORO_POTION_BASE_HEAL_PERCENT;
     const { bridgeWaveKills, deathGoldPouch, manaPotions, manaPotionHealPercent, trialCards, metChampions, bagDrops, ioniaGearStored, ...stored } = parsed;
     const safePouch = sanitizeDeathGoldPouch(deathGoldPouch);
     const bagGround = cleanBagDrops(bagDrops);
-    const gearStored = {
-      blade: ioniaGearStored?.blade === true && parsed.ioniaGear?.blade !== true,
-      guard: ioniaGearStored?.guard === true && parsed.ioniaGear?.guard !== true,
-    };
+    const gearStored = Object.fromEntries(IONIA_GEAR_IDS.map(id=>[id,ioniaGearStored?.[id] === true && parsed.ioniaGear?.[id] !== true]));
     const save: PlayerSaveData = {
       ...base,
       ...stored,
@@ -76,10 +92,16 @@ export function loadSaveData(): PlayerSaveData | null {
       ...(typeof trialCards === 'number' && Number.isFinite(trialCards) ? { trialCards: Math.max(0, Math.min(TRIAL_CAPACITY, Math.floor(trialCards))) } : {}),
       ...(Array.isArray(metChampions) ? { metChampions: [...new Set(metChampions.filter(isTrialChampion))] } : {}),
       ...(bagGround ? {bagDrops:bagGround} : {}),
-      ...(gearStored.blade || gearStored.guard ? {ioniaGearStored:gearStored} : {}),
+      ...(Object.values(gearStored).some(Boolean) ? {ioniaGearStored:gearStored} : {}),
       hpPotions: typeof parsed.hpPotions === 'number' && Number.isFinite(parsed.hpPotions)
         ? normalizePotionCount(parsed.hpPotions)
         : base.hpPotions,
+      shopPurchased:normalizePurchasedStock({
+        hpPotions:normalizePotionCount(parsed.hpPotions),manaPotions:normalizePotionCount(parsed.manaPotions),
+        trialCards:Math.min(TRIAL_CAPACITY,normalizePotionCount(parsed.trialCards)),
+        firstPotionGranted:parsed.firstPotionGranted!==false,
+        shopPurchased:parsed.shopPurchased,
+      },true),
       bossesDefeated: Array.isArray(parsed.bossesDefeated) ? parsed.bossesDefeated : [],
       ...(Array.isArray(bridgeWaveKills) ? {
         bridgeWaveKills: [...new Set(bridgeWaveKills.filter((i) => Number.isInteger(i) && i >= 0 && i < REGIONS.ionia_bridge.spawns.length))],

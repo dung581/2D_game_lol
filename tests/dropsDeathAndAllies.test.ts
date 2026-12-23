@@ -84,7 +84,7 @@ test('player death and respawn clear active skill/item states while keeping inve
     const p = state.player;
     state.save.gold = 250;
     state.save.hpPotions = 2;
-    state.save.ioniaGear = { blade: true };
+    state.save.ioniaGear = { doranBlade: true };
 
     p.cdQ = 2;
     p.cdW = 6;
@@ -137,7 +137,7 @@ test('player death and respawn clear active skill/item states while keeping inve
     assert.equal(p.armorPenTimer, 0);
     assert.equal(state.save.gold, 250);
     assert.equal(state.save.hpPotions, 2);
-    assert.equal(state.save.ioniaGear.blade, true);
+    assert.equal(state.save.ioniaGear.doranBlade, true);
   });
 });
 

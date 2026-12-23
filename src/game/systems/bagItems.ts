@@ -1,8 +1,9 @@
 import type { RegionId } from '../types';
 import { REGIONS, getNextPoroPotionUpgrade } from '../worldData';
-import { IONIA_GEAR, type IoniaGear } from './ioniaGear';
+import { IONIA_GEAR, IONIA_GEAR_IDS, type IoniaGear } from './ioniaGear';
 
 export const MANA_POTION_ICON_SRC='/assets/items/mana-potion.png';
+export const HP_POTION_COST=35;
 export const MANA_POTION_COST=40;
 export const DEV_MANA_POTION_STARTING_STOCK=99;
 export const MANA_POTION_BASE_HEAL_PERCENT=20;
@@ -22,11 +23,11 @@ export function getNextManaPotionUpgrade(percent:number){
 }
 export const BAG_GROUND_LIMIT=36;
 export type BagItemId='hp'|'mp'|'trial'|IoniaGear;
-export type BagGroundDrop={item:BagItemId;regionId:RegionId;x:number;y:number};
+export type BagGroundDrop={item:BagItemId;regionId:RegionId;x:number;y:number;shopPurchased?:boolean};
 export type BagAction='use'|'equip'|'unequip'|'drop';
-export const BAG_ITEM_LABELS:Record<BagItemId,string>={hp:'Bình máu Poro',mp:'Bình hồi năng lượng',trial:'Thẻ Thử Tướng',blade:IONIA_GEAR.blade.title,guard:IONIA_GEAR.guard.title};
-export function isGear(id:BagItemId):id is IoniaGear {return id==='blade'||id==='guard';}
-export function isBagItem(id:unknown):id is BagItemId {return id==='hp'||id==='mp'||id==='trial'||id==='blade'||id==='guard';}
+export const BAG_ITEM_LABELS:Record<BagItemId,string>={hp:'Bình máu Poro',mp:'Bình hồi năng lượng',trial:'Thẻ Thử Tướng',...Object.fromEntries(IONIA_GEAR_IDS.map(id=>[id,IONIA_GEAR[id].title])) as Record<IoniaGear,string>};
+export function isGear(id:unknown):id is IoniaGear {return typeof id==='string' && Object.hasOwn(IONIA_GEAR,id);}
+export function isBagItem(id:unknown):id is BagItemId {return id==='hp'||id==='mp'||id==='trial'||isGear(id);}
 export function cleanBagDrops(raw:unknown):BagGroundDrop[]|undefined {
   if(!Array.isArray(raw)) return;
   const result:BagGroundDrop[]=[];
@@ -34,7 +35,7 @@ export function cleanBagDrops(raw:unknown):BagGroundDrop[]|undefined {
     if(!d||!isBagItem(d.item)||!Object.hasOwn(REGIONS,d.regionId)||!Number.isFinite(d.x)||!Number.isFinite(d.y)) continue;
     const region=REGIONS[d.regionId as RegionId];
     if(d.x<0||d.x>region.width||d.y<0||d.y>region.height) continue;
-    result.push({item:d.item,regionId:d.regionId,x:d.x,y:d.y});
+    result.push({item:d.item,regionId:d.regionId,x:d.x,y:d.y,...((d.shopPurchased===true||(d.shopPurchased===undefined&&(d.item==='mp'||d.item==='trial'))) ? {shopPurchased:true} : d.shopPurchased===false?{shopPurchased:false}:{})});
   }
   return result.length ? result : undefined;
 }

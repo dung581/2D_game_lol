@@ -6,10 +6,19 @@
 
 **Chi tiết từng tướng:** [Yasuo](update/yasuo.md) · [Yone](update/yone.md) · [Karma](update/karma.md) · [Shen](update/shen.md) · [Irelia](update/irelia.md).
 
+## 23/12/2026 · v0.2.2
+
+| Nhóm | Loại | Mục | Thay đổi người chơi thấy |
+| :--- | :--- | :--- | :--- |
+| **Giao diện** | 🔵 **Cập nhật** | **Cửa hàng dạng lưới** | Cả 4 NPC hiển thị icon vật phẩm và giá theo lưới kiểu ba lô; chọn món để mua, bán, nâng cấp bình hoặc xác nhận số lượng. PC đặt bên trái, mobile căn giữa. |
+
 ## 23/12/2026 · v0.2.1
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |
 | :--- | :--- | :--- | :--- |
+| **Trang bị / cơ chế** | 🔵 **Cập nhật** | **Kiếm Doran** | Irelia bán Kiếm Doran **450 vàng, cấp 3+**, +10 Công, +2,5% hút máu toàn phần tính trên sát thương sau phòng thủ, gồm khiên, bù nhìn và damage dư. Bỏ Kiếm Phiến Ionia; hoàn giá mua cũ cho save đã sở hữu. |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Mở shop bằng P / HUD NPC** | P mở shop cạnh NPC, kể cả khi bảng Dev đang mở nếu không nhập liệu. F vẫn tương tác; khi giao tranh ẩn lời nhắc NPC và không bật thông báo chắn màn hình. |
+| **Cơ chế** | 🔵 **Cập nhật** | **Khiên Doran / bán vật phẩm** | Shen bán Khiên Doran **450 vàng, cấp 3+**. Không tăng chỉ số; mỗi 1% HP đã mất giảm 1 sát thương vật lý/phép hoặc 0,5 chuẩn, trần 40%/20% mỗi đòn, không giảm kết liễu. Mọi shop có tab Bán, giá gốc chia 3 làm tròn xuống; không bán quà miễn phí. |
 | **AI & bot** | 🔵 **Cập nhật** | **Đồng minh Cầu Gió** | Irelia, Shen và Karma dùng trạng thái animation, hiệu ứng kỹ năng và nhịp quyết định chung với bot Dev; áp sát/giữ tầm, né vùng báo trước, lựa chọn khiên theo nguy hiểm và máu. Đòn đánh có thời gian thi triển và kiểm tra trúng thực tế, không tự kết liễu Atakhan thay người chơi. |
 | **Giao diện** | 🟠 **Sửa lỗi** | **HUD Cầu Gió** | Thanh độ bền nằm ngay dưới thanh máu Atakhan, tách riêng trên cả điện thoại và máy tính. |
 | **Cân bằng** | 🟢 **Buff** | **Atakhan – Phá cầu** | Ngoài hao mòn theo thời gian, vuốt trúng cầu giảm **1,65 điểm %**, nứt đất **1,35 điểm % mỗi vùng** (tối đa 3,5), bổ nhào **3,1 điểm %**. Né đòn vẫn cứu nhân vật nhưng không cứu cầu khỏi đòn đã trúng mặt cầu. |

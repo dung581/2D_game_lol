@@ -135,7 +135,8 @@ test('all village NPCs provide their own in-world dialogue and an anchor', () =>
 test('Irelia and Shen sell different gear, while Karma keeps the first Poro gift', () => {
   withEngine((engine, state, opens) => {
     engine.loadRegion('ionia_village');
-    state.save.gold = 400;
+    state.save.gold = 670;
+    state.save.level = 3;
     const player = state.player;
     const approach = (id: string) => {
       const npc = REGIONS.ionia_village.npcs.find((n) => n.id === id)!;
@@ -145,12 +146,12 @@ test('Irelia and Shen sell different gear, while Karma keeps the first Poro gift
     approach('merchant_arelia');
     engine.triggerSkillFromUi('INTERACT');
     assert.deepEqual(opens.at(-1), ['merchant_arelia', true]);
-    assert.equal(engine.buyIoniaGear('blade').ok, false);
+    assert.equal(engine.buyIoniaGear('doranBlade').ok, false);
     approach('merchant_irelia');
     const attack = buildHudSnapshot(state).attackDamage;
-    assert.equal(engine.buyIoniaGear('blade').ok, true);
-    assert.equal(buildHudSnapshot(state).attackDamage, attack + 12);
-    assert.equal(engine.buyIoniaGear('blade').ok, false);
+    assert.equal(engine.buyIoniaGear('doranBlade').ok, true);
+    assert.equal(buildHudSnapshot(state).attackDamage, attack + 10);
+    assert.equal(engine.buyIoniaGear('doranBlade').ok, false);
     assert.equal(engine.buyIoniaGear('guard').ok, false);
     approach('merchant_shen');
     const armor = buildHudSnapshot(state).armor;
@@ -182,10 +183,14 @@ test('champion duel blocks dialogue, shop shortcuts and every travel route until
     assert.equal(engine.canOpenAreliaShop(), true, 'a nearby idle bot does not lock the shop');
     assert.equal(getBossTravelLockReason(state), undefined);
     damageEnemy(state, bot, 10, false, false);
-    assert.match(getNearbyInteraction(state).prompt!, /Không thể nói chuyện/);
+    assert.deepEqual(getNearbyInteraction(state), {prompt:null,npcId:null});
+    assert.equal(buildHudSnapshot(state).nearbyPrompt, null);
     assert.equal(buildHudSnapshot(state).nearbyNpcId, null);
     assert.equal(engine.canOpenAreliaShop(), false);
+    const banners:string[]=[];const originalBanner=state.showBanner;state.showBanner=(message:string)=>banners.push(message);
     engine.triggerSkillFromUi('INTERACT');
+    state.showBanner=originalBanner;
+    assert.deepEqual(banners,[]);
     assert.equal(opens.length, 0);
     assert.match(engine.buyPotion('hp').message, /Đang giao chiến/);
     assert.match(engine.upgradeHpPotion().message, /Đang giao chiến/);

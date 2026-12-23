@@ -1,4 +1,6 @@
 import {recordQuestAcceptance} from './systems/questJournal';
+import type { IoniaGear } from './systems/ioniaGear';
+import {spendShopStock} from './systems/shopResale';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_BRIEFING, cleanBorderWaveKills } from './systems/borderSkirmish';
 import { findSkillFooting, intersectsSolidTerrain } from './systems/skillTerrain';
 import { advanceFallsClimb } from './systems/spiritFalls';
@@ -84,6 +86,7 @@ import {
 } from './systems/projectiles';
 import {
   actOnBagItem,
+  sellShopItem,
   buyPotion,
   tickManaPotion,
   useManaPotion,
@@ -331,6 +334,7 @@ export class YasuoGameEngine {
         (s.save.trialCards??0)<=0 || !canSelectTrialChampion(s.save, champion)) {
       return {ok:false,message:'Không thể dùng thẻ cho tướng này lúc này.'};
     }
+    spendShopStock(s.save,'trial');
     s.save.trialCards = (s.save.trialCards??0)-1;
     s.trialRemaining = TRIAL_SECONDS;
     this.switchTrialForm(champion);
@@ -364,7 +368,7 @@ export class YasuoGameEngine {
 
   public canOpenShenShop() { return !this.inputPaused && canOpenShenShop(this.state); }
 
-  public buyIoniaGear(key: 'blade' | 'guard') { return buyIoniaGear(this.state, key); }
+  public buyIoniaGear(key: IoniaGear) { return buyIoniaGear(this.state, key); }
 
   public getNpcDialogue(npcId: NpcId, requireNearby = false) {
     const npc = REGIONS[this.state.save.currentRegion].npcs.find((npc) => npc.id === npcId);
@@ -461,8 +465,11 @@ export class YasuoGameEngine {
       return;
     }
 
-    if (this.state.gameState === 'PLAYING' && code === 'KeyP' &&
-        !e.ctrlKey && !e.altKey && !e.metaKey && !(this.state.dev.isDevMode && this.state.dev.panelOpen)) {
+    // Shop is an independent interaction, like F. The Dev panel itself must
+    // not disable P when the keyboard is focused on gameplay.
+    if (this.state.gameState === 'PLAYING' && (code === 'KeyP' || e.key?.toLowerCase() === 'p') &&
+        !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing) {
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]')) return;
       e.preventDefault();
       if (!e.repeat) this.state.callbacks.onOpenNearbyShop?.();
       return;
@@ -859,6 +866,8 @@ export class YasuoGameEngine {
     }
     return s.rangedBasicTargetUid;
   }
+
+  public sellShopItem(item:BagItemId,quantity:number){return sellShopItem(this.state,item,quantity);}
 
   public actOnBag(item:BagItemId,action:BagAction) {return actOnBagItem(this.state,item,action);}
 

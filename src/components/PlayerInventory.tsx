@@ -2,12 +2,12 @@ import { TRIAL_ITEM_ICON, TRIAL_SECONDS, type TrialChampion } from '../game/syst
 import { useEffect,useRef,useState } from 'react';
 import type { HudSnapshot } from '../game/types';
 import { BAG_ITEM_LABELS,MANA_POTION_ICON_SRC,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isGear,type BagAction,type BagItemId } from '../game/systems/bagItems';
-import { IONIA_GEAR } from '../game/systems/ioniaGear';
-import { PORO_POTION_ICON_SRC,CHAMPION_STAT_ICONS,CHAMPION_NAMES,CHAMPION_PORTRAITS } from '../game/worldData';
+import { IONIA_GEAR, IONIA_GEAR_IDS, DORAN_SHIELD_DESCRIPTION, DORAN_BLADE_DESCRIPTION, getIoniaGearIcon } from '../game/systems/ioniaGear';
+import { PORO_POTION_ICON_SRC,CHAMPION_NAMES,CHAMPION_PORTRAITS } from '../game/worldData';
 
 export type BagItemAction = (item:BagItemId,action:BagAction)=>{ok:boolean;message:string};
-const icons:Record<BagItemId,string>={hp:PORO_POTION_ICON_SRC,mp:MANA_POTION_ICON_SRC,trial:TRIAL_ITEM_ICON,blade:CHAMPION_STAT_ICONS.attack,guard:CHAMPION_STAT_ICONS.armor};
-const itemIds:BagItemId[]=['hp','mp','trial','blade','guard'];
+const icons:Record<BagItemId,string>={hp:PORO_POTION_ICON_SRC,mp:MANA_POTION_ICON_SRC,trial:TRIAL_ITEM_ICON,...Object.fromEntries(IONIA_GEAR_IDS.map(id=>[id,getIoniaGearIcon(id)])) as Record<import('../game/systems/ioniaGear').IoniaGear,string>};
+const itemIds:BagItemId[]=['hp','mp','trial',...IONIA_GEAR_IDS];
 const SLOT_SIZE = 'size-[54px] sm:size-[42px] shrink-0';
 const button = 'min-h-9 rounded border border-slate-600 px-3 py-1 text-xs font-semibold text-slate-100 cursor-pointer hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-300 disabled:opacity-40 disabled:cursor-not-allowed';
 
@@ -45,6 +45,8 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
     ? `Hồi ${hud.hpPotionHealPercent}% máu tối đa trong 6 giây.`
     : id==='mp'?`Hồi ${sanitizeManaPotionPercent(hud.manaPotionHealPercent)}% MP tối đa trong ${MANA_POTION_SECONDS} giây. Chỉ tướng có mana mới dùng được.`
     : id==='trial'?`Hóa thành một tướng đã gặp trong chiến dịch trong ${TRIAL_SECONDS} giây.`
+    : id==='doran'?DORAN_SHIELD_DESCRIPTION
+    : id==='doranBlade'?DORAN_BLADE_DESCRIPTION
     : IONIA_GEAR[id].attack?`+${IONIA_GEAR[id].attack} Công kích.`:`+${IONIA_GEAR[id].defense} Giáp và Kháng phép.`;
   return <div className="grid items-start gap-4 md:grid-cols-[minmax(12rem,.82fr)_minmax(16rem,1.4fr)]">
     <div className="min-w-0">
@@ -52,9 +54,9 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
       <section aria-label="Trang bị đang mang" className="mt-3 rounded border border-slate-700 bg-[#111829] p-2.5">
         <h3 className="mb-2 text-xs font-bold text-teal-200">Trang bị đang mang</h3>
         <div className="grid w-fit grid-cols-3 gap-1">
-          {(['blade','guard'] as const).map(id=>equipped(id)
+          {IONIA_GEAR_IDS.map(id=>equipped(id)
             ? <ItemSlot key={id} id={id} count={1} onSelect={()=>choose(id)} selected={selected===id} equipped />
-            : <div key={id} aria-label={'Ô '+(id==='blade'?'vũ khí':'phòng thủ')+' trống'} className={`${SLOT_SIZE} rounded border border-dashed border-slate-600 bg-slate-950/50`} />)}
+            : <div key={id} aria-label={'Ô '+IONIA_GEAR[id].title+' trống'} className={`${SLOT_SIZE} rounded border border-dashed border-slate-600 bg-slate-950/50`} />)}
         </div>
       </section>
     </div>

@@ -23,6 +23,7 @@ const DEFAULT_HUD: HudSnapshot = {
   passiveMaxCd: 0,
   level: 1,
   attackDamage: CHAMPION_BASE_STATS.attack,
+  omnivamp: 0,
   magicPower: CHAMPION_BASE_STATS.magicPower,
   armor: 20,
   magicResist: 20,
@@ -456,6 +457,7 @@ export default function App() {
         onRespawn={handleRespawn}
         onReturnTitle={handleReturnTitle}
         onBuyPotion={handleBuyPotion}
+        onSellShopItem={(item,quantity)=>engineRef.current?.sellShopItem(item,quantity)??{ok:false,message:'Cửa hàng chưa sẵn sàng.'}}
         onBuyTrial={()=>engineRef.current?.buyTrialCard()??{ok:false,message:'Cửa hàng chưa sẵn sàng.'}}
         onTrial={(champion)=>{
           const result=engineRef.current?.startChampionTrial(champion)??{ok:false,message:'Chưa sẵn sàng.'};

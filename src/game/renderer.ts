@@ -1,11 +1,12 @@
 import { karmaProjectileDeckOffset } from './systems/karmaProjectileOrigin';
+import { getIoniaGearIcon } from './systems/ioniaGear';
 import { drawDevAnimation } from './systems/animationPreview';
 import { drawSpiritFalls } from './systems/spiritFallsRenderer';
 import { drawWindTemple } from './systems/windTempleRenderer';
 import type { TempleBell } from './systems/windTemple';
 import { TRIAL_ITEM_ICON } from './systems/championTrial';
 import { BAG_ITEM_LABELS,MANA_POTION_ICON_SRC,type BagGroundDrop } from './systems/bagItems';
-import { CHAMPION_STAT_ICONS,PORO_POTION_ICON_SRC } from './worldData';
+import { PORO_POTION_ICON_SRC } from './worldData';
 import { bridgeArenaBounds } from './systems/bridgeBossPhases';
 import { drawIreliaRWall } from './systems/ireliaRVisual';
 import { drawIreliaMark, drawIreliaMarkOnPlayer } from './systems/ireliaMarkVisual';
@@ -274,7 +275,7 @@ export function renderGameWorld(
   for (const item of world.bagDrops ?? []) {
     if (item.regionId!==region.id || item.x<world.cameraX-60 || item.x>world.cameraX+viewW+60) continue;
     const asset = item.item==='trial' ? TRIAL_ITEM_ICON : item.item==='mp' ? MANA_POTION_ICON_SRC : item.item==='hp' ? PORO_POTION_ICON_SRC
-      : item.item==='blade' ? CHAMPION_STAT_ICONS.attack : CHAMPION_STAT_ICONS.armor;
+      : getIoniaGearIcon(item.item);
     const art=getCachedImage(asset);
     const deckOffset = world.windBridge && Math.abs(item.y-world.windBridge.deck.y)<2 ? windBridgeSurfaceDip(world.windBridge,item.x) : 0;
     const y=item.y + deckOffset - 18 + Math.sin(time*5+item.x*.01)*2;

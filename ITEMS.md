@@ -1,0 +1,55 @@
+# ITEMS – Danh sách vật phẩm Runeterra
+
+> Bản v0.2.2 · ngày 23/12/2026. Danh mục theo bản cập nhật Khiên Doran và Kiếm Doran. Tier dưới đây là **quy ước phân loại danh mục**, chưa phải hệ thống ghép/nâng cấp trang bị trong gameplay. Giá tính bằng vàng.
+
+## 1. Danh sách vật phẩm
+
+| Tier | Vật phẩm | Loại | Mua | Bán | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
+| T0 · Tiêu hao | Bình máu Poro | Hồi phục HP | 35 | 11 | Không | Karma | Hồi 8% HP tối đa trong 6 giây; nâng cấp tối đa 20%. Karma tặng 2 bình lần đầu. |
+| T0 · Tiêu hao | Bình hồi năng lượng | Hồi phục MP | 40 | 13 | Không | Karma | Hồi 20% MP tối đa trong 6 giây; tối đa 32% khi nâng cấp. Chỉ dùng khi tướng có mana. |
+| T1 · Cơ bản | Linh Kiếm Hộ Thể | Phòng thủ | 180 | 60 | Lv1 | Shen | +10 Giáp, +10 Kháng phép. |
+| T1 · Cơ bản | Khiên Doran | Phòng thủ | 450 | 150 | Lv3 | Shen | Không cộng chỉ số. Mỗi 1% HP đã mất giảm 1 sát thương vật lý/phép hoặc 0,5 sát thương chuẩn mỗi đòn; giới hạn 40%/20% tương ứng. |
+| T1 · Cơ bản | Kiếm Doran | Tấn công / duy trì | 450 | 150 | Lv3 | Irelia | +10 Công vật lý, +2,5% hút máu toàn phần. Không có nội tại riêng. |
+| Đặc biệt | Thẻ Thử Tướng | Tiêu hao / biến hình | 600 | 200 | Không | Hayun | Hóa thành tướng đã gặp trong 90 giây, chọn qua popup, tối đa 3 thẻ. |
+
+| Tier dự kiến | Trạng thái |
+| :--- | :--- |
+| T2 · Nâng cao | Chưa có trang bị. |
+| T3 · Cao cấp | Chưa có trang bị. |
+
+Không liệt kê Kiếm Phiến Ionia trong danh mục vì vật phẩm đã bị loại bỏ. Save cũ sở hữu món này được hoàn giá mua gốc 180 vàng một lần.
+
+## 2. Nâng cấp bình hồi phục tại Karma
+
+HP và MP nâng cấp hoàn toàn độc lập. Không giới hạn số bình mua bằng vàng; nâng cấp chỉ tăng tỷ lệ hồi, không tăng sức chứa hoặc thay đổi thời gian hồi 6 giây.
+
+| Bậc nâng | Hồi HP | Hồi MP | Giá nâng mỗi loại | Tổng chi phí từ gốc cho mỗi loại |
+| ---: | ---: | ---: | ---: | ---: |
+| Gốc | 8% | 20% | 0 | 0 |
+| 1 | 9% | 21% | 1.000 | 1.000 |
+| 2 | 10% | 22% | 2.000 | 3.000 |
+| 3 | 11% | 23% | 3.000 | 6.000 |
+| 4 | 12% | 24% | 4.000 | 10.000 |
+| 5 | 13% | 25% | 5.000 | 15.000 |
+| 6 | 14% | 26% | 6.000 | 21.000 |
+| 7 | 15% | 27% | 7.000 | 28.000 |
+| 8 | 16% | 28% | 8.000 | 36.000 |
+| 9 | 17% | 29% | 9.000 | 45.000 |
+| 10 | 18% | 30% | 10.000 | 55.000 |
+| 11 | 19% | 31% | 11.000 | 66.000 |
+| 12 · Tối đa | 20% | 32% | 12.000 | 78.000 |
+
+## 3. Quy ước chung
+
+| Cơ chế | Quy định |
+| :--- | :--- |
+| Giá bán lại | Mọi vật phẩm mua từ shop bán lại bằng 1/3 giá mua gốc, làm tròn xuống từng đơn vị. |
+| Bán vật phẩm | Đứng cạnh NPC và mở tab Bán trong shop; không bán vật phẩm đã dùng hoặc không còn sở hữu. Bình tặng miễn phí không bán được. |
+| Trang bị | Chỉ có hiệu lực khi đang đeo. Mua trang bị sẽ tự đeo; có thể tháo, bán, thả xuống đất và nhặt lại. |
+| Hút máu toàn phần | Tính 2,5% sát thương đã tính sau giảm thiểu; gồm vật lý, phép, chuẩn, bù nhìn, khiên hấp thụ, sát thương dư và nhiều mục tiêu. Không hồi quá HP tối đa; loại trừ kết liễu tức thì đặc biệt. |
+| Khiên Doran | Giảm sát thương sau giáp/kháng phép và giảm thiểu tương ứng, trước khiên. Căn cứ % HP đã mất nguyên; không giảm kết liễu đặc biệt. |
+| Dev Mode | Kho thử nghiệm riêng; vàng/vật phẩm Dev không chuyển sang Campaign. |
+| Danh mục | Chỉ 6 vật phẩm hiện hành. Khi thêm/xóa/đổi giá hoặc hiệu ứng vật phẩm cần cập nhật ITEMS.md, MECHANICS.md và CHANGELOG.md. |
+
+Xem luật chi tiết ở [MECHANICS.md](MECHANICS.md), luồng nhiệm vụ tại [campaign.md](campaign.md).

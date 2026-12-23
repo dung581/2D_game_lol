@@ -267,19 +267,19 @@ test('avatar inventory can unequip, drop a gear item on safe floor and pick it b
   s.enemies=[];
   s.player.y=REGIONS.ionia_village.groundY-s.player.h;
   s.player.onGround=true;
-  s.save.ioniaGear={blade:true};
-  assert.equal(engine.actOnBag('blade','drop').ok,false);
-  assert.equal(engine.actOnBag('blade','unequip').ok,true);
-  assert.equal(s.save.ioniaGear.blade,false);
-  assert.equal(s.save.ioniaGearStored.blade,true);
-  assert.equal(engine.actOnBag('blade','drop').ok,true);
-  assert.equal(s.save.bagDrops[0].item,'blade');
-  assert.equal(s.save.ioniaGearStored.blade,false);
+  s.save.ioniaGear={doranBlade:true};
+  assert.equal(engine.actOnBag('doranBlade','drop').ok,false);
+  assert.equal(engine.actOnBag('doranBlade','unequip').ok,true);
+  assert.equal(s.save.ioniaGear.doranBlade,false);
+  assert.equal(s.save.ioniaGearStored.doranBlade,true);
+  assert.equal(engine.actOnBag('doranBlade','drop').ok,true);
+  assert.equal(s.save.bagDrops[0].item,'doranBlade');
+  assert.equal(s.save.ioniaGearStored.doranBlade,false);
   engine.triggerSkillFromUi('INTERACT');
   assert.equal(s.save.bagDrops.length,0);
-  assert.equal(s.save.ioniaGearStored.blade,true);
-  assert.equal(engine.actOnBag('blade','equip').ok,true);
-  assert.equal(s.save.ioniaGear.blade,true);
+  assert.equal(s.save.ioniaGearStored.doranBlade,true);
+  assert.equal(engine.actOnBag('doranBlade','equip').ok,true);
+  assert.equal(s.save.ioniaGear.doranBlade,true);
 }));
 
 test('Hayun sells a trial card; campaign Yasuo may stock MP, and only a seen playable form can use the card',()=>withEngine((engine,s)=>{
