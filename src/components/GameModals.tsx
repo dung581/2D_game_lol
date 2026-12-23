@@ -10,7 +10,7 @@ import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/syste
 import { TARGET_RETICLE_SRC } from '../game/systems/targetReticle';
 import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
-import { IONIA_GEAR, DORAN_BLADE_DESCRIPTION, DORAN_RING_DESCRIPTION, DORAN_SHIELD_DESCRIPTION, type IoniaGear } from '../game/systems/ioniaGear';
+import { IONIA_GEAR, DORAN_BLADE_DESCRIPTION, DORAN_RING_DESCRIPTION, DORAN_SHIELD_DESCRIPTION, isIoniaGearEquipped, equippedGearInSlot, type IoniaGear } from '../game/systems/ioniaGear';
 import { Keyboard, Settings, Swords, Volume2, VolumeX, X } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { shopViewportInsets } from './shopViewport';
@@ -433,9 +433,9 @@ export const GameModals: React.FC<GameModalsProps> = ({
   if (activeModal === 'NPC_MERCHANT' || activeModal === 'NPC_SHEN' || activeModal === 'NPC_IRELIA' || activeModal === 'NPC_HAYUN') {
     const unavailable = () => ({ok:false,message:'Cửa hàng chưa sẵn sàng.'});
     const gearOffer = (id:IoniaGear):ShopOffer => {
-      const gear=IONIA_GEAR[id], equipped=!!hud.ioniaGear?.[id], stored=!!hud.ioniaGearStored?.[id];
+      const gear=IONIA_GEAR[id], equipped=isIoniaGearEquipped(hud.ioniaGear,id), stored=!!hud.ioniaGearStored?.[id];
       return {id,count:Number(equipped||stored),level:gear.minLevel,
-        description:id==='doran'?DORAN_SHIELD_DESCRIPTION:id==='doranBlade'?DORAN_BLADE_DESCRIPTION:DORAN_RING_DESCRIPTION,
+        description:(id==='doran'?DORAN_SHIELD_DESCRIPTION:id==='doranBlade'?DORAN_BLADE_DESCRIPTION:DORAN_RING_DESCRIPTION)+(equippedGearInSlot(hud.ioniaGear,gear.slot)&&!equipped?' · Mua sẽ đổi ô Starter đang đeo.':''),
         disabledReason:equipped?'Đã trang bị':stored?'Đã có trong ba lô':hud.level<gear.minLevel?`Cần cấp ${gear.minLevel}`:hud.gold<gear.cost?'Không đủ vàng':undefined,
         buy:()=>onBuyIoniaGear?.(id)??unavailable()};
     };

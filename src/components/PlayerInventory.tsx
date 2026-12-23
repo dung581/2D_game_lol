@@ -2,7 +2,7 @@ import { TRIAL_ITEM_ICON, TRIAL_SECONDS, type TrialChampion } from '../game/syst
 import { useEffect,useRef,useState } from 'react';
 import type { HudSnapshot } from '../game/types';
 import { BAG_ITEM_LABELS,MANA_POTION_ICON_SRC,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isGear,type BagAction,type BagItemId } from '../game/systems/bagItems';
-import { IONIA_GEAR, IONIA_GEAR_IDS, DORAN_SHIELD_DESCRIPTION, DORAN_BLADE_DESCRIPTION, DORAN_RING_DESCRIPTION, getIoniaGearIcon } from '../game/systems/ioniaGear';
+import { IONIA_GEAR, IONIA_GEAR_IDS, IONIA_GEAR_SLOTS, equippedGearInSlot, isIoniaGearEquipped, DORAN_SHIELD_DESCRIPTION, DORAN_BLADE_DESCRIPTION, DORAN_RING_DESCRIPTION, getIoniaGearIcon } from '../game/systems/ioniaGear';
 import { PORO_POTION_ICON_SRC,CHAMPION_NAMES,CHAMPION_PORTRAITS } from '../game/worldData';
 
 export type BagItemAction = (item:BagItemId,action:BagAction)=>{ok:boolean;message:string};
@@ -31,7 +31,7 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
   const [feedback,setFeedback]=useState('');
   const [trialPicker,setTrialPicker]=useState(false);
   const [pendingDrop,setPendingDrop]=useState(false);
-  const equipped=(id:BagItemId)=>isGear(id)&&Boolean(hud.ioniaGear?.[id]);
+  const equipped=(id:BagItemId)=>isGear(id)&&isIoniaGearEquipped(hud.ioniaGear,id);
   const present=(id:BagItemId)=>id==='hp'?hud.hpPotions:id==='mp'?(hud.manaPotions??0):id==='trial'?(hud.trialCards??0):Number(Boolean(hud.ioniaGearStored?.[id]));
   const items=itemIds.filter(id=>present(id)>0);
   const selected=selection&&(equipped(selection)||present(selection)>0)?selection:undefined;
@@ -54,9 +54,14 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
       <section aria-label="Trang bị đang mang" className="mt-3 rounded border border-slate-700 bg-[#111829] p-2.5">
         <h3 className="mb-2 text-xs font-bold text-teal-200">Trang bị đang mang</h3>
         <div className="grid w-fit grid-cols-3 gap-1">
-          {IONIA_GEAR_IDS.map(id=>equipped(id)
-            ? <ItemSlot key={id} id={id} count={1} onSelect={()=>choose(id)} selected={selected===id} equipped />
-            : <div key={id} aria-label={'Ô '+IONIA_GEAR[id].title+' trống'} className={`${SLOT_SIZE} rounded border border-dashed border-slate-600 bg-slate-950/50`} />)}
+          {IONIA_GEAR_SLOTS.map(slot=>{
+            const id=equippedGearInSlot(hud.ioniaGear,slot);
+            return <div key={slot} className="flex flex-col items-center gap-0.5">
+              {id?<ItemSlot id={id} count={1} onSelect={()=>choose(id)} selected={selected===id} equipped />
+               :<div aria-label="Ô Starter trống" className={`${SLOT_SIZE} rounded border border-dashed border-slate-600 bg-slate-950/50`}/>}
+              <span className="text-[10px] text-slate-400">Starter · 1 ô</span>
+            </div>;
+          })}
         </div>
       </section>
     </div>
@@ -76,7 +81,7 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
           <h4 className="text-sm font-bold text-slate-100">{BAG_ITEM_LABELS[selected]}</h4>
           <p className="mt-1 text-xs text-slate-300">{description(selected)}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {isGear(selected) ? <button type="button" className={button} onClick={()=>perform(selected,equipped(selected)?'unequip':'equip')}>{equipped(selected)?'Gỡ':'Trang bị'}</button>
+            {isGear(selected) ? <button type="button" className={button} onClick={()=>perform(selected,equipped(selected)?'unequip':'equip')}>{equipped(selected)?'Gỡ':equippedGearInSlot(hud.ioniaGear,IONIA_GEAR[selected].slot)?'Đổi trang bị':'Trang bị'}</button>
               : <button type="button" className={button} disabled={selected==='mp'&&hud.resource?.kind!=='mana'} onClick={()=>selected==='trial'?setTrialPicker(true):perform(selected,'use')}>Sử dụng</button>}
             {!equipped(selected) && (pendingDrop
               ? <><button type="button" className={button+' border-rose-400 text-rose-200'} onClick={()=>perform(selected,'drop')}>Xác nhận thả một món</button>

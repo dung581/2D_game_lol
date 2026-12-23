@@ -20,7 +20,7 @@ import {
   getStoryRespawnRegion,
 } from '../worldData';
 import { grantFirstPoroPotions } from '../save';
-import { IONIA_GEAR, type IoniaGear } from './ioniaGear';
+import { IONIA_GEAR, equipIoniaGear, isIoniaGearEquipped, type IoniaGear } from './ioniaGear';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import { ATAKHAN_LEGACY_KIND, ATAKHAN_QUEST, ATAKHAN_TRACE_HINT, getAtakhanTracePosition, hasPendingAtakhanTrace, isAtakhanOutroPlaying, unlockTempleFromAtakhan } from './atakhanStory';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../yone';
@@ -141,11 +141,12 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   if (ctx.save.ioniaGear?.[key] || ctx.save.ioniaGearStored?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
   if (ctx.save.gold < item.cost) return { ok: false, message: 'Không đủ vàng.' };
   ctx.save.gold -= item.cost;
-  ctx.save.ioniaGear = { ...ctx.save.ioniaGear, [key]: true };
+  const previous=equipIoniaGear(ctx.save,key);
+  if(previous==='doranRing')ctx.doranRingRecovery=undefined;
   soundFX.playCoin();
   ctx.persistSave();
   ctx.emitHud();
-  return { ok: true, message: `Đã trang bị ${item.title}.` };
+  return { ok: true, message: previous?`Đã trang bị ${item.title}; ${IONIA_GEAR[previous].title} về ba lô.`:`Đã trang bị ${item.title}.` };
 }
 
 /** Only merchants in the village can buy back possessions. */
@@ -157,7 +158,7 @@ export function sellShopItem(ctx:GameEngineContext,item:BagItemId,quantity:numbe
   if(!isBagItem(item))return {ok:false,message:'Vật phẩm không hợp lệ.'};
   const gold=removeShopSale(ctx.save,item,quantity);
   if(gold===undefined)return {ok:false,message:'Không có đủ vật phẩm mua từ cửa hàng để bán.'};
-  if(isGear(item))ctx.recalcPlayerStats();
+  if(isGear(item)){if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;ctx.recalcPlayerStats();}
   soundFX.playCoin();ctx.persistSave();ctx.emitHud();
   return {ok:true,message:`Đã bán ${quantity} × ${BAG_ITEM_LABELS[item]} · +${gold} vàng.`};
 }
@@ -315,10 +316,14 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
     const equip=action==='equip';
     if (equip && ctx.save.level < IONIA_GEAR[item].minLevel) return {ok:false,message:`Cần cấp ${IONIA_GEAR[item].minLevel} để trang bị.`};
     if (equip ? !ctx.save.ioniaGearStored?.[item] : !ctx.save.ioniaGear?.[item]) return {ok:false,message:'Không có trang bị phù hợp.'};
-    ctx.save.ioniaGear={...ctx.save.ioniaGear,[item]:equip};
-    ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:!equip};
+    const previous=equip?equipIoniaGear(ctx.save,item):undefined;
+    if(!equip){
+      ctx.save.ioniaGear={...ctx.save.ioniaGear,[item]:false};
+      ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:true};
+    }
+    if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;
     ctx.persistSave();ctx.emitHud();
-    return {ok:true,message:equip?'Đã trang bị.':'Đã gỡ vào ba lô.'};
+    return {ok:true,message:equip?(previous?`Đã đổi trang bị; ${IONIA_GEAR[previous].title} về ba lô.`:'Đã trang bị.'):'Đã gỡ vào ba lô.'};
   }
   if (action==='drop') {
     const p=ctx.player,region=REGIONS[ctx.save.currentRegion], x=p.x+p.w/2;

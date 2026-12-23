@@ -10,7 +10,8 @@
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |
 | :--- | :--- | :--- | :--- |
-| **Cân bằng** | 🔴 **Nerf** | **Giá bình HP/MP theo bậc** | Mỗi bậc nâng của từng loại bình tăng giá mua **10 vàng**. HP **35 → 155g**, MP **40 → 160g** ở bậc 12. Bán lại bằng 1/3 giá thực trả từng bình; không tự tăng giá bán của bình cũ. |
+| **Cân bằng** | 🔴 **Nerf** | **Một ô Starter** | Ba món Doran dùng chung một ô. Có thể mua và giữ cả ba; đổi món sẽ tự đưa món cũ về ba lô, chỉ món đang đeo có hiệu lực. Save cũ giữ một món, không mất các món khác. |
+| **Cân bằng** | 🔴 **Nerf** | **Giá bình HP/MP theo bậc** | Mỗi bậc nâng của từng loại bình tăng giá mua **10  vàng <img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**. HP **35 → 155 g <img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, MP **40 → 160 g <img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">** ở bậc 12. Bán lại bằng 1/3 giá thực trả từng bình; không tự tăng giá bán của bình cũ. |
 
 ## 23/12/2026 · v0.2.2
 

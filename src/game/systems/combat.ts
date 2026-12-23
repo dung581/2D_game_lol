@@ -17,7 +17,7 @@ import {
   Q3_MIN_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
-import { ioniaGearBonus, getDoranShieldReduction, getOmnivampHeal, DORAN_RING_RESTORE, DORAN_RING_INTERVAL } from './ioniaGear';
+import { ioniaGearBonus, getDoranShieldReduction, getOmnivampHeal, DORAN_RING_RESTORE, DORAN_RING_INTERVAL, isIoniaGearEquipped } from './ioniaGear';
 import { changeResource } from './combatResource';
 import { resetAllyChampionState } from '../champions/ioniaAlliesCombat';
 import type { GameEngineContext } from './context';
@@ -489,7 +489,7 @@ export function damageEnemy(
 /** A hit starts one non-refreshing 5s recovery interval. */
 export function armDoranRing(ctx:GameEngineContext):void {
   const resource=ctx.player.resource;
-  if(!ctx.save.ioniaGear?.doranRing||ctx.player.hp<=0||!resource||
+  if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing')||ctx.player.hp<=0||!resource||
      resource.kind!=='mana'||ctx.doranRingRecovery)return;
   ctx.doranRingRecovery={remaining:DORAN_RING_INTERVAL,kind:resource.kind};
 }
@@ -497,7 +497,7 @@ export function armDoranRing(ctx:GameEngineContext):void {
 export function tickDoranRing(ctx:GameEngineContext,dt:number):void {
   const pending=ctx.doranRingRecovery,resource=ctx.player.resource;
   if(!pending)return;
-  if(!ctx.save.ioniaGear?.doranRing||ctx.player.hp<=0||!resource||resource.kind!==pending.kind){
+  if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing')||ctx.player.hp<=0||!resource||resource.kind!==pending.kind){
     ctx.doranRingRecovery=undefined;return;
   }
   pending.remaining-=Math.max(0,dt);
@@ -603,7 +603,7 @@ export function damagePlayer(
     spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, 'BẢO HỘ · CHẶN', '#93c5fd', 0.85);
     return 0;
   }
-  const doranShield = ctx.save.ioniaGear?.doran === true && ctx.save.level >= 3;
+  const doranShield = isIoniaGearEquipped(ctx.save.ioniaGear,'doran') && ctx.save.level >= 3;
   const guarded = assist && !assist.enemy.dead && sourceName===assist.enemy.name && ctx.time<assist.guardUntil && assist.guardHp>0;
   // Preserve legacy guard behavior for players without Doran; with it, resolve
   // the structural guard after the passive reduction just like the champion shield.

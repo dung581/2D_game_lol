@@ -27,3 +27,7 @@
 ## Đồng bộ tài liệu gameplay
 
 - Cập nhật tài liệu cùng mỗi thay đổi: cơ chế/thông số chung → MECHANICS.md (không liệt kê tướng/quái/boss riêng); thêm, sửa hoặc xóa vật phẩm → ITEMS.md (bảng riêng theo tier, icon thật, giá mua/bán, chỉ số, hiệu ứng, cấp và NPC); đồng thời cập nhật CHANGELOG.md. Chỉ sửa mục liên quan, giữ các mục khác.
+
+## Quy ước giá và trang bị
+
+- Giá trong bảng tài liệu dùng icon vàng hiện tại từ public/assets/icons/money_icon.svg; giữ số giá rõ để tra cứu. Nhóm Starter có tối đa 1 ô, đổi món không mất vật phẩm cũ.

@@ -1,5 +1,5 @@
 import { getQuestCompletionOrder, POTION_QUEST_ID, recordQuestCompletion, recordQuestAcceptance } from './systems/questJournal';
-import { IONIA_GEAR_IDS } from './systems/ioniaGear';
+import { IONIA_GEAR_IDS,normalizeIoniaGearLoadout } from './systems/ioniaGear';
 import {normalizePurchasedStock,normalizePurchasedPotionPrices} from './systems/shopResale';
 import { migrateCampaignRoute } from './systems/campaignRoute';
 import { isTrialChampion, TRIAL_CAPACITY } from './systems/championTrial';
@@ -70,6 +70,7 @@ export function loadSaveData(): PlayerSaveData | null {
       // Persist only the legacy item/refund migration; keep original loadSaveData returns untouched.
       try { localStorage.setItem(SAVE_KEY,JSON.stringify(parsed)); } catch { /* Save storage unavailable. */ }
     }
+    normalizeIoniaGearLoadout(parsed);
     const healPercent = typeof parsed.hpPotionHealPercent === 'number' && Number.isFinite(parsed.hpPotionHealPercent)
       ? Math.max(PORO_POTION_BASE_HEAL_PERCENT, Math.min(PORO_POTION_MAX_HEAL_PERCENT, Math.floor(parsed.hpPotionHealPercent)))
       : PORO_POTION_BASE_HEAL_PERCENT;

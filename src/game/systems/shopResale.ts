@@ -1,7 +1,7 @@
 import type { PlayerSaveData } from '../types';
 import { BAG_ITEM_LABELS, MANA_POTION_COST, HP_POTION_COST, normalizePotionCount, isGear, potionBuyPrice, validPotionPaidPrice, type PotionId, type BagItemId } from './bagItems';
 import { TRIAL_COST } from './championTrial';
-import { IONIA_GEAR, type IoniaGear } from './ioniaGear';
+import { IONIA_GEAR, normalizeIoniaGearLoadout, isIoniaGearEquipped, type IoniaGear } from './ioniaGear';
 
 export type ShopConsumable='hp'|'mp'|'trial';
 export type PurchasedStock=Partial<Record<ShopConsumable,number>>;
@@ -94,8 +94,8 @@ export function listShopSales(s:Inventory):ShopSale[] {
   const paid=normalizePurchasedStock(s,true);
   const ids:BagItemId[]=[...consumables,...Object.keys(IONIA_GEAR) as IoniaGear[]];
   return ids.flatMap(id=>{
-    const equipped=isGear(id)&&!!s.ioniaGear?.[id];
-    const count=isGear(id)?Number(equipped||!!s.ioniaGearStored?.[id]):paid[id]??0;
+    const equipped=isGear(id)&&isIoniaGearEquipped(s.ioniaGear,id);
+    const count=isGear(id)?Number(!!s.ioniaGear?.[id]||!!s.ioniaGearStored?.[id]):paid[id]??0;
     if(!count)return [];
     const lots=isGear(id)?[{paid:shopOriginalPrice(id),count}]:priceLots(id,s);
     return [{id,label:BAG_ITEM_LABELS[id],count,price:Math.floor(lots[0].paid/3),maxPrice:Math.floor(lots.at(-1)!.paid/3),equipped,lots}];
@@ -113,6 +113,7 @@ export function removeShopSale(s:PlayerSaveData,id:BagItemId,qty:number):number|
   const gold=shopSaleGold(entry,qty);
   if(gold===undefined||!Number.isSafeInteger(s.gold+gold))return;
   if(isGear(id)){
+    normalizeIoniaGearLoadout(s);
     s.ioniaGear={...s.ioniaGear,[id]:false};
     s.ioniaGearStored={...s.ioniaGearStored,[id]:false};
   }else{
