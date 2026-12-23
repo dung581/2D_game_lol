@@ -19,7 +19,7 @@ function itemIcon(id:BagItemId):string {
 }
 const goldIcon='/assets/icons/money_icon.svg';
 const gold=(value:number)=>value.toLocaleString('vi-VN');
-function Price({value,max=value}:{value:number;max?:number}){return <span className="inline-flex items-center justify-center gap-0.5 whitespace-nowrap font-bold text-amber-300"><img src={goldIcon} alt="" className="size-3"/>{gold(value)}{max>value?`–${gold(max)}`:null}</span>;}
+function Price({value,max=value}:{value:number;max?:number}){return <span className="inline-flex items-center justify-center gap-0.5 whitespace-nowrap font-bold text-amber-300">{gold(value)}{max>value?`–${gold(max)}`:null}<img src={goldIcon} alt="" className="size-3 shrink-0"/></span>;}
 const primary='min-h-8 rounded border border-amber-600 bg-amber-950/50 px-2 py-1 text-[11px] font-bold text-amber-100 hover:border-amber-300 disabled:opacity-40 disabled:cursor-not-allowed';
 function ShopSlot({id,price,maxPrice=price,count,selected,onSelect,mode}:{id:BagItemId;price:number;maxPrice?:number;count:number;selected:boolean;onSelect:()=>void;mode:'buy'|'sell'}){
  return <button type="button" data-shop-item={id} data-shop-mode={mode} aria-label={BAG_ITEM_LABELS[id]+' · '+price+(maxPrice>price?'–'+maxPrice:'')+' vàng'} aria-pressed={selected}

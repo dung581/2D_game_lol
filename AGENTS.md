@@ -31,3 +31,5 @@
 ## Quy ước giá và trang bị
 
 - Giá trong bảng tài liệu dùng icon vàng hiện tại từ public/assets/icons/money_icon.svg; giữ số giá rõ để tra cứu. Nhóm Starter có tối đa 1 ô, đổi món không mất vật phẩm cũ.
+
+- Mọi giá vàng trình bày theo thứ tự số tiền trước, icon vàng sau; trong Markdown nối giá và icon bằng khoảng trắng không ngắt dòng, không tách khoảng giá.
