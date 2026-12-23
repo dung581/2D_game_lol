@@ -3433,7 +3433,7 @@ test('Hayun opens shop from P in Dev and allows test purchase without campaign s
  engine.handleKeyDown({code:'KeyP',repeat:false,preventDefault(){}});
  assert.equal(opens,1);
  const gold=s.save.gold;
- assert.equal(engine.buyTrialCard().ok,true);assert.equal(s.save.gold,gold-600);
+ assert.equal(engine.buyTrialCard().ok,false);assert.equal(s.save.gold,gold);
  s.player.x+=200;assert.equal(engine.canOpenHayunShop(),false);
 }));
 

@@ -81,9 +81,9 @@ Các mốc này điều khiển luồng Campaign, dù chưa có thẻ quest riê
 
 | NPC | Chức năng đã có | Có quest riêng không? |
 | :--- | :--- | :--- |
-| Hayun · Người Buôn Cổ Vật | Bán Thẻ Thử Tướng **600 vàng**; đổi dạng **90 giây**, chỉ tướng Campaign đã gặp. | Chưa. |
-| Karma · Làng | Tặng bình Poro (P01); bán bình HP **35 vàng**, MP **40 vàng**; nâng % hồi độc lập; bình hồi trong 6 giây. | Có P01; các lần mua/nâng cấp không phải quest. |
-| Shen · Làng | Bán Linh Kiếm Hộ Thể **180 vàng**, +10 Phòng thủ; Khiên Doran **450 vàng**, cấp 3+, không cộng chỉ số, giảm damage theo HP đã mất với trần mỗi đòn. Các shop mua lại đồ đã mua với 1/3 giá gốc. | Chưa có quest phụ riêng; giao Q04 ở đền. |
+| Hayun · Người Buôn Cổ Vật | Không bán Thẻ Thử Tướng mới; thẻ cũ vẫn dùng được. | Chưa. |
+| Karma · Làng | Tặng bình Poro (P01); bán bình HP **35 vàng**, MP **40 vàng**; nâng % hồi độc lập; bình hồi trong 6 giây; Nhẫn Doran **450 vàng**, cấp 3+. | Có P01; các lần mua/nâng cấp không phải quest. |
+| Shen · Làng | Bán Khiên Doran **450 vàng**, cấp 3+. | Chưa có quest phụ riêng; giao Q04 ở đền. |
 | Irelia · Làng | Bán Kiếm Doran **450 vàng**, cấp 3+, +10 Công và +2,5% hút máu toàn phần.  | Chưa có quest phụ riêng; giao Q06 ở cổng biên. |
 | Bù nhìn tập kiếm | Thử kỹ năng, không có nhiệm vụ hoặc thưởng farm. | Không. |
 

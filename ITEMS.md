@@ -19,9 +19,9 @@ Các mục trong mỗi tier được sắp xếp theo giá mua tăng dần.
 
 | Icon | Vật phẩm | Loại | Mua | Bán | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
 | :---: | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
-| <img src="public/assets/stat-icons/armor.svg" width="40" alt="Linh Kiếm Hộ Thể"> | Linh Kiếm Hộ Thể | Phòng thủ | 180 | 60 | Lv1 | Shen | +10 Giáp, +10 Kháng phép. |
 | <img src="public/assets/items/doran-shield.png" width="40" alt="Khiên Doran"> | Khiên Doran | Phòng thủ | 450 | 150 | Lv3 | Shen | Không cộng chỉ số. Mỗi 1% HP đã mất giảm 1 sát thương vật lý/phép hoặc 0,5 sát thương chuẩn mỗi đòn; giới hạn 40%/20% tương ứng. |
 | <img src="public/assets/items/doran-blade.png" width="40" alt="Kiếm Doran"> | Kiếm Doran | Tấn công / duy trì | 450 | 150 | Lv3 | Irelia | +10 Công vật lý, +2,5% hút máu toàn phần. Không có nội tại riêng. |
+| <img src="public/assets/items/doran-ring.png" width="40" alt="Nhẫn Doran"> | Nhẫn Doran | Phép / duy trì | 450 | 150 | Lv3 | Karma | +10 SMPT. Gây sát thương kích hoạt hồi 3 MP sau 5 giây, không cộng dồn hoặc kéo dài thời gian. Không hồi Nộ/Nội năng. |
 
 ### T2 – Nâng cao
 
@@ -35,9 +35,11 @@ Chưa có vật phẩm thuộc tier này.
 
 | Icon | Vật phẩm | Loại | Mua | Bán | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
 | :---: | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
-| <img src="public/assets/items/champion-trial.png" width="40" alt="Thẻ Thử Tướng"> | Thẻ Thử Tướng | Tiêu hao / biến hình | 600 | 200 | Không | Hayun | Hóa thành tướng đã gặp trong 90 giây, chọn qua popup, tối đa 3 thẻ. |
+| <img src="public/assets/items/champion-trial.png" width="40" alt="Thẻ Thử Tướng"> | Thẻ Thử Tướng | Tiêu hao / biến hình | Không bán | 200* | Không | Đã sở hữu từ bản trước | Hóa thành tướng đã gặp trong 90 giây, chọn qua popup, tối đa 3 thẻ. |
 
-Không liệt kê Kiếm Phiến Ionia trong danh mục vì vật phẩm đã bị loại bỏ. Save cũ sở hữu món này được hoàn giá mua gốc 180 vàng một lần.
+*Thẻ Thử Tướng cũ vẫn dùng được; chỉ thẻ đã mua hợp lệ có thể bán lại 200 vàng.
+
+Kiếm Phiến Ionia và Linh Kiếm Hộ Thể đã loại bỏ. Save cũ sở hữu món đã bỏ được hoàn giá mua gốc 180 vàng một lần.
 
 ## 2. Nâng cấp bình hồi phục tại Karma
 

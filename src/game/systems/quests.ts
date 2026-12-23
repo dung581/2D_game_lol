@@ -3,7 +3,7 @@ import {markShopPurchase,spendShopStock,removeShopSale} from './shopResale';
 import { BORDER_REGION, BORDER_QUEST, BORDER_PATROL_COUNT, BORDER_FINISHED, cleanBorderWaveKills } from './borderSkirmish';
 import { FALLS_QUEST, nearFallsMarker, nearFallsRope, startFallsClimb } from './spiritFalls';
 import { nearbyTempleBell, nextTempleBellStep, TEMPLE_GATE_X,TEMPLE_GATE_Y, WIND_TEMPLE_QUEST } from './windTemple';
-import { recordCampaignChampions, TRIAL_CAPACITY, TRIAL_COST } from './championTrial';
+import { recordCampaignChampions, TRIAL_CAPACITY } from './championTrial';
 import { BAG_GROUND_LIMIT,BAG_ITEM_LABELS,HP_POTION_COST,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isBagItem,isGear,type BagAction,type BagItemId } from './bagItems';
 import { changeResource } from './combatResource';
 import { BRIDGE_FIGHT_X } from './bridgeEncounter';
@@ -135,6 +135,7 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   const item = IONIA_GEAR[key];
   if (ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village'
     || getNearbyInteraction(ctx).npcId !== item.merchant) return { ok: false, message: 'Đứng cạnh đúng cửa hàng để mua.' };
+  if (key==='doranRing'&&!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng gần Karma và hoàn thành trò chuyện đầu tiên.'};
   if (ctx.save.level < item.minLevel) return { ok: false, message: `Cần cấp ${item.minLevel} để mua trang bị.` };
   if (ctx.save.ioniaGear?.[key] || ctx.save.ioniaGearStored?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
   if (ctx.save.gold < item.cost) return { ok: false, message: 'Không đủ vàng.' };
@@ -173,16 +174,8 @@ export function canOpenHayunShop(ctx: GameEngineContext): boolean {
     getNearbyInteraction(ctx).npcId === 'merchant_hayun';
 }
 
-export function buyTrialCard(ctx: GameEngineContext): { ok: boolean; message: string } {
-  if (!canOpenHayunShop(ctx)) return { ok:false,message:'Hãy đến cửa hàng của Hayun.' };
-  if ((ctx.save.trialCards ?? 0) >= TRIAL_CAPACITY) return { ok:false,message:'Ba lô đã đủ thẻ.' };
-  if (ctx.save.gold < TRIAL_COST) return { ok:false,message:'Không đủ vàng.' };
-  ctx.save.gold -= TRIAL_COST;
-  markShopPurchase(ctx.save,'trial');
-  ctx.save.trialCards = (ctx.save.trialCards ?? 0) + 1;
-  soundFX.playCoin();
-  ctx.persistSave(); ctx.emitHud();
-  return { ok:true,message:'Đã mua Thẻ Thử Tướng.' };
+export function buyTrialCard(_ctx: GameEngineContext): { ok: boolean; message: string } {
+  return {ok:false,message:'Thẻ Thử Tướng không còn bán trong cửa hàng.'};
 }
 
 export function canOpenAreliaShop(ctx: GameEngineContext): boolean {

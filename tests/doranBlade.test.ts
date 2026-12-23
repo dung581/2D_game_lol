@@ -37,9 +37,9 @@ test('retired Ionia blade is refunded at original purchase price once including 
     save.bagDrops=[{item:'blade',regionId:'ionia_village',x:500,y:620},{item:'blade',regionId:'ionia_village',x:-40,y:620},{item:'doran',regionId:'ionia_village',x:600,y:620}];
     writeSaveData(save);
     const result=loadSaveData()!;
-    assert.equal(result.gold,save.gold+360); // one equipped/stored and one valid drop
+    assert.equal(result.gold,save.gold+540); // two retired owned gear and one valid drop
     assert.equal((result.ioniaGear as any).blade,undefined);
-    assert.equal(result.ioniaGear?.guard,true);
+    assert.equal((result.ioniaGear as any)?.guard,undefined);
     assert.equal(result.ioniaGear?.doranBlade,undefined);
     assert.equal((result.ioniaGearStored as any)?.blade,undefined);
     assert.deepEqual(result.bagDrops?.map(i=>i.item),['doran']);

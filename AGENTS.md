@@ -23,3 +23,7 @@
 ## Tài liệu cơ chế
 
 - Khi thay đổi cơ chế gameplay, chỉ số, trang bị hoặc cửa hàng, cập nhật MECHANICS.md và ITEMS.md theo dạng bảng, song song CHANGELOG.md.
+
+## Đồng bộ tài liệu gameplay
+
+- Cập nhật tài liệu cùng mỗi thay đổi: cơ chế/thông số chung → MECHANICS.md (không liệt kê tướng/quái/boss riêng); thêm, sửa hoặc xóa vật phẩm → ITEMS.md (bảng riêng theo tier, icon thật, giá mua/bán, chỉ số, hiệu ứng, cấp và NPC); đồng thời cập nhật CHANGELOG.md. Chỉ sửa mục liên quan, giữ các mục khác.

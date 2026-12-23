@@ -17,7 +17,8 @@ import {
   Q3_MIN_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
-import { ioniaGearBonus, getDoranShieldReduction, getOmnivampHeal } from './ioniaGear';
+import { ioniaGearBonus, getDoranShieldReduction, getOmnivampHeal, DORAN_RING_RESTORE, DORAN_RING_INTERVAL } from './ioniaGear';
+import { changeResource } from './combatResource';
 import { resetAllyChampionState } from '../champions/ioniaAlliesCombat';
 import type { GameEngineContext } from './context';
 
@@ -53,7 +54,7 @@ export function computeChampionStats(level: number, champion: ChampionKind, gear
   return {
     maxHp: Math.round(CHAMPION_BASE_STATS.hp + delta * CHAMPION_BASE_STATS.hpPerLevel),
     attack: Math.round(CHAMPION_BASE_STATS.attack + delta * CHAMPION_BASE_STATS.attackPerLevel) + bonus.attack,
-    magicPower: Math.round(CHAMPION_BASE_STATS.magicPower + delta * CHAMPION_BASE_STATS.magicPowerPerLevel),
+    magicPower: Math.round(CHAMPION_BASE_STATS.magicPower + delta * CHAMPION_BASE_STATS.magicPowerPerLevel) + bonus.magicPower,
     armor: computePlayerDefense(safeLevel, 'physical', champion) + bonus.defense,
     magicResist: computePlayerDefense(safeLevel, 'magic', champion) + bonus.defense,
     omnivamp: bonus.omnivamp,
@@ -455,6 +456,7 @@ export function damageEnemy(
   // Omnivamp uses the full post-mitigation strike before the target's shield.
   // A training dummy, absorbed damage and overkill still count; instant executes do not.
   if (!e.dead && !(hitType==='echo' && bypassShield)) {
+    if (result.finalDamage+result.shieldAbsorbed>0) armDoranRing(ctx);
     const heal=getOmnivampHeal(result.finalDamage+result.shieldAbsorbed,ctx.player.hp,ctx.player.maxHp,ioniaGearBonus(ctx.save.ioniaGear).omnivamp);
     if (heal>0) {ctx.player.hp=Math.min(ctx.player.maxHp,ctx.player.hp+heal);ctx.hudVitalDirty=true;}
   }
@@ -484,11 +486,34 @@ export function damageEnemy(
   return dmg;
 }
 
+/** A hit starts one non-refreshing 5s recovery interval. */
+export function armDoranRing(ctx:GameEngineContext):void {
+  const resource=ctx.player.resource;
+  if(!ctx.save.ioniaGear?.doranRing||ctx.player.hp<=0||!resource||
+     resource.kind!=='mana'||ctx.doranRingRecovery)return;
+  ctx.doranRingRecovery={remaining:DORAN_RING_INTERVAL,kind:resource.kind};
+}
+
+export function tickDoranRing(ctx:GameEngineContext,dt:number):void {
+  const pending=ctx.doranRingRecovery,resource=ctx.player.resource;
+  if(!pending)return;
+  if(!ctx.save.ioniaGear?.doranRing||ctx.player.hp<=0||!resource||resource.kind!==pending.kind){
+    ctx.doranRingRecovery=undefined;return;
+  }
+  pending.remaining-=Math.max(0,dt);
+  if(pending.remaining>1e-8)return;
+  ctx.doranRingRecovery=undefined;
+  const before=resource.current;
+  changeResource(resource,DORAN_RING_RESTORE);
+  if(resource.current>before)ctx.hudVitalDirty=true;
+}
+
 export function resetPlayerCombatState(
   ctx: GameEngineContext,
   { keepVy = false, keepDefeatTimer = false }: { keepVy?: boolean; keepDefeatTimer?: boolean } = {}
 ): void {
   const p = ctx.player;
+  ctx.doranRingRecovery=undefined;
   p.vx = 0;
   if (!keepVy) p.vy = 0;
   p.dashingTimer = 0;

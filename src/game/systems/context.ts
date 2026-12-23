@@ -132,6 +132,7 @@ export interface GameEngineCallbacks {
 
 export interface GameEngineContext {
   time: number;
+  doranRingRecovery?: {remaining:number;kind:'mana'};
   bridgeAssist?: BridgeAssist;
   gameState: GameScreenState;
   save: PlayerSaveData;

@@ -135,7 +135,7 @@ test('all village NPCs provide their own in-world dialogue and an anchor', () =>
 test('Irelia and Shen sell different gear, while Karma keeps the first Poro gift', () => {
   withEngine((engine, state, opens) => {
     engine.loadRegion('ionia_village');
-    state.save.gold = 670;
+    state.save.gold = 1000;
     state.save.level = 3;
     const player = state.player;
     const approach = (id: string) => {
@@ -152,14 +152,14 @@ test('Irelia and Shen sell different gear, while Karma keeps the first Poro gift
     assert.equal(engine.buyIoniaGear('doranBlade').ok, true);
     assert.equal(buildHudSnapshot(state).attackDamage, attack + 10);
     assert.equal(engine.buyIoniaGear('doranBlade').ok, false);
-    assert.equal(engine.buyIoniaGear('guard').ok, false);
+    assert.equal(engine.buyIoniaGear('doran').ok, false);
     approach('merchant_shen');
     const armor = buildHudSnapshot(state).armor;
     const resistance = buildHudSnapshot(state).magicResist;
-    assert.equal(engine.buyIoniaGear('guard').ok, true);
-    assert.equal(buildHudSnapshot(state).armor, armor + 10);
-    assert.equal(buildHudSnapshot(state).magicResist, resistance + 10);
-    assert.equal(state.save.gold, 40);
+    assert.equal(engine.buyIoniaGear('doran').ok, true);
+    assert.equal(buildHudSnapshot(state).armor, armor);
+    assert.equal(buildHudSnapshot(state).magicResist, resistance);
+    assert.equal(state.save.gold, 100);
   });
 });
 

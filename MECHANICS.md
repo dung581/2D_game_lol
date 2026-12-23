@@ -45,6 +45,7 @@ Các giá trị là **mốc cơ sở chung**, chưa tính ngoại lệ lớp nh�
 | Thứ tự tính | Sát thương gốc → chí mạng/cường hóa nếu được phép → phòng thủ → giảm thiểu → khiên → HP. Ngoại lệ có luật riêng. |
 | Khiên | Trừ vào khiên trước HP; mất khi hết thời gian hoặc bị phá hết. |
 | Hút máu toàn phần | Hồi theo % sát thương đã tính sau phòng thủ/giảm thiểu, **bao gồm phần vào khiên, bù nhìn và sát thương dư**. Áp dụng vật lý, phép, chuẩn; tính từng mục tiêu. Không tính kết liễu tức thì đặc biệt. |
+| Hồi MP từ trang bị | Kích hoạt bằng sát thương hợp lệ; hồi sau khoảng thời gian quy định. Không cộng dồn hoặc kéo dài nếu đang chờ hồi; chỉ áp dụng tướng có Mana. |
 | Giới hạn hồi HP | Không thể vượt HP tối đa; không tự hồi sinh từ hút máu khi đã chết. |
 | Ví dụ | Với 2,5% hút máu toàn phần, 10.000 sát thương hợp lệ hồi 250 HP nếu còn thiếu đủ lượng HP. |
 | Khống chế | Hất tung, choáng, trói, làm chậm, khiêu khích; mỗi trạng thái có thời gian và điều kiện tác dụng. |
@@ -67,7 +68,7 @@ Các giá trị là **mốc cơ sở chung**, chưa tính ngoại lệ lớp nh�
 | Trang bị | Chỉ cộng chỉ số/hiệu ứng khi đang đeo; tháo thì mất hiệu quả. |
 | Vật phẩm tiêu hao | Dùng trừ số lượng; quà tặng miễn phí không bán lại. |
 | Ba lô | Cho xem, dùng, trang bị, tháo hoặc thả vật phẩm theo điều kiện phù hợp. |
-| Cửa hàng | Tab Mua/Bán dạng lưới; chọn icon để hiện thông số, giá và thao tác. |
+| Cửa hàng | Tab Mua/Bán dạng lưới; không tạm dừng game; rời phạm vi hoặc giao tranh tự đóng, hủy giao dịch chưa xác nhận. |
 
 Giá, loại, tier và hiệu ứng của từng món được quản lý riêng tại [ITEMS.md](ITEMS.md).
 
@@ -122,5 +123,5 @@ Giá, loại, tier và hiệu ứng của từng món được quản lý riêng
 | Chi phí kỹ năng | Badge góc 5 giờ, chỉ hiện khi kỹ năng có tiêu hao. |
 | Hồi chiêu | Số giây nằm giữa nút kỹ năng. |
 | Trạng thái | Icon với thời gian còn lại hoặc vòng quét; hết hiệu lực thì ẩn. |
-| Shop | Cạnh trái trên PC, căn giữa trên mobile. |
+| Shop | Cạnh trái trên PC, căn giữa trên mobile; cách HUD ít nhất 16px, ưu tiên không cuộn và không che điều khiển cảm ứng. |
 | Version | Hiện trên màn hình chính và Cài đặt; trong trận chỉ hiển thị trên PC. |

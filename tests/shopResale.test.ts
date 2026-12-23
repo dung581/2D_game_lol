@@ -9,7 +9,7 @@ import {REGIONS} from '../src/game/worldData';
 
 test('common resale uses one third of original unit price, rounding down, and free gift is not saleable',()=>{
   assert.equal(shopSellPrice('hp'),11);assert.equal(shopSellPrice('mp'),13);
-  assert.equal(shopSellPrice('doran'),150);assert.equal(shopSellPrice('trial'),200);assert.equal(shopSellPrice('guard'),60);assert.equal(shopSellPrice('doranBlade'),150);
+  assert.equal(shopSellPrice('doran'),150);assert.equal(shopSellPrice('trial'),200);assert.equal(shopSellPrice('doranRing'),150);assert.equal(shopSellPrice('doranBlade'),150);
   const s=createInitialSave();grantFirstPoroPotions(s);assert.deepEqual(listShopSales(s),[]);
   markShopPurchase(s,'hp');s.hpPotions++;
   markShopPurchase(s,'hp');s.hpPotions++;
@@ -25,13 +25,13 @@ test('consume free potion first, then decrement paid stock; stored/equipped gear
   assert.equal(spendShopStock(s,'hp'),false);s.hpPotions--;
   assert.equal(spendShopStock(s,'hp'),true);s.hpPotions--;
   assert.deepEqual(listShopSales(s),[]);
-  s.ioniaGear={guard:true,doran:true};s.ioniaGearStored={doranBlade:true};
-  assert.equal(listShopSales(s).find(i=>i.id==='guard')?.equipped,true);
-  assert.equal(removeShopSale(s,'guard',1),60);
+  s.ioniaGear={doranRing:true,doran:true};s.ioniaGearStored={doranBlade:true};
+  assert.equal(listShopSales(s).find(i=>i.id==='doranRing')?.equipped,true);
+  assert.equal(removeShopSale(s,'doranRing',1),150);
   assert.equal(removeShopSale(s,'doranBlade',1),150);
   assert.equal(removeShopSale(s,'doran',1),150);assert.equal(s.ioniaGear.doran,false);
-  assert.equal(s.ioniaGear.guard,false);assert.equal(s.ioniaGearStored.doranBlade,false);
-  assert.equal(removeShopSale(s,'guard',1),undefined);
+  assert.equal(s.ioniaGear.doranRing,false);assert.equal(s.ioniaGearStored.doranBlade,false);
+  assert.equal(removeShopSale(s,'doranRing',1),undefined);
 });
 test('shop-only sale checks NPC and stores paid provenance after save/reload',()=>{
   const oldWindow=globalThis.window,oldImage=globalThis.Image,oldStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),muted=soundFX.isMuted();
@@ -78,7 +78,7 @@ test('all merchants expose a sale tab; Doran appears for purchase only in Shen s
     assert.match(html,/data-merchant-layout="responsive"/);
     assert.match(html,/data-shop-grid="buy"/);
     assert.match(html,/grid-cols-4/);
-    const expected=activeModal==='NPC_SHEN'?['guard','doran']:activeModal==='NPC_IRELIA'?['doranBlade']:activeModal==='NPC_HAYUN'?['trial']:['hp','mp'];
+    const expected=activeModal==='NPC_SHEN'?['doran']:activeModal==='NPC_IRELIA'?['doranBlade']:activeModal==='NPC_HAYUN'?[]:['hp','mp','doranRing'];
     assert.deepEqual([...html.matchAll(/data-shop-item="([^"]+)"/g)].map(m=>m[1]),expected);
     if(activeModal==='NPC_SHEN')assert.match(html,/Khiên Doran/);
     else assert.doesNotMatch(html,/Khiên Doran/);

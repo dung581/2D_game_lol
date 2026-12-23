@@ -1,3 +1,4 @@
+import { canKeepShopOpen, guardedShopTrade, isShopModal, modalBlocksGameplay, nearbyShopModal } from './game/systems/liveShopModal';
 import { isTitleStartShortcut } from './game/systems/titleStartShortcut';
 import { GameLoadingScreen } from './components/GameLoadingScreen';
 import { prepareEntryAssets, type EntryProgress } from './game/systems/entryPreparation';
@@ -125,10 +126,8 @@ export default function App() {
     engineRef.current?.setAutoAttackOnFocus(enabled);
   };
   const handleOpenNearbyShop = useCallback(() => {
-    if (engineRef.current?.canOpenHayunShop()) setActiveModal('NPC_HAYUN');
-    else if (engineRef.current?.canOpenShenShop()) setActiveModal('NPC_SHEN');
-    else if (engineRef.current?.canOpenIreliaShop()) setActiveModal('NPC_IRELIA');
-    else if (engineRef.current?.canOpenAreliaShop()) setActiveModal('NPC_MERCHANT');
+    const shop = nearbyShopModal(engineRef.current);
+    if (shop) setActiveModal(shop);
   }, []);
   const [muted, setMuted] = useState<boolean>(false);
   const [volume, setVolume] = useState(() => soundFX.getVolume());
@@ -217,18 +216,33 @@ export default function App() {
   }, [closeIntro, handleOpenNearbyShop]);
 
   useEffect(() => {
-    engineRef.current?.setInputPaused(activeModal !== null || loadingEntry !== null);
+    engineRef.current?.setInputPaused(modalBlocksGameplay(activeModal, loadingEntry !== null));
     if (activeModal) closeIntro();
     if (!activeModal) return;
 
     const onEsc = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
+        // Shops are live overlays: Escape closes the shop, not the game.
+        if (isShopModal(activeModal)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (e.repeat) return;
+        }
         setActiveModal(null);
       }
     };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
+    const capture = isShopModal(activeModal);
+    window.addEventListener('keydown', onEsc, capture);
+    return () => window.removeEventListener('keydown', onEsc, capture);
   }, [activeModal, closeIntro, loadingEntry !== null]);
+  // The engine emits a fresh HUD every 65ms while playing. Validate against
+  // current coordinates/combat status, not the snapshot taken when opening.
+  const distantShop = isShopModal(activeModal) &&
+    (gameState !== 'PLAYING' || !canKeepShopOpen(activeModal, engineRef.current));
+  useEffect(() => {
+    if (distantShop) setActiveModal(previous => previous === activeModal ? null : previous);
+  }, [distantShop, activeModal]);
+  const visibleModal = distantShop ? null : activeModal;
   const npcAnchor = introAnchor && engineRef.current?.getNpcDialogue(introAnchor.id, true);
   const closeDistantNpc = introAnchor !== null && !npcAnchor;
   useEffect(() => { if (closeDistantNpc) closeIntro(); }, [closeDistantNpc, closeIntro]);
@@ -349,13 +363,12 @@ export default function App() {
     engineRef.current?.setTouchKey(code, down);
   }, []);
 
-  const handleBuyPotion = useCallback((type: 'hp'|'mp') => {
-    return engineRef.current?.buyPotion(type) || { ok: false, message: 'Lỗi cửa hàng' };
-  }, []);
-
-  const handleUpgradeHpPotion = useCallback(() => {
-    return engineRef.current?.upgradeHpPotion() || { ok: false, message: 'Lỗi nâng bình máu' };
-  }, []);
+  // Guard every mutation too: the player can leave range between HUD frames.
+  const trade = (action: (engine:YasuoGameEngine) => {ok:boolean;message:string}) => {
+    const engine = engineRef.current;
+    return guardedShopTrade(activeModal, engine, () => engine
+      ? action(engine) : {ok:false,message:'Cửa hàng chưa sẵn sàng.'});
+  };
 
   const handleTravelRegion = useCallback((regionId: RegionId) => {
     return engineRef.current?.travelToRegion(regionId) || false;
@@ -435,9 +448,9 @@ export default function App() {
       )}
 
       <Suspense fallback={null}>
-      {(activeModal !== null || gameState === 'PAUSED' || gameState === 'GAME_OVER' || gameState === 'VICTORY') && <GameModals
+      {(visibleModal !== null || gameState === 'PAUSED' || gameState === 'GAME_OVER' || gameState === 'VICTORY') && <GameModals
         gameState={gameState}
-        activeModal={activeModal}
+        activeModal={visibleModal}
         hud={hud}
         muted={muted}
         onToggleMute={handleToggleMute}
@@ -456,18 +469,18 @@ export default function App() {
         onConfirmNewGame={confirmNewGame}
         onRespawn={handleRespawn}
         onReturnTitle={handleReturnTitle}
-        onBuyPotion={handleBuyPotion}
-        onSellShopItem={(item,quantity)=>engineRef.current?.sellShopItem(item,quantity)??{ok:false,message:'Cửa hàng chưa sẵn sàng.'}}
-        onBuyTrial={()=>engineRef.current?.buyTrialCard()??{ok:false,message:'Cửa hàng chưa sẵn sàng.'}}
+        onBuyPotion={(type)=>trade(engine=>engine.buyPotion(type))}
+        onSellShopItem={(item,quantity)=>trade(engine=>engine.sellShopItem(item,quantity))}
+        onBuyTrial={()=>trade(engine=>engine.buyTrialCard())}
         onTrial={(champion)=>{
           const result=engineRef.current?.startChampionTrial(champion)??{ok:false,message:'Chưa sẵn sàng.'};
           if (result.ok) setActiveModal(null);
           return result;
         }}
         onBagAction={(id,action)=>engineRef.current?.actOnBag(id,action)??{ok:false,message:'Ba lô chưa sẵn sàng.'}}
-        onBuyIoniaGear={(key) => engineRef.current?.buyIoniaGear(key) ?? { ok: false, message: 'Không mở được cửa hàng.' }}
-        onUpgradeHpPotion={handleUpgradeHpPotion}
-        onUpgradeManaPotion={()=>engineRef.current?.upgradeManaPotion()??{ok:false,message:'Chưa sẵn sàng.'}}
+        onBuyIoniaGear={(key)=>trade(engine=>engine.buyIoniaGear(key))}
+        onUpgradeHpPotion={()=>trade(engine=>engine.upgradeHpPotion())}
+        onUpgradeManaPotion={()=>trade(engine=>engine.upgradeManaPotion())}
         onTravelRegion={handleTravelRegion}
       />}
       </Suspense>

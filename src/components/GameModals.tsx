@@ -1,7 +1,7 @@
 import { QuestJournal } from './QuestJournal';
 import {ShopTradeTabs,type ShopSellAction,type ShopOffer} from './ShopTradeTabs';
 import { GameVersionLabel } from './GameVersionLabel';
-import { TRIAL_CAPACITY, TRIAL_COST, type TrialChampion } from '../game/systems/championTrial';
+import { type TrialChampion } from '../game/systems/championTrial';
 import { PlayerInventory, type BagItemAction } from './PlayerInventory';
 import { HP_POTION_COST,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS } from '../game/systems/bagItems';
 import { Droplet } from 'lucide-react';
@@ -10,9 +10,10 @@ import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/syste
 import { TARGET_RETICLE_SRC } from '../game/systems/targetReticle';
 import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
-import { IONIA_GEAR, DORAN_BLADE_DESCRIPTION, DORAN_SHIELD_DESCRIPTION, type IoniaGear } from '../game/systems/ioniaGear';
+import { IONIA_GEAR, DORAN_BLADE_DESCRIPTION, DORAN_RING_DESCRIPTION, DORAN_SHIELD_DESCRIPTION, type IoniaGear } from '../game/systems/ioniaGear';
 import { Keyboard, Settings, Swords, Volume2, VolumeX, X } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { shopViewportInsets } from './shopViewport';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
   CHAMPION_NAMES,
@@ -434,7 +435,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
     const gearOffer = (id:IoniaGear):ShopOffer => {
       const gear=IONIA_GEAR[id], equipped=!!hud.ioniaGear?.[id], stored=!!hud.ioniaGearStored?.[id];
       return {id,count:Number(equipped||stored),level:gear.minLevel,
-        description:id==='doran'?DORAN_SHIELD_DESCRIPTION:id==='doranBlade'?DORAN_BLADE_DESCRIPTION:'+10 Giáp · +10 Kháng phép',
+        description:id==='doran'?DORAN_SHIELD_DESCRIPTION:id==='doranBlade'?DORAN_BLADE_DESCRIPTION:DORAN_RING_DESCRIPTION,
         disabledReason:equipped?'Đã trang bị':stored?'Đã có trong ba lô':hud.level<gear.minLevel?`Cần cấp ${gear.minLevel}`:hud.gold<gear.cost?'Không đủ vàng':undefined,
         buy:()=>onBuyIoniaGear?.(id)??unavailable()};
     };
@@ -451,10 +452,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       buy:()=>onBuyPotion?.('mp')??unavailable(),
       upgrade:mpUpgrade?{label:`Nâng lên ${mpUpgrade.healPercent}% · ${mpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:!mayBuyMana||hud.gold<mpUpgrade.cost||!onUpgradeManaPotion,run:()=>onUpgradeManaPotion?.()??unavailable()}
         :{label:'Đã tối đa: 32% MP',disabled:true,run:unavailable}};
-    const trialOffer:ShopOffer={id:'trial',count:hud.trialCards??0,description:`Thử tướng đã gặp trong chiến dịch trong 90 giây. Sức chứa ${TRIAL_CAPACITY} thẻ.`,
-      disabledReason:(hud.trialCards??0)>=TRIAL_CAPACITY?'Đã đủ thẻ':hud.gold<TRIAL_COST?'Không đủ vàng':undefined,
-      buy:()=>onBuyTrial?.()??unavailable()};
-    const offers=activeModal==='NPC_SHEN'?[gearOffer('guard'),gearOffer('doran')]:activeModal==='NPC_IRELIA'?[gearOffer('doranBlade')]:activeModal==='NPC_HAYUN'?[trialOffer]:[hpOffer,mpOffer];
+    const offers=activeModal==='NPC_SHEN'?[gearOffer('doran')]:activeModal==='NPC_IRELIA'?[gearOffer('doranBlade')]:activeModal==='NPC_HAYUN'?[]:[hpOffer,mpOffer,gearOffer('doranRing')];
     const title=activeModal==='NPC_SHEN'?'Shen · Vũ khí phòng thủ':activeModal==='NPC_IRELIA'?'Irelia · Vũ khí tấn công':activeModal==='NPC_HAYUN'?'Hayun · Người Buôn Cổ Vật':'Karma · Cửa hàng bình hồi phục';
     return <ModalShell title={title} onClose={onCloseModal} merchant>
       <ShopTradeTabs key={activeModal} hud={hud} onSell={onSellShopItem} offers={offers}/>
@@ -558,20 +556,41 @@ interface ModalShellProps {
   children: React.ReactNode;
 }
 
-const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant, children }) => (
-  <div data-merchant-layout={merchant?'responsive':undefined} className={`fixed inset-0 z-30 flex items-center justify-center p-3 ${merchant ? 'bg-black/40 [@media(min-width:768px)_and_(pointer:fine)]:justify-start' : 'bg-black/70 sm:p-4'}`}>
-    <div
-      className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'max-w-[23rem] p-3 sm:p-4' : 'p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
+const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant, children }) => {
+  const [shopInsets,setShopInsets]=useState({top:132,bottom:16});
+  useLayoutEffect(()=>{
+    if(!merchant||typeof window==='undefined')return;
+    const touch=window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    const hud=document.querySelector<HTMLElement>('[data-player-hud-stack]');
+    const measure=()=>{
+      const height=window.innerHeight;
+      const bottom=hud?.getBoundingClientRect().bottom??100;
+      const next=shopViewportInsets(height,bottom,touch.matches);
+      setShopInsets(old=>old.top===next.top&&old.bottom===next.bottom?old:next);
+    };
+    measure();
+    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):undefined;
+    if(hud)observer?.observe(hud);
+    window.addEventListener('resize',measure);
+    touch.addEventListener('change',measure);
+    return ()=>{observer?.disconnect();window.removeEventListener('resize',measure);touch.removeEventListener('change',measure);};
+  },[merchant]);
+  return (
+  <div data-merchant-layout={merchant?'responsive':undefined}
+    style={merchant?shopInsets:undefined}
+    className={`fixed inset-0 z-30 flex items-center justify-center ${merchant ? 'pointer-events-none bg-transparent px-2 [@media(min-width:768px)_and_(pointer:fine)]:justify-start' : 'bg-black/70 p-3 sm:p-4'}`}>
+    <div data-shop-panel={merchant?'compact':undefined}
+      className={`w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'pointer-events-auto max-h-full max-w-[22rem] [scrollbar-width:thin] bg-[#0b1220]/95 p-2.5' : 'max-h-[calc(100dvh-2rem)] p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
       style={wide ? { maxWidth: 'min(64rem, 88vw, calc((100dvh - 11rem) * 2.094 + 3rem))' } : undefined}
     >
-      <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
-        <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">{title}</h2>
+      <div className={`flex items-center justify-between border-b border-slate-800 ${merchant?'mb-1.5 gap-2 pb-1.5':'mb-4 gap-4 pb-3'}`}>
+        <h2 className={`min-w-0 font-display font-bold text-slate-100 ${merchant?'text-sm leading-tight':'text-lg tracking-wide'}`}>{title}</h2>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="flex h-8 w-8 items-center justify-center border border-slate-700 text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-100 cursor-pointer"
+            className={`flex shrink-0 items-center justify-center border border-slate-700 text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-100 cursor-pointer ${merchant?'size-7':'size-8'}`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -580,4 +599,5 @@ const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant,
       {children}
     </div>
   </div>
-);
+  );
+};

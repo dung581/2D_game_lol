@@ -50,7 +50,7 @@ import {
 import { renderGameWorld, RenderWorldState } from './renderer';
 import { createInitialSave, loadSaveData, writeSaveData } from './save';
 import { yasuoSprites } from './sprites';
-import { computeChampionStats, resetPlayerCombatState, spawnBurst, spawnFloatingText, tickChampionShield } from './systems/combat';
+import { computeChampionStats, resetPlayerCombatState, spawnBurst, spawnFloatingText, tickChampionShield, tickDoranRing } from './systems/combat';
 import { createInitialPlayerState, GameEngineCallbacks, GameEngineContext } from './systems/context';
 import {
   clearDevEnemies,
@@ -314,16 +314,16 @@ export class YasuoGameEngine {
   };
 
   public canOpenAreliaShop(): boolean {
-    return !this.inputPaused && canOpenAreliaShop(this.state);
+    return !this.inputPaused && this.state.player.hp > 0 && canOpenAreliaShop(this.state);
   }
 
   public finishAreliaIntro(): boolean {
     return finishAreliaIntro(this.state);
   }
 
-  public canOpenIreliaShop() { return !this.inputPaused && canOpenIreliaShop(this.state); }
+  public canOpenIreliaShop() { return !this.inputPaused && this.state.player.hp > 0 && canOpenIreliaShop(this.state); }
 
-  public canOpenHayunShop(): boolean { return !this.inputPaused && canOpenHayunShop(this.state); }
+  public canOpenHayunShop(): boolean { return !this.inputPaused && this.state.player.hp > 0 && canOpenHayunShop(this.state); }
 
   public buyTrialCard() { return buyTrialCard(this.state); }
 
@@ -366,7 +366,7 @@ export class YasuoGameEngine {
     this.cancelMeleeOrder();
   }
 
-  public canOpenShenShop() { return !this.inputPaused && canOpenShenShop(this.state); }
+  public canOpenShenShop() { return !this.inputPaused && this.state.player.hp > 0 && canOpenShenShop(this.state); }
 
   public buyIoniaGear(key: IoniaGear) { return buyIoniaGear(this.state, key); }
 
@@ -448,6 +448,10 @@ export class YasuoGameEngine {
       }
       return;
     }
+    // Live shops and Dev inputs accept keyboard editing without steering the
+    // player or opening map/bag underneath the focused number field.
+    if (code !== 'Escape' &&
+        (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]')) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
       e.preventDefault();
     }
@@ -476,6 +480,7 @@ export class YasuoGameEngine {
     }
 
     if (code === 'Escape') {
+      if (e.repeat) return;
       if (this.state.gameState === 'PLAYING') {
         this.setGameState('PAUSED');
         soundFX.playUiClick();
@@ -964,6 +969,7 @@ export class YasuoGameEngine {
       updateResource(p.resource, dt);
     }
     tickManaPotion(this.state,dt);
+    tickDoranRing(this.state,dt);
     if (!this.state.fallsClimb) this.handleInputs(dt);
     else this.cancelMeleeOrder();
     if (bridgeCinematicLocked(this.state.bridgeAssist)) this.cancelMeleeOrder();

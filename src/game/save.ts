@@ -52,18 +52,18 @@ export function loadSaveData(): PlayerSaveData | null {
       return null;
     }
     const base = createInitialSave();
-    // legacyBladeMigrationV021: one-time full refund, no free Doran upgrade.
+    // legacyBladeMigrationV021: refund retired shop gear once, no free upgrade.
     const legacyEquipped = parsed.ioniaGear as Record<string,unknown>|undefined;
     const legacyStored = parsed.ioniaGearStored as Record<string,unknown>|undefined;
+    const retiredGear=['blade','guard'];
     const legacyDrops = Array.isArray(parsed.bagDrops) ? parsed.bagDrops.slice(0,BAG_GROUND_LIMIT)
-      .filter(d=>d && (d.item as string)==='blade') : [];
-    const validLegacyDrops=cleanBagDrops(legacyDrops.map(d=>({...d,item:'guard'})))?.length??0;
-    const legacyCount=Number(legacyEquipped?.blade===true||legacyStored?.blade===true)+validLegacyDrops;
-    const legacyChanged=Boolean((legacyEquipped&&Object.hasOwn(legacyEquipped,'blade'))||(legacyStored&&Object.hasOwn(legacyStored,'blade'))||legacyDrops.length);
+      .filter(d=>d && retiredGear.includes(d.item as string)) : [];
+    const validLegacyDrops=cleanBagDrops(legacyDrops.map(d=>({...d,item:'doran'})))?.length??0;
+    const legacyCount=retiredGear.filter(id=>legacyEquipped?.[id]===true||legacyStored?.[id]===true).length+validLegacyDrops;
+    const legacyChanged=retiredGear.some(id=>(legacyEquipped&&Object.hasOwn(legacyEquipped,id))||(legacyStored&&Object.hasOwn(legacyStored,id)))||legacyDrops.length>0;
     if(legacyChanged){
-      if(legacyEquipped)delete legacyEquipped.blade;
-      if(legacyStored)delete legacyStored.blade;
-      if(Array.isArray(parsed.bagDrops))parsed.bagDrops=parsed.bagDrops.filter(d=>!d||(d.item as string)!=='blade');
+      for(const id of retiredGear){if(legacyEquipped)delete legacyEquipped[id];if(legacyStored)delete legacyStored[id];}
+      if(Array.isArray(parsed.bagDrops))parsed.bagDrops=parsed.bagDrops.filter(d=>!d||!retiredGear.includes(d.item as string));
       if(typeof parsed.gold==='number'&&Number.isSafeInteger(parsed.gold+legacyCount*180))parsed.gold+=legacyCount*180;
       // Persist only the legacy item/refund migration; keep original loadSaveData returns untouched.
       try { localStorage.setItem(SAVE_KEY,JSON.stringify(parsed)); } catch { /* Save storage unavailable. */ }

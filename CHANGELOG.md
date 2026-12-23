@@ -10,6 +10,10 @@
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |
 | :--- | :--- | :--- | :--- |
+| **Giao diện** | 🔵 **Cập nhật** | **Shop gọn và tránh HUD** | Thu gọn header, tab, giá, lưới và thao tác mua/bán/nâng cấp. Cửa hàng tự chừa ít nhất 16px dưới HUD người chơi, dành chỗ cho điều khiển cảm ứng; chỉ cuộn khi thực sự thiếu chỗ. |
+| **Trang bị** | 🔵 **Cập nhật** | **Nhẫn Doran** | Karma bán **450 vàng, cấp 3+**, +10 SMPT; gây sát thương kích hoạt hồi 3 MP sau 5 giây, không cộng dồn hoặc làm mới thời gian. Chỉ hồi Mana. |
+| **Trang bị** | 🔵 **Cập nhật** | **Danh mục** | Bỏ Linh Kiếm Hộ Thể, hoàn 180 vàng cho bản sở hữu cũ. Thẻ Thử Tướng ngừng bán mới; thẻ cũ vẫn dùng được. |
+| **Giao diện** | 🔵 **Cập nhật** | **Shop không dừng game** | Vẫn di chuyển khi mở shop; tự đóng và hủy thao tác chưa xác nhận khi rời phạm vi NPC, giao chiến, chết hoặc chuyển vùng. |
 | **Giao diện** | 🔵 **Cập nhật** | **Cửa hàng dạng lưới** | Cả 4 NPC hiển thị icon vật phẩm và giá theo lưới kiểu ba lô; chọn món để mua, bán, nâng cấp bình hoặc xác nhận số lượng. PC đặt bên trái, mobile căn giữa. |
 
 ## 23/12/2026 · v0.2.1

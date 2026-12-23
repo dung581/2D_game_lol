@@ -2,7 +2,7 @@ import { TRIAL_ITEM_ICON, TRIAL_SECONDS, type TrialChampion } from '../game/syst
 import { useEffect,useRef,useState } from 'react';
 import type { HudSnapshot } from '../game/types';
 import { BAG_ITEM_LABELS,MANA_POTION_ICON_SRC,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isGear,type BagAction,type BagItemId } from '../game/systems/bagItems';
-import { IONIA_GEAR, IONIA_GEAR_IDS, DORAN_SHIELD_DESCRIPTION, DORAN_BLADE_DESCRIPTION, getIoniaGearIcon } from '../game/systems/ioniaGear';
+import { IONIA_GEAR, IONIA_GEAR_IDS, DORAN_SHIELD_DESCRIPTION, DORAN_BLADE_DESCRIPTION, DORAN_RING_DESCRIPTION, getIoniaGearIcon } from '../game/systems/ioniaGear';
 import { PORO_POTION_ICON_SRC,CHAMPION_NAMES,CHAMPION_PORTRAITS } from '../game/worldData';
 
 export type BagItemAction = (item:BagItemId,action:BagAction)=>{ok:boolean;message:string};
@@ -47,7 +47,7 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
     : id==='trial'?`Hóa thành một tướng đã gặp trong chiến dịch trong ${TRIAL_SECONDS} giây.`
     : id==='doran'?DORAN_SHIELD_DESCRIPTION
     : id==='doranBlade'?DORAN_BLADE_DESCRIPTION
-    : IONIA_GEAR[id].attack?`+${IONIA_GEAR[id].attack} Công kích.`:`+${IONIA_GEAR[id].defense} Giáp và Kháng phép.`;
+    : DORAN_RING_DESCRIPTION;
   return <div className="grid items-start gap-4 md:grid-cols-[minmax(12rem,.82fr)_minmax(16rem,1.4fr)]">
     <div className="min-w-0">
       {left}
