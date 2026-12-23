@@ -38,25 +38,25 @@
 
 ## 2. Chỉ số nhân vật, tài nguyên
 
-| Chỉ số | Cấp 1 | Mỗi cấp sau | Ngoại lệ |
-| :--- | ---: | ---: | :--- |
-| Máu tối đa | 500 | +60 | Trang bị/khiên tính riêng. |
-| AD | 60 | +3 | Trang bị, nội tại cộng thêm nếu có. |
-| AP | 60 | +3 | Chủ yếu dùng cho kỹ năng phép. |
-| Giáp và kháng phép | 20 | +1 mỗi loại | Karma: 16, +0,75/cấp (làm tròn). |
-| Tốc chạy ngang | 305 px/s | — | Karma 280 px/s; làm chậm và tăng tốc tác động riêng. |
-| Khoảng cách giữa hai đòn đánh | 900 ms | −5 ms | Tối thiểu 600 ms; Karma thêm 150 ms; Irelia có nội tại tăng tốc đánh. |
-| Tỉ lệ chí mạng | 5% | +0,25 điểm % | Tối đa 100%; Yasuo có ngoại lệ sau R. |
-| Hệ số chí mạng | 130% | — | Không phải 150%. |
-| EXP lên cấp đầu | 100 | — | Ngưỡng tiếp theo = làm tròn (ngưỡng cũ × 1,38 + 40). |
+| Icon | Chỉ số | Cấp 1 | Mỗi cấp sau | Ngoại lệ |
+| :---: | :--- | ---: | ---: | :--- |
+| <img src="public/assets/stat-icons/health.png" width="32" alt="Máu tối đa"> | Máu tối đa | 500 | +60 | Trang bị/khiên tính riêng. |
+| <img src="public/assets/stat-icons/attack.svg" width="32" alt="AD"> | AD | 60 | +3 | Trang bị, nội tại cộng thêm nếu có. |
+| <img src="public/assets/stat-icons/magic-power.svg" width="32" alt="AP"> | AP | 60 | +3 | Chủ yếu dùng cho kỹ năng phép. |
+| <img src="public/assets/stat-icons/armor.svg" width="32" alt="Giáp và kháng phép"> | Giáp và kháng phép | 20 | +1 mỗi loại | Karma: 16, +0,75/cấp (làm tròn). |
+| <img src="public/assets/stat-icons/move-speed.png" width="32" alt="Tốc chạy ngang"> | Tốc chạy ngang | 305 px/s | — | Karma 280 px/s; làm chậm và tăng tốc tác động riêng. |
+| <img src="public/assets/stat-icons/attack-speed.png" width="32" alt="Khoảng cách giữa hai đòn đánh"> | Khoảng cách giữa hai đòn đánh | 900 ms | −5 ms | Tối thiểu 600 ms; Karma thêm 150 ms; Irelia có nội tại tăng tốc đánh. |
+| <img src="public/assets/aistudio/criticon.png" width="32" alt="Tỉ lệ chí mạng"> | Tỉ lệ chí mạng | 5% | +0,25 điểm % | Tối đa 100%; Yasuo có ngoại lệ sau R. |
+| <img src="public/assets/aistudio/criticon.png" width="32" alt="Hệ số chí mạng"> | Hệ số chí mạng | 130% | — | Không phải 150%. |
+| <img src="public/assets/stat-icons/level.svg" width="32" alt="EXP lên cấp đầu"> | EXP lên cấp đầu | 100 | — | Ngưỡng tiếp theo = làm tròn (ngưỡng cũ × 1,38 + 40). |
 
-| Tướng | Tài nguyên | Hồi mỗi giây | Q / W / E / R |
-| :--- | :--- | :---: | :--- |
-| Yasuo | Nộ, tối đa 100; thanh xanh | Tích bằng di chuyển, không hồi theo giờ | 0 / 0 / 0 / 0 |
-| Yone | Không có thanh tài nguyên | — | 0 / 0 / 0 / 0 |
-| Karma | MP 420 +35/cấp | 12 | 45 / 50 / 55 / 25 |
-| Shen | Nội năng 100 | 5 | 35 / 10 / 40 / 0 |
-| Irelia | MP 350 +30/cấp | 10 | 20 / 55 / 45 / 80 |
+| Icon | Tướng | Tài nguyên | Hồi mỗi giây | Q / W / E / R |
+| :---: | :--- | :--- | :---: | :--- |
+| <img src="public/assets/aistudio/yasuo-hud-portrait.png" width="32" alt="Yasuo"> | Yasuo | Nộ, tối đa 100; thanh xanh | Tích bằng di chuyển, không hồi theo giờ | 0 / 0 / 0 / 0 |
+| <img src="public/assets/yone/portrait.png" width="32" alt="Yone"> | Yone | Không có thanh tài nguyên | — | 0 / 0 / 0 / 0 |
+| <img src="public/assets/aistudio/image_3bef3627.png" width="32" alt="Karma"> | Karma | MP 420 +35/cấp | 12 | 45 / 50 / 55 / 25 |
+| <img src="public/assets/aistudio/image_b3857438.png" width="32" alt="Shen"> | Shen | Nội năng 100 | 5 | 35 / 10 / 40 / 0 |
+| <img src="public/assets/aistudio/image_a3e267bf.png" width="32" alt="Irelia"> | Irelia | MP 350 +30/cấp | 10 | 20 / 55 / 45 / 80 |
 
 | Luật tài nguyên | Giải thích |
 | :--- | :--- |
@@ -86,78 +86,78 @@
 
 **CD Q** có thể thay đổi theo cấp/tốc đánh. Các giá trị dưới đây là mốc cơ sở hoặc cố định như ghi chú; xem đồng hồ trong game để biết CD thực tế.
 
-### Yasuo
+### <img src="public/assets/aistudio/yasuo-hud-portrait.png" width="36" alt="Yasuo"> Yasuo
 
-| Kỹ năng | CD | Cơ chế / sát thương |
-| :--- | :--- | :--- |
-| Nội tại · Đạo Của Lãng Khách | Theo di chuyển | 1.200 px di chuyển thực để đầy Nộ, tạo khiên **3% HP tối đa**. Đi bộ/lướt hợp lệ hoặc vừa đánh vừa di chuyển được tính. Không tích thêm khi còn khiên; sau lần nhận đòn đầu, khiên còn tối đa 1,25s. Thanh Nộ hiển thị 100 khi khiên sẵn sàng. |
-| Q1 / Q2 | Tối thiểu 1,25s | Đâm trước mặt, tầm 128 px, **100% AD vật lý**. Trúng mới cộng tầng; tầng giữ 8s. |
-| Q3 | 1,25s | Bắn lốc, **135% AD vật lý**, tốc 576 px/s, tồn tại 0,65s; hất tung mục tiêu hợp lệ. |
-| W · Tường Gió | 8,5s | Dựng tường trước mặt 3,8s; chặn projectile phù hợp, không tạo miễn nhiễm mọi sát thương. |
-| E · Quét Kiếm | 0,75s trúng / 3s hụt | Lướt hướng đang nhìn 0,24s; **90% AD phép**, đánh dấu kẻ địch 3s, không gây E lặp lại lên cùng mục tiêu khi còn dấu. |
-| E-Q1 / E-Q2 | Theo Q | Q trong E thành xoáy bán kính 128 px, **120% AD vật lý**; trúng mới cộng tầng, không hất tung. |
-| E-Q3 | 1,25s | Xoáy **155% AD vật lý**, hất tung; tiêu tầng lốc. |
-| R · Trăn Trối | 14s | Mục tiêu bị hất tung trong **400 px**, gom mục tiêu gần trong 115 px, không phụ thuộc hướng đang nhìn. Chuỗi chém 0,96s với 40% + 40% + 50% + 75% AD, nhát cuối chí mạng, hồi khiên nội tại **4% HP tối đa**, giữ thêm 1s sau R nếu chưa vỡ. |
-| Sau R | 6s | Cường hóa sát thương hợp lệ ×1,20, tỉ lệ chí mạng 50%; không biến E phép thành vật lý. |
+| Icon | Kỹ năng | CD | Cơ chế / sát thương |
+| :---: | :--- | :--- | :--- |
+| <img src="public/assets/aistudio/yasuo-passive.png" width="32" alt="Yasuo P"> | Nội tại · Đạo Của Lãng Khách | Theo di chuyển | 1.200 px di chuyển thực để đầy Nộ, tạo khiên **3% HP tối đa**. Đi bộ/lướt hợp lệ hoặc vừa đánh vừa di chuyển được tính. Không tích thêm khi còn khiên; sau lần nhận đòn đầu, khiên còn tối đa 1,25s. Thanh Nộ hiển thị 100 khi khiên sẵn sàng. |
+| <img src="public/assets/aistudio/image_aae412ae.png" width="32" alt="Yasuo Q"> | Q1 / Q2 | Tối thiểu 1,25s | Đâm trước mặt, tầm 128 px, **100% AD vật lý**. Trúng mới cộng tầng; tầng giữ 8s. |
+| <img src="public/assets/aistudio/image_aae412ae.png" width="32" alt="Yasuo Q"> | Q3 | 1,25s | Bắn lốc, **135% AD vật lý**, tốc 576 px/s, tồn tại 0,65s; hất tung mục tiêu hợp lệ. |
+| <img src="public/assets/aistudio/image_f4f11d62.png" width="32" alt="Yasuo W"> | W · Tường Gió | 8,5s | Dựng tường trước mặt 3,8s; chặn projectile phù hợp, không tạo miễn nhiễm mọi sát thương. |
+| <img src="public/assets/aistudio/image_a2c359c0.png" width="32" alt="Yasuo E"> | E · Quét Kiếm | 0,75s trúng / 3s hụt | Lướt hướng đang nhìn 0,24s; **90% AD phép**, đánh dấu kẻ địch 3s, không gây E lặp lại lên cùng mục tiêu khi còn dấu. |
+| <img src="public/assets/aistudio/image_a2c359c0.png" width="32" alt="Yasuo E"> <img src="public/assets/aistudio/image_aae412ae.png" width="32" alt="Yasuo Q"> | E-Q1 / E-Q2 | Theo Q | Q trong E thành xoáy bán kính 128 px, **120% AD vật lý**; trúng mới cộng tầng, không hất tung. |
+| <img src="public/assets/aistudio/image_a2c359c0.png" width="32" alt="Yasuo E"> <img src="public/assets/aistudio/image_aae412ae.png" width="32" alt="Yasuo Q"> | E-Q3 | 1,25s | Xoáy **155% AD vật lý**, hất tung; tiêu tầng lốc. |
+| <img src="public/assets/aistudio/image_0fc5ddfc.png" width="32" alt="Yasuo R"> | R · Trăn Trối | 14s | Mục tiêu bị hất tung trong **400 px**, gom mục tiêu gần trong 115 px, không phụ thuộc hướng đang nhìn. Chuỗi chém 0,96s với 40% + 40% + 50% + 75% AD, nhát cuối chí mạng, hồi khiên nội tại **4% HP tối đa**, giữ thêm 1s sau R nếu chưa vỡ. |
+| <img src="public/assets/aistudio/image_0fc5ddfc.png" width="32" alt="Yasuo R"> | Sau R | 6s | Cường hóa sát thương hợp lệ ×1,20, tỉ lệ chí mạng 50%; không biến E phép thành vật lý. |
 
-### Yone
+### <img src="public/assets/yone/portrait.png" width="36" alt="Yone"> Yone
 
-| Kỹ năng | CD | Cơ chế / sát thương |
-| :--- | :--- | :--- |
-| Nội tại / đánh thường | Theo tốc đánh | Hai nhát luân phiên vật lý/phép, mỗi nhát **74% AD**. Không có MP. |
-| Q1 / Q2 | Tối thiểu 1,25s | Đâm **100% AD vật lý**, tầm 172 px; trúng tích tầng 8s. |
-| Q3 | Tối thiểu 1,25s | Lao **182 px**, gió phía trước có tầm tiếp xúc 248 px, **150% AD vật lý**, hất tung. Nếu trúng mục tiêu đang khóa, kết thúc thì quay mặt về mục tiêu. |
-| W · Trảm Hồn | 6s | Chém trước mặt tầm 153 px, **105% AD phép**. Trúng tạo khiên trong 2s, giá trị tăng theo số địch trúng (tối đa tính 3). |
-| E · Xuất Hồn / Nhập Xác | 10s, sau nhập xác | Xuất hồn tối đa 4s; 0,1s đầu không thể bị chọn và nhận sát thương. Dùng lại về thân, gây lại **40% sát thương đã gây**. Kết liễu địch còn ≤7% HP tối đa nếu có dấu E; không kết liễu bù nhìn. |
-| R · Đoạt Mệnh | 14s | Quãng lao 381 px, tầm chém 417 px. Sát thương gốc **235% × 0,66 AD** (155,1% AD), chia vật lý/phép sau xử lý một lần; gom mục tiêu trúng. |
+| Icon | Kỹ năng | CD | Cơ chế / sát thương |
+| :---: | :--- | :--- | :--- |
+| <img src="public/assets/yone/passive.png" width="32" alt="Yone P"> | Nội tại / đánh thường | Theo tốc đánh | Hai nhát luân phiên vật lý/phép, mỗi nhát **74% AD**. Không có MP. |
+| <img src="public/assets/yone/q.png" width="32" alt="Yone Q"> | Q1 / Q2 | Tối thiểu 1,25s | Đâm **100% AD vật lý**, tầm 172 px; trúng tích tầng 8s. |
+| <img src="public/assets/yone/q.png" width="32" alt="Yone Q"> | Q3 | Tối thiểu 1,25s | Lao **182 px**, gió phía trước có tầm tiếp xúc 248 px, **150% AD vật lý**, hất tung. Nếu trúng mục tiêu đang khóa, kết thúc thì quay mặt về mục tiêu. |
+| <img src="public/assets/yone/w.png" width="32" alt="Yone W"> | W · Trảm Hồn | 6s | Chém trước mặt tầm 153 px, **105% AD phép**. Trúng tạo khiên trong 2s, giá trị tăng theo số địch trúng (tối đa tính 3). |
+| <img src="public/assets/yone/e-start.png" width="32" alt="Yone E"> | E · Xuất Hồn / Nhập Xác | 10s, sau nhập xác | Xuất hồn tối đa 4s; 0,1s đầu không thể bị chọn và nhận sát thương. Dùng lại về thân, gây lại **40% sát thương đã gây**. Kết liễu địch còn ≤7% HP tối đa nếu có dấu E; không kết liễu bù nhìn. |
+| <img src="public/assets/yone/r.png" width="32" alt="Yone R"> | R · Đoạt Mệnh | 14s | Quãng lao 381 px, tầm chém 417 px. Sát thương gốc **235% × 0,66 AD** (155,1% AD), chia vật lý/phép sau xử lý một lần; gom mục tiêu trúng. |
 
-### Karma
+### <img src="public/assets/aistudio/image_3bef3627.png" width="36" alt="Karma"> Karma
 
-| Kỹ năng | CD | Cơ chế / sát thương |
-| :--- | :--- | :--- |
-| Nội tại · Tụ Hỏa | — | Q/W thường trúng giúp giảm CD đang chạy của R **0,75s**; không hoàn CD bằng đòn cường hóa. |
-| Đánh thường | Theo tốc đánh | Đạn bám mục tiêu, sát thương vật lý; tầm 480 px. |
-| Q · Nội Hỏa | Cơ sở 3,2s, theo tốc đánh | Bắn thẳng; phạm vi chọn mục tiêu 520 px, **130% AP phép**, nổ vùng bán kính 74 px; không tự đổi hướng đuổi theo địch. |
-| R-Q | Theo Q | **210% AP phép**, bán kính 125 px; nổ lần hai sau 0,75s thêm **80% AP** nếu địch còn trong vùng. |
-| W · Chuyên Tâm | 6,5s | Dây liên kết trong 1,75s, tầm 360 px; 3 nhịp ×10% AP và nhịp cuối 55% AP = **85% AP**, choáng 0,75s nếu duy trì thành công. Rời tầm/chặn hợp lệ sẽ ngắt. |
-| R-W | Theo W | Có thể nối nhiều địch; 3 nhịp ×12% AP + 69% AP = **105% AP**, choáng 1,5s nếu duy trì thành công. |
-| E · Linh Giáp | 5,5s | Khiên **10% HP tối đa** trong 2,25s; không tăng tốc ở bản này. |
-| R-E | Theo E | Khiên **15% HP tối đa** trong 2,25s, hồi **6% HP tối đa**; hỗ trợ đồng minh cầu trong bán kính 240 px khi phù hợp. |
-| R · Kinh Mantra | 10s | Giữ cường hóa tối đa 7s; kỹ năng Q/W/E tiếp theo tiêu thụ Mantra; bộ đếm R bắt đầu khi dùng hết/hết hạn. |
+| Icon | Kỹ năng | CD | Cơ chế / sát thương |
+| :---: | :--- | :--- | :--- |
+| <img src="public/assets/ionia-allies/karma/icons/passive.png" width="32" alt="Karma P"> | Nội tại · Tụ Hỏa | — | Q/W thường trúng giúp giảm CD đang chạy của R **0,75s**; không hoàn CD bằng đòn cường hóa. |
+| <img src="public/assets/stat-icons/attack.svg" width="32" alt="Đánh thường"> | Đánh thường | Theo tốc đánh | Đạn bám mục tiêu, sát thương vật lý; tầm 480 px. |
+| <img src="public/assets/ionia-allies/karma/icons/q.png" width="32" alt="Karma Q"> | Q · Nội Hỏa | Cơ sở 3,2s, theo tốc đánh | Bắn thẳng; phạm vi chọn mục tiêu 520 px, **130% AP phép**, nổ vùng bán kính 74 px; không tự đổi hướng đuổi theo địch. |
+| <img src="public/assets/ionia-allies/karma/icons/r.png" width="32" alt="Karma R"> <img src="public/assets/ionia-allies/karma/icons/q.png" width="32" alt="Karma Q"> | R-Q | Theo Q | **210% AP phép**, bán kính 125 px; nổ lần hai sau 0,75s thêm **80% AP** nếu địch còn trong vùng. |
+| <img src="public/assets/ionia-allies/karma/icons/w.png" width="32" alt="Karma W"> | W · Chuyên Tâm | 6,5s | Dây liên kết trong 1,75s, tầm 360 px; 3 nhịp ×10% AP và nhịp cuối 55% AP = **85% AP**, choáng 0,75s nếu duy trì thành công. Rời tầm/chặn hợp lệ sẽ ngắt. |
+| <img src="public/assets/ionia-allies/karma/icons/r.png" width="32" alt="Karma R"> <img src="public/assets/ionia-allies/karma/icons/w.png" width="32" alt="Karma W"> | R-W | Theo W | Có thể nối nhiều địch; 3 nhịp ×12% AP + 69% AP = **105% AP**, choáng 1,5s nếu duy trì thành công. |
+| <img src="public/assets/ionia-allies/karma/icons/e.png" width="32" alt="Karma E"> | E · Linh Giáp | 5,5s | Khiên **10% HP tối đa** trong 2,25s; không tăng tốc ở bản này. |
+| <img src="public/assets/ionia-allies/karma/icons/r.png" width="32" alt="Karma R"> <img src="public/assets/ionia-allies/karma/icons/e.png" width="32" alt="Karma E"> | R-E | Theo E | Khiên **15% HP tối đa** trong 2,25s, hồi **6% HP tối đa**; hỗ trợ đồng minh cầu trong bán kính 240 px khi phù hợp. |
+| <img src="public/assets/ionia-allies/karma/icons/r.png" width="32" alt="Karma R"> | R · Kinh Mantra | 10s | Giữ cường hóa tối đa 7s; kỹ năng Q/W/E tiếp theo tiêu thụ Mantra; bộ đếm R bắt đầu khi dùng hết/hết hạn. |
 
-### Shen
+### <img src="public/assets/aistudio/image_b3857438.png" width="36" alt="Shen"> Shen
 
-| Kỹ năng | CD | Cơ chế / sát thương |
-| :--- | :--- | :--- |
-| Nội tại · Lá Chắn Kiếm Khí | 10s | Dùng kỹ năng khi nội tại sẵn sàng tạo khiên **25 + 5% HP tối đa** trong 2s. Tác động kỹ năng hợp lệ có thể rút 4s CD nội tại. |
-| Q · Công Kích Hoàng Hôn | Cơ sở 4,2s, theo tốc đánh | Kéo Kiếm Hồn về; cường hóa 3 đòn đánh. Thường thêm **4% HP tối đa địch +20% AP phép**; mạnh nếu kiếm xuyên địch: **6,5% HP tối đa +30% AP**, tốc đánh ×1,5 và làm chậm 90% trong 0,25s khi kiếm cắt qua. |
-| W · Bảo Hộ Linh Hồn | 7,5s | Vùng quanh Kiếm Hồn bán kính 86 px; chờ tối đa 2s để kích hoạt khi có đồng minh trong vùng, bảo hộ 1,75s, chặn đòn đánh thường phù hợp (không phải tất cả kỹ năng). |
-| E · Vô Ảnh Bộ | 6,5s | Lướt theo hướng nhìn 0,24s; **35 + 9% phần HP tối đa vượt 700 + 15% AP phép**, khiêu khích 1,5s; hoàn 10 nội năng khi điều kiện trúng hợp lệ được đáp ứng. |
-| R · Nhất Thống | 14s | Vận 3s, đồng minh ít HP theo % được khiên **20% HP tối đa +22% HP đã mất +5% AP** trong 5s, sau đó Shen dịch chuyển tới nếu không bị ngắt. |
-| R khi không có đồng minh | Theo R | Chọn vị trí đáp an toàn; vận thành công hồi **15% lượng HP đã mất**, khiên **5% HP tối đa**, nếu không có chỗ đáp hợp lệ thì không tung. |
+| Icon | Kỹ năng | CD | Cơ chế / sát thương |
+| :---: | :--- | :--- | :--- |
+| <img src="public/assets/ionia-allies/shen/icons/passive.png" width="32" alt="Shen P"> | Nội tại · Lá Chắn Kiếm Khí | 10s | Dùng kỹ năng khi nội tại sẵn sàng tạo khiên **25 + 5% HP tối đa** trong 2s. Tác động kỹ năng hợp lệ có thể rút 4s CD nội tại. |
+| <img src="public/assets/ionia-allies/shen/icons/q.png" width="32" alt="Shen Q"> | Q · Công Kích Hoàng Hôn | Cơ sở 4,2s, theo tốc đánh | Kéo Kiếm Hồn về; cường hóa 3 đòn đánh. Thường thêm **4% HP tối đa địch +20% AP phép**; mạnh nếu kiếm xuyên địch: **6,5% HP tối đa +30% AP**, tốc đánh ×1,5 và làm chậm 90% trong 0,25s khi kiếm cắt qua. |
+| <img src="public/assets/ionia-allies/shen/icons/w.png" width="32" alt="Shen W"> | W · Bảo Hộ Linh Hồn | 7,5s | Vùng quanh Kiếm Hồn bán kính 86 px; chờ tối đa 2s để kích hoạt khi có đồng minh trong vùng, bảo hộ 1,75s, chặn đòn đánh thường phù hợp (không phải tất cả kỹ năng). |
+| <img src="public/assets/ionia-allies/shen/icons/e.png" width="32" alt="Shen E"> | E · Vô Ảnh Bộ | 6,5s | Lướt theo hướng nhìn 0,24s; **35 + 9% phần HP tối đa vượt 700 + 15% AP phép**, khiêu khích 1,5s; hoàn 10 nội năng khi điều kiện trúng hợp lệ được đáp ứng. |
+| <img src="public/assets/ionia-allies/shen/icons/r.png" width="32" alt="Shen R"> | R · Nhất Thống | 14s | Vận 3s, đồng minh ít HP theo % được khiên **20% HP tối đa +22% HP đã mất +5% AP** trong 5s, sau đó Shen dịch chuyển tới nếu không bị ngắt. |
+| <img src="public/assets/ionia-allies/shen/icons/r.png" width="32" alt="Shen R"> | R khi không có đồng minh | Theo R | Chọn vị trí đáp an toàn; vận thành công hồi **15% lượng HP đã mất**, khiên **5% HP tối đa**, nếu không có chỗ đáp hợp lệ thì không tung. |
 
-### Irelia
+### <img src="public/assets/aistudio/image_a3e267bf.png" width="36" alt="Irelia"> Irelia
 
-| Kỹ năng | CD | Cơ chế / sát thương |
-| :--- | :--- | :--- |
-| Nội tại · Tinh Thần Ionia | 6s giữ tầng | Tối đa 4 tầng; +6 AD và +5% tốc đánh mỗi tầng (đủ tầng +24 AD, +20% tốc đánh). Kỹ năng trúng cộng tối đa một tầng mỗi lần tung; đánh trúng tướng/boss làm mới thời gian hợp lệ. |
-| Q · Đâm Kiếm | Cơ sở 3,8s, theo tốc đánh | Lướt tới địch trong vùng X 300 px, **120% AD vật lý**. Ưu tiên mục tiêu có dấu; tới phía bên kia rồi quay mặt về địch. Trúng dấu hoặc hạ địch → reset Q; trúng dấu chí mạng, tiêu dấu. Hạ bằng Q hồi 10% sát thương thực gây, tối đa 35 HP. Dùng tự do khi hụt lao 180 px. |
-| W · Vũ Điệu Thách Thức | 10s sau thả | Gồng tối đa 2,75s; giảm **80% sát thương vật lý/phép**, **40% chuẩn**. Thả gây sát thương vật lý từ **55% đến 135% AD**, tăng theo thời gian gồng; địch trúng được đánh dấu. Không phải khiên. |
-| E · Bước Nhảy Hoàn Vũ | 7,5s | Đặt hai lưỡi kiếm, lần 2 miễn MP; quá 2s tự đặt lần hai. Cắt theo đường nối thực tế, **105% AP phép**, choáng 1s và đánh dấu. |
-| R · Thanh Kiếm Tiên Phong | 14s | Phóng 4 lưỡi kiếm về trước, **85% AD phép mỗi lưỡi**. Trúng tạo tường hình U 2s, làm chậm mạnh 90% trong 0,5s đầu rồi 50% trong vùng; đánh dấu địch hợp lệ. |
-| Dấu Q reset | 3s | W/E/R đặt dấu; Q tiêu dấu. Chọn mục tiêu có dấu để nối chuỗi Q, nhưng vẫn cần đủ MP. |
+| Icon | Kỹ năng | CD | Cơ chế / sát thương |
+| :---: | :--- | :--- | :--- |
+| <img src="public/assets/irelia/icons/passive.png" width="32" alt="Irelia P"> | Nội tại · Tinh Thần Ionia | 6s giữ tầng | Tối đa 4 tầng; +6 AD và +5% tốc đánh mỗi tầng (đủ tầng +24 AD, +20% tốc đánh). Kỹ năng trúng cộng tối đa một tầng mỗi lần tung; đánh trúng tướng/boss làm mới thời gian hợp lệ. |
+| <img src="public/assets/irelia/icons/q.png" width="32" alt="Irelia Q"> | Q · Đâm Kiếm | Cơ sở 3,8s, theo tốc đánh | Lướt tới địch trong vùng X 300 px, **120% AD vật lý**. Ưu tiên mục tiêu có dấu; tới phía bên kia rồi quay mặt về địch. Trúng dấu hoặc hạ địch → reset Q; trúng dấu chí mạng, tiêu dấu. Hạ bằng Q hồi 10% sát thương thực gây, tối đa 35 HP. Dùng tự do khi hụt lao 180 px. |
+| <img src="public/assets/irelia/icons/w.png" width="32" alt="Irelia W"> | W · Vũ Điệu Thách Thức | 10s sau thả | Gồng tối đa 2,75s; giảm **80% sát thương vật lý/phép**, **40% chuẩn**. Thả gây sát thương vật lý từ **55% đến 135% AD**, tăng theo thời gian gồng; địch trúng được đánh dấu. Không phải khiên. |
+| <img src="public/assets/irelia/icons/e.png" width="32" alt="Irelia E"> | E · Bước Nhảy Hoàn Vũ | 7,5s | Đặt hai lưỡi kiếm, lần 2 miễn MP; quá 2s tự đặt lần hai. Cắt theo đường nối thực tế, **105% AP phép**, choáng 1s và đánh dấu. |
+| <img src="public/assets/irelia/icons/r.png" width="32" alt="Irelia R"> | R · Thanh Kiếm Tiên Phong | 14s | Phóng 4 lưỡi kiếm về trước, **85% AD phép mỗi lưỡi**. Trúng tạo tường hình U 2s, làm chậm mạnh 90% trong 0,5s đầu rồi 50% trong vùng; đánh dấu địch hợp lệ. |
+| <img src="public/assets/irelia/icons/mark.webp" width="32" alt="Dấu Irelia"> | Dấu Q reset | 3s | W/E/R đặt dấu; Q tiêu dấu. Chọn mục tiêu có dấu để nối chuỗi Q, nhưng vẫn cần đủ MP. |
 
 ## 5. Bình, trang bị và kinh tế
 
-| Vật phẩm | Mua | Tác dụng | Bán lại |
-| :--- | ---: | :--- | ---: |
-| Bình máu Poro | 35 vàng | Hồi **8–20% HP tối đa** trong 6s. | 11 vàng/bình mua |
-| Bình hồi năng lượng | 40 vàng | Hồi **20–32% MP tối đa** trong 6s (chỉ Mana). | 13 vàng/bình mua |
-| Thẻ Thử Tướng | 600 vàng | Đổi sang tướng Campaign đã gặp trong 90s; chọn qua popup, tối đa 3 thẻ. | 200 vàng/thẻ mua |
-| Linh Kiếm Hộ Thể | 180 vàng tại Shen | +10 giáp, +10 kháng phép khi trang bị. | 60 vàng |
-| Khiên Doran | 450 vàng tại Shen, cấp ≥3 | Giảm sát thương theo % HP đã mất, chi tiết bên dưới. | 150 vàng |
-| Kiếm Doran | 450 vàng tại Irelia, cấp ≥3 | +10 AD và **2,5% hút máu toàn phần** khi trang bị. | 150 vàng |
-| Kiếm Phiến Ionia (đã bỏ) | Không còn trong cửa hàng | Save cũ được hoàn 180 vàng cho mỗi bản sở hữu/thả hợp lệ khi chuyển dữ liệu một lần; không tự đổi thành Kiếm Doran. | — |
+| Icon | Vật phẩm | Mua | Tác dụng | Bán lại |
+| :---: | :--- | ---: | :--- | ---: |
+| <img src="public/assets/icon/poro_health_potion.png" width="40" alt="Bình máu Poro"> | Bình máu Poro | 35 vàng | Hồi **8–20% HP tối đa** trong 6s. | 11 vàng/bình mua |
+| <img src="public/assets/items/mana-potion.png" width="40" alt="Bình hồi năng lượng"> | Bình hồi năng lượng | 40 vàng | Hồi **20–32% MP tối đa** trong 6s (chỉ Mana). | 13 vàng/bình mua |
+| <img src="public/assets/items/champion-trial.png" width="40" alt="Thẻ Thử Tướng"> | Thẻ Thử Tướng | 600 vàng | Đổi sang tướng Campaign đã gặp trong 90s; chọn qua popup, tối đa 3 thẻ. | 200 vàng/thẻ mua |
+| <img src="public/assets/stat-icons/armor.svg" width="40" alt="Linh Kiếm Hộ Thể"> | Linh Kiếm Hộ Thể | 180 vàng tại Shen | +10 giáp, +10 kháng phép khi trang bị. | 60 vàng |
+| <img src="public/assets/items/doran-shield.png" width="40" alt="Khiên Doran"> | Khiên Doran | 450 vàng tại Shen, cấp ≥3 | Giảm sát thương theo % HP đã mất, chi tiết bên dưới. | 150 vàng |
+| <img src="public/assets/items/doran-blade.png" width="40" alt="Kiếm Doran"> | Kiếm Doran | 450 vàng tại Irelia, cấp ≥3 | +10 AD và **2,5% hút máu toàn phần** khi trang bị. | 150 vàng |
+| — | Kiếm Phiến Ionia (đã bỏ) | Không còn trong cửa hàng | Save cũ được hoàn 180 vàng cho mỗi bản sở hữu/thả hợp lệ khi chuyển dữ liệu một lần; không tự đổi thành Kiếm Doran. | — |
 
 | Cơ chế bình | Luật |
 | :--- | :--- |
@@ -170,7 +170,7 @@
 | Đổi/trang bị | Mở ba lô/avatar, chọn dùng, đeo, tháo hoặc thả. Trang bị không có hiệu lực khi chỉ nằm trong kho. |
 | Mua / bán | Cửa hàng có tab mua và bán; giá bán bằng 1/3 giá mua, làm tròn xuống; chỉ số bình mua còn sở hữu được bán. |
 
-### Kiếm Doran: hút máu toàn phần
+### <img src="public/assets/items/doran-blade.png" width="36" alt="Kiếm Doran"> Kiếm Doran: hút máu toàn phần
 
 | Tình huống | Quy tắc |
 | :--- | :--- |
@@ -179,7 +179,7 @@
 | Ví dụ | Gây 10.000 sát thương đã tính thì hồi 250 HP, kể cả địch còn ít HP hơn, trừ phần hồi vượt HP tối đa của người chơi. |
 | Tháo trang bị | Mất cả +10 AD và hiệu quả hút máu cho tới khi trang bị lại. |
 
-### Khiên Doran: giảm sát thương chính xác
+### <img src="public/assets/items/doran-shield.png" width="36" alt="Khiên Doran"> Khiên Doran: giảm sát thương chính xác
 
 | Tình huống | Quy tắc |
 | :--- | :--- |

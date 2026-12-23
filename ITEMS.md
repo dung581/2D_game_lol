@@ -4,14 +4,14 @@
 
 ## 1. Danh sách vật phẩm
 
-| Tier | Vật phẩm | Loại | Mua | Bán | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
-| :--- | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
-| T0 · Tiêu hao | Bình máu Poro | Hồi phục HP | 35 | 11 | Không | Karma | Hồi 8% HP tối đa trong 6 giây; nâng cấp tối đa 20%. Karma tặng 2 bình lần đầu. |
-| T0 · Tiêu hao | Bình hồi năng lượng | Hồi phục MP | 40 | 13 | Không | Karma | Hồi 20% MP tối đa trong 6 giây; tối đa 32% khi nâng cấp. Chỉ dùng khi tướng có mana. |
-| T1 · Cơ bản | Linh Kiếm Hộ Thể | Phòng thủ | 180 | 60 | Lv1 | Shen | +10 Giáp, +10 Kháng phép. |
-| T1 · Cơ bản | Khiên Doran | Phòng thủ | 450 | 150 | Lv3 | Shen | Không cộng chỉ số. Mỗi 1% HP đã mất giảm 1 sát thương vật lý/phép hoặc 0,5 sát thương chuẩn mỗi đòn; giới hạn 40%/20% tương ứng. |
-| T1 · Cơ bản | Kiếm Doran | Tấn công / duy trì | 450 | 150 | Lv3 | Irelia | +10 Công vật lý, +2,5% hút máu toàn phần. Không có nội tại riêng. |
-| Đặc biệt | Thẻ Thử Tướng | Tiêu hao / biến hình | 600 | 200 | Không | Hayun | Hóa thành tướng đã gặp trong 90 giây, chọn qua popup, tối đa 3 thẻ. |
+| Icon | Tier | Vật phẩm | Loại | Mua | Bán | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
+| :---: | :--- | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
+| <img src="public/assets/icon/poro_health_potion.png" width="40" alt="Bình máu Poro"> | T0 · Tiêu hao | Bình máu Poro | Hồi phục HP | 35 | 11 | Không | Karma | Hồi 8% HP tối đa trong 6 giây; nâng cấp tối đa 20%. Karma tặng 2 bình lần đầu. |
+| <img src="public/assets/items/mana-potion.png" width="40" alt="Bình hồi năng lượng"> | T0 · Tiêu hao | Bình hồi năng lượng | Hồi phục MP | 40 | 13 | Không | Karma | Hồi 20% MP tối đa trong 6 giây; tối đa 32% khi nâng cấp. Chỉ dùng khi tướng có mana. |
+| <img src="public/assets/stat-icons/armor.svg" width="40" alt="Linh Kiếm Hộ Thể"> | T1 · Cơ bản | Linh Kiếm Hộ Thể | Phòng thủ | 180 | 60 | Lv1 | Shen | +10 Giáp, +10 Kháng phép. |
+| <img src="public/assets/items/doran-shield.png" width="40" alt="Khiên Doran"> | T1 · Cơ bản | Khiên Doran | Phòng thủ | 450 | 150 | Lv3 | Shen | Không cộng chỉ số. Mỗi 1% HP đã mất giảm 1 sát thương vật lý/phép hoặc 0,5 sát thương chuẩn mỗi đòn; giới hạn 40%/20% tương ứng. |
+| <img src="public/assets/items/doran-blade.png" width="40" alt="Kiếm Doran"> | T1 · Cơ bản | Kiếm Doran | Tấn công / duy trì | 450 | 150 | Lv3 | Irelia | +10 Công vật lý, +2,5% hút máu toàn phần. Không có nội tại riêng. |
+| <img src="public/assets/items/champion-trial.png" width="40" alt="Thẻ Thử Tướng"> | Đặc biệt | Thẻ Thử Tướng | Tiêu hao / biến hình | 600 | 200 | Không | Hayun | Hóa thành tướng đã gặp trong 90 giây, chọn qua popup, tối đa 3 thẻ. |
 
 | Tier dự kiến | Trạng thái |
 | :--- | :--- |
