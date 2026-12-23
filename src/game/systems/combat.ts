@@ -1,3 +1,4 @@
+import {botGearDefense,botGearShield,botHelmetHit,botResolvedHit,botSkillDamageScale} from './devBotGear';
 import { helmetDefense, recordHelmetHit } from './doranHelmet';
 import {isYoneBotUntargetable,isYonePlayerUntargetable} from '../yone';
 import { YASUO_FLOW_SHIELD_WINDOW } from './yasuoFlow';
@@ -94,6 +95,9 @@ export interface OutgoingDamageInput {
     shieldTimer?: number;
     maxHp?: number;
     ireliaWHolding?: boolean;
+    gearDefense?:number;
+    doranShield?:boolean;
+    currentHp?:number;
   };
   bypassShield?: boolean;
 }
@@ -129,7 +133,7 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
   if (bot && kind !== 'true') {
     // Mixed R keeps the same one-hit magic mitigation budget as the old R.
     const resistanceKind = splitPhysicalMagic ? 'magic' : kind;
-    const botResistance = computePlayerDefense(bot.level, resistanceKind, bot.champion);
+    const botResistance = computePlayerDefense(bot.level, resistanceKind, bot.champion)+(bot.gearDefense??0);
     incoming = Math.max(1, Math.round(incoming - botResistance * 0.55));
   }
 
@@ -137,6 +141,7 @@ export function computeOutgoingDamage(input: OutgoingDamageInput): OutgoingDamag
     incoming = Math.round(incoming * ireliaWGuardMultiplier(hitType === 'echo' ? 'true' : kind));
   }
 
+  if(bot?.doranShield&&!(hitType==='echo'&&bypassShield))incoming=Math.max(0,incoming-getDoranShieldReduction(incoming,bot.currentHp??0,bot.maxHp??0,kind==='true'));
   const shieldAbsorbed = bypassShield ? 0 : Math.min(incoming, bot?.shield ?? 0);
   const finalDamage = incoming - shieldAbsorbed;
   // Split only after resistance, rounding and the single shield resolution.
@@ -387,7 +392,7 @@ export function damageEnemy(
     attackerLevel: ctx.save.level,
     allowRandomCrit,
     splitPhysicalMagic,
-    bot: e.bot ? { ...e.bot, maxHp: e.maxHp, ireliaWHolding: e.bot.ionian?.visual.ireliaWHold !== undefined &&
+    bot: e.bot ? { ...e.bot, maxHp: e.maxHp,currentHp:e.hp,gearDefense:botGearDefense(e,ctx.time),doranShield:botGearShield(e), ireliaWHolding: e.bot.ionian?.visual.ireliaWHold !== undefined &&
       !(e.airborneTimer > 0 || e.suspendedTimer > 0 || e.stunnedUntilLanding || (e.stunTimer ?? 0) > 0) } : undefined,
     bypassShield,
   });
@@ -474,12 +479,15 @@ export function damageEnemy(
   }
 
   if (ctx.dev.isDevMode && ctx.dev.godMode && e.bot) {
+    const before=e.hp;
     e.hp = Math.max(1, e.hp - dmg);
+    botHelmetHit(e,ctx.time,before-e.hp);
     return dmg;
   }
 
   if (e.bridgeSkirmish && dmg > 0 && ctx.bridgeAssist) ctx.bridgeAssist.contributed = true;
   e.hp -= dmg;
+  botHelmetHit(e,ctx.time,dmg);
   if (heavyImpact) {
     ctx.hitstopTimer = Math.max(ctx.hitstopTimer, 0.042);
     addShake(ctx, 5.5, 0.15);
@@ -583,6 +591,12 @@ export function resetPlayerCombatState(
   }
 }
 
+export function damageDevBotPlayer(ctx:GameEngineContext,source:EnemyEntity,...args: [
+ rawAtk:number,hitType?:'basic'|'skill',sourceName?:string,mode?:'normal'|'echo'|'execute',kind?:DamageKind,
+ critical?:boolean,sameStrike?:boolean,ionianAudio?:{champion:IonianAudioChampion;impact:IonianImpactCue},periodic?:boolean
+]):number|null{
+ return damagePlayer(ctx,args[0],args[1],args[2],args[3],args[4],args[5],args[6],args[7],args[8],source);
+}
 export function damagePlayer(
   ctx: GameEngineContext,
   rawAtk: number,
@@ -594,6 +608,7 @@ export function damagePlayer(
   sameStrike = false,
   ionianAudio?: { champion: IonianAudioChampion; impact: IonianImpactCue },
   periodic = false,
+  source?:EnemyEntity,
 ): number | null {
   const p = ctx.player;
   const champ = ctx.getChampion();
@@ -620,6 +635,7 @@ export function damagePlayer(
     spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, (assist.guardSource==='karma'?'KARMA':'SHEN')+' · CHẶN ĐÒN', '#93c5fd', .7);
     if (rawAtk <= 0) return 0;
   }
+  if(hitType==='skill'&&mode==='normal')rawAtk*=botSkillDamageScale(source);
   const resistanceKind = kind === 'crit' ? 'physical' : kind;
   const guardingIrelia=champ === 'irelia' && ctx.allyChampion?.ireliaWHold !== undefined &&
     !(ctx.duelKnockup > 0 || ctx.duelStunnedUntilLanding || (ctx.duelStunTimer ?? 0) > 0 || (ctx.duelRoot ?? 0) > 0);
@@ -650,6 +666,8 @@ export function damagePlayer(
   }
 
   const remaining = result.finalDamage;
+  botResolvedHit(source,remaining+result.shieldAbsorbed,mode==='execute');
+  if(source?.bot?.devGear)ctx.hudVitalDirty=true;
   if (ctx.dev.isDevMode) {
     ctx.dev.lastDamageTaken = remaining;
     ctx.dev.totalDamageTaken += remaining;

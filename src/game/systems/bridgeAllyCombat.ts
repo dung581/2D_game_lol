@@ -205,7 +205,7 @@ export function updateBridgeAllyTactics(ctx:GameEngineContext,fight:BridgeAssist
       let impactAt=IONIAN_BOT_WINDUP[move];
       if(id==='irelia'&&move==='w')impactAt=danger?Math.max(.23,Math.min(1.15,(attack?.windup??.5)-(attack?.elapsed??0)+.12)):.25;
       if(id==='shen'&&move==='r')impactAt=SHEN_R_CHANNEL_SECONDS;
-      if(move==='basic')cd.basic=getChampionBasicAttackTime(id,level)/(id==='irelia'?ireliaPassiveAttackSpeedMultiplier(v.ireliaPassiveStacks):id==='shen'?shenQSpeed(v):1);
+      if(move==='basic')cd.basic=getChampionBasicAttackTime(id,level,id==='irelia'?ireliaPassiveAttackSpeedMultiplier(v.ireliaPassiveStacks):id==='shen'?shenQSpeed(v):1);
       else if(!(id==='karma'&&move==='r'))cd[move]=durations[move.toUpperCase() as 'Q'|'W'|'E'|'R'];
       if(move!=='basic')spendResource(brain.resource,championSkillCost(id,move.toUpperCase() as 'Q'|'W'|'E'|'R'));
       brain.cast={move,facing:dir,impactAt,resolved:false,mantra:id==='karma'&&v.karmaMantra&&move!=='r'&&move!=='basic',recipient};

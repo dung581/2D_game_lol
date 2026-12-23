@@ -461,7 +461,7 @@ test('title continue preserves a living Story player and respawns early defeats 
   });
 });
 
-test('Karma healing upgrades do not grant extra stock; Dev and Story can buy without capacity limit', () => {
+test('Karma healing upgrades do not grant extra stock; Dev caps stock at 99, Story remains unlimited', () => {
   withEngine((engine, state) => {
     engine.startDevMode();
     const karma = REGIONS.ionia_village.npcs.find(npc => npc.id === 'merchant_arelia')!;
@@ -471,6 +471,7 @@ test('Karma healing upgrades do not grant extra stock; Dev and Story can buy wit
     assert.equal(state.save.hpPotions, 99);
 
     state.save.gold = 100_000;
+    assert.equal(engine.buyPotion('hp').ok,false);
     for (const previousTier of [9,14,19]) {
       state.save.hpPotionHealPercent = previousTier;
       assert.equal(engine.upgradeHpPotion().ok, true);

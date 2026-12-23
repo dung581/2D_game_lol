@@ -30,7 +30,7 @@ export function enemySkillChannel(enemy: EnemyEntity): SkillChannel | undefined 
   if (bot.champion === 'irelia' && (enemy.suspendedTimer ?? 0) <= 0) {
     const ionian = bot.ionian;
     if (ionian?.cast?.move === 'w' && !ionian.cast.spent && ionian.visual.ireliaWHold !== undefined) {
-      return channel('W Irelia', IRELIA_BOT_W_CHANNEL_SECONDS - ionian.visual.ireliaWHold);
+      return channel('W Irelia', Math.max(IRELIA_BOT_W_CHANNEL_SECONDS,ionian.visual.actionDuration - .20) - ionian.visual.ireliaWHold);
     }
   }
   if (bot.champion === 'shen' && bot.ionian?.visual.shenRBot) return channel('R Shen',bot.ionian.visual.actionTimer);

@@ -43,7 +43,7 @@ export function updateTornadoes(ctx: GameEngineContext, dt: number): void {
         const critical = Math.random() < getChampionCritChance(tor.owner.bot?.level ?? ctx.save.level);
         const dealt = damagePlayer(
           ctx, tor.damage * (critical ? CRITICAL_DAMAGE_MULTIPLIER : 1),
-          'skill', `${tor.owner.name} (Q3 Lá»‘c)`, 'normal', critical ? 'crit' : 'physical'
+          'skill', `${tor.owner.name} (Q3 Lốc)`, 'normal', critical ? 'crit' : 'physical',undefined,false,undefined,false,tor.owner
         );
         if (dealt !== null) { soundFX.playYasuoSfx('q3Hit'); knockupDuelPlayer(ctx); }
         ctx.tornadoes.splice(i, 1);
@@ -269,8 +269,10 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
         const ownerChampion = proj.owner?.bot?.champion;
         const impact = ownerChampion && isIonianAudioChampion(ownerChampion)
           ? ionianImpactCue(proj.sourceName ?? '', !proj.isSkill) : undefined;
-        const hit = damagePlayer(ctx, proj.damage, proj.isSkill ? 'skill' : 'basic', proj.sourceName || 'Đạn kẻ địch', 'normal', kind,
-          undefined, false, impact && ownerChampion && isIonianAudioChampion(ownerChampion) ? { champion: ownerChampion, impact } : undefined);
+        const rBladeHits = rVolley ? ctx.projectiles.filter(candidate => candidate.ireliaRVolleyVisual === rVolley &&
+          candidate.life > 0 && candidate.y + candidate.radius >= p.y && candidate.y - candidate.radius <= p.y + p.h).length : 1;
+        const hit = damagePlayer(ctx, proj.damage * Math.max(1,rBladeHits), proj.isSkill ? 'skill' : 'basic', proj.sourceName || 'Đạn kẻ địch', 'normal', kind,
+          undefined, false, impact && ownerChampion && isIonianAudioChampion(ownerChampion) ? { champion: ownerChampion, impact } : undefined,false,proj.owner);
         const bot = proj.owner?.bot;
         if (hit !== null && hit > 0 && proj.ireliaPassiveCast && bot?.champion === 'irelia' && bot.ionian) {
           recordIreliaPassiveHit(bot.ionian.visual,proj.ireliaPassiveCast,true);
@@ -281,7 +283,7 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
           if (proj.refundKarmaMantraOnHit && bot.cooldowns.r > 0) bot.cooldowns.r = Math.max(0, bot.cooldowns.r - .75);
         }
         if (proj.karmaMantraBlastDamage) {
-          queueKarmaBlast(ctx, { x: proj.x, y: proj.y, radius: 125, damage: proj.karmaMantraBlastDamage, hostile: true });
+          queueKarmaBlast(ctx, { x: proj.x, y: proj.y, radius: 125, damage: proj.karmaMantraBlastDamage, hostile: true,owner:proj.owner });
         }
       }
     }

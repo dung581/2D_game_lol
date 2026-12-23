@@ -1,4 +1,5 @@
 import { karmaHandOrigin, karmaProjectileFlight } from '../systems/karmaProjectileOrigin';
+import {botCrowdControlScale} from '../systems/devBotGear';
 import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { findShenSoloLandingFor, shenSoloRecovery } from '../systems/shenSoloRecall';
 import { beginShenQ, beginShenW, getShenBlade, refreshShenPassive, refundShenEnergy, shenCenter, shenEDamage, shenQDamage, shenQSpeed, shenRefugeProtects, shenRShield, tickShenKit, triggerShenPassive,
@@ -278,6 +279,7 @@ function hitEnemiesInRadius(
       damageEnemy(ctx, e, rawDamage, false, Boolean(opts.heavy), label, hitType, kind, (dead) => handleEnemyDeath(ctx, dead));
       if (!e.dead && opts.knockup) knockupEnemy(ctx, e);
       if (!e.dead && opts.suspendSec) {
+        if(opts.suspendSec>=e.suspendedTimer)e.suspendedMaxDuration=opts.suspendSec;
         e.suspendedTimer = Math.max(e.suspendedTimer, opts.suspendSec);
         e.vx = 0;
       }
@@ -309,6 +311,7 @@ function hitEnemiesInBox(
       if (!e.dead && opts.stunSec) stunEnemy(e,opts.stunSec);
       if (!e.dead && opts.knockup) knockupEnemy(ctx, e);
       if (!e.dead && opts.suspendSec) {
+        if(opts.suspendSec>=e.suspendedTimer)e.suspendedMaxDuration=opts.suspendSec;
         e.suspendedTimer = Math.max(e.suspendedTimer, opts.suspendSec);
         e.vx = 0;
       }
@@ -330,8 +333,9 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
 
   const stats = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear,ctx.save.darkSealStacks);
   const attackSpeed = champ === 'irelia' ? ireliaPassiveAttackSpeedMultiplier(state.ireliaPassiveStacks) : champ === 'shen' ? shenQSpeed(state) : 1;
-  p.basicAttackCooldown = getChampionBasicAttackTime(champ, ctx.save.level) / attackSpeed;
-  const basicDur = (champ === 'karma' ? 0.5 : 0.3) / attackSpeed;
+  p.basicAttackCooldown = getChampionBasicAttackTime(champ,ctx.save.level,attackSpeed);
+  const effectiveSpeed=getChampionBasicAttackTime(champ,ctx.save.level)/p.basicAttackCooldown;
+  const basicDur = Math.min(p.basicAttackCooldown,(champ === 'karma' ? 0.5 : 0.3) / effectiveSpeed);
   p.attackAnimTimer = basicDur;
   p.attackAnimKind = 'basic';
   state.actionTimer = basicDur;
@@ -840,7 +844,9 @@ function getKarmaTetherTargets(ctx: GameEngineContext): EnemyEntity[] {
 }
 
 function stunEnemy(target: EnemyEntity, seconds: number): void {
-  target.stunTimer = Math.max(target.stunTimer ?? 0, seconds);
+  const duration=seconds*botCrowdControlScale(target);
+  if(duration >= (target.stunTimer??0))target.stunMaxDuration=duration;
+  target.stunTimer = Math.max(target.stunTimer ?? 0, duration);
   target.vx = 0;
   if (target.aiState === 'windup') { target.aiState = 'patrol'; target.aiTimer = 0; }
 }
@@ -1058,7 +1064,7 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number, ire
     const p = ctx.player;
     const allies = shenPlayerAllies(ctx);
     tickShenKit(state, p, ctx.time, dt, ctx.enemies.filter(e => isBasicTargetable(ctx,e)), enemy => {
-      enemy.shenQSlowUntil = Math.max(enemy.shenQSlowUntil ?? 0, ctx.time + SHEN_Q_SLOW_SECONDS);
+      enemy.shenQSlowUntil = Math.max(enemy.shenQSlowUntil ?? 0, ctx.time + SHEN_Q_SLOW_SECONDS*botCrowdControlScale(enemy));
       return !!enemy.bot;
     }, allies.map(bridgeAllyBox));
     if (state.shenR) {
@@ -1121,7 +1127,7 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number, ire
         if (dealt > 0 && !state.shenERefunded) { state.shenERefunded = true; refundShenEnergy(p.resource); }
         if (e.bot) refreshShenPassive(state);
         if (!e.dead && !e.isDummy) {
-          e.shenTauntedUntil = ctx.time + SHEN_E_TAUNT_SECONDS;
+          e.shenTauntedUntil = ctx.time + SHEN_E_TAUNT_SECONDS*botCrowdControlScale(e);
           e.facing = e.x + e.w / 2 < p.x + p.w / 2 ? 1 : -1;
           spawnFloatingText(ctx, e.x + e.w / 2, e.y - 30, 'KHIÊU KHÍCH!', '#a5b4fc', 0.85, false, 'status');
         }

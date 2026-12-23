@@ -12,7 +12,7 @@
 | <img src="public/assets/stat-icons/armor.svg" width="28" alt="Giáp"> | Giáp | 20 | +1 | Giảm sát thương vật lý. |
 | <img src="public/assets/stat-icons/magic-resist.svg" width="28" alt="Kháng phép"> | Kháng phép | 20 | +1 | Giảm sát thương phép. |
 | <img src="public/assets/stat-icons/move-speed.png" width="28" alt="Tốc chạy"> | Tốc chạy ngang | 305 px/s | — | Tốc độ cơ sở; hiệu ứng tăng/giảm tốc áp dụng riêng. |
-| <img src="public/assets/stat-icons/attack-speed.png" width="28" alt="Tốc đánh"> | Khoảng cách giữa đòn đánh | 900 ms | −5 ms | Tối thiểu 600 ms theo công thức cơ sở. |
+| <img src="public/assets/stat-icons/attack-speed.png" width="28" alt="Tốc đánh"> | Khoảng cách giữa đòn đánh | 900 ms | −3 ms | Trần tổng 2,5 đòn/giây (400 ms), kể cả trang bị/nội tại. Yasuo không đồ đạt trần Lv168; Karma có thêm 150 ms độ trễ cơ bản. |
 | <img src="public/assets/aistudio/criticon.png" width="28" alt="Chí mạng"> | Tỉ lệ chí mạng | 5% | +0,25 điểm % | Tối đa 100%. |
 | <img src="public/assets/aistudio/criticon.png" width="28" alt="Sát thương chí mạng"> | Hệ số chí mạng | 130% | — | Đòn hợp lệ gây 1,3 lần sát thương gốc. |
 | — | Hút máu toàn phần | 0% | — | Tăng từ trang bị; quy tắc ở mục 3. |
@@ -60,21 +60,21 @@ Các giá trị là **mốc cơ sở chung**, chưa tính ngoại lệ lớp nh�
 | <img src="public/assets/icon/poro_health_potion.png" width="32" alt="Bình HP"> Bình HP | Hồi 8–20% HP tối đa trong 6 giây (6 nhịp, mỗi giây một nhịp). |
 | <img src="public/assets/items/mana-potion.png" width="32" alt="Bình MP"> Bình MP | Hồi 10–22% Mana tối đa trong 6 giây; không hồi Nộ hoặc Nội năng. |
 | Hồi chiêu bình | 1 giây. Dùng tiếp hợp lệ nối thời gian hồi, không hồi tức thời. |
-| Số lượng bình | Không có giới hạn gameplay cố định; mua bằng vàng, mỗi lần dùng trừ một bình. |
+| Số lượng bình | Campaign không giới hạn; Dev tối đa 99 bình HP và 99 bình MP nếu dùng Mana. Mua bằng vàng, mỗi lần dùng trừ một bình. |
 | Nâng cấp hồi phục | Từng nhánh HP và MP độc lập; mỗi bậc +1 điểm %, tối đa 12 bậc. Giá từng bậc 1.000&#8288;–&#8288;12.000&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">; tổng 78.000&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> mỗi nhánh. |
 | Vàng bắt đầu | 120&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> trong save mới. |
 | Giá bình theo bậc | HP: 35 + 10 × bậc HP; MP: 40 + 10 × bậc MP. Bậc gốc 0, tối đa 12; giá mua tối đa HP 155&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">, MP 160&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. |
 | Mua vật phẩm | Đủ vàng, cấp yêu cầu và đứng cạnh cửa hàng hợp lệ; điều kiện cụ thể theo danh mục. |
 | Bán vật phẩm | Giá bằng `floor(giá thực trả lúc mua / 3)`, tính theo từng đơn vị; chỉ bán vật phẩm đã mua và còn sở hữu. |
-| Trang bị | Chỉ cộng chỉ số/hiệu ứng khi đang đeo; tháo thì mất hiệu quả. Nhóm Starter dùng chung 1 ô. Ô Giày riêng chỉ đeo 1 đôi; đổi món cùng ô tự trả món cũ vào ba lô. Tốc chạy cộng từ giày không tăng tốc lướt; riêng giày có hiệu ứng nhảy tăng độ cao theo chỉ số. Nhóm T2 dùng chung 1 ô, độc lập với Starter và Giày. |
+| Trang bị | Tối đa 6 ô mang trên người: 5 ô linh hoạt cho mọi loại trang bị không phải Giày, 1 ô Giày riêng. Giới hạn nhóm vẫn áp dụng. Chỉ cộng chỉ số/hiệu ứng khi đang đeo; tháo thì mất hiệu quả. Nhóm Starter dùng chung 1 ô. Ô Giày riêng chỉ đeo 1 đôi; đổi món cùng ô tự trả món cũ vào ba lô. Tốc chạy cộng từ giày không tăng tốc lướt; riêng giày có hiệu ứng nhảy tăng độ cao theo chỉ số. Nhóm T2 dùng chung 1 ô, độc lập với Starter và Giày. |
 | Nâng cấp giày | Dùng Giày thường đang đeo hoặc trong ba lô và 1.000&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> tại Hayun; mua thẳng 1.400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> nếu chưa có Giày thường. Lv10; giá bán 466&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. Chỉ một đôi có hiệu lực. |
 | Giảm hồi chiêu và kháng hiệu ứng | Giảm hồi chiêu áp dụng Q/W/E/R, không áp dụng đòn đánh/bình/nội tại. Kháng hiệu ứng rút ngắn thời gian choáng, trói, làm chậm và khiêu khích, không giảm hất tung hoặc cường độ làm chậm. |
 | Hiệu ứng giày khi hạ địch | Buff tạm thời không cộng dồn, làm mới thời gian; loại mạnh hơn giữ ưu tiên trong thời gian buff. Không kích hoạt từ bù nhìn; gỡ, đổi hoặc chết xóa buff. Sát thương kỹ năng tăng trước giảm thiểu, không nhân thêm sát thương lặp lại từ sát thương đã ghi. |
 | Chống chịu tích lũy | Chỉ nhận stack khi thực sự mất HP; các đòn bị chặn hoàn toàn không tính. Hồi nội tại 0,5s, +0,5 Giáp/Kháng phép mỗi stack, tối đa +15 mỗi loại. Giữ 6s kể từ đòn nhận gần nhất rồi giảm nhanh dần trong 2s. Tử vong hoặc gỡ trang bị xóa stack. Sát thương chuẩn không bị giảm bởi giáp/kháng phép. |
-| Vàng thêm từ trang bị | Khi hạ quái/boss trong Campaign, cộng vàng đúng một lần vào số dư nếu đang đeo trang bị có hiệu ứng tương ứng. Không làm tròn theo số đồng rơi; không thưởng từ bù nhìn, bot tập hoặc Dev Mode. |
+| Vàng thêm từ trang bị | Khi hạ quái/boss trong Campaign, cộng vàng đúng một lần vào số dư nếu đang đeo trang bị có hiệu ứng tương ứng. Vàng thưởng trang bị theo chênh cấp player với cấp gốc quái, không lấy cấp quái đã tự scale theo player; không làm tròn theo số đồng rơi; không thưởng từ bù nhìn, bot tập hoặc Dev Mode. |
 | Chỉ số tích lũy từ trang bị | Chỉ tích khi đang đeo và hạ quái/boss thật trong Campaign; tính một lần mỗi lượt hạ. Tháo giữ lượng tích nhưng không cộng chỉ số; đeo lại khôi phục. Tử vong, bán hoặc thả món đó xóa lượng tích. Có giới hạn riêng từng vật phẩm. |
 | Vật phẩm tiêu hao | Dùng trừ số lượng; quà tặng miễn phí không bán lại. |
-| Ba lô | Cho xem, dùng, trang bị, tháo hoặc thả vật phẩm theo điều kiện phù hợp. |
+| Ba lô | 2 trang, mỗi trang 64 ô vuông (8×8, khoảng cách đều; 128 ô hiển thị tổng), nút trang ở dưới; vật phẩm cùng loại xếp chồng. Cho xem, dùng, trang bị, tháo hoặc thả vật phẩm theo điều kiện phù hợp. |
 | Cửa hàng | Tab Mua/Bán dạng lưới; không tạm dừng game; rời phạm vi hoặc giao tranh tự đóng, hủy giao dịch chưa xác nhận. |
 
 Giá, loại, tier và hiệu ứng của từng món được quản lý riêng tại [ITEMS.md](ITEMS.md).
@@ -106,7 +106,7 @@ Giá, loại, tier và hiệu ứng của từng món được quản lý riêng
 | Cách lấy lại vàng | Nhặt túi vàng đã rơi ở vị trí an toàn. Chết tiếp thay túi vàng cũ. |
 | Hồi sinh | Theo điểm hồi sinh và luật thử lại của từng vùng, không mặc định xóa cấp. |
 | Lưu game | Lưu cục bộ trên trình duyệt; không đồng bộ tài khoản. Chơi mới khi đang có save cần xác nhận. |
-| Dev Mode | Môi trường thử riêng; mặc định Lv30, chỉnh 1–9.999. Có chế độ thử bất tử, bỏ hồi chiêu và thay đổi tốc thời gian. Không chuyển thành quả Dev vào Campaign. |
+| Dev Mode | Môi trường thử riêng; mặc định Lv30, chỉnh 1–9.999. Có chế độ thử bất tử, bỏ hồi chiêu và thay đổi tốc thời gian. Bot Dev mặc trang bị phù hợp theo cấp, dùng nội tại thật và tự uống bình khi cần; reset trận nạp lại kho bình cho hai bên. Không chuyển thành quả Dev vào Campaign. |
 | Dữ liệu | Không thu hành vi người chơi; dữ liệu tập luyện tạo offline. |
 
 ## 7. Điều khiển và giao diện
@@ -132,3 +132,5 @@ Giá, loại, tier và hiệu ứng của từng món được quản lý riêng
 | Trạng thái | Icon với thời gian còn lại hoặc vòng quét; hết hiệu lực thì ẩn. |
 | Shop | Cạnh trái trên PC, căn giữa trên mobile; cách HUD ít nhất 16px, ưu tiên không cuộn và không che điều khiển cảm ứng. |
 | Version | Hiện trên màn hình chính và Cài đặt; trong trận chỉ hiển thị trên PC. |
+
+**HUD:** Mọi status có thời hạn dùng vòng quét đồng hồ và số giây còn lại ở giữa icon. Stack hoặc số vàng phụ hiện ở góc; trạng thái vô thời hạn không có đếm giờ giả.

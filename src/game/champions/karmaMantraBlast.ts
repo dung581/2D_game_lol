@@ -13,6 +13,7 @@ export interface KarmaBlast {
   damage: number;
   remaining: number;
   hostile?: boolean;
+  owner?:import('../types').EnemyEntity;
   bridgeAlly?: 'karma';
 }
 
@@ -37,7 +38,7 @@ export function updateKarmaBlasts(ctx: GameEngineContext, dt: number) {
       const ny = Math.max(p.y, Math.min(y, p.y + p.h));
       if (Math.hypot(nx - x, ny - y) <= radius) {
         damagePlayer(ctx, damage, 'skill', 'Bot Karma · Q cường hóa · Nổ lần hai', 'normal', 'magic', false, false,
-          { champion: 'karma', impact: 'mantraQHit' });
+          { champion: 'karma', impact: 'mantraQHit' },false,blast.owner);
       }
       continue;
     }

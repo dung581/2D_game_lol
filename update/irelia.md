@@ -97,3 +97,14 @@
 | 20/12/2026 | Local | 🟣 **Thử nghiệm** | **Thoại và SFX riêng** | Có gói local cho thoại, đánh thường và kỹ năng; không tính là âm thanh đã phát hành. |
 
 **Commit đối chiếu:** [3f263d5](https://github.com/khanh2142/2D_game_lol/commit/3f263d5), [4e0037e](https://github.com/khanh2142/2D_game_lol/commit/4e0037e), [411bc3c](https://github.com/khanh2142/2D_game_lol/commit/411bc3c).
+
+## 23/12/2026 · v0.2.4 — AI và R
+
+- Bot ưu tiên Q có dấu, dùng R ở khoảng cách gần hoặc khi mục tiêu choáng, tránh R qua Tường Gió. Q/R cập nhật hướng lúc ra đòn.
+- W gồng theo nguy cơ đến 0,65 giây, xả khi hết đe dọa; không đổi hồi chiêu, sát thương cơ bản hay giảm sát thương.
+- R bot tính đủ các lưỡi kiếm trúng trong một loạt như player, vẫn chỉ cộng một stack nội tại.
+- Self-play bổ sung R cho Irelia bên kiểm tra. Kèo Yasuo–Irelia Lv10 cùng đồ sau sửa: 6/64 thắng thay vì 0/64; chưa cân bằng hoàn toàn.
+
+## 23/12/2026 · v0.2.4 — Đối sách Yone
+
+- Trong Dev, Irelia gặp Yone sử dụng nhịp quyết định nhanh hơn, đoán E và áp sát. Tập kiểm tra riêng 24 trận: 3/24 lên 8/24. Giữ chiến thuật cũ với các tướng khác.

@@ -1,3 +1,4 @@
+import {botMoveSpeed,botJumpSpeedScale} from './devBotGear';
 import type { EnemyEntity } from '../types';
 import { ENEMY_TEMPLATES, REGIONS } from '../worldData';
 import type { GameEngineContext } from './context';
@@ -99,7 +100,7 @@ export function updateBotPlatformPursuit(ctx: GameEngineContext, e: EnemyEntity,
   if(climb){advanceLink(e,climb.link,dt,climb.elapsed);return true;}
   const region=REGIONS[ctx.save.currentRegion];
   const x=e.x+e.w/2,foot=e.y+e.h;
-  const speed=ENEMY_TEMPLATES[e.kind].speed;
+  const speed=botMoveSpeed(e);
   const scale=Math.min(getIreliaRMoveScale(ctx.slashArcs,e,x,foot,false),
     (e.shenQSlowUntil??0)>ctx.time?SHEN_Q_SLOW_MOVE_SCALE:1);
   const steer=(goalX:number)=>{
@@ -139,7 +140,7 @@ export function updateBotPlatformPursuit(ctx: GameEngineContext, e: EnemyEntity,
     const blocked=failed.get(e);
     if(blocked?.key===failureKey&&ctx.time<blocked.retryAt){routes.delete(e);return false;}
     const plan=findSafePlatformRoute(region,e,targetX,goal.y,dt,speed*scale,
-      span=>spanKey(span)===key,{jumpSpeed:BOT_JUMP_SPEED,maxFall:920,maxDrop:460,maxHops:Math.min(region.platforms.length,16)});
+      span=>spanKey(span)===key,{jumpSpeed:BOT_JUMP_SPEED*botJumpSpeedScale(e),maxFall:920,maxDrop:460,maxHops:Math.min(region.platforms.length,16)});
     if(!plan) {
       routes.delete(e);
       failed.set(e,{key:failureKey,retryAt:ctx.time+RETRY_SECONDS});
@@ -154,7 +155,7 @@ export function updateBotPlatformPursuit(ctx: GameEngineContext, e: EnemyEntity,
   if(Math.abs(plan.launchX-x)>.5) {steer(plan.launchX);return true;}
   plan.launched=true;
   e.onGround=false;
-  e.vy=plan.dropThrough?0:-BOT_JUMP_SPEED;
+  e.vy=plan.dropThrough?0:-BOT_JUMP_SPEED*botJumpSpeedScale(e);
   if(plan.dropThrough){e.y+=4;route.dropTime=DROP_THROUGH_SECONDS;}
   steer(plan.landingX);
   return true;

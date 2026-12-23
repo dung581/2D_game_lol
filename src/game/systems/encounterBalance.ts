@@ -3,6 +3,10 @@ import { CHAMPION_BASE_STATS, ENEMY_TEMPLATES, REGION_MIN_LEVEL } from '../world
 
 const ELITES: ReadonlySet<EnemyKind> = new Set(['noxus_cannoneer', 'sun_mage']);
 
+/** Pre-scaling level used for level-sensitive reward eligibility. */
+export function getCampaignEnemyBaseLevel(region:RegionId,kind:EnemyKind):number{
+ return REGION_MIN_LEVEL[region]+(ENEMY_TEMPLATES[kind].isBoss?2:ELITES.has(kind)?1:0);
+}
 export function getEnemyOffense(enemy: Pick<EnemyEntity, 'atk' | 'magicPower'>, kind: DamageKind): number {
   return kind === 'magic' ? enemy.magicPower ?? enemy.atk : enemy.atk;
 }

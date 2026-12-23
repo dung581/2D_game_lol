@@ -1,11 +1,11 @@
 import {isIoniaGearEquipped} from './ioniaGear';
-import type {GameEngineContext} from './context';
+import type {PlayerSaveData} from '../types';
 export const HELMET_MAX_STACKS=30;
 export const HELMET_STACK_COOLDOWN=.5;
 export const HELMET_HOLD_SECONDS=6;
 export const HELMET_DECAY_SECONDS=2;
 export interface DoranHelmetState {stacks:number;lastHitAt:number;lastStackAt:number}
-type HelmetContext=Pick<GameEngineContext,'save'|'time'|'doranHelmet'>;
+type HelmetContext={save:Pick<PlayerSaveData,'ioniaGear'>;time:number;doranHelmet?:DoranHelmetState};
 export function helmetStacks(ctx:HelmetContext):number{
  if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranHelmet')||!ctx.doranHelmet)return 0;
  const h=ctx.doranHelmet;

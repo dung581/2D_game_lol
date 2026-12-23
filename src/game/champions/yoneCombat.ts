@@ -281,6 +281,7 @@ function updateYoneRTargets(ctx: GameEngineContext, action: YoneAction): void {
     }
     enemy.vx = 0;
     enemy.vy = 0;
+    if(holdTime>enemy.suspendedTimer+1e-6)enemy.suspendedMaxDuration=holdTime;
     enemy.suspendedTimer = Math.max(enemy.suspendedTimer, holdTime);
   });
 }

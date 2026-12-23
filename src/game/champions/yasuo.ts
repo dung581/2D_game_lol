@@ -351,7 +351,7 @@ export function tryCastR(ctx: GameEngineContext): void {
   p.vy = 0;
 
   for (const target of targets) {
-    target.suspendedTimer = LAST_BREATH.duration;
+    target.suspendedTimer = target.suspendedMaxDuration = LAST_BREATH.duration;
     target.stunnedUntilLanding = true;
     target.vy = 0;
   }

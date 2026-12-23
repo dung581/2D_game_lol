@@ -10,7 +10,7 @@ export const IONIA_GEAR = {
   bootsAgility: { title: 'Giày Nhanh Nhẹn', cost: 1400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 25, merchant: 'merchant_hayun', icon: '/assets/items/boots-agility.png', minLevel: 10 },
   bootsImmortal: { title: 'Giày Bất Tử', cost: 1400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 25, merchant: 'merchant_hayun', icon: '/assets/items/boots-immortal.png', minLevel: 10 },
   bootsSilver: { title: 'Giày Bạc', cost: 1400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 30, merchant: 'merchant_hayun', icon: '/assets/items/boots-silver.png', minLevel: 10 },
-  scythe: { title: 'Lưỡi hái', cost: 650, slot: 'advanced', attack: 15, defense: 0, merchant: 'merchant_irelia', icon: '/assets/items/scythe.png', minLevel: 10, monsterGold: 2, bossGold: 6 },
+  scythe: { title: 'Lưỡi hái', cost: 650, slot: 'advanced', attack: 15, defense: 0, merchant: 'merchant_irelia', icon: '/assets/items/scythe.png', minLevel: 10, monsterGold: 4, bossGold: 12 },
   darkSeal: { title: 'Phong ấn hắc ám', cost: 650, slot: 'advanced', attack: 0, defense: 0, magicPower: 15, maxHp: 50, merchant: 'merchant_arelia', icon: '/assets/items/dark-seal.png', minLevel: 10 },
   doranHelmet: { title: 'Mũ Doran', cost: 650, slot: 'advanced', attack: 0, defense: 10, maxHp: 100, merchant: 'merchant_shen', icon: '/assets/items/doran-helmet.png', minLevel: 10 },
 } as const;
@@ -24,10 +24,24 @@ export function gearPurchasePrice(id:IoniaGear,s:Pick<PlayerSaveData,'ioniaGear'
 export const IONIA_GEAR_IDS = Object.keys(IONIA_GEAR) as IoniaGear[];
 export type IoniaGearSlot = typeof IONIA_GEAR[IoniaGear]['slot'];
 export const IONIA_GEAR_SLOT_LABELS:Record<IoniaGearSlot,string>={starter:'Starter',boots:'Giày',advanced:'T2'};
+export const IONIA_EQUIPMENT_CAPACITY=6;
 export const IONIA_GEAR_SLOTS=[...new Set(IONIA_GEAR_IDS.map(id=>IONIA_GEAR[id].slot))];
 type GearLoadout=Pick<PlayerSaveData,'ioniaGear'|'ioniaGearStored'|'darkSealStacks'>;
 export function equippedGearInSlot(owned:GearLoadout['ioniaGear'],slot:IoniaGearSlot):IoniaGear|undefined {
   return IONIA_GEAR_IDS.find(id=>IONIA_GEAR[id].slot===slot&&owned?.[id]===true);
+}
+export function equippedGearCount(owned:GearLoadout['ioniaGear']):number {
+  return IONIA_GEAR_SLOTS.filter(slot=>equippedGearInSlot(owned,slot)!==undefined).length;
+}
+export function canEquipIoniaGear(owned:GearLoadout['ioniaGear'],id:IoniaGear):boolean{
+  const slot=IONIA_GEAR[id].slot;
+  if(slot==='boots'||equippedGearInSlot(owned,slot))return true;
+  return IONIA_GEAR_SLOTS.filter(s=>s!=='boots'&&equippedGearInSlot(owned,s)!==undefined).length<IONIA_EQUIPMENT_CAPACITY-1;
+}
+export function equipmentDisplaySlots(owned:GearLoadout['ioniaGear']):(IoniaGearSlot|undefined)[]{
+  // Five general slots and a permanently reserved shoe slot.
+  const active=IONIA_GEAR_SLOTS.filter(slot=>slot!=='boots'&&equippedGearInSlot(owned,slot)!==undefined);
+  return [...Array.from({length:IONIA_EQUIPMENT_CAPACITY-1},(_,i)=>active[i]),'boots'];
 }
 export function isIoniaGearEquipped(owned:GearLoadout['ioniaGear'],id:IoniaGear):boolean {
   return equippedGearInSlot(owned,IONIA_GEAR[id].slot)===id;
@@ -38,15 +52,19 @@ export function normalizeIoniaGearLoadout(s:GearLoadout):void {
   else s.darkSealStacks=sanitizeDarkSealStacks(s.darkSealStacks);
   if(!s.ioniaGear&&!s.ioniaGearStored)return;
   const equipped={...s.ioniaGear},stored={...s.ioniaGearStored};
+  const used=new Set<IoniaGearSlot>();
   for(const id of IONIA_GEAR_IDS){
-    if(equipped[id]&&equippedGearInSlot(equipped,IONIA_GEAR[id].slot)!==id){equipped[id]=false;stored[id]=true;}
-    if(equipped[id])stored[id]=false;
+    if(!equipped[id])continue;
+    const slot=IONIA_GEAR[id].slot;
+    if(used.has(slot)||(slot!=='boots'&&[...used].filter(s=>s!=='boots').length>=IONIA_EQUIPMENT_CAPACITY-1)){equipped[id]=false;stored[id]=true;}
+    else{used.add(slot);stored[id]=false;}
   }
   s.ioniaGear=equipped;s.ioniaGearStored=stored;
 }
 /** Purchase/explicit equip replaces the same slot only; prior item returns to the bag. */
 export function equipIoniaGear(s:GearLoadout,id:IoniaGear):IoniaGear|undefined {
   normalizeIoniaGearLoadout(s);
+  if(!canEquipIoniaGear(s.ioniaGear,id))return undefined;
   const slot=IONIA_GEAR[id].slot,previous=equippedGearInSlot(s.ioniaGear,slot);
   if(previous&&previous!==id){
     s.ioniaGear={...s.ioniaGear,[previous]:false};
@@ -62,7 +80,7 @@ export const DORAN_RING_INTERVAL=5;
 export const DORAN_RING_DESCRIPTION='+10 Sức mạnh phép thuật. Gây sát thương kích hoạt hồi 3 MP sau 5 giây; không cộng dồn hoặc kéo dài thời gian.';
 export const DORAN_SHIELD_DESCRIPTION = '+3 Giáp · +3 Kháng phép. Mỗi 1% máu đã mất giảm 1 sát thương vật lý/phép hoặc 0,5 sát thương chuẩn mỗi đòn. Tối đa 40% sát thương vật lý/phép và 20% sát thương chuẩn sau phòng thủ, trước khiên. Không giảm sát thương kết liễu.';
 export const BOOTS_DESCRIPTION='+10 Tốc độ di chuyển. Chỉ trang bị một đôi giày, không tăng tốc lướt hoặc lực nhảy.';
-export const SCYTHE_DESCRIPTION=`+15 Công kích. Hạ quái nhận thêm ${IONIA_GEAR.scythe.monsterGold} vàng; hạ boss nhận thêm ${IONIA_GEAR.scythe.bossGold} vàng. Tối đa một Lưỡi hái được trang bị.`;
+export const SCYTHE_DESCRIPTION=`+15 Công kích. Hạ quái nhận thêm 1–4 vàng; hạ boss 3–12 vàng, theo chênh cấp player và cấp gốc mục tiêu (0–1 cấp: tối đa; 2–3: 75%; 4–5: 50%; từ 6 cấp: 25%). Tối đa một Lưỡi hái được trang bị.`;
 export const DARK_SEAL_MAX_STACKS=60;
 export const DARK_SEAL_DESCRIPTION='+15 SMPT · +50 HP. Hạ quái +0,5 SMPT, hạ boss +1,5 SMPT (tối đa +30 SMPT). Gỡ giữ stack nhưng không cộng chỉ số; tử vong, bán hoặc thả mất toàn bộ stack.';
 export function sanitizeDarkSealStacks(value:unknown):number {
@@ -110,8 +128,11 @@ export function getDoranShieldReduction(damage:number,hp:number,maxHp:number,tru
   return Math.floor(Math.min(missingPercent * (trueDamage?.5:1),damage * (trueDamage?.2:.4)));
 }
 
-export function scytheKillGold(owned:PlayerSaveData['ioniaGear'],boss:boolean):number {
-  return isIoniaGearEquipped(owned,'scythe')?(boss?IONIA_GEAR.scythe.bossGold:IONIA_GEAR.scythe.monsterGold):0;
+export function scytheKillGold(owned:PlayerSaveData['ioniaGear'],boss:boolean,playerLevel:number,enemyBaseLevel:number):number {
+  if(!isIoniaGearEquipped(owned,'scythe'))return 0;
+  const gap=Math.max(0,Math.floor(playerLevel)-Math.floor(enemyBaseLevel));
+  const tier=gap<=1?4:gap<=3?3:gap<=5?2:1;
+  return Math.max(1,Math.floor((boss?IONIA_GEAR.scythe.bossGold:IONIA_GEAR.scythe.monsterGold)*tier/4));
 }
 
 export function ioniaGearBonus(owned?: PlayerSaveData['ioniaGear'],darkSealStacks=0) {

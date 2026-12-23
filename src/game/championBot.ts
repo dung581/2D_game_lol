@@ -127,6 +127,7 @@ export const HARD_DEV_YONE_BOT_POLICY: Readonly<YoneBotPolicy> = {
 };
 
 export interface ChampionBotState {
+  devGear?: import('./systems/devBotGear').DevBotGearState;
   yonePolicy?: Readonly<YoneBotPolicy>;
   ionian?: import('./champions/ionianBot').IonianBotState;
   champion: ChampionKind;

@@ -3,11 +3,15 @@
 import {YasuoGameEngine} from '../src/game/engine';
 import {soundFX} from '../src/game/audio';
 import {HARD_DEV_YASUO_BOT_POLICY,HARD_DEV_YONE_BOT_POLICY,type YasuoBotPolicy,type YoneBotPolicy} from '../src/game/championBot';
-import {CHALLENGE_IONIAN_BOT_POLICIES,type IonianBotPolicy} from '../src/game/champions/ionianBot';
+import {CHALLENGE_IONIAN_BOT_POLICIES,getIonianBotPolicy,type IonianBotPolicy} from '../src/game/champions/ionianBot';
 import {createInitialAllyChampionState} from '../src/game/champions/ioniaAlliesCombat';
 import type {GameEngineContext} from '../src/game/systems/context';
 import type {ChampionKind} from '../src/game/types';
 import {REGIONS} from '../src/game/worldData';
+import {createDevBotGear} from '../src/game/systems/devBotGear';
+import {computeChampionStats} from '../src/game/systems/combat';
+import {ioniaGearBonus} from '../src/game/systems/ioniaGear';
+import type {PlayerSaveData} from '../src/game/types';
 export const CHAMPS=['yasuo','yone','karma','shen','irelia'] as const;
 export type Style={name:string;range:number;retreat:number;think:number;defend:boolean;combo:boolean};
 export const STYLES:Style[]=[
@@ -29,7 +33,7 @@ export function variants(champ:ChampionKind,base:Defense):Defense[]{
 }
 export const rng=(seed:number)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 const noop=()=>{};
-export function duel(left:ChampionKind,right:ChampionKind,style:Style,policy:Defense,seed:number,record=true){
+export function duel(left:ChampionKind,right:ChampionKind,style:Style,policy:Defense,seed:number,record=true,loadout:{equipped?:boolean;stock?:number;leftGear?:PlayerSaveData['ioniaGear'];rightGear?:PlayerSaveData['ioniaGear'];level?:number}={}){
  const original=Math.random,random=rng(seed);Math.random=rng(seed);
  Object.assign(globalThis,{window:{innerWidth:1280,innerHeight:720,addEventListener:noop,removeEventListener:noop},Image:class{}});
  soundFX.setMuted(true);
@@ -39,15 +43,23 @@ export function duel(left:ChampionKind,right:ChampionKind,style:Style,policy:Def
  const tap=(key:string)=>{engine.setTouchKey(key,true);engine.setTouchKey(key,false);};
  const events:{ms:number;side:'challenger'|'defender';action:string;accepted?:boolean}[]=[];
  try{
-  engine.startDevMode();engine.selectDevUnit(left);engine.selectDevUnit(`${right}_bot`);
+  engine.startDevMode();if(loadout.level!==undefined)engine.setDevConfig({level:loadout.level});engine.selectDevUnit(left);engine.selectDevUnit(`${right}_bot`);
   c.dev.panelOpen=false;c.dev.enemyAiActive=true;c.dev.godMode=false;c.dev.noCooldown=false;c.dev.timeScale=1;
   const p=c.player,e=c.enemies.find(e=>e.bot&&e.bot.champion===right)!;
   if(!e?.bot)throw Error('No bot');
   const b=e.bot;c.enemies=[e];
   if(right==='yasuo')b.yasuoPolicy=policy as YasuoBotPolicy;
   else if(right==='yone')b.yonePolicy=policy as YoneBotPolicy;
-  else b.ionian={visual:createInitialAllyChampionState(),marked:0,tether:0,policy:policy as IonianBotPolicy};
-  p.invulnTimer=0;c.save.hpPotions=b.hpPotions=2;
+  else b.ionian={visual:createInitialAllyChampionState(),marked:0,tether:0,policy:(policy===baseline(right)?getIonianBotPolicy(right,left,true):policy) as IonianBotPolicy};
+  const useGear=loadout.equipped??true,stock=loadout.stock??99;
+  if(useGear){
+   c.save.ioniaGear=loadout.leftGear??createDevBotGear(left,c.save.level).gear;c.recalcPlayerStats(true);
+   if(loadout.rightGear){b.devGear=createDevBotGear(right,c.save.level);b.devGear.gear=loadout.rightGear;const stats=computeChampionStats(c.save.level,right),bonus=ioniaGearBonus(loadout.rightGear);e.hp=e.maxHp=stats.maxHp+bonus.maxHp;e.atk=Math.round(stats.attack*.84)+bonus.attack;e.magicPower=stats.magicPower+bonus.magicPower;}
+  }
+  else {c.save.ioniaGear={};c.recalcPlayerStats(true);b.devGear=undefined;const stats=computeChampionStats(c.save.level,right);e.hp=e.maxHp=stats.maxHp;e.atk=Math.round(stats.attack*.84);e.magicPower=stats.magicPower;}
+  p.invulnTimer=0;c.save.hpPotions=b.hpPotions=stock;
+  c.save.manaPotions=p.resource?.kind==='mana'?stock:0;
+  if(b.devGear)b.devGear.mpPotions=e.resource?.kind==='mana'?stock:0;
   const dir=seed%2?1:-1;p.x=950;e.x=p.x+dir*(155+225*random());p.facing=dir;e.facing=dir===1?-1:1;
   const frames:unknown[][]=[];const dt=1/60;let next=0,hold=-1,lastE=-1,move=0,elapsed=0,cumulative=0,prevP=1,prevE=1,stall=0,close=0;
   let lastBot='',previousMove=0,lastMoveMs=-200;
@@ -83,7 +95,8 @@ export function duel(left:ChampionKind,right:ChampionKind,style:Style,policy:Def
    if(left==='yasuo'&&style.combo&&p.dashingTimer>.02&&p.cdQ<=0&&distance<155&&aligned){action('KeyQ',t);next=t+style.think;}
    else if(t>=next){
     next=t+style.think+random()*.045;
-    if(p.hp<p.maxHp*.76&&c.save.hpPotions>0)tap('Digit1');
+    if(p.hp<p.maxHp*.76&&c.save.hpPotions>0&&p.hpPotionRegenTimer<=0)tap('Digit1');
+    if(p.resource?.kind==='mana'&&p.resource.current<p.resource.max*.45&&(c.save.manaPotions??0)>0&&(p.manaPotionRegen??0)<=0)engine.triggerSkillFromUi('MP');
     const projectile=c.projectiles.some(x=>!x.fromPlayer&&x.life>0&&(p.x-x.x)*x.vx>0&&Math.abs(p.x-x.x)<210&&Math.abs(p.y+p.h/2-x.y)<95);
     const tornado=c.tornadoes.some(x=>x.owner&&(p.x-x.x)*x.vx>0&&Math.abs(p.x-x.x)<255);
     if(style.defend&&(projectile||tornado)&&p.onGround){
@@ -93,13 +106,16 @@ export function duel(left:ChampionKind,right:ChampionKind,style:Style,policy:Def
      if(hold>=0)move=0;
      else if(left==='irelia'&&style.combo&&c.allyChampion.ireliaEPlacement&&t-lastE>.28){action('KeyE',t);move=0;}
      else if(left==='irelia'&&style.combo&&p.cdW<=0&&danger&&distance<160){engine.setTouchKey('KeyW',true);hold=t+.36;move=0;}
+     else if(left==='irelia'&&style.combo&&p.cdR<=0&&distance>=45&&distance<390&&!c.windWalls.length)action('KeyR',t);
      else if(left==='irelia'&&style.combo&&p.cdE<=0&&!c.allyChampion.ireliaEPlacement&&distance<180){action('KeyE',t);lastE=t;}
      else if(left==='karma'&&style.combo&&p.cdR<=0&&p.cdQ<=0&&distance<470&&!c.allyChampion.karmaMantra)action('KeyR',t);
      else if(left==='yasuo'&&p.cdR<=0&&e.airborneTimer>0&&distance<350)action('KeyR',t);
      else if(left==='yone'&&p.cdR<=0&&distance<280&&(opening||danger))action('KeyR',t);
+     else if(left==='shen'&&p.cdR<=0&&p.hp<p.maxHp*.34&&distance<220)action('KeyR',t);
      else if(left==='shen'&&p.cdE<=0&&distance>=80&&distance<155&&(!style.defend||opening))action('KeyE',t);
      else if(left==='yasuo'&&p.cdE<=0&&distance>100&&distance<220&&(!style.defend||opening||style.combo&&p.cdQ<=0))action('KeyE',t);
-     else if(left==='yone'&&p.cdE<=0&&distance>100&&distance<220&&style.combo)action('KeyE',t);
+     else if(left==='yone'&&style.combo&&c.yone.spirit&&(c.yone.spirit.remaining<.35||p.hp<p.maxHp*.25))action('KeyE',t);
+     else if(left==='yone'&&p.cdE<=0&&!c.yone.spirit&&distance>70&&distance<220&&style.combo)action('KeyE',t);
      else if(left==='karma'&&p.cdE<=0&&distance<190&&(danger||p.hp<p.maxHp*.8))action('KeyE',t);
      else if(left==='karma'&&p.cdW<=0&&distance<185)action('KeyW',t);
      else if(p.cdQ<=0&&distance<(ranged?480:p.qStacks>=2?325:left==='irelia'?260:140))action('KeyQ',t);

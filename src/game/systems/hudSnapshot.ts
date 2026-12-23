@@ -1,7 +1,7 @@
 import { getQuestAcceptedIds, getQuestCompletionOrder } from './questJournal';
 import {bootOmnivamp,bootProc,skillCooldownScale} from './bootEffects';
 import {isIoniaGearEquipped} from './ioniaGear';
-import {helmetStacks,helmetDefense} from './doranHelmet';
+import {helmetStacks,helmetDefense,HELMET_HOLD_SECONDS,HELMET_DECAY_SECONDS} from './doranHelmet';
 import { MANA_POTION_BASE_HEAL_PERCENT } from './bagItems';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_PATROL_COUNT, cleanBorderWaveKills } from './borderSkirmish';
 import { metTrialChampions } from './championTrial';
@@ -99,7 +99,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     magicPower: computedStats.magicPower,
     armor: computedStats.armor+helmetDefense(ctx),
     magicResist: computedStats.magicResist+helmetDefense(ctx),
-    attackSpeed: (champion === 'shen' ? shenQSpeed(ctx.allyChampion) : ireliaPassiveAttackSpeedMultiplier(ireliaStacks)) / getChampionBasicAttackTime(champion, ctx.save.level),
+    attackSpeed: 1/getChampionBasicAttackTime(champion,ctx.save.level,champion==='shen'?shenQSpeed(ctx.allyChampion):ireliaPassiveAttackSpeedMultiplier(ireliaStacks)),
     moveSpeed: getChampionMoveSpeed(champion,ctx.save.ioniaGear),
     exp: ctx.save.exp,
     expToNext: ctx.save.expToNext,
@@ -121,6 +121,8 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     darkSealStacks:ctx.save.darkSealStacks,
     bootBuff:bootProc(ctx)>0&&ctx.bootProc?{id:ctx.bootProc.id,bonus:ctx.bootProc.bonus,remaining:ctx.bootProc.until-ctx.time}:undefined,
     doranHelmetStacks:helmetStacks(ctx),
+    doranHelmetRemaining:helmetStacks(ctx)>0&&ctx.doranHelmet?Math.max(0,ctx.doranHelmet.lastHitAt+HELMET_HOLD_SECONDS+HELMET_DECAY_SECONDS-ctx.time):undefined,
+    scytheProcRemaining:ctx.scytheProc&&ctx.player.hp>0&&ctx.time<ctx.scytheProc.until&&isIoniaGearEquipped(ctx.save.ioniaGear,'scythe')?ctx.scytheProc.until-ctx.time:undefined,
     scytheProcGold:ctx.scytheProc&&ctx.player.hp>0&&ctx.time<ctx.scytheProc.until&&isIoniaGearEquipped(ctx.save.ioniaGear,'scythe')?ctx.scytheProc.gold:undefined,
     firstPotionGranted: ctx.save.firstPotionGranted,
     hpPotionHealPercent: ctx.save.hpPotionHealPercent,
@@ -176,6 +178,10 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
           passiveCd: (activeBossEntity.bot?.champion === 'shen' ? activeBossEntity.bot.ionian?.visual.shenPassiveCd : activeBossEntity.bot?.passiveCd) ?? 0,
           hpPotionRegenTimer: activeBossEntity.bot?.hpPotionRegenTimer ?? 0,
           hpPotionRegenMaxDuration: activeBossEntity.bot?.hpPotionRegenMaxDuration ?? 0,
+          devGear:activeBossEntity.bot?.devGear?Object.keys(activeBossEntity.bot.devGear.gear).filter(id=>activeBossEntity.bot!.devGear!.gear[id as import('./ioniaGear').IoniaGear]) as import('./ioniaGear').IoniaGear[]:undefined,
+          hpPotions:activeBossEntity.bot?.devGear?activeBossEntity.bot.hpPotions:undefined,
+          mpPotions:activeBossEntity.bot?.devGear?.mpPotions,
+          mpPotionRegen:activeBossEntity.bot?.devGear?.mpRegen,
           yoneShieldTimer: activeBossEntity.bot?.shieldTimer ?? 0,
           yoneSpiritTimer: activeBossEntity.bot?.spirit?.remaining ?? null,
           yoneSpiritMaxDuration: YONE_SPIRIT_DURATION,
@@ -183,6 +189,9 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
           shenRRemaining: activeBossEntity.bot?.champion === 'shen' && activeBossEntity.bot.ionian?.visual.shenRBot ? Math.max(0,activeBossEntity.bot.ionian.visual.shenRBot.until-ctx.time) : undefined,
           stunRemaining: isStunned(activeBossEntity) ? Math.max(0, activeBossEntity.stunTimer ?? 0,
             activeBossEntity.stunnedUntilLanding ? activeBossEntity.suspendedTimer : 0) : 0,
+          stunMaxDuration: Math.max(activeBossEntity.stunMaxDuration??0,activeBossEntity.stunTimer??0,activeBossEntity.stunnedUntilLanding?activeBossEntity.suspendedMaxDuration??activeBossEntity.suspendedTimer:0),
+          suspendedRemaining: Math.max(0,activeBossEntity.suspendedTimer),
+          suspendedMaxDuration: Math.max(activeBossEntity.suspendedMaxDuration??0,activeBossEntity.suspendedTimer),
           airborneRemaining: Math.max(0, activeBossEntity.airborneTimer),
           crowdControl: isStunned(activeBossEntity)
             ? 'stunned'

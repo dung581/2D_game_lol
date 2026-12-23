@@ -91,10 +91,11 @@ export const CHAMPION_BASE_STATS = {
   magicPowerPerLevel: 3,
   armorPerLevel: 1,
   magicResistPerLevel: 1,
-  /** Basic attack interval: 900 ms at level 1, reduced by 5 ms each level. */
+  /** Basic attack interval: 900 ms at level 1, reduced by 3 ms each level (hard cap 2.5 attacks/s). */
   attackIntervalMs: 900,
-  attackIntervalPerLevelMs: 5,
-  minAttackIntervalMs: 600,
+  attackIntervalPerLevelMs: 3,
+  minAttackIntervalMs: 400,
+  maxAttacksPerSecond: 2.5,
   /** World-space horizontal movement speed in pixels per second. */
   moveSpeed: 320,
 } as const;
@@ -103,12 +104,13 @@ function getBaseChampionMoveSpeed(champion: ChampionKind): number {
   return champion === 'karma' ? 295 : CHAMPION_BASE_STATS.moveSpeed;
 }
 
-export function getChampionBasicAttackTime(champion: ChampionKind, level: number): number {
+export function getChampionBasicAttackTime(champion: ChampionKind, level: number, attackSpeedMultiplier = 1): number {
   const intervalMs = Math.max(
     CHAMPION_BASE_STATS.minAttackIntervalMs,
     CHAMPION_BASE_STATS.attackIntervalMs - (Math.max(1, level) - 1) * CHAMPION_BASE_STATS.attackIntervalPerLevelMs
   );
-  return (intervalMs + (champion === 'karma' ? 150 : 0)) / 1000;
+  const multiplier=Number.isFinite(attackSpeedMultiplier)&&attackSpeedMultiplier>0?attackSpeedMultiplier:1;
+  return Math.max(1/CHAMPION_BASE_STATS.maxAttacksPerSecond,(intervalMs+(champion==='karma'?150:0))/1000/multiplier);
 }
 
 export function getChampionAttackSpeedScale(champion: ChampionKind, level: number): number {

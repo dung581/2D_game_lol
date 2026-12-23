@@ -30,8 +30,8 @@ import { executeEnemyAttack, spawnEnemyFromTemplate, updateEnemies, updateRespaw
 import { selectRangedBasicTarget } from '../src/game/systems/rangedBasicTarget';
 import { handleEnemyDeath } from '../src/game/systems/quests';
 import { buildHudSnapshot } from '../src/game/systems/hudSnapshot';
-import { updateChampionBot } from '../src/game/champions/championBotRunner';
-import { updateIonianBot } from '../src/game/champions/ionianBot';
+import { updateChampionBot,canSpendYoneEForThreat } from '../src/game/champions/championBotRunner';
+import { updateIonianBot,getIonianBotPolicy,CHALLENGE_IONIAN_BOT_POLICIES,IRELIA_VS_YONE_POLICY } from '../src/game/champions/ionianBot';
 
 function withDevEngine(run: (engine: any, state: any) => void) {
   const windowBefore = globalThis.window;
@@ -149,7 +149,7 @@ test('Karma and her Dev bot share the slower basic attack interval', () => {
     tryBasicAttackAllyChampion(state);
     assert.equal(state.player.basicAttackCooldown, 1.05);
     assert.equal(buildHudSnapshot(state).attackSpeed, 1 / 1.05);
-    assert.equal(getChampionBasicAttackTime('karma', 30), 0.905);
+    assert.equal(getChampionBasicAttackTime('karma', 30), 0.963);
     assert.equal(getChampionBasicAttackTime('yasuo', 1), 0.9);
 
     engine.selectDevUnit('karma_bot');
@@ -784,7 +784,8 @@ test('an enemy stun shows the League icon and a digits-only tenths countdown unt
     const render = () => renderToStaticMarkup(createElement(GameHud, {
       hud: buildHudSnapshot(state),
     } as ComponentProps<typeof GameHud>));
-    target.stunTimer = 1.5;
+    target.stunTimer = 1.5; target.stunMaxDuration=1.5;
+    assert.match(render(),/lol-stun\.png[\s\S]*?data-status-clock=""/);
     assert.equal(buildHudSnapshot(state).activeBoss?.stunRemaining, 1.5);
     assert.match(render(), /lol-stun\.png[\s\S]*?data-status-countdown=""[^>]*>1,5<\/span>/);
     target.stunTimer = 1.28;
@@ -1457,19 +1458,20 @@ test('all champion bots drink below 80% only in Dev and do not stack active poti
       };
       enemy.hp = enemy.maxHp * .8;
       tick();
-      assert.equal(bot.hpPotions, 2, kind + ' at exactly 80%');
+      assert.equal(bot.hpPotions, 99, kind + ' at exactly 80%');
       enemy.hp -= 1;
       state.dev.isDevMode = false;
       tick();
-      assert.equal(bot.hpPotions, 2, kind + ' outside Dev');
+      assert.equal(bot.hpPotions, 99, kind + ' outside Dev');
       state.dev.isDevMode = true;
       tick();
-      assert.equal(bot.hpPotions, 1, kind + ' below 80%');
+      assert.equal(bot.hpPotions, 98, kind + ' below 80%');
       assert.equal(bot.hpPotionRegenTimer, 6);
       enemy.hp = enemy.maxHp * .6;
       for (let i = 0; i < 359; i++) tick();
-      assert.equal(bot.hpPotions, 1, kind + ' must not stack another potion');
+      assert.equal(bot.hpPotions, 98, kind + ' must not stack another potion');
       assert.ok(bot.hpPotionRegenTimer > 0);
+      bot.hpPotions=1; // simulate near-empty stock without waiting for 98 potions
       for (let i = 0; i < 3; i++) tick();
       assert.ok(enemy.hp < enemy.maxHp * .8);
       assert.equal(bot.hpPotions, 0, kind + ' starts the next potion only after the first expires');
@@ -1757,6 +1759,7 @@ test('all timed status badges share digits-only rendering without hiding tooltip
     const html = renderToStaticMarkup(createElement(GameHud, { hud } as ComponentProps<typeof GameHud>));
     const allBadges = [...html.matchAll(/data-status-countdown=""[^>]*>([^<]*)<\/span>/g)].map(match => match[1]);
     assert.deepEqual(allBadges, ['1', '6', '5', '3']);
+    assert.equal((html.match(/data-status-clock=""/g)??[]).length,4);
     assert.match(html, /Còn 6 giây để dùng/);
     assert.doesNotMatch(html, />[1-9]\d*s<\/span>/);
   });
@@ -2113,6 +2116,10 @@ test('Irelia bot guards without a shield during windup and starts cooldown when 
     assert.equal(bot.cooldowns.w,0);
     assert.equal(hit(),60);
     updateIonianBot(s,e,bot,'irelia',.24);
+    assert.equal(bot.cooldowns.w,0,'still guarding an ongoing threat');
+    assert.equal(hit(),60);
+    p.attackAnimTimer=0;
+    updateIonianBot(s,e,bot,'irelia',.01);
     assert.equal(bot.cooldowns.w,10);
     assert.equal(bot.shield,0);
     assert.equal(hit(),100);
@@ -2133,6 +2140,7 @@ test('the bot applies the same Irelia W mark only when the release hits', () => 
     assert.equal(bot.ionian.cast?.move,'w');
     assert.equal(bot.ionian.marked,0);
     if (evade) p.x=e.x-500;
+    p.attackAnimTimer=0;
     updateIonianBot(s,e,bot,'irelia',.24);
     assert.equal(bot.ionian.marked > 0,!evade);
   });
@@ -2284,6 +2292,27 @@ test('E auto-places E2 at 2s and cuts 100ms later, including while Irelia holds 
     assert.ok(hp<10000);
     updateAllyChampionCombat(s,.12,true);
     assert.equal(e.hp,hp);
+  });
+});
+
+test('Irelia bot uses R at melee range and counts every colliding blade as one volley', () => {
+  withDevEngine((engine,s)=>{
+    engine.selectDevUnit('karma');engine.selectDevUnit('irelia_bot');
+    s.dev.panelOpen=false;s.dev.enemyAiActive=true;
+    const p=s.player,e=s.enemies[0],bot=e.bot;
+    e.x=p.x-70;e.y=p.y+p.h-e.h;e.onGround=true;p.invulnTimer=0;
+    Object.assign(bot.cooldowns,{q:4,w:4,e:4,r:0,basic:4});bot.thinkDelay=0;
+    updateIonianBot(s,e,bot,'irelia',.01);
+    assert.equal(bot.ionian.cast?.move,'r');
+    updateIonianBot(s,e,bot,'irelia',.34);
+    assert.equal(s.projectiles.length,4);
+    const raw=s.projectiles[0].damage;
+    for(const blade of s.projectiles){blade.x=p.x+p.w/2;blade.y=p.y+p.h/2;}
+    updateProjectiles(s,0);
+    assert.equal(s.projectiles.length,0);
+    assert.equal(s.dev.damageLogs[0].rawDamage,Math.round(raw*4));
+    assert.equal(bot.ionian.visual.ireliaPassiveStacks,1);
+    assert.ok(bot.ionian.marked>0);
   });
 });
 
@@ -3571,6 +3600,29 @@ test('Dev selects animation on the current champion and resets to auto when swit
     s.dev.isDevMode=false;engine.setDevAnimation('idle');
     assert.equal(s.dev.animationOverride,'auto');
   });
+});
+
+test('Irelia uses validated counter policy only in Dev against Yone',()=>{
+ assert.equal(getIonianBotPolicy('irelia','yone',true),IRELIA_VS_YONE_POLICY);
+ assert.equal(getIonianBotPolicy('irelia','yasuo',true),CHALLENGE_IONIAN_BOT_POLICIES.irelia);
+ assert.notEqual(getIonianBotPolicy('irelia','yone',false),IRELIA_VS_YONE_POLICY);
+});
+test('Yone bot spends E on a committed imminent R, not its early windup or an attack facing away',()=>{
+ withDevEngine((engine,s)=>{
+  engine.selectDevUnit('yone');engine.selectDevUnit('yone_bot');
+  s.dev.panelOpen=false;s.dev.enemyAiActive=true;s.dev.godMode=false;
+  const p=s.player,e=s.enemies[0],b=e.bot; e.x=p.x+100;e.y=p.y+p.h-e.h;e.onGround=true;p.facing=1;
+  tryCastYoneSkill(s,'R');s.yone.action.elapsed=.4;
+  assert.equal(canSpendYoneEForThreat(s,e,-1,1/60),false);
+  s.yone.action.elapsed=.49;s.yone.action.facing=-1;
+  assert.equal(canSpendYoneEForThreat(s,e,-1,1/60),false);
+  s.yone.action.facing=1;
+  assert.equal(canSpendYoneEForThreat(s,e,-1,1/60),true);
+  Object.assign(b.cooldowns,{q:5,w:5,e:0,r:5,basic:5});b.thinkDelay=10;
+  const hp=e.hp;
+  updateChampionBot(s,e,b,1/60);assert.equal(b.action?.move,'e');
+  updateYoneCombat(s,.061);assert.equal(e.hp,hp);assert.equal(e.airborneTimer,0);
+ });
 });
 
 test('Yone E initial 0.1s makes player and bot untargetable and immune, ending at 0.1s',()=>{

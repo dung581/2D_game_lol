@@ -163,11 +163,11 @@ function SettingsDialog({ onClose, settings, champion, ...mixer }: AudioMixerPro
     <dialog id="game-audio-dialog" ref={dialog} aria-labelledby="game-audio-title"
       onCancel={event => { event.preventDefault(); onClose(); }}
       onKeyDown={event => event.stopPropagation()}
-      className="m-auto max-h-[calc(100dvh_-_1.5rem)] w-[min(40rem,calc(100%_-_1.5rem))] max-w-none flex-col overflow-hidden rounded-none border border-slate-700 bg-[#0b1220] text-slate-100 shadow-2xl backdrop:bg-black/65 open:flex">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-800 px-4 py-2 sm:px-5">
-        <h2 id="game-audio-title" className="font-display text-lg font-bold">Cài đặt</h2>
+      className="m-auto h-[min(32rem,calc(100dvh_-_1.5rem))] max-h-[calc(100dvh_-_1.5rem)] sm:h-[min(34rem,calc(100dvh_-_1.5rem))] w-[min(40rem,calc(100%_-_1.5rem))] max-w-none flex-col overflow-hidden rounded-none border border-slate-700 bg-[#0b1220] text-slate-100 shadow-2xl backdrop:bg-black/65 open:flex">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-3 py-1.5 sm:px-5 sm:py-2">
+        <h2 id="game-audio-title" className="font-display text-base font-bold sm:text-lg">Cài đặt</h2>
         <button type="button" onClick={onClose} aria-label="Đóng cài đặt"
-          className="flex size-10 cursor-pointer items-center justify-center rounded-none border border-slate-700 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
+          className="flex size-8 cursor-pointer sm:size-10 items-center justify-center rounded-none border border-slate-700 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
           <X aria-hidden="true" className="size-4" />
         </button>
       </header>
@@ -182,11 +182,11 @@ function SettingsDialog({ onClose, settings, champion, ...mixer }: AudioMixerPro
             const nextTab=SETTINGS_TABS[next].id;setTab(nextTab);
             dialog.current?.querySelector<HTMLElement>('#settings-'+nextTab)?.focus();
           }}
-          className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border-b-2 px-1 text-xs font-semibold transition-colors sm:text-sm ${tab===item.id?'border-teal-400 bg-teal-950/40 text-teal-200':'border-transparent text-slate-400 hover:text-slate-100'}`}>
+          className={`flex min-h-9 cursor-pointer items-center justify-center gap-1 sm:min-h-11 sm:gap-1.5 border-b-2 px-1 text-xs font-semibold transition-colors sm:text-sm ${tab===item.id?'border-teal-400 bg-teal-950/40 text-teal-200':'border-transparent text-slate-400 hover:text-slate-100'}`}>
           <item.icon aria-hidden="true" className="size-4 shrink-0"/><span>{item.title}</span>
         </button>)}
       </div>
-      <div ref={panel} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 [scrollbar-color:#334155_transparent] [scrollbar-width:thin] sm:px-5">
+      <div ref={panel} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 sm:px-4 sm:py-4 [scrollbar-color:#334155_transparent] [scrollbar-width:thin] sm:px-5">
         <section role="tabpanel" id="settings-panel-audio" aria-labelledby="settings-audio" hidden={tab!=='audio'}>
           <AudioMixer {...mixer}/>
         </section>
@@ -381,10 +381,10 @@ export const GameModals: React.FC<GameModalsProps> = ({
       <ModalShell
         title={<span className="inline-flex flex-wrap items-center gap-x-2"><span>{CHAMPION_NAMES[hud.champion]}</span><span className="inline-flex items-center gap-1.5"><img src={CHAMPION_STAT_ICONS.level} alt="" className="h-4 w-4 shrink-0 object-contain" />Lv.{hud.level}</span></span>}
         onClose={() => { setPlayerTab('stats'); onCloseModal(); }}
-        wide
+        wide inventory
       >
         <PlayerInventory hud={hud} onAction={onBagAction} onTrial={onTrial} left={<>
-        <div className="mb-4 grid grid-cols-2 gap-2" aria-label="Thông tin tướng" role="group">
+        <div className="mb-1.5 grid grid-cols-2 gap-1 sm:mb-2 sm:gap-1.5" aria-label="Thông tin tướng" role="group">
           {(['stats', 'skills'] as const).map((tab) => (
             <button
               key={tab}
@@ -392,27 +392,27 @@ export const GameModals: React.FC<GameModalsProps> = ({
               type="button"
               aria-pressed={playerTab === tab}
               onClick={() => setPlayerTab(tab)}
-              className={`min-h-10 border px-3 text-sm font-semibold cursor-pointer ${playerTab === tab ? 'border-teal-500 bg-teal-950/60 text-teal-200' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+              className={`min-h-7 border px-1.5 text-[11px] font-semibold cursor-pointer sm:min-h-8 sm:px-2 sm:text-xs ${playerTab === tab ? 'border-teal-500 bg-teal-950/60 text-teal-200' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
             >
               {tab === 'stats' ? 'Chỉ số' : 'Kỹ năng'}
             </button>
           ))}
         </div>
         {playerTab === 'skills' ? <ChampionSkillPanel key={hud.champion} hud={hud} /> : (
-          <div id="champion-stats-panel" aria-labelledby="champion-stats-tab" className="grid grid-cols-2 gap-2" data-champion-icon-stats>
+          <div id="champion-stats-panel" aria-labelledby="champion-stats-tab" className="grid grid-cols-2 gap-1 sm:gap-1.5" data-champion-icon-stats>
             {stats.map(({ label, value, icon, detail, color }, i) => (
-              <div key={label} className="relative flex min-w-0 items-center justify-between gap-2 border border-slate-700/80 bg-slate-900/70 px-2.5 py-1">
+              <div key={label} className="relative flex min-w-0 items-center justify-between gap-1 border border-slate-700/80 bg-slate-900/70 px-1.5 py-0 sm:gap-1.5 sm:px-2 sm:py-0.5">
                 <button
                   type="button"
                   aria-label={label}
                   aria-describedby={`champion-stat-tip-${i}`}
                   onClick={(e) => e.currentTarget.focus()}
                   onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.blur(); } }}
-                  className="peer inline-flex h-8 w-8 shrink-0 cursor-help items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-teal-300"
+                  className="peer inline-flex h-5 w-5 shrink-0 sm:h-6 sm:w-6 cursor-help items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-teal-300"
                 >
-                  {icon ? <img src={icon} alt="" className="h-5 w-5 object-contain" /> : <Droplet aria-hidden="true" className="h-5 w-5" style={{ color }} />}
+                  {icon ? <img src={icon} alt="" className="h-3.5 w-3.5 object-contain sm:h-4 sm:w-4" /> : <Droplet aria-hidden="true" className="h-3.5 w-3.5 sm:h-4 sm:w-4" style={{ color }} />}
                 </button>
-                <span data-stat-value className="text-right text-sm font-bold text-slate-100 font-mono-num" style={{ color }}>{value}</span>
+                <span data-stat-value className="text-right text-[11px] sm:text-xs font-bold text-slate-100 font-mono-num" style={{ color }}>{value}</span>
                 <span
                   id={`champion-stat-tip-${i}`}
                   role="tooltip"
@@ -444,12 +444,12 @@ export const GameModals: React.FC<GameModalsProps> = ({
     const hpUpgrade=getNextPoroPotionUpgrade(hud.hpPotionHealPercent),mpUpgrade=getNextManaPotionUpgrade(manaPercent);
     const mayBuyMana=hud.resource?.kind==='mana'||(!hud.isDevMode&&hud.champion==='yasuo');
     const hpOffer:ShopOffer={id:'hp',count:hud.hpPotions,description:`Hồi ${hud.hpPotionHealPercent}% HP tối đa trong 6 giây.`,
-      disabledReason:!hud.firstPotionGranted?'Nhận quà Karma trước':hud.gold<potionBuyPrice('hp',hud.hpPotionHealPercent)?'Không đủ vàng':undefined,
+      disabledReason:hud.isDevMode&&hud.hpPotions>=99?'Đã đủ 99 bình HP':!hud.firstPotionGranted?'Nhận quà Karma trước':hud.gold<potionBuyPrice('hp',hud.hpPotionHealPercent)?'Không đủ vàng':undefined,
       buy:()=>onBuyPotion?.('hp')??unavailable(),
       upgrade:hpUpgrade?{label:`Nâng lên ${hpUpgrade.healPercent}% · ${hpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:hud.gold<hpUpgrade.cost||!onUpgradeHpPotion,run:()=>onUpgradeHpPotion?.()??unavailable()}
         :{label:'Đã tối đa: 20% HP',disabled:true,run:unavailable}};
     const mpOffer:ShopOffer={id:'mp',count:hud.manaPotions??0,description:`Hồi ${manaPercent}% MP tối đa trong ${MANA_POTION_SECONDS} giây · Chỉ tướng có Mana mới dùng được.`,
-      disabledReason:!mayBuyMana?'Chỉ tướng dùng MP mới mua được':hud.gold<potionBuyPrice('mp',manaPercent)?'Không đủ vàng':undefined,
+      disabledReason:!mayBuyMana?'Chỉ tướng dùng MP mới mua được':hud.isDevMode&&(hud.manaPotions??0)>=99?'Đã đủ 99 bình MP':hud.gold<potionBuyPrice('mp',manaPercent)?'Không đủ vàng':undefined,
       buy:()=>onBuyPotion?.('mp')??unavailable(),
       upgrade:mpUpgrade?{label:`Nâng lên ${mpUpgrade.healPercent}% · ${mpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:!mayBuyMana||hud.gold<mpUpgrade.cost||!onUpgradeManaPotion,run:()=>onUpgradeManaPotion?.()??unavailable()}
         :{label:`Đã tối đa: ${MANA_POTION_MAX_HEAL_PERCENT}% MP`,disabled:true,run:unavailable}};
@@ -554,10 +554,11 @@ interface ModalShellProps {
   onClose?: () => void;
   wide?: boolean;
   merchant?: boolean;
+  inventory?:boolean;
   children: React.ReactNode;
 }
 
-const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant, children }) => {
+const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant, inventory, children }) => {
   const [shopInsets,setShopInsets]=useState({top:132,bottom:16});
   useLayoutEffect(()=>{
     if(!merchant||typeof window==='undefined')return;
@@ -581,17 +582,17 @@ const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, wide, merchant,
     style={merchant?shopInsets:undefined}
     className={`fixed inset-0 z-30 flex items-center justify-center ${merchant ? 'pointer-events-none bg-transparent px-2 [@media(min-width:768px)_and_(pointer:fine)]:justify-start' : 'bg-black/70 p-3 sm:p-4'}`}>
     <div data-shop-panel={merchant?'compact':undefined}
-      className={`w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'pointer-events-auto max-h-full max-w-[22rem] [scrollbar-width:thin] bg-[#0b1220]/95 p-2.5' : 'max-h-[calc(100dvh-2rem)] p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
-      style={wide ? { maxWidth: 'min(64rem, 88vw, calc((100dvh - 11rem) * 2.094 + 3rem))' } : undefined}
+      className={`w-full overflow-y-auto border border-slate-700 bg-[#0b1220] shadow-2xl ${merchant ? 'pointer-events-auto max-h-full max-w-[22rem] [scrollbar-width:thin] bg-[#0b1220]/95 p-2.5' : inventory?'max-h-[calc(100dvh-1rem)] p-2 [scrollbar-width:thin] sm:p-3':'max-h-[calc(100dvh-2rem)] p-6'} ${wide ? '' : merchant ? '' : 'max-w-lg'}`}
+      style={wide ? { maxWidth: inventory?'min(42rem, calc(100vw - 1rem))':'min(64rem, 88vw, calc((100dvh - 11rem) * 2.094 + 3rem))' } : undefined}
     >
-      <div className={`flex items-center justify-between border-b border-slate-800 ${merchant?'mb-1.5 gap-2 pb-1.5':'mb-4 gap-4 pb-3'}`}>
-        <h2 className={`min-w-0 font-display font-bold text-slate-100 ${merchant?'text-sm leading-tight':'text-lg tracking-wide'}`}>{title}</h2>
+      <div className={`flex items-center justify-between border-b border-slate-800 ${merchant?'mb-1.5 gap-2 pb-1.5':inventory?'mb-1.5 gap-2 pb-1.5 sm:mb-2 sm:pb-2':'mb-4 gap-4 pb-3'}`}>
+        <h2 className={`min-w-0 font-display font-bold text-slate-100 ${merchant?'text-sm leading-tight':inventory?'text-sm leading-tight sm:text-base':'text-lg tracking-wide'}`}>{title}</h2>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className={`flex shrink-0 items-center justify-center border border-slate-700 text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-100 cursor-pointer ${merchant?'size-7':'size-8'}`}
+            className={`flex shrink-0 items-center justify-center border border-slate-700 text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-100 cursor-pointer ${merchant||inventory?'size-7':'size-8'}`}
           >
             <X className="h-4 w-4" />
           </button>

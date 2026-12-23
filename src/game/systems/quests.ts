@@ -1,4 +1,6 @@
 import { recordQuestAcceptance, recordQuestCompletion } from './questJournal';
+import {getCampaignEnemyBaseLevel} from './encounterBalance';
+import {DEV_POTION_STOCK} from './devBotGear';
 import {grantBootKill} from './bootEffects';
 import {markShopPurchase,spendShopStock,spendShopStockPrice,removeShopSale,shopBuyPrice,shopOriginalPrice} from './shopResale';
 import { BORDER_REGION, BORDER_QUEST, BORDER_PATROL_COUNT, BORDER_FINISHED, cleanBorderWaveKills } from './borderSkirmish';
@@ -21,7 +23,7 @@ import {
   getStoryRespawnRegion,
 } from '../worldData';
 import { grantFirstPoroPotions } from '../save';
-import { IONIA_GEAR, gearPurchasePrice, isUpgradedBoots, ownsBasicBoots, equipIoniaGear, isIoniaGearEquipped, scytheKillGold, grantDarkSealKill, loseDarkSealStacks, type IoniaGear } from './ioniaGear';
+import { IONIA_GEAR, gearPurchasePrice, isUpgradedBoots, ownsBasicBoots, canEquipIoniaGear, equipIoniaGear, isIoniaGearEquipped, scytheKillGold, grantDarkSealKill, loseDarkSealStacks, type IoniaGear } from './ioniaGear';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import { ATAKHAN_LEGACY_KIND, ATAKHAN_QUEST, ATAKHAN_TRACE_HINT, getAtakhanTracePosition, hasPendingAtakhanTrace, isAtakhanOutroPlaying, unlockTempleFromAtakhan } from './atakhanStory';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../yone';
@@ -56,6 +58,7 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolea
   if (type==='mp') {
     if (ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo')) return {ok:false,message:'Dạng này không mua được bình hồi năng lượng.'};
     if (!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng cạnh Karma để mua.'};
+    if(ctx.dev.isDevMode&&(ctx.save.manaPotions??0)>=DEV_POTION_STOCK)return {ok:false,message:'Dev: đã đủ 99 bình MP.'};
     if (!Number.isSafeInteger((ctx.save.manaPotions??0)+1)) return {ok:false,message:'Số lượng vượt phạm vi lưu trữ.'};
     const cost=shopBuyPrice('mp',ctx.save);
     if (ctx.save.gold<cost) return {ok:false,message:'Không đủ vàng.'};
@@ -70,6 +73,7 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolea
   if (!ctx.save.firstPotionGranted) {
     return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
   }
+  if(ctx.dev.isDevMode&&ctx.save.hpPotions>=DEV_POTION_STOCK)return {ok:false,message:'Dev: đã đủ 99 bình HP.'};
   if (!Number.isSafeInteger(ctx.save.hpPotions+1)) return {ok:false,message:'Số lượng vượt phạm vi lưu trữ.'};
   const cost = shopBuyPrice('hp',ctx.save);
   if (ctx.save.gold < cost) {
@@ -140,6 +144,7 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   if ((key==='doranRing'||key==='darkSeal')&&!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng gần Karma và hoàn thành trò chuyện đầu tiên.'};
   if (ctx.save.level < item.minLevel) return { ok: false, message: `Cần cấp ${item.minLevel} để mua trang bị.` };
   if (ctx.save.ioniaGear?.[key] || ctx.save.ioniaGearStored?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
+  if(!canEquipIoniaGear(ctx.save.ioniaGear,key))return {ok:false,message:'Đã đủ 6 trang bị; hãy gỡ một món trước.'};
   const cost=gearPurchasePrice(key,ctx.save);
   if (ctx.save.gold < cost) return { ok: false, message: 'Không đủ vàng.' };
   ctx.save.gold -= cost;
@@ -325,6 +330,7 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
     const equip=action==='equip';
     if (equip && ctx.save.level < IONIA_GEAR[item].minLevel) return {ok:false,message:`Cần cấp ${IONIA_GEAR[item].minLevel} để trang bị.`};
     if (equip ? !ctx.save.ioniaGearStored?.[item] : !ctx.save.ioniaGear?.[item]) return {ok:false,message:'Không có trang bị phù hợp.'};
+    if(equip&&!canEquipIoniaGear(ctx.save.ioniaGear,item))return {ok:false,message:'Đã đủ 6 trang bị; hãy gỡ một món trước.'};
     const previous=equip?equipIoniaGear(ctx.save,item):undefined;
     if(!equip){
       ctx.save.ioniaGear={...ctx.save.ioniaGear,[item]:false};
@@ -371,10 +377,12 @@ export function pickUpBagDrop(ctx:GameEngineContext):boolean {
   const item=d.item;
   if (item==='mp') {
     if((ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo'))) return false;
+    if(ctx.dev.isDevMode&&(ctx.save.manaPotions??0)>=DEV_POTION_STOCK)return false;
     if(!Number.isSafeInteger((ctx.save.manaPotions??0)+1))return false;
     if(d.shopPurchased)markShopPurchase(ctx.save,item,d.shopPrice??shopOriginalPrice(item));
     ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
   } else if(item==='hp') {
+    if(ctx.dev.isDevMode&&ctx.save.hpPotions>=DEV_POTION_STOCK)return false;
     if(!Number.isSafeInteger(ctx.save.hpPotions+1))return false;
     if(d.shopPurchased)markShopPurchase(ctx.save,item,d.shopPrice??shopOriginalPrice(item));
     ctx.save.hpPotions++;
@@ -663,7 +671,7 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
   }
 
   // Extra gold is paid once, directly, rather than rounded across coin drops.
-  const scytheBonus = !e.isDummy && (e.isBoss || !e.bot) ? scytheKillGold(ctx.save.ioniaGear,e.isBoss) : 0;
+  const scytheBonus = !e.isDummy && (e.isBoss || !e.bot) ? scytheKillGold(ctx.save.ioniaGear,e.isBoss,ctx.save.level,Math.min(e.level??Infinity,getCampaignEnemyBaseLevel(region.id,e.kind))) : 0;
   if(scytheBonus>0){
     ctx.save.gold+=scytheBonus;
     ctx.scytheProc={gold:scytheBonus,until:ctx.time+1.5};

@@ -1,4 +1,7 @@
 import {buildQuestJournal} from '../game/systems/questJournal';
+import { BOOT_PROC_SECONDS } from '../game/systems/bootEffects';
+import { HELMET_HOLD_SECONDS, HELMET_DECAY_SECONDS } from '../game/systems/doranHelmet';
+import { Q3_STUN_DURATION } from '../game/systems/combat';
 import { IONIA_GEAR, isIoniaGearEquipped, sanitizeDarkSealStacks, DARK_SEAL_MAX_STACKS } from '../game/systems/ioniaGear';
 import { GameVersionLabel } from './GameVersionLabel';
 import { MANA_POTION_ICON_SRC, sanitizeManaPotionPercent, MANA_POTION_SECONDS } from '../game/systems/bagItems';
@@ -77,6 +80,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                 value={<>{activeBoss.isDummy ? '∞/∞' : `${Math.ceil(activeBoss.hp)}/${Math.ceil(activeBoss.maxHp)}`}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{Math.ceil(activeBoss.shield)}</span>}</>} /></div>
               <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} infinite={activeBoss.isDummy} />
               {activeBoss.resource && <CombatResourceBar boss champion={activeBoss.champion} resource={activeBoss.resource} shield={activeBoss.shield} />}
+              {activeBoss.devGear&&<div data-dev-bot-gear="" className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
+                {activeBoss.devGear.map(id=><img key={id} title={IONIA_GEAR[id].title} alt={IONIA_GEAR[id].title} src={IONIA_GEAR[id].icon} className="size-5 border border-slate-700 object-contain"/>)}
+                <span className="flex items-center gap-0.5 text-rose-300"><img src={PORO_POTION_ICON_SRC} alt="HP" className="size-4"/>{activeBoss.hpPotions}</span>
+                {activeBoss.resource?.kind==='mana'&&<span className="flex items-center gap-0.5 text-sky-300"><img src={MANA_POTION_ICON_SRC} alt="MP" className="size-4"/>{activeBoss.mpPotions}</span>}
+              </div>}
               {(activeBoss.isDummy || activeBoss.champion || activeBoss.hpPotionRegenTimer > 0 || activeBoss.shield > 0 ||
                 activeBoss.yoneSpiritTimer !== null || activeBoss.markedByETimer > 0 || activeBoss.crowdControl) && (
                 <div className="mt-1 flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái kẻ địch">
@@ -88,6 +96,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   {activeBoss.champion && (
                   <PassiveStatus champion={activeBoss.champion} cd={activeBoss.passiveCd} maxCd={activeBoss.champion === 'shen' ? 10 : 0} shieldWindow={activeBoss.yoneShieldTimer} shield={activeBoss.shield} />
                   )}
+                  {(activeBoss.mpPotionRegen??0)>0&&<TimedStatusIcon src={MANA_POTION_ICON_SRC} remaining={activeBoss.mpPotionRegen!} maxDuration={6} title="Bình hồi năng lượng" description="Hồi MP trong 6 giây." borderClass="border-sky-500/70"/>}
                   {activeBoss.hpPotionRegenTimer > 0 && (
                     <TimedStatusIcon
                       src={PORO_POTION_ICON_SRC}
@@ -142,6 +151,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                     >
                       <span className="relative block h-6 w-7 overflow-hidden border border-violet-400/80 bg-violet-950">
                         <img src={STUN_ICON} alt="" className="h-full w-full object-contain" />
+                        <CooldownClock cd={activeBoss.stunRemaining??0} maxCd={activeBoss.stunMaxDuration??activeBoss.stunRemaining??0} />
                         <StatusCountdownBadge remaining={activeBoss.stunRemaining ?? 0} precision={1} />
                       </span>
                     </StatusTooltip>
@@ -156,9 +166,10 @@ export const GameHud: React.FC<GameHudProps> = ({
                         {activeBoss.crowdControl === 'airborne' ? (
                           <>
                             <img src={AIRBORNE_ICON} alt="" className="h-full w-full object-contain" />
+                            <CooldownClock cd={activeBoss.airborneRemaining??0} maxCd={Q3_STUN_DURATION} />
                             <StatusCountdownBadge remaining={activeBoss.airborneRemaining ?? 0} precision={1} />
                           </>
-                        ) : <Link2 className="h-4 w-4" />}
+                        ) : <><Link2 className="h-4 w-4" /><CooldownClock cd={activeBoss.suspendedRemaining??0} maxCd={activeBoss.suspendedMaxDuration??activeBoss.suspendedRemaining??0} /><StatusCountdownBadge remaining={activeBoss.suspendedRemaining??0} precision={1} /></>}
                       </span>
                     </StatusTooltip>
                   )}
@@ -232,15 +243,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} shield={hud.yoneShield} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
               {isIoniaGearEquipped(hud.ioniaGear,'darkSeal') && <DarkSealStatus stacks={hud.darkSealStacks} />}
-              {hud.bootBuff&&<StatusTooltip label={IONIA_GEAR[hud.bootBuff.id].title} detail={`+${Math.round(hud.bootBuff.bonus*100)}% · ${hud.bootBuff.remaining.toFixed(1)}s`}>
-                <span className="relative block h-6 w-6 overflow-hidden border border-amber-400/80" data-boot-buff={hud.bootBuff.id}><img src={IONIA_GEAR[hud.bootBuff.id].icon} alt="" className="h-full w-full object-cover"/><span className="absolute bottom-0 right-0 bg-slate-950/90 px-0.5 text-[10px] leading-none text-amber-200">{hud.bootBuff.remaining.toFixed(1)}</span></span>
-              </StatusTooltip>}
-              {isIoniaGearEquipped(hud.ioniaGear,'doranHelmet') && <DoranHelmetStatus stacks={hud.doranHelmetStacks} />}
-              {isIoniaGearEquipped(hud.ioniaGear,'scythe') && (hud.scytheProcGold??0)>0 && <ScytheStatus gold={hud.scytheProcGold!} />}
+              {hud.bootBuff&&<TimedStatusIcon src={IONIA_GEAR[hud.bootBuff.id].icon} remaining={hud.bootBuff.remaining} maxDuration={BOOT_PROC_SECONDS}
+                title={IONIA_GEAR[hud.bootBuff.id].title} description={`+${Math.round(hud.bootBuff.bonus*100)}% hiệu ứng khi kết liễu.`} borderClass="border-amber-400/80" precision={1} statusId={hud.bootBuff.id}/>}
+              {isIoniaGearEquipped(hud.ioniaGear,'doranHelmet') && <DoranHelmetStatus stacks={hud.doranHelmetStacks} remaining={hud.doranHelmetRemaining??0} />}
+              {isIoniaGearEquipped(hud.ioniaGear,'scythe') && (hud.scytheProcGold??0)>0 && <ScytheStatus gold={hud.scytheProcGold!} remaining={hud.scytheProcRemaining??0} />}
               {q3Seconds > 0 && (
                 <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
                   <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
                     <img src={q3Icon} alt="" className="h-full w-full object-cover" />
+                    <CooldownClock cd={hud.qStackTimer} maxCd={8} />
                     <StatusCountdownBadge remaining={hud.qStackTimer} />
                   </span>
                 </StatusTooltip>
@@ -710,7 +721,7 @@ function VitalMeter({ value, capacity, label, suffix = label, color, shield = 0,
 function CooldownClock({ cd, maxCd }: { cd: number; maxCd: number }) {
   if (cd <= 0 || maxCd <= 0) return null;
   const angle = Math.min(1, cd / maxCd) * 360;
-  return <span aria-hidden="true" className="absolute inset-0"
+  return <span aria-hidden="true" data-status-clock="" className="absolute inset-0"
     style={{ background: `conic-gradient(from 0deg, transparent 0deg ${360 - angle}deg, rgba(2,6,23,0.86) ${360 - angle}deg 360deg)` }} />;
 }
 
@@ -749,7 +760,7 @@ function StatusCountdownBadge({ remaining, precision = 0 }: { remaining: number;
   );
 }
 
-function TimedStatusIcon({ src, remaining, maxDuration, title, description, borderClass, precision = 0 }: {
+function TimedStatusIcon({ src, remaining, maxDuration, title, description, borderClass, precision = 0,statusId }: {
   src: string;
   remaining: number;
   maxDuration: number;
@@ -757,10 +768,11 @@ function TimedStatusIcon({ src, remaining, maxDuration, title, description, bord
   description: string;
   borderClass: string;
   precision?: 0 | 1;
+  statusId?: string;
 }) {
   return (
     <StatusTooltip label={title} detail={`${description} Còn ${remaining.toFixed(1)} giây.`}>
-      <span className={`relative block h-6 w-6 overflow-hidden border ${borderClass}`}>
+      <span className={`relative block h-6 w-6 overflow-hidden border ${borderClass}`} data-boot-buff={statusId}>
         <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
         <CooldownClock cd={remaining} maxCd={maxDuration} />
         <StatusCountdownBadge remaining={remaining} precision={precision} />
@@ -769,21 +781,25 @@ function TimedStatusIcon({ src, remaining, maxDuration, title, description, bord
   );
 }
 
-function ScytheStatus({gold}:{gold:number}) {
-  return <StatusTooltip label="Lưỡi hái" detail={`Nhận thêm ${gold} vàng khi hạ mục tiêu.`}>
+function ScytheStatus({gold,remaining}:{gold:number;remaining:number}) {
+  return <StatusTooltip label="Lưỡi hái" detail={`Nhận thêm ${gold} vàng khi hạ mục tiêu. Còn ${getStatusTenths(remaining)} giây.`}>
     <span data-scythe-status="" className="relative block h-6 w-6 overflow-hidden border border-amber-400/80">
       <img src={IONIA_GEAR.scythe.icon} alt="" className="h-full w-full object-cover" />
-      <span data-scythe-gold="" aria-hidden="true" className="absolute bottom-0 right-0 bg-slate-950/90 px-0.5 text-[10px] font-bold leading-none text-amber-200 font-mono-num">+{gold}</span>
+      <CooldownClock cd={remaining} maxCd={1.5} />
+      <StatusCountdownBadge remaining={remaining} precision={1} />
+      <span data-scythe-gold="" aria-hidden="true" className="absolute top-0 right-0 z-10 bg-slate-950/90 px-0.5 text-[8px] font-bold leading-none text-amber-200 font-mono-num">+{gold}</span>
     </span>
   </StatusTooltip>;
 }
 
-function DoranHelmetStatus({stacks=0}: {stacks?:number}) {
+function DoranHelmetStatus({stacks=0,remaining=0}: {stacks?:number;remaining?:number}) {
   const count=Math.max(0,Math.min(30,Math.floor(stacks)));
   return <StatusTooltip label="Mũ Doran" detail={`Đã tích ${count}/30 stack · +${(count/2).toLocaleString('vi-VN')} Giáp và Kháng phép; giảm dần sau 6 giây không chịu đòn.`}>
     <span data-doran-helmet-status="" className="relative block h-6 w-6 overflow-hidden border border-amber-400/80">
       <img src={IONIA_GEAR.doranHelmet.icon} alt="" className="h-full w-full object-cover" />
-      <span data-doran-helmet-stack="" aria-hidden="true" className="absolute bottom-0 right-0 bg-slate-950/90 px-0.5 text-[10px] font-bold leading-none text-amber-200 font-mono-num">{count}</span>
+      <CooldownClock cd={remaining} maxCd={HELMET_HOLD_SECONDS+HELMET_DECAY_SECONDS} />
+      <StatusCountdownBadge remaining={remaining} precision={1} />
+      <span data-doran-helmet-stack="" aria-hidden="true" className="absolute top-0 right-0 z-10 bg-slate-950/90 px-0.5 text-[8px] font-bold leading-none text-amber-200 font-mono-num">{count}</span>
     </span>
   </StatusTooltip>;
 }

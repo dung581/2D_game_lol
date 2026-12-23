@@ -1,3 +1,4 @@
+import {botMoveSpeed,botJumpSpeedScale,botSkillCooldownScale,tickBotManaGear} from '../systems/devBotGear';
 import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { yasuoUltShield,YASUO_R_SHIELD_AFTER } from '../systems/yasuoFlow';
 import { isForestYone } from '../systems/yoneForestEncounter';
@@ -9,9 +10,10 @@ import { BOT_DODGE_COOLDOWN, BOT_DODGE_JUMP_SPEED, shouldDodgeLine, shouldDodgeT
 import { updateIonianBot } from './ionianBot';
 import { isPlayableIonianAlly } from './ioniaAlliesCombat';
 import { soundFX } from '../audio';
-import { yoneRReachesBody } from '../systems/attackGeometry';
+import { yoneRReachesBody, tornadoTouchesBody } from '../systems/attackGeometry';
+import { ireliaECutHits } from '../systems/ireliaE';
 import { BASELINE_YASUO_BOT_POLICY, BASELINE_YONE_BOT_POLICY, BOT_MOVES, BotMoveId, ChampionBotState, chooseBotMove, isBotEQ } from '../championBot';
-import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance, damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
+import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance, damageDevBotPlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText, tickChampionShield } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
 import { canStepInDirection, getWalkableSpanAt } from '../systems/terrainAwareness';
 import type { EnemyEntity } from '../types';
@@ -29,6 +31,7 @@ import {
 } from '../worldData';
 import {
   YONE_COOLDOWNS,
+  YONE_E_UNTARGETABLE_SECONDS,
   YONE_EXECUTE_HP_RATIO,
   YONE_E_ECHO_RATIO,
   isYonePlayerUntargetable,
@@ -45,7 +48,7 @@ const DEV_BOT_POTION_HEALTH_RATIO = 0.80;
 
 export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, dt: number, followingPlatformRoute = false): boolean {
   for (const slot of Object.keys(bot.cooldowns) as Array<keyof ChampionBotState['cooldowns']>) {
-    bot.cooldowns[slot] = Math.max(0, bot.cooldowns[slot] - dt);
+    bot.cooldowns[slot] = Math.max(0, bot.cooldowns[slot] - (slot==='basic'?dt:dt/botSkillCooldownScale(e)));
   }
   bot.qTimer = Math.max(0, bot.qTimer - dt);
   bot.q3Recovery = Math.max(0, bot.q3Recovery - dt);
@@ -84,6 +87,9 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     spawnBurst(ctx, e.x + e.w / 2, e.y + e.h / 2, '#4ade80', 10, 100);
   }
 
+  const mana=tickBotManaGear(e,dt,ctx.dev.isDevMode&&ctx.dev.enemyAiActive&&!ctx.dev.panelOpen);
+  if(mana.used){soundFX.playPotion();spawnFloatingText(ctx,e.x+e.w/2,e.y-24,'BÌNH MP · 6s','#38bdf8',.78);}
+  if(mana.restored>0){ctx.hudVitalDirty=true;spawnFloatingText(ctx,e.x+e.w/2,e.y-12,`+${Math.round(mana.restored)} MP`,'#38bdf8',.78);}
   bot.targetLock = Math.max(0, bot.targetLock - dt);
   const previousShield = bot.shield;
   const previousShieldTimer = bot.shieldTimer;
@@ -114,10 +120,10 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     const span = e.onGround ? getWalkableSpanAt(REGIONS[ctx.save.currentRegion],x,e.y + e.h,e.w) : null;
     const close = Math.abs(gap) <= reach && Math.abs(e.y - p.y) <= 64;
     e.vx = !close && span && canStepInDirection(REGIONS[ctx.save.currentRegion],x,e.y + e.h,e.w,dir,6)
-      ? ENEMY_TEMPLATES[e.kind].speed * dir : 0;
+      ? botMoveSpeed(e) * dir : 0;
     if (close && bot.cooldowns.basic <= 0) {
       bot.cooldowns.basic = getChampionBasicAttackTime(bot.champion,bot.level);
-      damagePlayer(ctx,e.atk * .85,'basic',e.name + ' · Khiêu khích','normal','physical');
+      damageDevBotPlayer(ctx,e,e.atk * .85,'basic',e.name + ' · Khiêu khích','normal','physical');
       if (bot.ionian) {
         const v = bot.ionian.visual;
         v.actionKind = 'basic';
@@ -171,6 +177,13 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     }
   }
 
+  // Reactive E uses the normal cast (no animation cancellation or extended immunity).
+  // The player combat update runs before enemies, so reserve the current dt.
+  if (bot.champion==='yone' && bot.cooldowns.e<=0 && !bot.spirit && e.onGround &&
+      canSpendYoneEForThreat(ctx,e,facing,dt)) {
+    startBotMove(ctx,e,bot,'e');
+    return advanceBotMove(ctx,e,bot,dt);
+  }
   const playerAction = ctx.yone.action;
   const playerStrike = playerAction?.kind === 'q3' || playerAction?.kind === 'r'
     ? YONE_MOVES[playerAction.kind].strike : null;
@@ -183,7 +196,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     ctx.tornadoes.some((tor) => !tor.owner && shouldDodgeTornado(e, tor)))) {
     bot.jumpCooldown = BOT_DODGE_COOLDOWN;
     bot.jumpCount = 1;
-    e.vy = -BOT_DODGE_JUMP_SPEED;
+    e.vy = -BOT_DODGE_JUMP_SPEED*botJumpSpeedScale(e);
     e.onGround = false;
     return false;
   }
@@ -207,7 +220,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     shouldSpaceReadyTornado(distance, Math.abs(dy), p.qStacks >= 2)) {
     const retreatDir: 1 | -1 = facing === 1 ? -1 : 1;
     const canRetreat = !botSpan || canStepInDirection(region, center, e.y + e.h, e.w, retreatDir, 6);
-    e.vx = canRetreat ? retreatDir * ENEMY_TEMPLATES[e.kind].speed : 0;
+    e.vx = canRetreat ? retreatDir * botMoveSpeed(e) : 0;
     return false;
   }
   const policy = bot.champion === 'yasuo' ? bot.yasuoPolicy ?? BASELINE_YASUO_BOT_POLICY : bot.yonePolicy ?? BASELINE_YONE_BOT_POLICY;
@@ -228,7 +241,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
       bot.jumpCooldown = 0.30;
       bot.jumpCount = 1;
       e.vy = -760;
-      e.vx = facing * ENEMY_TEMPLATES[e.kind].speed;
+      e.vx = facing * botMoveSpeed(e);
       return false;
     }
     const move = chooseBotMove(bot, {
@@ -253,7 +266,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     }
   }
 
-  const speed = ENEMY_TEMPLATES[e.kind].speed;
+  const speed = botMoveSpeed(e);
   if (!e.onGround && bot.jumpCooldown > 1.35) return false;
   const canTradeBasic = bot.cooldowns.q > 0.14 && bot.cooldowns.basic <= 0.20;
   const neural = bot.champion === 'yasuo' && ctx.dev.isDevMode ? bot.yasuoPolicy?.neuralSpacing : undefined;
@@ -269,6 +282,53 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
     e.vx = desiredVx;
   }
   return false;
+}
+
+/** Predict only visible, committed threats that can be evaded by the actual E window. */
+export function canSpendYoneEForThreat(ctx:GameEngineContext,e:EnemyEntity,facing:1|-1,dt:number):boolean{
+ const horizon=YONE_E_UNTARGETABLE_SECONDS-dt-1e-6;
+ if(horizon<=0)return false;
+ const soon=(t:number)=>t>1e-8&&t<=horizon;
+ const p=ctx.player,action=ctx.getChampion()==='yone'?ctx.yone.action:null;
+ if(action&&(action.kind==='q3'||action.kind==='r')){
+   const strike=YONE_MOVES[action.kind].strike;
+   const at=action.kind==='q3'?strike.at/getChampionAttackSpeedScale('yone',ctx.save.level):strike.at;
+   if(soon(at-action.elapsed)){
+     const x=action.x+p.w/2,y=action.y+p.h/2;
+     if(action.kind==='r'?yoneRReachesBody(e,x,y,action.facing,strike.reach,strike.height):
+       (e.x+e.w/2-x)*action.facing>=-e.w/2&&(e.x+e.w/2-x)*action.facing<=strike.reach+e.w/2&&Math.abs(e.y+e.h/2-y)<=strike.height+e.h*.25)return true;
+   }
+ }
+ const ire=ctx.getChampion()==='irelia'?ctx.allyChampion:undefined;
+ if(ire?.ireliaECut&&ire.ireliaECutDelay!==undefined&&soon(ire.ireliaECutDelay)&&ireliaECutHits(ire.ireliaECut,e))return true;
+ // For traveling shots, E must both intercept now and fully clear the shot
+ // before immunity ends. A homing shot or wide lingering tornado is not a free evade.
+ const dash=BOT_MOVES.yone.e!.dash!;
+ const region=REGIONS[ctx.save.currentRegion];
+ const span=getWalkableSpanAt(region,e.x+e.w/2,e.y+e.h,e.w);
+ if(!span)return false;
+ const end=limitSkillTravelX(ctx,e,Math.max(span.minCenter-e.w/2,Math.min(span.maxCenter-e.w/2,e.x+facing*dash.distance)),20,false);
+ const candidates=[...ctx.projectiles.filter(x=>x.fromPlayer&&!x.homing&&x.isSkill),...ctx.tornadoes.filter(x=>!x.owner&&!x.hitIds.has(e.uid))];
+ for(const shot of candidates){
+   if(!shot.vx||(e.x+e.w/2-shot.x)*shot.vx<0)continue;
+   const projectile='fromPlayer' in shot?shot:undefined;
+   if(projectile?.lockedTargetOnly)continue;
+   const overlaps=(body:EnemyEntity,t0:number,t1:number)=>{
+     const x0=shot.x+shot.vx*t0,x1=shot.x+shot.vx*t1;
+     if(!projectile)return tornadoTouchesBody(body,x0,x1,shot.y,shot.radius);
+     const y0=shot.y+projectile.vy*t0,y1=shot.y+projectile.vy*t1;
+     return Math.min(x0,x1)-shot.radius<=body.x+body.w&&Math.max(x0,x1)+shot.radius>=body.x&&
+       Math.min(y0,y1)-shot.radius<=body.y+body.h&&Math.max(y0,y1)+shot.radius>=body.y;
+   };
+   if(!overlaps(e,0,Math.min(horizon,shot.life)))continue;
+   let safe=true;
+   for(let t=horizon;t<Math.min(.26,shot.life);t+=.01){
+     const progress=Math.max(0,Math.min(1,(t-dash.start)/(dash.end-dash.start)));
+     if(overlaps({...e,x:e.x+(end-e.x)*progress},t,Math.min(t+.01,shot.life))){safe=false;break;}
+   }
+   if(safe)return true;
+ }
+ return false;
 }
 
 function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, move: BotMoveId): void {
@@ -432,8 +492,8 @@ function resolveBotMove(
     if (dealt > 0) {
       soundFX.playYoneGameSfx('ePop');
       const execute = p.hp <= p.maxHp * YONE_EXECUTE_HP_RATIO;
-      damagePlayer(
-        ctx,
+      damageDevBotPlayer(
+        ctx,e,
         execute ? p.hp : dealt * YONE_E_ECHO_RATIO,
         'skill',
         `${e.name} (${execute ? 'E Kết Liễu' : 'E Nhập Xác'})`,
@@ -515,8 +575,8 @@ function resolveBotMove(
 
   const critical = move === 'eq3' || (yasuo && move === 'r') || Math.random() < getChampionCritChance(bot.level);
   const kind = (yasuo && move === 'e') || (!yasuo && (move === 'w' || move === 'r' || (move === 'basic' && !bot.nextRight))) ? 'magic' : 'physical';
-  const dealt = damagePlayer(
-    ctx,
+  const dealt = damageDevBotPlayer(
+    ctx,e,
     damage * (critical ? CRITICAL_DAMAGE_MULTIPLIER : 1),
     move === 'basic' ? 'basic' : 'skill',
     `${e.name} (${label})`,

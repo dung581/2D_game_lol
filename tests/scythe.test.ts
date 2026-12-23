@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {YasuoGameEngine} from '../src/game/engine';
 import {soundFX} from '../src/game/audio';
 import {REGIONS} from '../src/game/worldData';
-import {IONIA_GEAR,equippedGearInSlot,ioniaGearBonus} from '../src/game/systems/ioniaGear';
+import {IONIA_GEAR,equippedGearInSlot,ioniaGearBonus,scytheKillGold} from '../src/game/systems/ioniaGear';
 import {shopSellPrice} from '../src/game/systems/shopResale';
 import {handleEnemyDeath} from '../src/game/systems/quests';
 import {spawnEnemyFromTemplate} from '../src/game/systems/enemies';
@@ -50,3 +50,17 @@ test('Dev kills never provide Scythe gold',()=>withEngine((_eng,s)=>{
  spawnEnemyFromTemplate(s,-1,'spirit_wisp',300,REGIONS.ionia_village.groundY,200,400);
  handleEnemyDeath(s,s.enemies.at(-1)!);assert.equal(s.save.gold,start);
 },true));
+
+test('scythe scales reward by actual player vs base enemy levels, not player-scaled monster label',()=>{
+ const gear={scythe:true};
+ for(const [gap,normal] of [[0,4],[1,4],[2,3],[3,3],[4,2],[5,2],[6,1],[99,1]]){
+  assert.equal(scytheKillGold(gear,false,100,100-gap),normal);
+  assert.equal(scytheKillGold(gear,true,100,100-gap),normal*3);
+ }
+ assert.equal(scytheKillGold(gear,false,10,15),4);assert.equal(scytheKillGold({},false,10,10),0);
+});
+test('level 100 player who returns to opening map earns only 1 despite monster level scaling',()=>withEngine((eng,s)=>{
+ s.save.level=100;eng.loadRegion('wasteland_prologue');s.save.ioniaGear={scythe:true};
+ spawnEnemyFromTemplate(s,-1,'wasteland_stalker',300,REGIONS.wasteland_prologue.groundY,200,400);
+ const e=s.enemies.at(-1)!;assert.equal(e.level,100);const before=s.save.gold;handleEnemyDeath(s,e);assert.equal(s.save.gold,before+1);assert.equal(s.scytheProc.gold,1);
+}));

@@ -1,3 +1,4 @@
+import {getCampaignEnemyBaseLevel} from './encounterBalance';
 import {grantBootKill} from './bootEffects';
 import { updateBridgeAllyTactics, cancelBridgeAllyCasts, bridgeAllyBox, type BridgeAllyBrain } from './bridgeAllyCombat';
 import { ireliaWGuardMultiplier } from '../champions/ireliaWBalance';
@@ -287,7 +288,7 @@ export function updateBridgeEncounter(ctx: GameEngineContext, dt = 0) {
     if (!bridgeCleared(ctx.save) && ctx.time - (fight.enemy.retreatTime ?? ctx.time) >= ATAKHAN_OUTRO_SEC) {
       ctx.save.bridgeAtakhanCleared = true;
       delete ctx.save.bridgeWaveKills;
-      const scytheBonus=scytheKillGold(ctx.save.ioniaGear,true);
+      const scytheBonus=scytheKillGold(ctx.save.ioniaGear,true,ctx.save.level,Math.min(fight.enemy.level??Infinity,getCampaignEnemyBaseLevel('ionia_bridge',fight.enemy.kind)));
       const winGold = BRIDGE_WIN_GOLD + scytheBonus;
       if(scytheBonus>0)ctx.scytheProc={gold:scytheBonus,until:ctx.time+1.5};
       ctx.save.gold += winGold;

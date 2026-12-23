@@ -27,11 +27,18 @@ test('Scythe status appears for real kill bonus, updates for boss, disappears af
   };
   kill('dummy');kill('yasuo_bot');assert.doesNotMatch(render(),/data-scythe-status=/);
   kill('spirit_wisp');badge(IONIA_GEAR.scythe.monsterGold);
-  s.time+=1;badge(2);kill('boss_yone');badge(IONIA_GEAR.scythe.bossGold);
-  s.time+=1.49;badge(6);s.time+=.02;assert.doesNotMatch(render(),/data-scythe-status=/);
-  kill('spirit_wisp');badge(2);
+  assert.match(render(),/data-scythe-status=""[\s\S]*?data-status-clock=""[\s\S]*?data-status-countdown=""[^>]*>1,5<\/span>/);
+  s.time+=1;badge(IONIA_GEAR.scythe.monsterGold);assert.match(render(),/data-scythe-status=""[\s\S]*?data-status-countdown=""[^>]*>0,5<\/span>/);kill('boss_yone');badge(IONIA_GEAR.scythe.bossGold);
+  s.time+=1.49;badge(IONIA_GEAR.scythe.bossGold);s.time+=.02;assert.doesNotMatch(render(),/data-scythe-status=/);
+  s.save.level=100;kill('spirit_wisp');badge(1);
+  kill('spirit_wisp');badge(1);
   s.save.ioniaGear={doranHelmet:true};assert.doesNotMatch(render(),/data-scythe-status=/);assert.match(render(),/data-doran-helmet-stack=""[^>]*>0<\/span>/);
-  recordHelmetHit(s,10);assert.match(render(),/data-doran-helmet-stack=""[^>]*>1<\/span>/);
+  recordHelmetHit(s,10);
+  assert.match(render(),/data-doran-helmet-status=""[\s\S]*?data-status-clock=""[\s\S]*?data-status-countdown=""[^>]*>8,0<\/span>/);
+  s.save.ioniaGear.bootsGlutton=true; s.bootProc={id:'bootsGlutton',bonus:.02,until:s.time+2.5};
+  assert.match(render(),/data-boot-buff="bootsGlutton"[\s\S]*?data-status-clock=""[\s\S]*?data-status-countdown=""[^>]*>2,5<\/span>/);
+  s.time+=1;assert.match(render(),/data-boot-buff="bootsGlutton"[\s\S]*?data-status-countdown=""[^>]*>1,5<\/span>/);
+  assert.match(render(),/data-doran-helmet-stack=""[^>]*>1<\/span>/);
   s.save.ioniaGear={};assert.doesNotMatch(render(),/data-doran-helmet-status=/);
  }finally{eng.destroy();soundFX.setMuted(muted);Object.assign(globalThis,old);}
 });

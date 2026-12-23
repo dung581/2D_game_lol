@@ -225,8 +225,10 @@ export interface EnemyEntity {
   airborneTimer: number;
   knockedUpAt: number;
   suspendedTimer: number;
+  suspendedMaxDuration?: number;
   stunnedUntilLanding: boolean;
   stunTimer?: number;
+  stunMaxDuration?: number;
   shenQSlowUntil?: number;
   shenTauntedUntil?: number;
   hitFlashTimer: number;
@@ -409,6 +411,8 @@ export interface HudSnapshot {
   doranHelmetStacks?: number;
   bootBuff?: {id:'bootsGlutton'|'bootsImmortal';bonus:number;remaining:number};
   scytheProcGold?: number;
+  scytheProcRemaining?: number;
+  doranHelmetRemaining?: number;
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   hpPotionCooldown: number;
@@ -463,6 +467,10 @@ export interface HudSnapshot {
     passiveCd: number;
     hpPotionRegenTimer: number;
     hpPotionRegenMaxDuration: number;
+    devGear?:IoniaGear[];
+    hpPotions?:number;
+    mpPotions?:number;
+    mpPotionRegen?:number;
     yoneShieldTimer: number;
     yoneSpiritTimer: number | null;
     yoneSpiritMaxDuration: number;
@@ -471,6 +479,9 @@ export interface HudSnapshot {
     crowdControl: 'airborne' | 'stunned' | 'suspended' | null;
     stunRemaining?: number;
     airborneRemaining?: number;
+    stunMaxDuration?: number;
+    suspendedRemaining?: number;
+    suspendedMaxDuration?: number;
   } | null;
   bannerMessage: string | null;
   tutorialFlags: {

@@ -1,3 +1,5 @@
+import {createDevBotGear,DEV_POTION_STOCK} from './devBotGear';
+import {ioniaGearBonus} from './ioniaGear';
 import { DEV_MANA_POTION_STARTING_STOCK } from './bagItems';
 import { CHAMPION_RESOURCE, newCombatResource } from './combatResource';
 import { createChampionBot, HARD_DEV_YASUO_BOT_POLICY, HARD_DEV_YONE_BOT_POLICY } from '../championBot';
@@ -12,7 +14,7 @@ import {
 } from '../champions/ioniaAlliesCombat';
 import { createInitialSave } from '../save';
 import { getDevAnimation } from './devAnimationCatalog';
-import type { ChampionKind, DevUnitKind, EnemyKind, RegionId } from '../types';
+import type { ChampionKind, DevUnitKind, EnemyEntity, EnemyKind, RegionId } from '../types';
 import {
   DEV_CHAMPION_LEVEL, DEV_LEVEL_LIMIT,
   ENEMY_TEMPLATES,
@@ -73,7 +75,7 @@ export function startDevMode(ctx: GameEngineContext): void {
     ...createInitialSave(),
     level: DEV_CHAMPION_LEVEL,
     gold: 9999,
-    hpPotions: 99,
+    hpPotions: DEV_POTION_STOCK,
     manaPotions: 0,
     firstPotionGranted: true,
     currentRegion: 'ionia_village',
@@ -164,6 +166,18 @@ export function startDevDuel(ctx: GameEngineContext, kind: EnemyKind): void {
   ctx.setGameState('PLAYING');
 }
 
+function applyDevEnemyEquipment(ctx:GameEngineContext,enemy:EnemyEntity):void{
+ const bot=enemy.bot;if(!bot)return;
+ const level=ctx.save.level;
+ bot.level=level;enemy.level=level;bot.devGear=createDevBotGear(bot.champion,level);
+ const base=computeChampionStats(level,bot.champion),gear=ioniaGearBonus(bot.devGear.gear);
+ enemy.hp=enemy.maxHp=base.maxHp+gear.maxHp;
+ enemy.atk=Math.round(base.attack*.84)+gear.attack;
+ enemy.magicPower=base.magicPower+gear.magicPower;
+ enemy.resource=newCombatResource(CHAMPION_RESOURCE[bot.champion],level);
+ bot.hpPotions=DEV_POTION_STOCK;bot.hpPotionCooldown=bot.hpPotionRegenTimer=bot.hpPotionRegenTickTimer=bot.hpPotionRegenMaxDuration=0;
+ bot.shield=bot.shieldTimer=0;
+}
 export function spawnDevEnemyAtFront(ctx: GameEngineContext, kind: EnemyKind): void {
   const region = REGIONS[ctx.save.currentRegion];
   const tmpl = ENEMY_TEMPLATES[kind];
@@ -184,10 +198,12 @@ export function spawnDevEnemyAtFront(ctx: GameEngineContext, kind: EnemyKind): v
         if (spawned.bot.champion === 'yasuo') spawned.bot.yasuoPolicy = HARD_DEV_YASUO_BOT_POLICY;
         if (spawned.bot.champion === 'yone') spawned.bot.yonePolicy = HARD_DEV_YONE_BOT_POLICY;
       }
-      spawned.hp = spawned.maxHp = ctx.player.maxHp;
-      const stats = computeChampionStats(ctx.save.level, spawned.bot.champion);
-      spawned.atk = Math.round(stats.attack * 0.84);
-      spawned.magicPower = stats.magicPower;
+      if(ctx.dev.isDevMode)applyDevEnemyEquipment(ctx,spawned);
+      else {
+        spawned.hp=spawned.maxHp=ctx.player.maxHp;
+        const stats=computeChampionStats(ctx.save.level,spawned.bot.champion);
+        spawned.atk=Math.round(stats.attack*.84);spawned.magicPower=stats.magicPower;
+      }
     }
   }
 }
@@ -319,11 +335,7 @@ export function setDevConfig(
     ctx.recalcPlayerStats(true);
     for(const enemy of ctx.enemies){
       if(enemy.bot && enemy.spawnIndex<0 && !enemy.dead){
-        const stats=computeChampionStats(ctx.save.level,enemy.bot.champion);
-        enemy.bot.level=ctx.save.level;enemy.level=ctx.save.level;enemy.hp=enemy.maxHp=ctx.player.maxHp;
-        enemy.atk=Math.round(stats.attack*.84);enemy.magicPower=stats.magicPower;
-        enemy.resource=newCombatResource(CHAMPION_RESOURCE[enemy.bot.champion],ctx.save.level);
-        enemy.bot.shield=enemy.bot.shieldTimer=0;
+        applyDevEnemyEquipment(ctx,enemy);
       }
       if(enemy.isDummy && enemy.dummyHealth){enemy.dummyHealth.hp=enemy.dummyHealth.maxHp=Math.max(500,ctx.player.maxHp);}
     }
@@ -377,6 +389,10 @@ export function resetDevPlayerState(ctx: GameEngineContext): void {
   ctx.dev.animationOverride = 'auto';
   ctx.recalcPlayerStats(true);
   resetPlayerCombatState(ctx);
+  ctx.save.hpPotions=DEV_POTION_STOCK;
+  ctx.save.manaPotions=ctx.player.resource?.kind==='mana'?DEV_POTION_STOCK:0;
+  ctx.save.shopPurchased={...ctx.save.shopPurchased,hp:0,mp:0};
+  ctx.save.shopPurchasedPrices={...ctx.save.shopPurchasedPrices,hp:{},mp:{}};
   ctx.projectiles = [];
   ctx.tornadoes = [];
   ctx.windWalls = [];
@@ -386,8 +402,7 @@ export function resetDevPlayerState(ctx: GameEngineContext): void {
     if ((enemy.spawnIndex ?? 0) >= 0 || !enemy.bot || enemy.dead) continue;
     const { champion, level, yasuoPolicy, yonePolicy } = enemy.bot;
     enemy.bot = { ...createChampionBot(champion, level), yasuoPolicy, yonePolicy };
-    enemy.hp = enemy.maxHp;
-    enemy.resource = newCombatResource(ENEMY_TEMPLATES[enemy.kind].resource ?? CHAMPION_RESOURCE[champion], level);
+    applyDevEnemyEquipment(ctx,enemy);
     enemy.airborneTimer = enemy.suspendedTimer = enemy.stunTimer = 0;
     enemy.stunnedUntilLanding = false;
     enemy.knockedUpAt = -Infinity;

@@ -17,6 +17,8 @@ Các mục trong mỗi tier được sắp xếp theo giá mua tăng dần.
 
 ### T1 – Cơ bản
 
+Tối đa **6 ô trang bị** trên người: 5 ô linh hoạt và 1 ô Giày riêng; ba lô 2 trang × 64 ô, bình cùng loại xếp chồng (Campaign không giới hạn, Dev tối đa 99 mỗi loại). Các giới hạn nhóm bên dưới vẫn giữ nguyên.
+
 **Starter:** Kiếm Doran, Khiên Doran và Nhẫn Doran dùng chung một ô Starter. Sở hữu cả ba được phép; chỉ một món có hiệu lực, đổi món tự đưa trang bị cũ về ba lô.
 
 **Giày:** Một ô riêng; có thể đeo cùng Starter, nhưng chỉ có một đôi giày được trang bị.
@@ -34,7 +36,7 @@ Các mục trong mỗi tier được sắp xếp theo giá mua tăng dần.
 
 | Icon | Vật phẩm | Loại | Giá&nbsp;&#8288;mua&nbsp;&#8288;(vàng) | Giá&nbsp;&#8288;bán&nbsp;&#8288;(vàng) | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
 | :---: | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
-| <img src="public/assets/items/scythe.png" width="40" alt="Lưỡi hái"> | Lưỡi hái | Tấn công / farm | 650&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 216&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv10 | Irelia | +15 Công vật lý. Hạ quái +2&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">, hạ boss +6&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. Dùng chung ô T2. Không thưởng vàng trong Dev Mode. Status bar lóe icon và số vàng thưởng trong 1,5 giây. |
+| <img src="public/assets/items/scythe.png" width="40" alt="Lưỡi hái"> | Lưỡi hái | Tấn công / farm | 650&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 216&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv10 | Irelia | +15 Công vật lý. Hạ quái +1–4&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">, hạ boss +3–12&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. Theo chênh cấp player với cấp gốc quái: 0–1 cấp +4, 2–3 +3, 4–5 +2, từ 6 +1; boss gấp ba. Dùng chung ô T2. Không thưởng vàng trong Dev Mode. Status bar lóe icon và số vàng thưởng trong 1,5 giây. |
 | <img src="public/assets/items/dark-seal.png" width="40" alt="Phong ấn hắc ám"> | Phong ấn hắc ám | Phép / tích lũy | 650&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 216&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv10 | Karma | +15 SMPT, +50 HP. Hạ quái +0,5 SMPT; boss +1,5 SMPT. Tối đa +30 SMPT thêm. Dùng chung ô T2. Tháo giữ stack; lắp lại khôi phục; chết, bán hoặc thả mất toàn bộ. Chỉ tích trong Campaign. Status bar hiện số stack 0–60 khi đeo. |
 | <img src="public/assets/items/doran-helmet.png" width="40" alt="Mũ Doran"> | Mũ Doran | Phòng thủ | 650&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 216&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv10 | Shen | +10 Giáp, +10 Kháng phép, +100 HP. Mỗi lần thực sự mất HP +0,5 Giáp/Kháng phép, tối đa +15 mỗi loại, hồi nội tại 0,5s. Sau 6s không nhận đòn, stack giảm nhanh dần về 0 trong 2s. Tử vong hoặc gỡ mất stack. Sát thương chuẩn kích hoạt nhưng không bị giảm bởi chống chịu. Dùng chung ô T2. Status bar hiện số stack 0–30 khi đeo. |
 | <img src="public/assets/items/boots-glutton.png" width="40" alt="Giày Phàm Ăn"> | Giày Phàm Ăn | Giày nâng cấp | 1.400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 466&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv10 | Hayun | +25 tốc chạy; +3% hút máu toàn phần; hạ unit thêm 2% trong 2,5s. |
@@ -61,7 +63,7 @@ Kiếm Phiến Ionia và Linh Kiếm Hộ Thể đã loại bỏ. Save cũ sở 
 
 ## 2. Nâng cấp bình hồi phục tại Karma
 
-HP và MP nâng cấp hoàn toàn độc lập. **Giá mua mỗi bình tăng 10 vàng mỗi bậc nâng cấp của loại bình đó.** Không giới hạn số bình mua bằng vàng; nâng cấp chỉ tăng tỷ lệ hồi, không tăng sức chứa hoặc thay đổi thời gian hồi 6 giây.
+HP và MP nâng cấp hoàn toàn độc lập. **Giá mua mỗi bình tăng 10 vàng mỗi bậc nâng cấp của loại bình đó.** Campaign không giới hạn số bình mua bằng vàng; Dev tối đa 99 bình mỗi loại; nâng cấp chỉ tăng tỷ lệ hồi, không tăng sức chứa hoặc thay đổi thời gian hồi 6 giây.
 
 | Bậc nâng | Hồi HP | Hồi MP | Giá nâng mỗi loại | Tổng chi phí từ gốc cho mỗi loại | Giá mua HP/bình | Giá mua MP/bình |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
