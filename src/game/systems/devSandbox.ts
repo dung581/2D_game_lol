@@ -119,7 +119,7 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
 
   const p = ctx.player;
   p.resource = newCombatResource(CHAMPION_RESOURCE[champion], ctx.save.level);
-  if (ctx.dev.isDevMode) {ctx.save.shopPurchased={...ctx.save.shopPurchased,mp:0};ctx.save.manaPotions=p.resource?.kind==='mana'?DEV_MANA_POTION_STARTING_STOCK:0;p.manaPotionRegen=p.manaPotionCooldown=p.manaPotionRegenTickTimer=p.manaPotionRegenMaxDuration=0;}
+  if (ctx.dev.isDevMode) {ctx.save.shopPurchased={...ctx.save.shopPurchased,mp:0};ctx.save.shopPurchasedPrices={...ctx.save.shopPurchasedPrices,mp:{}};ctx.save.manaPotions=p.resource?.kind==='mana'?DEV_MANA_POTION_STARTING_STOCK:0;p.manaPotionRegen=p.manaPotionCooldown=p.manaPotionRegenTickTimer=p.manaPotionRegenMaxDuration=0;}
   const cooldowns = champion === 'yone'
     ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, ctx.save.level) }
     : isPlayableIonianAlly(champion)

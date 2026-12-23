@@ -129,8 +129,10 @@ export interface PlayerSaveData {
   hpPotions: number;
   manaPotions?: number;
   manaPotionHealPercent?: number;
+  manaPotionBalanceVersion?: 1;
   trialCards?: number;
   shopPurchased?: import("./systems/shopResale").PurchasedStock;
+  shopPurchasedPrices?: import("./systems/shopResale").PurchasedPotionPrices;
   templeBellsSolved?: boolean;
   spiritFallsCleared?: boolean;
   templeQuestAccepted?: boolean;
@@ -390,6 +392,7 @@ export interface HudSnapshot {
   manaPotionHealPercent?: number;
   trialCards?: number;
   shopPurchased?: import("./systems/shopResale").PurchasedStock;
+  shopPurchasedPrices?: import("./systems/shopResale").PurchasedPotionPrices;
   templeBellProgress?: number;
   metChampions?: TrialChampion[];
   trialRemaining?: number;

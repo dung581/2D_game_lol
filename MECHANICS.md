@@ -1,6 +1,6 @@
 # MECHANICS – Cơ chế chung của Runeterra
 
-> Bản v0.2.2 · 23/12/2026. Tài liệu quy định **luật chơi và thông số chung**. Không liệt kê kỹ năng từng tướng, chỉ số quái, boss hay nội dung nhiệm vụ. Danh sách trang bị: [ITEMS.md](ITEMS.md). Kịch bản: [campaign.md](campaign.md).
+> Bản v0.2.3 · 23/12/2026. Tài liệu quy định **luật chơi và thông số chung**. Không liệt kê kỹ năng từng tướng, chỉ số quái, boss hay nội dung nhiệm vụ. Danh sách trang bị: [ITEMS.md](ITEMS.md). Kịch bản: [campaign.md](campaign.md).
 
 ## 1. Chỉ số cơ bản và tăng trưởng
 
@@ -58,13 +58,14 @@ Các giá trị là **mốc cơ sở chung**, chưa tính ngoại lệ lớp nh�
 | Icon / cơ chế | Quy tắc |
 | :--- | :--- |
 | <img src="public/assets/icon/poro_health_potion.png" width="32" alt="Bình HP"> Bình HP | Hồi 8–20% HP tối đa trong 6 giây (6 nhịp, mỗi giây một nhịp). |
-| <img src="public/assets/items/mana-potion.png" width="32" alt="Bình MP"> Bình MP | Hồi 20–32% Mana tối đa trong 6 giây; không hồi Nộ hoặc Nội năng. |
+| <img src="public/assets/items/mana-potion.png" width="32" alt="Bình MP"> Bình MP | Hồi 10–22% Mana tối đa trong 6 giây; không hồi Nộ hoặc Nội năng. |
 | Hồi chiêu bình | 1 giây. Dùng tiếp hợp lệ nối thời gian hồi, không hồi tức thời. |
 | Số lượng bình | Không có giới hạn gameplay cố định; mua bằng vàng, mỗi lần dùng trừ một bình. |
 | Nâng cấp hồi phục | Từng nhánh HP và MP độc lập; mỗi bậc +1 điểm %, tối đa 12 bậc. Giá từng bậc 1.000–12.000 vàng; tổng 78.000 vàng mỗi nhánh. |
 | <img src="public/assets/icons/money_icon.svg" width="24" alt="Vàng"> Vàng bắt đầu | 120 vàng trong save mới. |
+| Giá bình theo bậc | HP: 35 + 10 × bậc HP; MP: 40 + 10 × bậc MP. Bậc gốc 0, tối đa 12; giá mua tối đa HP 155g, MP 160g. |
 | Mua vật phẩm | Đủ vàng, cấp yêu cầu và đứng cạnh cửa hàng hợp lệ; điều kiện cụ thể theo danh mục. |
-| Bán vật phẩm | Giá bằng `floor(giá mua gốc / 3)`, tính theo từng đơn vị; chỉ bán vật phẩm đã mua và còn sở hữu. |
+| Bán vật phẩm | Giá bằng `floor(giá thực trả lúc mua / 3)`, tính theo từng đơn vị; chỉ bán vật phẩm đã mua và còn sở hữu. |
 | Trang bị | Chỉ cộng chỉ số/hiệu ứng khi đang đeo; tháo thì mất hiệu quả. |
 | Vật phẩm tiêu hao | Dùng trừ số lượng; quà tặng miễn phí không bán lại. |
 | Ba lô | Cho xem, dùng, trang bị, tháo hoặc thả vật phẩm theo điều kiện phù hợp. |

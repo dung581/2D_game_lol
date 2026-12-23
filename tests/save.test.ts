@@ -135,13 +135,16 @@ test('loadSaveData preserves the latest recoverable gold pouch', () => {
   assert.equal(loadSaveData()?.deathGoldPouch, undefined);
 });
 
-test('MP potion upgrade is stored separately from HP and old saves retain their 20% base and stock',()=>{
+test('MP potion upgrade is stored separately from HP and old saves preserve their purchased tier at the new 10% base',()=>{
  const legacy={...createInitialSave(),manaPotions:3,hpPotionHealPercent:15};
  delete legacy.manaPotionHealPercent;
+ delete legacy.manaPotionBalanceVersion;
  writeSaveData(legacy);
  const old=loadSaveData()!;
- assert.equal(old.manaPotionHealPercent,20);assert.equal(old.manaPotions,3);assert.equal(old.hpPotionHealPercent,15);
- writeSaveData({...old,manaPotionHealPercent:27,manaPotions:145,hpPotions:171});
+ assert.equal(old.manaPotionHealPercent,10);assert.equal(old.manaPotions,3);assert.equal(old.hpPotionHealPercent,15);
+ writeSaveData({...legacy,manaPotionHealPercent:27,manaPotions:145,hpPotions:171});
  const result=loadSaveData()!;
- assert.equal(result.manaPotionHealPercent,27);assert.equal(result.manaPotions,145);assert.equal(result.hpPotions,171);assert.equal(result.hpPotionHealPercent,15);
+ assert.equal(result.manaPotionHealPercent,17);assert.equal(result.manaPotions,145);assert.equal(result.hpPotions,171);assert.equal(result.hpPotionHealPercent,15);
+ assert.equal(result.manaPotionBalanceVersion,1);
+ writeSaveData(result);assert.equal(loadSaveData()?.manaPotionHealPercent,17,'new save never nerfs a second time');
 });

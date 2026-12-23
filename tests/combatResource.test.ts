@@ -12,6 +12,7 @@ import { spawnEnemyFromTemplate } from '../src/game/systems/enemies';
 import { startDevMode, resetDevPlayerState } from '../src/game/systems/devSandbox';
 import { buildHudSnapshot } from '../src/game/systems/hudSnapshot';
 import { changeResource, newCombatResource, spendResource, updateResource } from '../src/game/systems/combatResource';
+import { getNextManaPotionUpgrade,sanitizeManaPotionPercent } from '../src/game/systems/bagItems';
 import { ENEMY_TEMPLATES, REGIONS } from '../src/game/worldData';
 
 function withEngine(run: (engine: any, state: any) => void) {
@@ -247,7 +248,7 @@ test('Karma shop sells mana potions only to mana champions, and slot 2 spends an
   engine.triggerSkillFromUi('MP');
   assert.equal(s.save.manaPotions,0);
   for(let i=0;i<6*60;i++)engine.update(1/60);
-  assert.ok(Math.abs(mana.current-mana.max*.2)<.001);
+  assert.ok(Math.abs(mana.current-mana.max*.1)<.001);
   for(const champ of ['shen','yasuo']) {
     engine.selectDevUnit(champ);
     s.player.x=npc.x-s.player.w/2;s.player.y=npc.y-s.player.h;
@@ -444,13 +445,13 @@ test('Karma MP potions have independent upgrade tiers, six one-second ticks and 
  engine.selectDevUnit('karma');s.enemies=[];s.dev.panelOpen=false;s.dev.enemyAiActive=false;
  const npc=REGIONS.ionia_village.npcs.find(n=>n.id==='merchant_arelia')!;
  Object.assign(s.player,{x:npc.x-s.player.w/2,y:npc.y-s.player.h,onGround:true});
- s.save.gold=10000;s.save.manaPotions=2;s.save.hpPotionHealPercent=8;s.save.manaPotionHealPercent=20;
+ s.save.gold=10000;s.save.manaPotions=2;s.save.hpPotionHealPercent=8;s.save.manaPotionHealPercent=10;
  assert.equal(engine.upgradeManaPotion().ok,true);
- assert.equal(s.save.manaPotionHealPercent,21);assert.equal(s.save.hpPotionHealPercent,8);
+ assert.equal(s.save.manaPotionHealPercent,11);assert.equal(s.save.hpPotionHealPercent,8);
  assert.equal(s.save.gold,9000);
  assert.equal(engine.upgradeHpPotion().ok,true);assert.equal(s.save.hpPotionHealPercent,9);
- assert.equal(s.save.manaPotionHealPercent,21);assert.equal(s.save.gold,8000);
- assert.equal(engine.upgradeManaPotion().ok,true);assert.equal(s.save.manaPotionHealPercent,22);
+ assert.equal(s.save.manaPotionHealPercent,11);assert.equal(s.save.gold,8000);
+ assert.equal(engine.upgradeManaPotion().ok,true);assert.equal(s.save.manaPotionHealPercent,12);
  assert.equal(s.save.manaPotions,2);assert.equal(s.save.gold,6000);
  s.player.resource.current=0;
  const mana=s.player.resource;
@@ -458,10 +459,10 @@ test('Karma MP potions have independent upgrade tiers, six one-second ticks and 
  for(let i=0;i<30;i++)engine.update(1/60);
  assert.equal(mana.current,0);
  for(let i=0;i<30;i++)engine.update(1/60);
- assert.ok(Math.abs(mana.current-mana.max*.22/6)<1e-5);
+ assert.ok(Math.abs(mana.current-mana.max*.12/6)<1e-5);
  engine.triggerSkillFromUi('MP');assert.ok(Math.abs(s.player.manaPotionRegen-11)<1e-5);assert.equal(s.save.manaPotions,0);
  for(let i=0;i<660;i++)engine.update(1/60);
- assert.ok(Math.abs(mana.current-mana.max*.44)<1e-4);
+ assert.ok(Math.abs(mana.current-mana.max*.24)<1e-4);
  assert.equal(s.player.manaPotionRegen,0);
  const markup=renderToStaticMarkup(createElement(GameHud,{hud:buildHudSnapshot(s)} as ComponentProps<typeof GameHud>));
  assert.match(markup,/data-combat-resource="mana"/);
@@ -471,13 +472,13 @@ test('Karma can stock over 99 MP potions with gold and upgrades never add stock'
  engine.selectDevUnit('karma');s.enemies=[];s.dev.panelOpen=false;s.dev.enemyAiActive=false;
  const npc=REGIONS.ionia_village.npcs.find(n=>n.id==='merchant_arelia')!;
  Object.assign(s.player,{x:npc.x-s.player.w/2,y:npc.y-s.player.h,onGround:true});
- s.save.gold=30000;s.save.manaPotions=99;s.save.manaPotionHealPercent=29;
+ s.save.gold=30000;s.save.manaPotions=99;s.save.manaPotionHealPercent=19;
  for(let i=0;i<12;i++)assert.equal(engine.buyPotion('mp').ok,true);
- assert.equal(s.save.manaPotions,111);assert.equal(s.save.gold,30000-12*40);
+ assert.equal(s.save.manaPotions,111);assert.equal(s.save.gold,30000-12*130);
  assert.equal(engine.upgradeManaPotion().ok,true);
- assert.equal(s.save.manaPotionHealPercent,30);
+ assert.equal(s.save.manaPotionHealPercent,20);
  assert.equal(s.save.manaPotions,111);
- assert.equal(s.save.gold,30000-12*40-10000);
+ assert.equal(s.save.gold,30000-12*130-10000);
  s.save.gold=39;assert.equal(engine.buyPotion('mp').ok,false);assert.equal(s.save.manaPotions,111);
 }));
 
@@ -493,3 +494,9 @@ test('unlimited HP and MP stocks can be dropped and recovered above former capac
    assert.equal(s.save.bagDrops?.length??0,0);
  }
 }));
+
+test('MP potion max is 22% after 12 paid 1-point upgrades',()=>{
+ let percent=10,total=0;
+ for(let i=1;i<=12;i++){const tier=getNextManaPotionUpgrade(percent)!;assert.equal(tier.cost,i*1000);assert.equal(tier.healPercent,10+i);total+=tier.cost;percent=tier.healPercent;}
+ assert.equal(percent,22);assert.equal(total,78000);assert.equal(getNextManaPotionUpgrade(22),null);assert.equal(sanitizeManaPotionPercent(99),22);
+});

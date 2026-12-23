@@ -1,4 +1,5 @@
 import { getQuestAcceptedIds, getQuestCompletionOrder } from './questJournal';
+import { MANA_POTION_BASE_HEAL_PERCENT } from './bagItems';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_PATROL_COUNT, cleanBorderWaveKills } from './borderSkirmish';
 import { metTrialChampions } from './championTrial';
 import { BRIDGE_INTEGRITY_MAX } from './bridgeBossPhases';
@@ -103,9 +104,10 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     deathGoldAmount: ctx.dev.isDevMode ? undefined : ctx.save.deathGoldPouch?.amount,
     hpPotions: ctx.save.hpPotions,
     manaPotions:ctx.save.manaPotions ?? 0,
-    manaPotionHealPercent:ctx.save.manaPotionHealPercent??20,
+    manaPotionHealPercent:ctx.save.manaPotionHealPercent??MANA_POTION_BASE_HEAL_PERCENT,
     trialCards:ctx.save.trialCards ?? 0,
     shopPurchased:ctx.save.shopPurchased,
+    shopPurchasedPrices:ctx.save.shopPurchasedPrices,
     templeBellProgress:region.id==='ionia_wind_temple' ? ctx.templeBellStep??0 : undefined,
     metChampions:metTrialChampions(ctx.save),
     trialRemaining:ctx.trialRemaining,

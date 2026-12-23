@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createInitialSave,grantFirstPoroPotions,loadSaveData,writeSaveData} from '../src/game/save';
-import {shopSellPrice,markShopPurchase,spendShopStock,listShopSales,removeShopSale} from '../src/game/systems/shopResale';
+import {shopSellPrice,markShopPurchase,spendShopStock,listShopSales,removeShopSale,shopBuyPrice,shopSaleGold} from '../src/game/systems/shopResale';
 import {buyPotion,sellShopItem,actOnBagItem,pickUpBagDrop} from '../src/game/systems/quests';
 import {YasuoGameEngine} from '../src/game/engine';
 import {soundFX} from '../src/game/audio';
@@ -83,4 +83,41 @@ test('all merchants expose a sale tab; Doran appears for purchase only in Shen s
     if(activeModal==='NPC_SHEN')assert.match(html,/Khiên Doran/);
     else assert.doesNotMatch(html,/Khiên Doran/);
   }
+});
+
+test('potion prices scale 10 gold per own upgrade, old stock sells at the actually paid price',()=>{
+ const s=createInitialSave();grantFirstPoroPotions(s);
+ assert.equal(shopBuyPrice('hp',s),35);assert.equal(shopBuyPrice('mp',s),40);
+ markShopPurchase(s,'hp');s.hpPotions++;
+ s.hpPotionHealPercent=20;
+ assert.equal(shopBuyPrice('hp',s),155);assert.equal(shopBuyPrice('mp',s),40);
+ markShopPurchase(s,'hp');s.hpPotions++;
+ s.manaPotionHealPercent=22;
+ assert.equal(shopBuyPrice('mp',s),160);assert.equal(shopBuyPrice('hp',s),155);
+ const sale=listShopSales(s).find(x=>x.id==='hp')!;
+ assert.equal(sale.price,11);assert.equal(sale.maxPrice,51);assert.equal(shopSaleGold(sale,2),62);
+ const prior=s.gold;assert.equal(removeShopSale(s,'hp',1),11);
+ assert.equal(removeShopSale(s,'hp',1),51);assert.equal(s.gold,prior+62);assert.equal(s.hpPotions,2);
+});
+
+test('upgraded potion purchase charges quoted price and drop/reload keeps exact cost',()=>{
+ const oldWindow=globalThis.window,oldImage=globalThis.Image,oldStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),muted=soundFX.isMuted();let raw:string|null=null;const noop=()=>{};
+ Object.assign(globalThis,{window:{innerWidth:1280,innerHeight:720,addEventListener:noop,removeEventListener:noop},Image:class{}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{setItem(_k:string,v:string){raw=v;},getItem(){return raw;}}});
+ soundFX.setMuted(true);
+ try {
+  const eng:any=new YasuoGameEngine({clientWidth:1280,clientHeight:720,getContext:()=>({setTransform:noop})} as any,{onHudUpdate:noop,onGameStateChange:noop,onOpenNpc:noop,onToggleMap:noop,onToggleBag:noop});
+  try{
+   eng.startDevMode();const s=eng.state;s.dev.isDevMode=false;s.dev.panelOpen=false;s.save=createInitialSave();eng.loadRegion('ionia_village');
+   s.save.firstPotionGranted=true;s.save.hpPotions=0;s.save.hpPotionHealPercent=20;s.save.gold=154;
+   const p=s.player,npc=REGIONS.ionia_village.npcs.find(x=>x.id==='merchant_arelia')!;
+   Object.assign(p,{x:npc.x-p.w/2,y:npc.y-p.h,onGround:true});
+   assert.equal(buyPotion(s,'hp').ok,false);s.save.gold=300;assert.equal(buyPotion(s,'hp').ok,true);assert.equal(s.save.gold,145);
+   p.x=100;p.y=REGIONS.ionia_village.groundY-p.h;p.onGround=true;
+   assert.equal(actOnBagItem(s,'hp','drop').ok,true);assert.equal(s.save.bagDrops[0].shopPrice,155);
+   writeSaveData(s.save);s.save=loadSaveData()!;assert.equal(s.save.bagDrops[0].shopPrice,155);
+   assert.equal(pickUpBagDrop(s),true);assert.equal(listShopSales(s.save)[0].price,51);
+   writeSaveData(s.save);assert.equal(listShopSales(loadSaveData()!)[0].price,51);
+  }finally{eng.destroy();}
+ }finally{Object.assign(globalThis,{window:oldWindow,Image:oldImage});soundFX.setMuted(muted);if(oldStorage)Object.defineProperty(globalThis,'localStorage',oldStorage);else delete (globalThis as any).localStorage;}
 });

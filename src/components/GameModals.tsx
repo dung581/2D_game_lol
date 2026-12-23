@@ -3,7 +3,7 @@ import {ShopTradeTabs,type ShopSellAction,type ShopOffer} from './ShopTradeTabs'
 import { GameVersionLabel } from './GameVersionLabel';
 import { type TrialChampion } from '../game/systems/championTrial';
 import { PlayerInventory, type BagItemAction } from './PlayerInventory';
-import { HP_POTION_COST,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS } from '../game/systems/bagItems';
+import { getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,MANA_POTION_MAX_HEAL_PERCENT,potionBuyPrice } from '../game/systems/bagItems';
 import { Droplet } from 'lucide-react';
 import { resourceStyle } from '../game/systems/combatResource';
 import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/systems/combat';
@@ -443,15 +443,15 @@ export const GameModals: React.FC<GameModalsProps> = ({
     const hpUpgrade=getNextPoroPotionUpgrade(hud.hpPotionHealPercent),mpUpgrade=getNextManaPotionUpgrade(manaPercent);
     const mayBuyMana=hud.resource?.kind==='mana'||(!hud.isDevMode&&hud.champion==='yasuo');
     const hpOffer:ShopOffer={id:'hp',count:hud.hpPotions,description:`Hồi ${hud.hpPotionHealPercent}% HP tối đa trong 6 giây.`,
-      disabledReason:!hud.firstPotionGranted?'Nhận quà Karma trước':hud.gold<HP_POTION_COST?'Không đủ vàng':undefined,
+      disabledReason:!hud.firstPotionGranted?'Nhận quà Karma trước':hud.gold<potionBuyPrice('hp',hud.hpPotionHealPercent)?'Không đủ vàng':undefined,
       buy:()=>onBuyPotion?.('hp')??unavailable(),
       upgrade:hpUpgrade?{label:`Nâng lên ${hpUpgrade.healPercent}% · ${hpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:hud.gold<hpUpgrade.cost||!onUpgradeHpPotion,run:()=>onUpgradeHpPotion?.()??unavailable()}
         :{label:'Đã tối đa: 20% HP',disabled:true,run:unavailable}};
     const mpOffer:ShopOffer={id:'mp',count:hud.manaPotions??0,description:`Hồi ${manaPercent}% MP tối đa trong ${MANA_POTION_SECONDS} giây · Chỉ tướng có Mana mới dùng được.`,
-      disabledReason:!mayBuyMana?'Chỉ tướng dùng MP mới mua được':hud.gold<MANA_POTION_COST?'Không đủ vàng':undefined,
+      disabledReason:!mayBuyMana?'Chỉ tướng dùng MP mới mua được':hud.gold<potionBuyPrice('mp',manaPercent)?'Không đủ vàng':undefined,
       buy:()=>onBuyPotion?.('mp')??unavailable(),
       upgrade:mpUpgrade?{label:`Nâng lên ${mpUpgrade.healPercent}% · ${mpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:!mayBuyMana||hud.gold<mpUpgrade.cost||!onUpgradeManaPotion,run:()=>onUpgradeManaPotion?.()??unavailable()}
-        :{label:'Đã tối đa: 32% MP',disabled:true,run:unavailable}};
+        :{label:`Đã tối đa: ${MANA_POTION_MAX_HEAL_PERCENT}% MP`,disabled:true,run:unavailable}};
     const offers=activeModal==='NPC_SHEN'?[gearOffer('doran')]:activeModal==='NPC_IRELIA'?[gearOffer('doranBlade')]:activeModal==='NPC_HAYUN'?[]:[hpOffer,mpOffer,gearOffer('doranRing')];
     const title=activeModal==='NPC_SHEN'?'Shen · Vũ khí phòng thủ':activeModal==='NPC_IRELIA'?'Irelia · Vũ khí tấn công':activeModal==='NPC_HAYUN'?'Hayun · Người Buôn Cổ Vật':'Karma · Cửa hàng bình hồi phục';
     return <ModalShell title={title} onClose={onCloseModal} merchant>

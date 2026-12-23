@@ -1,6 +1,6 @@
 # ITEMS – Danh sách vật phẩm Runeterra
 
-> Bản v0.2.2 · ngày 23/12/2026. Danh mục theo bản cập nhật Khiên Doran và Kiếm Doran. Tier dưới đây là **quy ước phân loại danh mục**, chưa phải hệ thống ghép/nâng cấp trang bị trong gameplay. Giá tính bằng vàng.
+> Bản v0.2.3 · ngày 23/12/2026. Danh mục theo bản cập nhật Khiên Doran và Kiếm Doran. Tier dưới đây là **quy ước phân loại danh mục**, chưa phải hệ thống ghép/nâng cấp trang bị trong gameplay. Giá tính bằng vàng.
 
 ## 1. Danh sách vật phẩm
 
@@ -12,8 +12,8 @@ Các mục trong mỗi tier được sắp xếp theo giá mua tăng dần.
 
 | Icon | Vật phẩm | Loại | Mua | Bán | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
 | :---: | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
-| <img src="public/assets/icon/poro_health_potion.png" width="40" alt="Bình máu Poro"> | Bình máu Poro | Hồi phục HP | 35 | 11 | Không | Karma | Hồi 8% HP tối đa trong 6 giây; nâng cấp tối đa 20%. Karma tặng 2 bình lần đầu. |
-| <img src="public/assets/items/mana-potion.png" width="40" alt="Bình hồi năng lượng"> | Bình hồi năng lượng | Hồi phục MP | 40 | 13 | Không | Karma | Hồi 20% MP tối đa trong 6 giây; tối đa 32% khi nâng cấp. Chỉ dùng khi tướng có mana. |
+| <img src="public/assets/icon/poro_health_potion.png" width="40" alt="Bình máu Poro"> | Bình máu Poro | Hồi phục HP | 35–155 | 11–51 | Không | Karma | Hồi 8% HP tối đa trong 6 giây; nâng cấp tối đa 20%. Karma tặng 2 bình lần đầu. |
+| <img src="public/assets/items/mana-potion.png" width="40" alt="Bình hồi năng lượng"> | Bình hồi năng lượng | Hồi phục MP | 40–160 | 13–53 | Không | Karma | Hồi 10% MP tối đa trong 6 giây; tối đa 22% khi nâng cấp. Chỉ dùng khi tướng có mana. |
 
 ### T1 – Cơ bản
 
@@ -43,29 +43,29 @@ Kiếm Phiến Ionia và Linh Kiếm Hộ Thể đã loại bỏ. Save cũ sở 
 
 ## 2. Nâng cấp bình hồi phục tại Karma
 
-HP và MP nâng cấp hoàn toàn độc lập. Không giới hạn số bình mua bằng vàng; nâng cấp chỉ tăng tỷ lệ hồi, không tăng sức chứa hoặc thay đổi thời gian hồi 6 giây.
+HP và MP nâng cấp hoàn toàn độc lập. **Giá mua mỗi bình tăng 10 vàng mỗi bậc nâng cấp của loại bình đó.** Không giới hạn số bình mua bằng vàng; nâng cấp chỉ tăng tỷ lệ hồi, không tăng sức chứa hoặc thay đổi thời gian hồi 6 giây.
 
-| Bậc nâng | Hồi HP | Hồi MP | Giá nâng mỗi loại | Tổng chi phí từ gốc cho mỗi loại |
-| ---: | ---: | ---: | ---: | ---: |
-| Gốc | 8% | 20% | 0 | 0 |
-| 1 | 9% | 21% | 1.000 | 1.000 |
-| 2 | 10% | 22% | 2.000 | 3.000 |
-| 3 | 11% | 23% | 3.000 | 6.000 |
-| 4 | 12% | 24% | 4.000 | 10.000 |
-| 5 | 13% | 25% | 5.000 | 15.000 |
-| 6 | 14% | 26% | 6.000 | 21.000 |
-| 7 | 15% | 27% | 7.000 | 28.000 |
-| 8 | 16% | 28% | 8.000 | 36.000 |
-| 9 | 17% | 29% | 9.000 | 45.000 |
-| 10 | 18% | 30% | 10.000 | 55.000 |
-| 11 | 19% | 31% | 11.000 | 66.000 |
-| 12 · Tối đa | 20% | 32% | 12.000 | 78.000 |
+| Bậc nâng | Hồi HP | Hồi MP | Giá nâng mỗi loại | Tổng chi phí từ gốc cho mỗi loại | Giá mua HP/bình | Giá mua MP/bình |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gốc | 8% | 10% | 0 | 0 | 35 | 40 |
+| 1 | 9% | 11% | 1.000 | 1.000 | 45 | 50 |
+| 2 | 10% | 12% | 2.000 | 3.000 | 55 | 60 |
+| 3 | 11% | 13% | 3.000 | 6.000 | 65 | 70 |
+| 4 | 12% | 14% | 4.000 | 10.000 | 75 | 80 |
+| 5 | 13% | 15% | 5.000 | 15.000 | 85 | 90 |
+| 6 | 14% | 16% | 6.000 | 21.000 | 95 | 100 |
+| 7 | 15% | 17% | 7.000 | 28.000 | 105 | 110 |
+| 8 | 16% | 18% | 8.000 | 36.000 | 115 | 120 |
+| 9 | 17% | 19% | 9.000 | 45.000 | 125 | 130 |
+| 10 | 18% | 20% | 10.000 | 55.000 | 135 | 140 |
+| 11 | 19% | 21% | 11.000 | 66.000 | 145 | 150 |
+| 12 · Tối đa | 20% | 22% | 12.000 | 78.000 | 155 | 160 |
 
 ## 3. Quy ước chung
 
 | Cơ chế | Quy định |
 | :--- | :--- |
-| Giá bán lại | Mọi vật phẩm mua từ shop bán lại bằng 1/3 giá mua gốc, làm tròn xuống từng đơn vị. |
+| Giá bán lại | Mọi vật phẩm mua từ shop bán lại bằng 1/3 giá thực trả lúc mua từng món, làm tròn xuống từng đơn vị. Bình mua giá cũ không tự tăng giá bán sau khi nâng cấp. |
 | Bán vật phẩm | Đứng cạnh NPC và mở tab Bán trong shop; không bán vật phẩm đã dùng hoặc không còn sở hữu. Bình tặng miễn phí không bán được. |
 | Trang bị | Chỉ có hiệu lực khi đang đeo. Mua trang bị sẽ tự đeo; có thể tháo, bán, thả xuống đất và nhặt lại. |
 | Hút máu toàn phần | Tính 2,5% sát thương đã tính sau giảm thiểu; gồm vật lý, phép, chuẩn, bù nhìn, khiên hấp thụ, sát thương dư và nhiều mục tiêu. Không hồi quá HP tối đa; loại trừ kết liễu tức thì đặc biệt. |

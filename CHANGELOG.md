@@ -6,10 +6,17 @@
 
 **Chi tiết từng tướng:** [Yasuo](update/yasuo.md) · [Yone](update/yone.md) · [Karma](update/karma.md) · [Shen](update/shen.md) · [Irelia](update/irelia.md).
 
+## 23/12/2026 · v0.2.3
+
+| Nhóm | Loại | Mục | Thay đổi người chơi thấy |
+| :--- | :--- | :--- | :--- |
+| **Cân bằng** | 🔴 **Nerf** | **Giá bình HP/MP theo bậc** | Mỗi bậc nâng của từng loại bình tăng giá mua **10 vàng**. HP **35 → 155g**, MP **40 → 160g** ở bậc 12. Bán lại bằng 1/3 giá thực trả từng bình; không tự tăng giá bán của bình cũ. |
+
 ## 23/12/2026 · v0.2.2
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |
 | :--- | :--- | :--- | :--- |
+| **Cân bằng** | 🔴 **Nerf** | **Bình hồi Mana** | Lượng hồi gốc **20% → 10% MP** trong 6 giây, tối đa khi nâng đủ 12 bậc **32% → 22%**. Giữ số bình, giá, bậc nâng đã mua và nhịp hồi; không đổi bình HP. |
 | **Giao diện** | 🔵 **Cập nhật** | **Shop gọn và tránh HUD** | Thu gọn header, tab, giá, lưới và thao tác mua/bán/nâng cấp. Cửa hàng tự chừa ít nhất 16px dưới HUD người chơi, dành chỗ cho điều khiển cảm ứng; chỉ cuộn khi thực sự thiếu chỗ. |
 | **Trang bị** | 🔵 **Cập nhật** | **Nhẫn Doran** | Karma bán **450 vàng, cấp 3+**, +10 SMPT; gây sát thương kích hoạt hồi 3 MP sau 5 giây, không cộng dồn hoặc làm mới thời gian. Chỉ hồi Mana. |
 | **Trang bị** | 🔵 **Cập nhật** | **Danh mục** | Bỏ Linh Kiếm Hộ Thể, hoàn 180 vàng cho bản sở hữu cũ. Thẻ Thử Tướng ngừng bán mới; thẻ cũ vẫn dùng được. |

@@ -1,9 +1,9 @@
 import { getQuestCompletionOrder, POTION_QUEST_ID, recordQuestCompletion, recordQuestAcceptance } from './systems/questJournal';
 import { IONIA_GEAR_IDS } from './systems/ioniaGear';
-import {normalizePurchasedStock} from './systems/shopResale';
+import {normalizePurchasedStock,normalizePurchasedPotionPrices} from './systems/shopResale';
 import { migrateCampaignRoute } from './systems/campaignRoute';
 import { isTrialChampion, TRIAL_CAPACITY } from './systems/championTrial';
-import { BAG_GROUND_LIMIT, cleanBagDrops, normalizePotionCount,sanitizeManaPotionPercent } from './systems/bagItems';
+import { BAG_GROUND_LIMIT, cleanBagDrops, normalizePotionCount,migrateManaPotionPercent,MANA_POTION_BASE_HEAL_PERCENT } from './systems/bagItems';
 import { sanitizeDeathGoldPouch } from './systems/deathGold';
 import { PlayerSaveData } from './types';
 import { PORO_POTION_BASE_HEAL_PERCENT, PORO_POTION_MAX_HEAL_PERCENT, REGIONS } from './worldData';
@@ -18,7 +18,9 @@ export function createInitialSave(): PlayerSaveData {
     gold: 120,
     hpPotions: 0,
     shopPurchased:{},
-    manaPotionHealPercent:20,
+    shopPurchasedPrices:{},
+    manaPotionHealPercent:MANA_POTION_BASE_HEAL_PERCENT,
+    manaPotionBalanceVersion:1,
     firstPotionGranted: false,
     hpPotionHealPercent: PORO_POTION_BASE_HEAL_PERCENT,
     currentRegion: 'wasteland_prologue',
@@ -86,7 +88,8 @@ export function loadSaveData(): PlayerSaveData | null {
           (typeof parsed.totalKills === 'number' && parsed.totalKills > 0) ||
           (Array.isArray(parsed.unlockedRegions) && parsed.unlockedRegions.includes('ionia_forest')),
       hpPotionHealPercent: healPercent,
-      manaPotionHealPercent:sanitizeManaPotionPercent(manaPotionHealPercent),
+      manaPotionHealPercent:migrateManaPotionPercent(manaPotionHealPercent,parsed.manaPotionBalanceVersion),
+      manaPotionBalanceVersion:1,
       ...(typeof manaPotions==='number' && Number.isFinite(manaPotions) ?
         {manaPotions:normalizePotionCount(manaPotions)} : {}),
       ...(typeof trialCards === 'number' && Number.isFinite(trialCards) ? { trialCards: Math.max(0, Math.min(TRIAL_CAPACITY, Math.floor(trialCards))) } : {}),
@@ -101,6 +104,12 @@ export function loadSaveData(): PlayerSaveData | null {
         trialCards:Math.min(TRIAL_CAPACITY,normalizePotionCount(parsed.trialCards)),
         firstPotionGranted:parsed.firstPotionGranted!==false,
         shopPurchased:parsed.shopPurchased,
+      },true),
+      shopPurchasedPrices:normalizePurchasedPotionPrices({
+        hpPotions:normalizePotionCount(parsed.hpPotions),manaPotions:normalizePotionCount(parsed.manaPotions),
+        trialCards:Math.min(TRIAL_CAPACITY,normalizePotionCount(parsed.trialCards)),
+        firstPotionGranted:parsed.firstPotionGranted!==false,
+        shopPurchased:parsed.shopPurchased,shopPurchasedPrices:parsed.shopPurchasedPrices,
       },true),
       bossesDefeated: Array.isArray(parsed.bossesDefeated) ? parsed.bossesDefeated : [],
       ...(Array.isArray(bridgeWaveKills) ? {

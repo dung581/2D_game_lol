@@ -1,10 +1,10 @@
 import { recordQuestAcceptance, recordQuestCompletion } from './questJournal';
-import {markShopPurchase,spendShopStock,removeShopSale} from './shopResale';
+import {markShopPurchase,spendShopStock,spendShopStockPrice,removeShopSale,shopBuyPrice,shopOriginalPrice} from './shopResale';
 import { BORDER_REGION, BORDER_QUEST, BORDER_PATROL_COUNT, BORDER_FINISHED, cleanBorderWaveKills } from './borderSkirmish';
 import { FALLS_QUEST, nearFallsMarker, nearFallsRope, startFallsClimb } from './spiritFalls';
 import { nearbyTempleBell, nextTempleBellStep, TEMPLE_GATE_X,TEMPLE_GATE_Y, WIND_TEMPLE_QUEST } from './windTemple';
 import { recordCampaignChampions, TRIAL_CAPACITY } from './championTrial';
-import { BAG_GROUND_LIMIT,BAG_ITEM_LABELS,HP_POTION_COST,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isBagItem,isGear,type BagAction,type BagItemId } from './bagItems';
+import { BAG_GROUND_LIMIT,BAG_ITEM_LABELS,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isBagItem,isGear,type BagAction,type BagItemId } from './bagItems';
 import { changeResource } from './combatResource';
 import { BRIDGE_FIGHT_X } from './bridgeEncounter';
 import { getNearbyDeathGold, recoverDeathGold } from './deathGold';
@@ -56,9 +56,10 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolea
     if (ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo')) return {ok:false,message:'Dạng này không mua được bình hồi năng lượng.'};
     if (!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng cạnh Karma để mua.'};
     if (!Number.isSafeInteger((ctx.save.manaPotions??0)+1)) return {ok:false,message:'Số lượng vượt phạm vi lưu trữ.'};
-    if (ctx.save.gold<MANA_POTION_COST) return {ok:false,message:'Không đủ vàng.'};
-    ctx.save.gold-=MANA_POTION_COST;
-    markShopPurchase(ctx.save,'mp');
+    const cost=shopBuyPrice('mp',ctx.save);
+    if (ctx.save.gold<cost) return {ok:false,message:'Không đủ vàng.'};
+    ctx.save.gold-=cost;
+    markShopPurchase(ctx.save,'mp',cost);
     ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
     soundFX.playCoin();
     ctx.persistSave();
@@ -69,12 +70,12 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolea
     return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
   }
   if (!Number.isSafeInteger(ctx.save.hpPotions+1)) return {ok:false,message:'Số lượng vượt phạm vi lưu trữ.'};
-  const cost = HP_POTION_COST;
+  const cost = shopBuyPrice('hp',ctx.save);
   if (ctx.save.gold < cost) {
     return { ok: false, message: 'Không đủ Vàng!' };
   }
   ctx.save.gold -= cost;
-  markShopPurchase(ctx.save,'hp');
+  markShopPurchase(ctx.save,'hp',cost);
   ctx.save.hpPotions += 1;
   soundFX.playCoin();
   ctx.persistSave();
@@ -324,17 +325,17 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
     const span=getWalkableSpanAt(region,x,p.y+p.h,p.w);
     if (!p.onGround||!span) return {ok:false,message:'Hãy đứng trên sàn rồi thả vật phẩm.'};
     if ((ctx.save.bagDrops?.length??0)>=BAG_GROUND_LIMIT) return {ok:false,message:'Đã có quá nhiều vật phẩm dưới đất.'};
-    let shopPurchased=false;
+    let shopPurchased=false;let shopPrice:number|undefined;
     if (isGear(item)) {
       if (ctx.save.ioniaGear?.[item]) return {ok:false,message:'Gỡ trang bị trước khi thả.'};
       if (!ctx.save.ioniaGearStored?.[item]) return {ok:false,message:'Không có vật phẩm.'};
       ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:false};
-    } else if (item==='hp' && ctx.save.hpPotions>0) {shopPurchased=spendShopStock(ctx.save,item);ctx.save.hpPotions--;}
-    else if (item==='mp' && (ctx.save.manaPotions??0)>0) {shopPurchased=spendShopStock(ctx.save,item);ctx.save.manaPotions=(ctx.save.manaPotions??0)-1;}
-    else if (item==='trial' && (ctx.save.trialCards??0)>0) {shopPurchased=spendShopStock(ctx.save,item);ctx.save.trialCards=(ctx.save.trialCards??0)-1;}
+    } else if (item==='hp' && ctx.save.hpPotions>0) {shopPrice=spendShopStockPrice(ctx.save,item);shopPurchased=shopPrice!==undefined;ctx.save.hpPotions--;}
+    else if (item==='mp' && (ctx.save.manaPotions??0)>0) {shopPrice=spendShopStockPrice(ctx.save,item);shopPurchased=shopPrice!==undefined;ctx.save.manaPotions=(ctx.save.manaPotions??0)-1;}
+    else if (item==='trial' && (ctx.save.trialCards??0)>0) {shopPrice=spendShopStockPrice(ctx.save,item);shopPurchased=shopPrice!==undefined;ctx.save.trialCards=(ctx.save.trialCards??0)-1;}
     else return {ok:false,message:'Không có vật phẩm.'};
     const at=Math.max(span.minCenter,Math.min(span.maxCenter,x+p.facing*25));
-    (ctx.save.bagDrops??=[]).push({item,regionId:region.id,x:at,y:span.y,shopPurchased});
+    (ctx.save.bagDrops??=[]).push({item,regionId:region.id,x:at,y:span.y,shopPurchased,...(shopPrice!==undefined?{shopPrice}:{})});
     ctx.persistSave();ctx.emitHud();
     return {ok:true,message:`Đã thả ${BAG_ITEM_LABELS[item]}. Đến gần và bấm F để nhặt.`};
   }
@@ -354,15 +355,15 @@ export function pickUpBagDrop(ctx:GameEngineContext):boolean {
   if (item==='mp') {
     if((ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo'))) return false;
     if(!Number.isSafeInteger((ctx.save.manaPotions??0)+1))return false;
-    if(d.shopPurchased)markShopPurchase(ctx.save,item);
+    if(d.shopPurchased)markShopPurchase(ctx.save,item,d.shopPrice??shopOriginalPrice(item));
     ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
   } else if(item==='hp') {
     if(!Number.isSafeInteger(ctx.save.hpPotions+1))return false;
-    if(d.shopPurchased)markShopPurchase(ctx.save,item);
+    if(d.shopPurchased)markShopPurchase(ctx.save,item,d.shopPrice??shopOriginalPrice(item));
     ctx.save.hpPotions++;
   } else if (item==='trial') {
     if ((ctx.save.trialCards??0)>=TRIAL_CAPACITY) return false;
-    if(d.shopPurchased)markShopPurchase(ctx.save,item);
+    if(d.shopPurchased)markShopPurchase(ctx.save,item,d.shopPrice??shopOriginalPrice(item));
     ctx.save.trialCards=(ctx.save.trialCards??0)+1;
   } else {
     if(ctx.save.ioniaGear?.[item]||ctx.save.ioniaGearStored?.[item]) return false;
