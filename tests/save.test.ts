@@ -4,7 +4,6 @@ import { clearSaveData, createInitialSave, loadSaveData, writeSaveData } from '.
 import {
   PORO_POTION_BASE_HEAL_PERCENT,
   PORO_POTION_MAX_HEAL_PERCENT,
-  getPoroPotionCapacity,
 } from '../src/game/worldData';
 
 const SAVE_KEY = 'yasuo_runeterra_save_v1';
@@ -89,7 +88,7 @@ test('loadSaveData writes and reloads valid save data', () => {
   assert.equal(loadSaveData(), null);
 });
 
-test('loadSaveData normalizes legacy saves missing firstPotionGranted and clamps potions/regions', () => {
+test('loadSaveData normalizes legacy saves missing firstPotionGranted and validates potion tiers and retains unlimited potion stock', () => {
   // Legacy save with questIndex > 0 should mark firstPotionGranted = true
   storage.setItem(SAVE_KEY, JSON.stringify({
     level: 4,
@@ -105,7 +104,7 @@ test('loadSaveData normalizes legacy saves missing firstPotionGranted and clamps
   assert.ok(normalized);
   assert.equal(normalized.firstPotionGranted, true);
   assert.equal(normalized.hpPotionHealPercent, PORO_POTION_MAX_HEAL_PERCENT);
-  assert.equal(normalized.hpPotions, getPoroPotionCapacity(PORO_POTION_MAX_HEAL_PERCENT));
+  assert.equal(normalized.hpPotions, 99);
   assert.deepEqual(normalized.unlockedRegions, ['wasteland_prologue']);
   assert.deepEqual(normalized.bossesDefeated, []);
 
@@ -140,7 +139,7 @@ test('MP potion upgrade is stored separately from HP and old saves retain their 
  writeSaveData(legacy);
  const old=loadSaveData()!;
  assert.equal(old.manaPotionHealPercent,20);assert.equal(old.manaPotions,3);assert.equal(old.hpPotionHealPercent,15);
- writeSaveData({...old,manaPotionHealPercent:27,manaPotions:5});
+ writeSaveData({...old,manaPotionHealPercent:27,manaPotions:145,hpPotions:171});
  const result=loadSaveData()!;
- assert.equal(result.manaPotionHealPercent,27);assert.equal(result.manaPotions,5);assert.equal(result.hpPotionHealPercent,15);
+ assert.equal(result.manaPotionHealPercent,27);assert.equal(result.manaPotions,145);assert.equal(result.hpPotions,171);assert.equal(result.hpPotionHealPercent,15);
 });

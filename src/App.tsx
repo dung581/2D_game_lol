@@ -1,10 +1,9 @@
 import { isTitleStartShortcut } from './game/systems/titleStartShortcut';
 import { GameLoadingScreen } from './components/GameLoadingScreen';
-import { getEntryVisuals } from './game/systems/entryAssets';
 import { prepareEntryAssets, type EntryProgress } from './game/systems/entryPreparation';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { NpcDialogue, type NpcDialogueMode } from './components/NpcDialogue';
-import { GameHud } from './components/GameHud';
+import type { NpcDialogue as NpcDialogueComponent, NpcDialogueMode } from './components/NpcDialogue';
+import type { GameHud as GameHudComponent } from './components/GameHud';
 import type { ActiveModalType } from './components/GameModals';
 import { TitleScreen } from './components/TitleScreen';
 import { soundFX } from './game/audio';
@@ -35,7 +34,6 @@ const DEFAULT_HUD: HudSnapshot = {
   hpPotions: 0,
   firstPotionGranted: false,
   hpPotionHealPercent: 8,
-  hpPotionCapacity: 2,
   hpPotionCooldown: 0,
   hpPotionRegenTimer: 0,
   hpPotionRegenMaxDuration: 0,
@@ -95,6 +93,8 @@ const DEFAULT_HUD: HudSnapshot = {
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<YasuoGameEngine | null>(null);
+  // Load the required gameplay HUD during entry, not while the title is idle.
+  const gameplayUiRef = useRef<{ GameHud: typeof GameHudComponent; NpcDialogue: typeof NpcDialogueComponent } | null>(null);
 
   const [gameState, setGameState] = useState<GameScreenState>('TITLE_MENU');
   const [hud, setHud] = useState<HudSnapshot>(DEFAULT_HUD);
@@ -251,9 +251,23 @@ export default function App() {
       kind === 'continue' ? loadSaveData()?.currentRegion ?? 'wasteland_prologue' : 'wasteland_prologue';
     setActiveModal(null);
     const jobs = [
-      ...getEntryVisuals(region, kind === 'dev'),
+      // The visual module imports renderers and sprite definitions. Keep all of that
+      // off the title path; the same bounded entry deadline covers its lazy import.
+      async (signal: AbortSignal) => {
+        const { getEntryVisuals } = await import('./game/systems/entryAssets');
+        if (signal.aborted) return;
+        await Promise.allSettled(getEntryVisuals(region, kind === 'dev').map(job =>
+          Promise.resolve().then(() => job(signal))));
+      },
       () => soundFX.prepareChampionAudio('yasuo'),
     ];
+    if (!gameplayUiRef.current) jobs.unshift(async signal => {
+      const [{ GameHud }, { NpcDialogue }] = await Promise.all([
+        import('./components/GameHud'),
+        import('./components/NpcDialogue'),
+      ]);
+      if (!signal.aborted) gameplayUiRef.current = { GameHud, NpcDialogue };
+    });
     // The entry screen prepares optional art and the required game code in parallel.
     let Engine: typeof YasuoGameEngine | undefined;
     if (!engineRef.current) jobs.unshift(async signal => {
@@ -265,6 +279,7 @@ export default function App() {
         if (controller.signal.aborted || entryRequest.current !== controller) return;
         entryRequest.current = null;
         setLoadingEntry(null);
+        if (!gameplayUiRef.current) { setEntryError(true); return; }
         const engine = engineRef.current ?? (Engine ? createEngine(Engine) : null);
         if (!engine) { setEntryError(true); return; }
         if (kind === 'dev') engine.startDevMode();
@@ -338,6 +353,9 @@ export default function App() {
     return engineRef.current?.travelToRegion(regionId) || false;
   }, []);
 
+  const GameHud = gameplayUiRef.current?.GameHud;
+  const NpcDialogue = gameplayUiRef.current?.NpcDialogue;
+
   return (
     <main className="relative h-dvh w-screen overflow-hidden bg-[#070b14]">
       {/* Isolated 60fps Game Viewport */}
@@ -366,7 +384,7 @@ export default function App() {
         </div>
       )}
 
-      {!loadingEntry && gameState !== 'TITLE_MENU' && (
+      {!loadingEntry && gameState !== 'TITLE_MENU' && GameHud && (
         <GameHud
           hud={hud}
           onPause={handlePause}
@@ -401,7 +419,7 @@ export default function App() {
         </Suspense>
       )}
 
-      {introAnchor && npcAnchor && !activeModal && gameState === 'PLAYING' && (
+      {NpcDialogue && introAnchor && npcAnchor && !activeModal && gameState === 'PLAYING' && (
         <NpcDialogue
           anchor={npcAnchor} advanceRef={advanceNpc} mode={introAnchor.mode} speaker={introAnchor.name} line={introAnchor.line}
           onClaim={claimIntroGift} onClose={closeIntro} onMenu={() => openNpcMenu(introAnchor.mode)}

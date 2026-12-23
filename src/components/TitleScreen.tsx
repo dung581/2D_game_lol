@@ -133,14 +133,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#070b14] text-slate-100">
-      <h1 className="sr-only">Khám phá Runetera</h1>
+      <h1 className="sr-only">Khám phá Runeterra</h1>
       <picture>
         <source media={TITLE_PORTRAIT_MEDIA} srcSet={TITLE_PORTRAIT_ART} />
         <img src={TITLE_ART} alt="" fetchPriority="high" decoding="async"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center" />
       </picture>
       <style>{TITLE_GLINT_CSS}</style>
-      {!portrait && !titleMotionPlaying && <TitleLogoGlint cover />}
       {!portrait && !reducedMotion && (
         <video
           data-title-loop
@@ -160,6 +159,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <source src={TITLE_LOOP_WEBM} type="video/webm" />
         </video>
       )}
+      {/* Keep the moving gold highlight on the corrected lettering over the video. */}
+      {!portrait && <TitleLogoGlint cover />}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4"
         style={{ background: 'linear-gradient(transparent, rgba(7,11,20,.93))' }} />
 

@@ -12,7 +12,7 @@ import type {
   RegionDef,
   SlashArcEffect,
 } from '../types';
-import { CRITICAL_HIT_ICON_SRC, IONIA_POTION_MERCHANT_SRC } from '../worldData';
+import { CRITICAL_HIT_ICON_SRC } from '../worldData';
 import { getCachedImage } from './imageCache';
 import { CAMPAIGN_SCENES } from './campaignScenery';
 
@@ -224,7 +224,6 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
   const cx = npc.x;
   const footY = npc.y;
   const bob = Math.sin(time * 2.5) * 2;
-  const merchantImage = getCachedImage(IONIA_POTION_MERCHANT_SRC);
 
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
@@ -232,13 +231,6 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
   ctx.ellipse(cx, footY, 20, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  if (merchantImage) {
-    ctx.save();
-    ctx.translate(cx, 0);
-    ctx.scale(playerX < cx ? 1 : -1, 1);
-    ctx.drawImage(merchantImage, -34, footY - 88 + bob, 68, 88);
-    ctx.restore();
-  } else {
     ctx.fillStyle = '#451a03';
     ctx.beginPath();
     ctx.moveTo(cx - 16, footY);
@@ -260,13 +252,12 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
     ctx.fillRect(cx - 18, footY - 44 + bob, 10, 26);
     ctx.fillStyle = '#f59e0b';
     ctx.fillRect(cx - 11, footY - 62 + bob, 22, 5);
-  }
 
   ctx.font = '600 12px "Beaufort for LoL", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(7, 11, 20, 0.8)';
   const tw = ctx.measureText(npc.name).width + 14;
-  const nameplateTop = footY - (merchantImage ? 111 : 94) + bob;
+  const nameplateTop = footY - 94 + bob;
   ctx.fillRect(cx - tw / 2, nameplateTop, tw, 20);
   ctx.fillStyle = '#fcd34d';
   ctx.fillText(npc.name, cx, nameplateTop + 14);

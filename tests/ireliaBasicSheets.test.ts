@@ -1,3 +1,4 @@
+import { spriteImageHeader } from './helpers/spriteImageHeader';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -10,8 +11,9 @@ test('each Irelia strike uses all eight registered frames on its own atlas', () 
   assert.notEqual(IRELIA_BASIC_BODY_SRC.down, IRELIA_BASIC_BODY_SRC.up);
   for (const swing of ['down', 'up'] as const) {
     const source = readFileSync('public' + IRELIA_BASIC_BODY_SRC[swing]);
-    const width = source.readUInt32BE(16), height = source.readUInt32BE(20);
-    assert.equal(source.toString('ascii', 1, 4), 'PNG');
+    const { width, height, alpha, format } = spriteImageHeader(source);
+    assert.equal(format, 'webp');
+    assert.ok(alpha);
     const frames = stages.map(p => ireliaBasicBodyFrame(swing, p, 88));
     assert.equal(new Set(frames.map(f => f.sx + ',' + f.sy)).size, 8);
     for (const f of frames) {

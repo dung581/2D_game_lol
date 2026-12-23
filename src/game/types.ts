@@ -12,7 +12,7 @@ export type CombatSkill = 'Q' | 'W' | 'E' | 'R';
 export type AttackAnimKind = 'basic' | 'q1' | 'q2' | 'q3' | 'eq' | 'w' | 'e' | 'r';
 export type DevUnitKind = ChampionKind | EnemyKind;
 
-export type RegionId = 'wasteland_prologue' | 'ionia_bridge' | 'ionia_village' | 'ionia_forest' | 'ionia_wind_temple' | 'ionia_spirit_falls' | 'noxus_bastion' | 'shurima_ruins';
+export type RegionId = 'wasteland_prologue' | 'ionia_bridge' | 'ionia_village' | 'ionia_forest' | 'ionia_wind_temple' | 'ionia_spirit_falls' | 'ionia_border_gate' | 'noxus_bastion' | 'shurima_ruins';
 
 export type EnemyKind =
   | 'yasuo_bot'
@@ -58,7 +58,7 @@ export interface Portal {
   requiredQuestIndex?: number;
 }
 
-export type NpcId = 'temple_shen' | 'merchant_hayun' | 'merchant_arelia' | 'merchant_irelia' | 'merchant_shen';
+export type NpcId = 'temple_shen' | 'border_irelia' | 'merchant_hayun' | 'merchant_arelia' | 'merchant_irelia' | 'merchant_shen';
 
 export interface NpcDef {
   id: NpcId;
@@ -132,7 +132,10 @@ export interface PlayerSaveData {
   templeBellsSolved?: boolean;
   spiritFallsCleared?: boolean;
   templeQuestAccepted?: boolean;
-  campaignRouteVersion?: 2;
+  borderQuestAccepted?: boolean;
+  borderSkirmishCleared?: boolean;
+  borderWaveKills?: number[];
+  campaignRouteVersion?: 2 | 3;
   metChampions?: TrialChampion[];
   bagDrops?: BagGroundDrop[];
   ioniaGearStored?: { blade?: boolean; guard?: boolean };
@@ -383,7 +386,6 @@ export interface HudSnapshot {
   ioniaGearStored?: PlayerSaveData['ioniaGearStored'];
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
-  hpPotionCapacity: number;
   hpPotionCooldown: number;
   hpPotionRegenTimer: number;
   hpPotionRegenMaxDuration: number;

@@ -1,6 +1,6 @@
 import { getCachedImage } from './imageCache';
 
-export const IRELIA_BLADES_SRC = '/assets/irelia/model/irelia-blades.png';
+export const IRELIA_BLADES_SRC = '/assets/irelia/model/irelia-blades.webp';
 export const IRELIA_BLADE_CYCLE = 4.6;
 export const IRELIA_BLADE_FLIGHT_START = .5;
 export const IRELIA_BLADE_FLIGHT_SECONDS = 2.55;

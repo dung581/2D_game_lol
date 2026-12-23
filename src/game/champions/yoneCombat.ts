@@ -1,3 +1,4 @@
+import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { addYoneWHitEffect, preloadYoneWHitEffect } from './yoneWHitEffect';
 import { ATAKHAN_LEGACY_KIND } from '../systems/atakhanStory';
 import { getWalkableSpanAt } from '../systems/terrainAwareness';
@@ -57,7 +58,7 @@ export function beginYoneAction(
   duration: number = YONE_MOVES[kind].duration
 ): void {
   const { x, y, facing } = ctx.player;
-  const endX = kind === 'r' ? clampYoneX(ctx, x + facing * YONE_R_DASH.distance) : x;
+  const endX = kind === 'r' ? limitSkillTravelX(ctx,ctx.player,x + facing * YONE_R_DASH.distance) : x;
   ctx.yone.action = {
     kind,
     elapsed: 0,
@@ -123,7 +124,7 @@ export function tryCastYoneSkill(ctx: GameEngineContext, skill: CombatSkill): vo
       ctx.yone.spirit = { x: p.x, y: p.y, facing: p.facing, remaining: YONE_SPIRIT_DURATION, damage: new Map() };
       beginYoneAction(ctx, 'eStart');
       soundFX.playYoneEVoice('cast');
-      p.x = clampYoneX(ctx, p.x + p.facing * 58);
+      p.x = limitSkillTravelX(ctx,p,p.x + p.facing * 58);
       p.invulnTimer = Math.max(p.invulnTimer, YONE_E_UNTARGETABLE_SECONDS);
       if (!soundFX.playYoneGameSfx('eCast')) soundFX.playDash();
       spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#fb174c', 12, 160);
@@ -154,8 +155,7 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
   const p = ctx.player;
   ctx.yone.spirit = null;
   ctx.yone.action = null;
-  p.x = anchor.x;
-  p.y = anchor.y;
+  Object.assign(p,safeSkillDestination(ctx,p,anchor.x,anchor.y));
   p.facing = anchor.facing;
   p.vx = p.vy = 0;
   p.invulnTimer = Math.max(p.invulnTimer, 0.23);
@@ -218,9 +218,10 @@ export function updateYoneCombat(ctx: GameEngineContext, dt: number): void {
     const start = action.kind === 'r' ? YONE_MOVES.r.strike.at : YONE_Q3_DASH.start;
     const end = action.kind === 'r' ? YONE_R_DASH.endAt : YONE_Q3_DASH.end;
     const progress = Math.max(0, Math.min(1, (action.elapsed - start) / (end - start)));
-    p.x = action.kind === 'r'
+    const intendedX = action.kind === 'r'
       ? action.x + (action.endX - action.x) * progress
-      : clampYoneX(ctx, action.x + action.facing * YONE_Q3_DASH.distance * progress);
+      : action.x + action.facing * YONE_Q3_DASH.distance * progress;
+    p.x = limitSkillTravelX(ctx,p,intendedX);
     p.facing = action.facing;
     p.vx = 0;
   }
@@ -275,8 +276,8 @@ function updateYoneRTargets(ctx: GameEngineContext, action: YoneAction): void {
       }
       enemy.y = startY;
     } else {
-      enemy.x = startX + (targetX - startX) * eased;
-      enemy.y = startY + (targetY - startY) * eased;
+      const nextX=limitSkillTravelX(ctx,enemy,startX+(targetX-startX)*eased,12,false);
+      Object.assign(enemy,safeSkillDestination(ctx,enemy,nextX,startY+(targetY-startY)*eased,false,false));
     }
     enemy.vx = 0;
     enemy.vy = 0;

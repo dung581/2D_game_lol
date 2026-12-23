@@ -405,7 +405,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           const eHighlight = mantraActive || (isYone && spiritActive) || (hud.champion === 'irelia' && (hud.allyChampion?.ireliaERecastRemaining ?? 0) > 0);
           const rHighlight = !mantraActive && hud.rReadyAirborne;
           const hpTitle = potionUnlocked
-            ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions}/${hud.hpPotionCapacity} bình`
+            ? `Bình máu Poro · Hồi tổng ${hud.hpPotionHealPercent}% HP trong 6 giây · ${hud.hpPotions} bình`
             : 'Ô vật phẩm trống · Gặp Karma ở Làng Cổ Ionia';
 
           const canUseMp = hud.resource?.kind === 'mana';

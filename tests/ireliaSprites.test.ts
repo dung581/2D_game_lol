@@ -22,7 +22,7 @@ test('Irelia uses one pixel scale across poses and reads only in-bounds frames',
       assert.equal(r.dw / r.sw, 88 / 272);
       assert.ok(r.dx < 0 && r.dy < 0);
     }
-    assert.ok(existsSync('public/assets/irelia/model/irelia-' + pose + '.png'));
+    assert.ok(existsSync('public/assets/irelia/model/irelia-' + pose + '.webp'));
   }
   assert.equal(CHAMPION_PORTRAITS.irelia, '/assets/aistudio/image_a3e267bf.png');
   assert.ok(existsSync('public' + IRELIA_MODEL_SRC));

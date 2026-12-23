@@ -1,3 +1,4 @@
+import { spriteImageHeader } from './helpers/spriteImageHeader';
 import { shenWeaponPose, SHEN_SCABBARD_SRC } from '../src/game/systems/shenWeaponPose';
 import { SHEN_SPIRIT_BLADE_SRC } from '../src/game/systems/shenSpiritBlade';
 import { shenFabricOffset } from '../src/game/systems/shenRunFabric';
@@ -10,10 +11,11 @@ import { advanceShenRunDistance, getShenAirborneAnchor, getShenFrame, getShenRun
 test('all six transparent Shen sheets exist with geometry for every frame', () => {
   for (const kind of Object.keys(SHEN_SHEETS) as ShenAnimation[]) {
     const sheet = SHEN_SHEETS[kind];
-    const png = readFileSync(new URL('../public' + sheet.src, import.meta.url));
-    assert.equal(png.readUInt32BE(16), 2048);
-    assert.equal(png.readUInt32BE(20), sheet.height);
-    assert.equal(png[25], 6, 'RGBA sprites must preserve transparency');
+    const image = spriteImageHeader(readFileSync(new URL('../public' + sheet.src, import.meta.url)));
+    assert.equal(image.width, 2048);
+    assert.equal(image.height, sheet.height);
+    assert.equal(image.alpha, true, 'RGBA sprites must preserve transparency');
+    assert.equal(image.format, ['attack', 'skill'].includes(kind) ? 'png' : 'webp');
     let next = 0;
     for (let i = 0; i < sheet.footY.length; i++) {
       const frame = getShenFrame({ kind, frame: i }, 0);

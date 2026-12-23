@@ -6,6 +6,37 @@
 
 **Chi tiết từng tướng:** [Yasuo](update/yasuo.md) · [Yone](update/yone.md) · [Karma](update/karma.md) · [Shen](update/shen.md) · [Irelia](update/irelia.md).
 
+## 23/12/2026 · v0.2.0
+
+| Nhóm | Loại | Mục | Thay đổi người chơi thấy |
+| :--- | :--- | :--- | :--- |
+| **Cơ chế** | 🔵 **Cập nhật** | **Bình HP / MP** | Không còn giới hạn số bình; mua bằng vàng (**35 HP / 40 MP**), nhặt bình và lưu tiến độ không cắt số lượng. Nâng cấp độc lập chỉ tăng **+1%** lượng hồi trong **6 giây**, tối đa **20% HP / 32% MP**. Bỏ thưởng tăng số bình và phụ phí sức chứa cũ. Dev vẫn khởi tạo 99 bình phù hợp, không phải giới hạn. |
+| **Campaign & bản đồ** | 🔵 **Cập nhật** | **Cổng Biên Ionia** | Sau Thác Linh Thủy, mở chặng Ionia thứ ba sau Yone; cấp 10+, Irelia giao chính tuyến, đánh 7 lính Noxus ở 3 chốt, không thêm boss. Chỉ mở đường sang Noxus sau nhiệm vụ. |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Địa hình / NPC** | Sửa kẹt ở mép sàn lúc đi xuống; bỏ đường dẫn ảnh thương nhân không còn tồn tại. Luật rơi vực và chống xuyên vách của v0.1.9 vẫn giữ nguyên. |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Hiển thị bình / Karma** | HUD và shop hiển thị số bình thực tế, không còn 99/2. Sửa chú thích W Mantra thành **105% AP**, không đổi công thức. |
+| **Hình ảnh & âm thanh** | 🔵 **Cập nhật** | **Sprite lossless / codec dự phòng** | 20 PNG lớn chuyển WebP lossless, giảm khoảng **6,43 MB**; đối chiếu RGBA từng pixel không mất chất lượng. Thêm 327 bản AAC/M4A dự phòng cho trình duyệt không hỗ trợ Ogg; chỉ tải codec phù hợp, giữ Ogg gốc. |
+| **Tối ưu & kiểm thử** | 🔵 **Cập nhật** | **Tải màn hình chính** | Tách HUD, hội thoại và tài nguyên gameplay khỏi tải ban đầu, nạp khi bắt đầu chơi. JS tải đầu còn khoảng **299 kB** (trước khoảng 543 kB). |
+| **Giao diện** | 🟠 **Sửa lỗi** | **PWA / tên hiển thị** | Cho phép dọc và ngang khi cài web app; dùng cách viết Runeterra ở giao diện và logo ảnh/video; giữ nguyên bố cục và hiệu ứng động, video nhẹ hơn. |
+
+## 23/12/2026 · v0.1.9
+
+| Nhóm | Loại | Mục | Thay đổi người chơi thấy |
+| :--- | :--- | :--- | :--- |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Kỹ năng lướt / địa hình** | Irelia Q, Yasuo E/R, Yone Q3/E/R, Shen E/R và các bot dùng kiểm tra vách, mép và điểm đáp. Cú lướt bị vách chắn sẽ dừng tại vách; sàn một chiều và việc xuống tầng hợp lệ vẫn hoạt động. Không đổi chỉ số hoặc hồi chiêu. |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Rơi khỏi map** | Các map không có cơ chế chết do vực tự đưa nhân vật về sàn hợp lệ; giữ máu, vàng, cấp, nhiệm vụ và hồi chiêu. Luật chết/reset ở Đèo và Cầu Gió giữ nguyên. |
+
+## 23/12/2026 · v0.1.8
+
+| Nhóm | Loại | Mục | Thay đổi người chơi thấy |
+| :--- | :--- | :--- | :--- |
+| **Hình ảnh** | 🔵 **Cập nhật** | **Animation 14 quái** | Model mỗi quái có 16 hình vẽ độc lập: 4 idle, 4 di chuyển, 4 đánh, 4 trúng đòn. Hiển thị theo trạng thái thật, dùng chung renderer; không thay AI, sát thương, hitbox hoặc thêm canvas. |
+
+## 23/12/2026 · v0.1.7
+
+| Nhóm | Loại | Mục | Thay đổi người chơi thấy |
+| :--- | :--- | :--- | :--- |
+| **Hình ảnh** | 🔵 **Cập nhật** | **Model quái toàn bộ map** | 12 quái thường và boss Darius/Azir có model chibi 2.5D riêng. Giữ nguyên model Atakhan, Yone, bù nhìn; chỉ thay hình ảnh, không đổi hitbox, chỉ số hay AI. Model lắc nhẹ, nhún khi di chuyển, nghiêng chuẩn bị và chớp khi trúng đòn trong renderer hiện có. |
+
 ## 22/12/2026 · v0.1.6
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |

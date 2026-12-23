@@ -4,6 +4,9 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Campaign** | NPC Irelia giao chính tuyến giữ Cổng Biên Ionia. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Q Đâm Kiếm** | Chặn lướt xuyên vách và không nhận hit/reset Q qua vách; Q vẫn ra sau mục tiêu khi sàn hợp lệ. |
 | 22/12/2026 | Bản vá | 🔴 **Nerf** | **E / R** | Hồi E **7 → 7,5 giây**, hồi R **12 → 14 giây**. |
 | 22/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **W Gồng kiếm** | Giữ chuyển động gồng liên tục khi trúng đòn, giảm hiệu ứng tốn tài nguyên và rung máy; không thay đổi giảm sát thương hay hồi chiêu. |
 | 22/12/2026 | Bản vá | 🔴 **Nerf** | **Q Đâm Kiếm** | Hồi 6% máu tối đa mỗi lần trúng → chỉ hồi khi kết liễu, bằng 10% sát thương Q sau giảm trừ, tối đa 35 máu. Giữ reset Q. |

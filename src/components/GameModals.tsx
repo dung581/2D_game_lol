@@ -1,7 +1,7 @@
 import { GameVersionLabel } from './GameVersionLabel';
 import { TRIAL_CAPACITY, TRIAL_COST, TRIAL_ITEM_ICON, type TrialChampion } from '../game/systems/championTrial';
 import { PlayerInventory, type BagItemAction } from './PlayerInventory';
-import { manaPotionCapacity,MANA_POTION_COST,MANA_POTION_ICON_SRC,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS } from '../game/systems/bagItems';
+import { MANA_POTION_COST,MANA_POTION_ICON_SRC,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS } from '../game/systems/bagItems';
 import { Droplet } from 'lucide-react';
 import { resourceStyle } from '../game/systems/combatResource';
 import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/systems/combat';
@@ -16,7 +16,6 @@ import {
   CHAMPION_NAMES,
   CHAMPION_STAT_ICONS,
   CRITICAL_HIT_ICON_SRC,
-  IONIA_POTION_MERCHANT_SRC,
   PORO_POTION_ICON_SRC,
   QUESTS,
   REGION_ORDER,
@@ -36,6 +35,7 @@ const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
   ionia_forest: { x: 69, y: 24 },
   ionia_wind_temple: { x: 76, y: 29 },
   ionia_spirit_falls: { x: 83, y: 35 },
+  ionia_border_gate: { x: 74, y: 43 },
   noxus_bastion: { x: 39, y: 28 },
   shurima_ruins: { x: 46, y: 75 },
 };
@@ -566,7 +566,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
           <section className="border border-amber-600/50 bg-amber-950/20 p-3">
             <div className="font-display text-sm font-bold text-amber-200">Nâng cấp Bình máu Poro</div>
             <p className="mt-1 text-xs text-slate-300">
-              Hiện tại: hồi {hud.hpPotionHealPercent}% HP / 6 giây · mang tối đa {hud.hpPotionCapacity} bình
+              Hiện tại: hồi {hud.hpPotionHealPercent}% HP / 6 giây
             </p>
             {nextPotionUpgrade ? (
               <button
@@ -583,19 +583,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 }`}
               >
                 Nâng lên {nextPotionUpgrade.healPercent}% ({nextPotionUpgrade.cost.toLocaleString('vi-VN')} Vàng)
-                {nextPotionUpgrade.addsPotion ? ' · +1 bình' : ''}
               </button>
             ) : (
-              <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 20% HP · 5 bình</div>
+              <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 20% HP</div>
             )}
           </section>
           <section className="border border-sky-600/50 bg-sky-950/20 p-3">
             <div className="font-display text-sm font-bold text-sky-300">Nâng cấp Bình hồi năng lượng</div>
-            <p className="mt-1 text-xs text-slate-300">Hiện tại: hồi {manaPercent}% MP / 6 giây · mang tối đa {manaPotionCapacity(hud.isDevMode,manaPercent)} bình</p>
+            <p className="mt-1 text-xs text-slate-300">Hiện tại: hồi {manaPercent}% MP / 6 giây</p>
             {nextManaUpgrade ? <button type="button" disabled={!canUpgradeMana} onClick={()=>{if(canUpgradeMana&&onUpgradeManaPotion)setUpgradeResult(onUpgradeManaPotion());}}
               className="mt-2 w-full rounded bg-sky-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">
-              Nâng lên {nextManaUpgrade.healPercent}% ({nextManaUpgrade.cost.toLocaleString('vi-VN')} Vàng){nextManaUpgrade.addsPotion?' · +1 bình':''}
-            </button> : <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 32% MP · 6 bình</div>}
+              Nâng lên {nextManaUpgrade.healPercent}% ({nextManaUpgrade.cost.toLocaleString('vi-VN')} Vàng)
+            </button> : <div className="mt-2 text-xs font-semibold text-emerald-300">Đã tối đa: 32% MP</div>}
           </section>
           </div>
         )}
@@ -606,18 +605,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
               <h3 className="flex items-center gap-2 text-xs font-semibold text-rose-200">
                 <img alt="" className="size-7 object-contain" src={PORO_POTION_ICON_SRC} /> Bình máu Poro
               </h3>
-              <p className="mt-1 text-xs text-slate-300">Có {hud.hpPotions}/{hud.hpPotionCapacity}</p>
+              <p className="mt-1 text-xs text-slate-300">Có {hud.hpPotions} bình</p>
               <button type="button" onClick={()=>showFeedback(onBuyPotion('hp').message)}
-                disabled={!hud.firstPotionGranted||hud.gold<35||hud.hpPotions>=hud.hpPotionCapacity}
+                disabled={!hud.firstPotionGranted||hud.gold<35}
                 className="mt-2 min-h-9 w-full rounded border border-rose-700 px-2 text-xs text-rose-100 disabled:opacity-40">Mua · 35 vàng</button>
             </section>
             <section className="rounded border border-sky-800/70 bg-slate-950/60 p-3">
               <h3 className="flex items-center gap-2 text-xs font-semibold text-sky-200">
                 <img alt="" className="size-7 object-contain" src={MANA_POTION_ICON_SRC} /> Bình hồi năng lượng
               </h3>
-              <p className="mt-1 text-xs text-slate-300">Hồi {manaPercent}% MP / {MANA_POTION_SECONDS} giây · Có {hud.manaPotions??0}/{manaPotionCapacity(hud.isDevMode,manaPercent)}</p>
+              <p className="mt-1 text-xs text-slate-300">Hồi {manaPercent}% MP / {MANA_POTION_SECONDS} giây · Có {hud.manaPotions??0} bình</p>
               <button type="button" onClick={()=>showFeedback(onBuyPotion('mp').message)}
-                disabled={(hud.resource?.kind!=='mana' && (hud.isDevMode || hud.champion!=='yasuo'))||hud.gold<MANA_POTION_COST||(hud.manaPotions??0)>=manaPotionCapacity(hud.isDevMode,manaPercent)}
+                disabled={(hud.resource?.kind!=='mana' && (hud.isDevMode || hud.champion!=='yasuo'))||hud.gold<MANA_POTION_COST}
                 className="mt-2 min-h-9 w-full rounded border border-sky-700 px-2 text-xs text-sky-100 disabled:opacity-40">
                 {mayBuyMana?`Mua · ${MANA_POTION_COST} vàng`:'Chỉ tướng dùng MP mới mua được'}
               </button>

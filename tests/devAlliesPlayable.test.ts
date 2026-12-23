@@ -434,10 +434,10 @@ test('Irelia kit: E marks target, Q resets CD on marked enemy, R fires four grou
 test('Karma exposes all 6 transparent spritesheets with valid non-empty crop frames', async () => {
   const { KARMA_FRAMES, KARMA_SHEETS, getKarmaFrameIndex, getKarmaJumpProgressFromVy } = await import('../src/game/systems/ioniaAlliesRenderer');
   const expectedCounts = { idle: 6, move: 6, jump: 6, attack: 6, skill: 6, hit: 6 } as const;
-  assert.equal(KARMA_SHEETS.idle.src, '/assets/aistudio/karma_idle_spritesheet_transparent_00ab8da4.png');
-  assert.equal(KARMA_SHEETS.attack.src, '/assets/aistudio/karma_attack_spritesheet_transparent_4bb017da.png');
-  assert.equal(KARMA_SHEETS.skill.src, '/assets/aistudio/karma_skill_spritesheet_transparent_5ab1dbeb.png');
-  assert.equal(KARMA_SHEETS.hit.src, '/assets/aistudio/karma_hit_spritesheet_transparent_cabf2e9b.png');
+  assert.equal(KARMA_SHEETS.idle.src, '/assets/aistudio/karma_idle_spritesheet_transparent_00ab8da4.webp');
+  assert.equal(KARMA_SHEETS.attack.src, '/assets/aistudio/karma_attack_spritesheet_transparent_4bb017da.webp');
+  assert.equal(KARMA_SHEETS.skill.src, '/assets/aistudio/karma_skill_spritesheet_transparent_5ab1dbeb.webp');
+  assert.equal(KARMA_SHEETS.hit.src, '/assets/aistudio/karma_hit_spritesheet_transparent_cabf2e9b.webp');
   for (const kind of ['idle', 'move', 'jump', 'attack', 'skill', 'hit'] as const) {
     assert.ok(KARMA_SHEETS[kind].src.startsWith('/assets/aistudio/karma_'));
     const frames = KARMA_FRAMES[kind];

@@ -1,8 +1,8 @@
 // Each film-based strike uses its own 4×2 atlas. Ground pivots for the
 // airborne poses stay at the floor instead of tracking the raised boots.
 export const IRELIA_BASIC_BODY_SRC = {
-  down: '/assets/irelia/model/irelia-aa-whirl.png',
-  up: '/assets/irelia/model/irelia-aa-diagonal.png',
+  down: '/assets/irelia/model/irelia-aa-whirl.webp',
+  up: '/assets/irelia/model/irelia-aa-diagonal.webp',
 } as const;
 
 export const ATTACK_BODY_HEIGHT = { down: 382, up: 363 } as const;

@@ -1,7 +1,7 @@
 import { getCachedImage } from './imageCache';
 import { drawClearIreliaFrame } from './ireliaSpriteClarity';
 
-export const IRELIA_MODEL_SRC = '/assets/irelia/model/irelia-model.png';
+export const IRELIA_MODEL_SRC = '/assets/irelia/model/irelia-model.webp';
 export const IRELIA_DEFEAT_SECONDS = 0.72;
 const STANDING_HEIGHT = 272;
 type IreliaSheet = 'idle' | 'run' | 'jump' | 'die';
@@ -85,7 +85,7 @@ export function ireliaFrameRect(kind: IreliaSheet, index: number, size: number) 
   return { sx, sy, sw, sh, dx: -ax * scale, dy: -ay * scale, dw: sw * scale, dh: sh * scale };
 }
 
-const sheetSrc = (kind: IreliaSheet) => `/assets/irelia/model/irelia-${kind}.png`;
+const sheetSrc = (kind: IreliaSheet) => `/assets/irelia/model/irelia-${kind}.webp`;
 let warmed = false;
 
 export function drawIreliaSprite(

@@ -17,6 +17,8 @@ export const CAMPAIGN_SCENES: Partial<Record<RegionId, Scene>> = {
     layer:'#455951', face:'#344753', shadow:'#172b34', trim:'#79694c', accent:'#c6b080', mist:'62,116,114' },
   ionia_spirit_falls: { alpha:.93, framing:.27, rate:.25, fallback:IONIA_BG, cap:'#406459', light:'#8fb492',
     layer:'#37535a', face:'#314353', shadow:'#18283b', trim:'#5c7777', accent:'#8ae9de', mist:'60,133,147' },
+  ionia_border_gate: {alpha:.94,framing:.27,rate:.27,fallback:IONIA_BG,cap:'#65756a',light:'#b3bc8f',
+    layer:'#4d5f54',face:'#38463b',shadow:'#1f302e',trim:'#857c59',accent:'#f5c97c',mist:'107,144,114'},
   noxus_bastion: { alpha: .88, framing: .24, rate: .29, fallback: '/src/assets/images/region_noxus_bg_1797381566853.webp',
     cap: '#665656', light: '#ac8881', layer: '#584349', face: '#41353d', shadow: '#261f2b', trim: '#6c453c', accent: '#d8896a', mist: '117,70,70' },
   shurima_ruins: { alpha: .88, framing: .28, rate: .28, fallback: '/src/assets/images/region_shurima_bg_1797381567048.webp',
@@ -53,12 +55,12 @@ export function drawCampaignSetDressing(
   if (!p) return;
   for (let index = 1; index <= 5; index++) {
     const x = region.width * (index / 6) - 24;
-    const y = (region.id==='ionia_wind_temple'||region.id==='ionia_spirit_falls') ? (region.platforms.find(p=>!p.oneWay && x>=p.x && x<p.x+p.w)?.y??region.groundY) : region.groundY;
+    const y = (region.id==='ionia_wind_temple'||region.id==='ionia_spirit_falls'||region.id==='ionia_border_gate') ? (region.platforms.find(p=>!p.oneWay && x>=p.x && x<p.x+p.w)?.y??region.groundY) : region.groundY;
     if (!inView(x, cameraX, vw) || region.portals.some((portal) => Math.abs(x - portal.x) < 115)
       || region.npcs.some((npc) => Math.abs(x - npc.x) < 105)) continue;
     ctx.save();
     ctx.globalAlpha = .5;
-    if (region.id === 'ionia_village' || region.id === 'ionia_wind_temple') {
+    if (region.id === 'ionia_village' || region.id === 'ionia_wind_temple' || region.id==='ionia_border_gate') {
       lantern(ctx, x, y, p.accent);
       ctx.strokeStyle = '#677750';
       ctx.lineWidth = 1.4;

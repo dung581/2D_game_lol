@@ -1,5 +1,5 @@
 import { YONE_Q3_DASH } from '../yone';
-export const YONE_Q3_FORWARD_WIND_SRC='/assets/yone/q3-forward-wind.png';
+export const YONE_Q3_FORWARD_WIND_SRC='/assets/yone/q3-forward-wind.webp';
 export function yoneQ3WindFrame(elapsed:number,width:number,height:number){
   const {start,end}=YONE_Q3_DASH;
   if(elapsed<start||elapsed>=end)return undefined;

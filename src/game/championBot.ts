@@ -205,7 +205,7 @@ export function chooseBotMove(bot: ChampionBotState, sense: BotSituation): BotMo
     if (canHitSoon && aligned && e <= 0 && bot.targetLock <= 0 && distance >= 107) {
       if (!q3Ready && q<=0 && sense.safeDashLane!==false && distance<=policy.spinMax && estimate>=35 && estimate<=225) return bot.qStacks===1?'eq2':'eq1';
       if (q3Ready && sense.safeDashLane!==false && distance <= policy.spinMax && (!policy.readMotion || (estimate >= 35 && estimate <= 225 && tornadoWindow))) return 'eq3';
-      if (!q3Ready && ((distance <= policy.dashMax && (distance > 140 || (distance >= 114 && q > 0))) ||
+      if (!q3Ready && sense.safeDashLane!==false && ((distance <= policy.dashMax && (distance > 140 || (distance >= 114 && q > 0))) ||
           (gap > 0 && distance > 155 && distance <= gap && (drift > 45 || opening || distance > 200)))) return 'e';
     }
     if (tryTornado) return 'q3';

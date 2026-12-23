@@ -1,3 +1,4 @@
+import {drawMonsterModel} from './monsterModels';
 import { resourceStyle } from './combatResource';
 import { drawIreliaE } from './ireliaE';
 import { drawIreliaMark } from './ireliaMarkVisual';
@@ -92,6 +93,8 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, e: EnemyEntity, bob: numbe
     ctx.restore();
     return;
   }
+
+  if (drawMonsterModel(ctx,e,time)) { ctx.restore(); return; }
 
   if (e.kind==='temple_sentinel' || e.kind==='temple_echo' || e.kind==='falls_skimmer' || e.kind==='falls_channeler') {
     const sentinel=e.kind==='temple_sentinel';

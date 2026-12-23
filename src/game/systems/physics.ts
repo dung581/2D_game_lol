@@ -1,5 +1,5 @@
+import { limitSkillTravelX } from './skillTerrain';
 import { FALLS_GROTTO } from './spiritFalls';
-import { TEMPLE_GATE_X } from './windTemple';
 import { bridgeArenaBounds } from './bridgeBossPhases';
 import { BRIDGE_BLAST_AT, getBridgeIntroCenter } from './bridgeEncounter';
 import { getIreliaRMoveScale } from './ireliaRVisual';
@@ -57,18 +57,10 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
   const walkScale = dashDt > 0 ? 1 : getIreliaRMoveScale(ctx.slashArcs, p, p.x + p.w / 2, p.y + p.h, true);
   p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt) * walkScale * poolDrag));
 
-  if (region.id==='ionia_wind_temple' || region.id==='ionia_spirit_falls') {
-    // Tall stone sides are solid; descending off a ledge never needs a forced jump.
-    for (const wall of region.platforms) {
-      if (wall.oneWay || p.y+p.h<=wall.y+4 || p.y>=wall.y+wall.h) continue;
-      const edge=wall.x+wall.w;
-      if (prevX+p.w<=wall.x+1e-6 && p.x+p.w>wall.x) {p.x=wall.x-p.w;p.vx=0;}
-      if (prevX>=edge-1e-6 && p.x<edge) {p.x=edge;p.vx=0;}
-    }
-    if (region.id==='ionia_wind_temple' && !ctx.save.templeBellsSolved && ctx.templeBellStep!==3) {
-      const limit=TEMPLE_GATE_X-50-p.w;
-      if (prevX<=limit && p.x>limit) {p.x=limit;p.vx=0;}
-    }
+  if (dashDt > 0 || region.id==='ionia_wind_temple' || region.id==='ionia_spirit_falls' || region.id==='ionia_border_gate') {
+    const intended = p.x;
+    p.x = limitSkillTravelX(ctx,{x:prevX,y:p.y,w:p.w,h:p.h},intended);
+    if (p.x !== intended) p.vx = 0;
   }
 
   if (dashDt > 0) {
@@ -122,21 +114,22 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
   const wasOnGround = p.onGround;
   p.onGround = false;
 
+  let landing: typeof region.platforms[number] | undefined;
   for (const plat of region.platforms) {
-    if (p.x + p.w <= plat.x + 4 || p.x >= plat.x + plat.w - 4) continue;
+    // Solid floor contact ends only when the entire body has cleared its edge.
+    // A 4px artificial gap would start falling into the solid side and trigger rescue.
+    const edgeInset = plat.oneWay ? 4 : 0;
+    if (p.x + p.w <= plat.x + edgeInset || p.x >= plat.x + plat.w - edgeInset) continue;
     if (plat.oneWay && p.dropThroughTimer > 0) continue;
-
-    if (p.vy >= 0 && prevFootY <= plat.y + 10 && newFootY >= plat.y) {
-      p.y = plat.y - p.h;
-      p.vy = 0;
-      p.onGround = true;
-      p.jumpsLeft = 2;
-      if (!wasOnGround) {
-        p.scaleX = 1.15;
-        p.scaleY = 0.86;
-      }
-      break;
-    }
+    if (p.vy >= 0 && prevFootY <= plat.y + 10 && newFootY >= plat.y &&
+        (!landing || plat.y < landing.y)) landing = plat;
+  }
+  if (landing) {
+    p.y = landing.y - p.h;
+    p.vy = 0;
+    p.onGround = true;
+    p.jumpsLeft = 2;
+    if (!wasOnGround) {p.scaleX = 1.15;p.scaleY = 0.86;}
   }
 
   if (p.onGround) {

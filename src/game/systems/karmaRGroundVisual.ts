@@ -1,6 +1,6 @@
 import { getCachedImage } from './imageCache';
 
-export const KARMA_R_GROUND_SRC = '/assets/karma/effects/mantra-ground.png';
+export const KARMA_R_GROUND_SRC = '/assets/karma/effects/mantra-ground.webp';
 const COLS = 6, FRAMES = 24, CELL_W = 256, CELL_H = 144, FPS = 30;
 const FLOOR_ANCHOR = 83;
 const SIZE_IN_BODY_WIDTHS = 1.28;

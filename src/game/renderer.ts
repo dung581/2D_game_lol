@@ -259,7 +259,7 @@ export function renderGameWorld(
 
   for (const npc of region.npcs) {
     const playerX = world.player.x + world.player.w / 2;
-    if ((region.id !== 'ionia_village' && npc.id!=='temple_shen') || !drawVillageShopkeeper(ctx, npc, playerX, time)) drawNpc(ctx, npc, time, playerX);
+    if ((region.id !== 'ionia_village' && npc.id!=='temple_shen' && npc.id!=='border_irelia') || !drawVillageShopkeeper(ctx, npc, playerX, time)) drawNpc(ctx, npc, time, playerX);
   }
 
   if (world.deathGold?.regionId === region.id) {

@@ -39,6 +39,10 @@ const ENEMY_UNIT_ORDER: EnemyKind[] = [
   'wasteland_scout',
   'spirit_wisp',
   'shadow_archer',
+  'temple_sentinel',
+  'temple_echo',
+  'falls_skimmer',
+  'falls_channeler',
   'boss_azakana',
   'noxus_trooper',
   'noxus_cannoneer',
@@ -55,6 +59,7 @@ const REGION_OPTIONS: Array<{ id: RegionId; label: string }> = [
   { id: 'ionia_forest', label: 'Rừng Ionia' },
   { id: 'ionia_wind_temple', label: 'Đền Ba Chuông Gió' },
   { id: 'ionia_spirit_falls',label: 'Thác Linh Thủy' },
+  { id: 'ionia_border_gate',label: 'Cổng Biên Ionia' },
   { id: 'noxus_bastion', label: 'Noxus' },
   { id: 'shurima_ruins', label: 'Shurima' },
 ];

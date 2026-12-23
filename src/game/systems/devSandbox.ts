@@ -1,4 +1,4 @@
-import { DEV_MANA_POTION_CAPACITY } from './bagItems';
+import { DEV_MANA_POTION_STARTING_STOCK } from './bagItems';
 import { CHAMPION_RESOURCE, newCombatResource } from './combatResource';
 import { createChampionBot, HARD_DEV_YASUO_BOT_POLICY, HARD_DEV_YONE_BOT_POLICY } from '../championBot';
 import { soundFX } from '../audio';
@@ -75,7 +75,7 @@ export function startDevMode(ctx: GameEngineContext): void {
     manaPotions: 0,
     firstPotionGranted: true,
     currentRegion: 'ionia_village',
-    unlockedRegions: ['wasteland_prologue', 'ionia_bridge', 'ionia_village', 'ionia_forest', 'ionia_wind_temple', 'ionia_spirit_falls', 'noxus_bastion', 'shurima_ruins'],
+    unlockedRegions: ['wasteland_prologue', 'ionia_bridge', 'ionia_village', 'ionia_forest', 'ionia_wind_temple', 'ionia_spirit_falls', 'ionia_border_gate', 'noxus_bastion', 'shurima_ruins'],
   };
   ctx.recalcPlayerStats(true);
   ctx.loadRegion('ionia_village', { x: 640, y: 700 });
@@ -119,7 +119,7 @@ export function switchDevChampion(ctx: GameEngineContext, champion: ChampionKind
 
   const p = ctx.player;
   p.resource = newCombatResource(CHAMPION_RESOURCE[champion], ctx.save.level);
-  if (ctx.dev.isDevMode) {ctx.save.manaPotions=p.resource?.kind==='mana'?DEV_MANA_POTION_CAPACITY:0;p.manaPotionRegen=p.manaPotionCooldown=p.manaPotionRegenTickTimer=p.manaPotionRegenMaxDuration=0;}
+  if (ctx.dev.isDevMode) {ctx.save.manaPotions=p.resource?.kind==='mana'?DEV_MANA_POTION_STARTING_STOCK:0;p.manaPotionRegen=p.manaPotionCooldown=p.manaPotionRegenTickTimer=p.manaPotionRegenMaxDuration=0;}
   const cooldowns = champion === 'yone'
     ? { ...YONE_COOLDOWNS, Q: getChampionQCooldown(champion, ctx.save.level) }
     : isPlayableIonianAlly(champion)

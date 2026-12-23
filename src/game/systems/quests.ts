@@ -1,7 +1,8 @@
+import { BORDER_REGION, BORDER_QUEST, BORDER_PATROL_COUNT, BORDER_FINISHED, cleanBorderWaveKills } from './borderSkirmish';
 import { FALLS_QUEST, nearFallsMarker, nearFallsRope, startFallsClimb } from './spiritFalls';
 import { nearbyTempleBell, nextTempleBellStep, TEMPLE_GATE_X,TEMPLE_GATE_Y, WIND_TEMPLE_QUEST } from './windTemple';
 import { recordCampaignChampions, TRIAL_CAPACITY, TRIAL_COST } from './championTrial';
-import { BAG_GROUND_LIMIT,BAG_ITEM_LABELS,manaPotionCapacity,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isBagItem,isGear,type BagAction,type BagItemId } from './bagItems';
+import { BAG_GROUND_LIMIT,BAG_ITEM_LABELS,MANA_POTION_COST,getNextManaPotionUpgrade,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isBagItem,isGear,type BagAction,type BagItemId } from './bagItems';
 import { changeResource } from './combatResource';
 import { BRIDGE_FIGHT_X } from './bridgeEncounter';
 import { getNearbyDeathGold, recoverDeathGold } from './deathGold';
@@ -14,7 +15,6 @@ import {
   REGION_EXP_MULTIPLIER,
   getForwardLevelRequirement,
   getNextPoroPotionUpgrade,
-  getPoroPotionCapacity,
   getStoryRespawnRegion,
 } from '../worldData';
 import { grantFirstPoroPotions } from '../save';
@@ -52,7 +52,7 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolea
   if (type==='mp') {
     if (ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo')) return {ok:false,message:'Dạng này không mua được bình hồi năng lượng.'};
     if (!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng cạnh Karma để mua.'};
-    if ((ctx.save.manaPotions??0)>=manaPotionCapacity(ctx.dev.isDevMode,ctx.save.manaPotionHealPercent)) return {ok:false,message:'Đã mang đủ bình hồi năng lượng.'};
+    if (!Number.isSafeInteger((ctx.save.manaPotions??0)+1)) return {ok:false,message:'Số lượng vượt phạm vi lưu trữ.'};
     if (ctx.save.gold<MANA_POTION_COST) return {ok:false,message:'Không đủ vàng.'};
     ctx.save.gold-=MANA_POTION_COST;
     ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
@@ -64,9 +64,7 @@ export function buyPotion(ctx: GameEngineContext, type: 'hp'|'mp'): { ok: boolea
   if (!ctx.save.firstPotionGranted) {
     return { ok: false, message: 'Hãy gặp Karma ở Làng Cổ Ionia để nhận bình máu đầu tiên.' };
   }
-  if (ctx.save.hpPotions >= getPoroPotionCapacity(ctx.save.hpPotionHealPercent)) {
-    return { ok: false, message: 'Đã mang đủ Bình máu Poro.' };
-  }
+  if (!Number.isSafeInteger(ctx.save.hpPotions+1)) return {ok:false,message:'Số lượng vượt phạm vi lưu trữ.'};
   const cost = 35;
   if (ctx.save.gold < cost) {
     return { ok: false, message: 'Không đủ Vàng!' };
@@ -89,9 +87,8 @@ export function upgradeManaPotion(ctx: GameEngineContext): {ok:boolean;message:s
   if (!next) return {ok:false,message:'Bình MP đã đạt mức tối đa.'};
   if(ctx.save.gold<next.cost)return {ok:false,message:`Cần ${next.cost} vàng để nâng cấp bình MP.`};
   ctx.save.gold-=next.cost;ctx.save.manaPotionHealPercent=next.healPercent;
-  if(next.addsPotion)ctx.save.manaPotions=Math.min(manaPotionCapacity(ctx.dev.isDevMode,next.healPercent),(ctx.save.manaPotions??0)+1);
   soundFX.playLevelUp();ctx.persistSave();ctx.emitHud();
-  return {ok:true,message:`Bình MP hồi ${next.healPercent}% trong 6 giây${next.addsPotion?' và thêm 1 bình':''}!`};
+  return {ok:true,message:`Bình MP hồi ${next.healPercent}% trong 6 giây!`};
 }
 
 export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message: string } {
@@ -107,17 +104,10 @@ export function upgradeHpPotion(ctx: GameEngineContext): { ok: boolean; message:
   }
   ctx.save.gold -= next.cost;
   ctx.save.hpPotionHealPercent = next.healPercent;
-  if (next.addsPotion) {
-    const upgradedCount = ctx.save.hpPotions + 1;
-    ctx.save.hpPotions = ctx.dev.isDevMode
-      ? upgradedCount
-      : Math.min(getPoroPotionCapacity(next.healPercent), upgradedCount);
-  }
   soundFX.playLevelUp();
   ctx.persistSave();
   ctx.emitHud();
-  const bonus = next.addsPotion ? ' và thêm 1 Bình máu Poro' : '';
-  return { ok: true, message: `Bình máu hồi ${next.healPercent}% HP trong 6 giây${bonus}!` };
+  return { ok: true, message: `Bình máu hồi ${next.healPercent}% HP trong 6 giây!` };
 }
 
 function getActiveEncounter(ctx: GameEngineContext): EnemyEntity | undefined {
@@ -202,6 +192,10 @@ export function getPortalLockReason(ctx: GameEngineContext, portal: Portal): str
     return 'Thắng Yone để mở đường vào đền';
   if (!ctx.dev.isDevMode && portal.targetRegion==='ionia_spirit_falls' && !ctx.save.templeBellsSolved)
     return 'Giải phong ấn ba chuông trước';
+  if (!ctx.dev.isDevMode && portal.targetRegion===BORDER_REGION && !ctx.save.spiritFallsCleared)
+    return 'Tìm mốc đường ở Thác Linh Thủy trước';
+  if (!ctx.dev.isDevMode && (portal.targetRegion==='noxus_bastion'||portal.targetRegion==='shurima_ruins') && !ctx.save.borderSkirmishCleared)
+    return 'Gặp Irelia và hoàn thành phòng tuyến Cổng Biên Ionia';
   if (portal.requiredQuestIndex !== undefined && ctx.save.questIndex < portal.requiredQuestIndex) {
     return 'Chưa hoàn thành nhiệm vụ';
   }
@@ -235,6 +229,14 @@ export function travelToRegion(ctx: GameEngineContext, regionId: RegionId): bool
   }
   if (!ctx.dev.isDevMode && regionId==='ionia_spirit_falls' && !ctx.save.templeBellsSolved) {
     ctx.showBanner('Giải phong ấn ba chuông trước.');
+    return false;
+  }
+  if (!ctx.dev.isDevMode && regionId===BORDER_REGION && !ctx.save.spiritFallsCleared) {
+    ctx.showBanner('Tìm mốc đường ở Thác Linh Thủy trước.');
+    return false;
+  }
+  if (!ctx.dev.isDevMode && (regionId==='noxus_bastion'||regionId==='shurima_ruins') && !ctx.save.borderSkirmishCleared) {
+    ctx.showBanner('Gặp Irelia và hoàn thành phòng tuyến Cổng Biên Ionia.');
     return false;
   }
   if (!ctx.dev.isDevMode && regionId === 'ionia_forest' && !ctx.save.firstPotionGranted) {
@@ -332,10 +334,11 @@ export function pickUpBagDrop(ctx:GameEngineContext):boolean {
   if (!d) return false;
   const item=d.item;
   if (item==='mp') {
-    if((ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo')) || (ctx.save.manaPotions??0)>=manaPotionCapacity(ctx.dev.isDevMode,ctx.save.manaPotionHealPercent)) return false;
+    if((ctx.player.resource?.kind!=='mana' && (ctx.dev.isDevMode || ctx.getChampion()!=='yasuo'))) return false;
+    if(!Number.isSafeInteger((ctx.save.manaPotions??0)+1))return false;
     ctx.save.manaPotions=(ctx.save.manaPotions??0)+1;
   } else if(item==='hp') {
-    if(ctx.save.hpPotions>=getPoroPotionCapacity(ctx.save.hpPotionHealPercent)) return false;
+    if(!Number.isSafeInteger(ctx.save.hpPotions+1))return false;
     ctx.save.hpPotions++;
   } else if (item==='trial') {
     if ((ctx.save.trialCards??0)>=TRIAL_CAPACITY) return false;
@@ -368,7 +371,7 @@ export function tryInteract(ctx: GameEngineContext): void {
   }
   if (nearFallsMarker(ctx)) {
     if (ctx.dev.isDevMode || ctx.save.spiritFallsCleared) {
-      ctx.showBanner('Mốc đường Ionia · Chặng biên giới chưa mở trong bản này.');
+      ctx.showBanner('Mốc đường Ionia · Đi theo cổng phía đông tới Cổng Biên Ionia.');
     } else if (QUESTS[ctx.save.questIndex]?.id===FALLS_QUEST) {
       ctx.save.spiritFallsCleared=true;
       completeCurrentQuest(ctx);
@@ -419,7 +422,13 @@ export function tryInteract(ctx: GameEngineContext): void {
         ctx.persistSave();
         ctx.emitHud();
       }
-      if (npc.id === 'merchant_irelia') recordCampaignChampions(ctx, 'irelia');
+      if (npc.id === 'merchant_irelia' || npc.id==='border_irelia') recordCampaignChampions(ctx, 'irelia');
+      if (npc.id==='border_irelia' && !ctx.dev.isDevMode && QUESTS[ctx.save.questIndex]?.id===BORDER_QUEST) {
+        ctx.save.borderQuestAccepted=true;
+        ctx.save.questKills=cleanBorderWaveKills(ctx.save.borderWaveKills).length;
+        if (ctx.save.questKills>=BORDER_PATROL_COUNT) completeCurrentQuest(ctx);
+        ctx.persistSave();ctx.emitHud();
+      }
       if (npc.id === 'merchant_arelia') recordCampaignChampions(ctx, 'karma');
       soundFX.playUiClick();
       const needsIntro = npc.id === 'merchant_arelia' && !ctx.dev.isDevMode && !ctx.save.firstPotionGranted;
@@ -521,7 +530,7 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
   const isRavineQuest = q.id === 'q_tutorial_wasteland';
   if (!isRavineQuest || !ctx.save.ravineQuestRewardClaimed) {
     ctx.save.gold += q.rewardGold;
-    grantExp(ctx, q.rewardExp * ((q.id===WIND_TEMPLE_QUEST || q.id===FALLS_QUEST) ? 1 : REGION_EXP_MULTIPLIER[ctx.save.currentRegion] ?? 1));
+    grantExp(ctx, q.rewardExp * ((q.id===WIND_TEMPLE_QUEST || q.id===FALLS_QUEST || q.id===BORDER_QUEST) ? 1 : REGION_EXP_MULTIPLIER[ctx.save.currentRegion] ?? 1));
     if (isRavineQuest) ctx.save.ravineQuestRewardClaimed = true;
   }
 
@@ -529,12 +538,18 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
     ctx.save.unlockedRegions.push(q.unlocksRegion);
   }
 
+  if (q.id===BORDER_QUEST) {
+    ctx.save.borderSkirmishCleared=true;
+    ctx.save.borderQuestAccepted=true;
+  }
   ctx.save.questIndex += 1;
   ctx.save.questKills = 0;
   soundFX.playLevelUp();
 
   if (q.id === ATAKHAN_QUEST) {
     ctx.showBanner('Yone: Vệt bóng còn vương ở Đền Ba Chuông Gió. Hãy tìm nó trong đền.');
+  } else if (q.id === BORDER_QUEST) {
+    ctx.showBanner(BORDER_FINISHED);
   } else if (q.id === 'q_tutorial_wasteland') {
     ctx.showBanner('Đã dọn lối! Hãy dùng cổng trên đỉnh đèo để ra Cầu Gió Ionia.');
   } else {
@@ -593,7 +608,9 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
   const region = REGIONS[ctx.save.currentRegion];
   const spawnDef = region.spawns[e.spawnIndex];
   if (spawnDef && e.kind !== ATAKHAN_LEGACY_KIND && e.kind !== 'boss_yone') {
-    if (region.id === 'ionia_bridge' && !bridgeCleared(ctx.save)) {
+    if (region.id===BORDER_REGION && (spawnDef.kind==='noxus_trooper'||spawnDef.kind==='noxus_cannoneer')) {
+      ctx.save.borderWaveKills=cleanBorderWaveKills([...(ctx.save.borderWaveKills??[]),e.spawnIndex]);
+    } else if (region.id === 'ionia_bridge' && !bridgeCleared(ctx.save)) {
       const killed = ctx.save.bridgeWaveKills ??= [];
       if (!killed.includes(e.spawnIndex)) killed.push(e.spawnIndex);
     } else {
@@ -654,7 +671,11 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
   const matchesPrologue =
     ctx.save.questIndex === 0 &&
     (e.kind === 'wasteland_stalker' || e.kind === 'wasteland_scout');
-  if (activeQuest && (activeQuest.targetEnemyKind === e.kind || matchesPrologue)) {
+  if (activeQuest?.id===BORDER_QUEST && region.id===BORDER_REGION && ctx.save.borderQuestAccepted) {
+    ctx.save.questKills=cleanBorderWaveKills(ctx.save.borderWaveKills).length;
+    if (ctx.save.questKills>=BORDER_PATROL_COUNT) completeCurrentQuest(ctx);
+  } else if (activeQuest && (activeQuest.targetEnemyKind === e.kind || matchesPrologue) &&
+      (activeQuest.id!=='q_noxus_troopers'||region.id==='noxus_bastion')) {
     ctx.save.questKills += 1;
     if (ctx.save.questKills >= activeQuest.targetCount) {
       completeCurrentQuest(ctx);

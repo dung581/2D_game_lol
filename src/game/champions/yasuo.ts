@@ -1,3 +1,4 @@
+import { safeSkillDestination } from '../systems/skillTerrain';
 import {isYoneBotUntargetable} from '../yone';
 import { ATAKHAN_LEGACY_KIND } from '../systems/atakhanStory';
 import { aimMeleeBasicAttack, isBasicTargetable } from '../systems/meleeTargeting';
@@ -342,8 +343,9 @@ export function tryCastR(ctx: GameEngineContext): void {
 
   p.ultStartX = p.x;
   p.ultStartY = p.y;
-  p.ultGroundY = Math.max(80, supportY - p.h);
-  p.ultAirX = Math.max(12, Math.min(region.width - p.w - 12, anchorCx - p.w / 2 - p.facing * 22));
+  const landing=safeSkillDestination(ctx,p,anchorCx-p.w/2-p.facing*22,Math.max(80,supportY-p.h),true);
+  p.ultGroundY = landing.y;
+  p.ultAirX = landing.x;
   p.ultAirY = Math.max(70, Math.min(p.ultGroundY - 64, anchor.y - 26));
   p.vx = 0;
   p.vy = 0;

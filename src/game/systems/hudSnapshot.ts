@@ -1,3 +1,4 @@
+import { BORDER_REGION, BORDER_FINISHED, BORDER_PATROL_COUNT, cleanBorderWaveKills } from './borderSkirmish';
 import { metTrialChampions } from './championTrial';
 import { BRIDGE_INTEGRITY_MAX } from './bridgeBossPhases';
 import { SHEN_PASSIVE_COOLDOWN, shenQSpeed } from '../champions/shenKit';
@@ -7,7 +8,7 @@ import { ireliaPassiveAttackBonus, ireliaPassiveAttackSpeedMultiplier } from '..
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import { canCastR, getLastBreathTargets } from '../champions/yasuo';
 import type { HudSnapshot } from '../types';
-import { getChampionMoveSpeed, REGIONS, REGION_MIN_LEVEL, getChampionBasicAttackTime, getPoroPotionCapacity } from '../worldData';
+import { getChampionMoveSpeed, REGIONS, REGION_MIN_LEVEL, getChampionBasicAttackTime } from '../worldData';
 import { computeChampionStats } from './combat';
 import { YONE_EXECUTE_HP_RATIO, YONE_SPIRIT_DURATION, isYoneExecuteReady } from '../yone';
 import type { GameEngineContext } from './context';
@@ -32,7 +33,10 @@ export function getOpeningHint(ctx: GameEngineContext): string | undefined {
     ? 'Phong ấn đã mở. Đi qua cửa đá tới Thác Linh Thủy.'
     : !ctx.save.templeQuestAccepted && !ctx.dev.isDevMode ? 'Nhiệm vụ chính · Gặp Shen trước phù điêu.'
     : `Giải phong ấn · ${ctx.templeBellStep??0}/3 chuông. Theo ký hiệu trên phù điêu.`;
-  if (id==='ionia_spirit_falls') return ctx.save.spiritFallsCleared ? 'Đã tìm thấy mốc đường Ionia.' : 'Bám dây lên đỉnh hoặc men theo hồ xuống hang. Tìm mốc đường bên kia thác.';
+  if (id==='ionia_spirit_falls') return ctx.save.spiritFallsCleared ? 'Đã tìm thấy mốc đường Ionia. Đi tới cổng phía đông.' : 'Bám dây lên đỉnh hoặc men theo hồ xuống hang. Tìm mốc đường bên kia thác.';
+  if (id===BORDER_REGION) return ctx.save.borderSkirmishCleared ? BORDER_FINISHED
+    : !ctx.save.borderQuestAccepted ? 'Nhiệm vụ chính · Gặp Irelia ở đầu cổng.'
+    : `Giữ phòng tuyến · ${cleanBorderWaveKills(ctx.save.borderWaveKills).length}/${BORDER_PATROL_COUNT} tên Noxus.`;
   if (id !== 'wasteland_prologue') return undefined;
   if (p.y + p.h > 535) {
     if (!ctx.tutorialFlags.moved) return 'Màn 1 · Dùng mũi tên hoặc nút ◀ ▶ để tiến đến chân vách.';
@@ -108,7 +112,6 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     ioniaGearStored:ctx.save.ioniaGearStored,
     firstPotionGranted: ctx.save.firstPotionGranted,
     hpPotionHealPercent: ctx.save.hpPotionHealPercent,
-    hpPotionCapacity: getPoroPotionCapacity(ctx.save.hpPotionHealPercent),
     hpPotionCooldown: p.hpPotionCooldown,
     hpPotionRegenTimer: p.hpPotionRegenTimer,
     hpPotionRegenMaxDuration: p.hpPotionRegenMaxDuration,

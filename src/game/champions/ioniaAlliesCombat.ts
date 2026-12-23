@@ -1,3 +1,4 @@
+import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { findShenSoloLandingFor, shenSoloRecovery } from '../systems/shenSoloRecall';
 import { beginShenQ, beginShenW, getShenBlade, refreshShenPassive, refundShenEnergy, shenCenter, shenEDamage, shenQDamage, shenQSpeed, shenRefugeProtects, shenRShield, tickShenKit, triggerShenPassive,
   SHEN_E_TAUNT_SECONDS, SHEN_Q_SLOW_SECONDS, SHEN_R_CHANNEL_SECONDS, SHEN_R_SHIELD_SECONDS, type ShenKitState } from './shenKit';
@@ -706,7 +707,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
     const attack = stats.attack + ireliaPassiveAttackBonus(state.ireliaPassiveStacks);
     if (skill === 'Q') {
       spend();
-      const { target, missAim } = findIreliaQTarget(ctx, IRELIA_Q_RANGE_X, 140);
+      let { target, missAim } = findIreliaQTarget(ctx, IRELIA_Q_RANGE_X, 140);
       const cooldown = getEffectiveCd(ctx, cds.Q);
       const wasMarked = (target?.ireliaMarkTimer ?? 0) > 0;
       const previousDash = state.ireliaQVisual && sampleIreliaQVisual(state.ireliaQVisual, ctx.time);
@@ -715,9 +716,11 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       const aim = target ?? missAim;
       const gap = aim ? aim.x + aim.w / 2 - px : 0;
       const travelFacing = gap === 0 ? p.facing : gap > 0 ? 1 : -1;
-      const maxX = REGIONS[ctx.save.currentRegion].width - 30 - p.w;
       const landingX = target ? getIreliaQLandingX(p, target, travelFacing) : p.x + travelFacing * IRELIA_Q_MISS_DISTANCE;
-      p.x = Math.max(30, Math.min(maxX, landingX));
+      p.x = limitSkillTravelX(ctx,p,landingX,30);
+      // A target beyond a wall is not hit just because it was selected before the dash.
+      if (target && (travelFacing===1 ? p.x+p.w < target.x-1 : p.x > target.x+target.w+1) &&
+          Math.abs(p.x-landingX)>1e-6) target=null;
       const landingFacing = target ? getIreliaQFacingAtLanding(p, target, travelFacing) : travelFacing;
       state.actionTimer = 0.3;
       state.actionKind = 'q';
@@ -1090,9 +1093,7 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number, ire
             ctx.emitHud();
           }
         } else if (target) {
-          const region = REGIONS[ctx.save.currentRegion];
-          p.x = Math.max(20, Math.min(region.width - p.w - 20, target.x - p.w / 2 - p.facing * 24));
-          p.y = target.y + target.h - p.h;
+          Object.assign(p,safeSkillDestination(ctx,p,target.x-p.w/2-p.facing*24,target.y+target.h-p.h));
           p.vy = 0;
           p.onGround = false;
           state.shenBlade = { ...shenCenter(p), hits: new Set() };

@@ -1,7 +1,7 @@
 import { TRIAL_ITEM_ICON, TRIAL_SECONDS, type TrialChampion } from '../game/systems/championTrial';
 import { useEffect,useRef,useState } from 'react';
 import type { HudSnapshot } from '../game/types';
-import { BAG_ITEM_LABELS,manaPotionCapacity,MANA_POTION_ICON_SRC,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isGear,type BagAction,type BagItemId } from '../game/systems/bagItems';
+import { BAG_ITEM_LABELS,MANA_POTION_ICON_SRC,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isGear,type BagAction,type BagItemId } from '../game/systems/bagItems';
 import { IONIA_GEAR } from '../game/systems/ioniaGear';
 import { PORO_POTION_ICON_SRC,CHAMPION_STAT_ICONS,CHAMPION_NAMES,CHAMPION_PORTRAITS } from '../game/worldData';
 
@@ -43,7 +43,7 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
   };
   const description=(id:BagItemId)=>id==='hp'
     ? `Hồi ${hud.hpPotionHealPercent}% máu tối đa trong 6 giây.`
-    : id==='mp'?`Hồi ${sanitizeManaPotionPercent(hud.manaPotionHealPercent)}% MP tối đa trong ${MANA_POTION_SECONDS} giây. Tối đa ${manaPotionCapacity(hud.isDevMode,hud.manaPotionHealPercent)} bình; chỉ tướng có mana mới dùng được.`
+    : id==='mp'?`Hồi ${sanitizeManaPotionPercent(hud.manaPotionHealPercent)}% MP tối đa trong ${MANA_POTION_SECONDS} giây. Chỉ tướng có mana mới dùng được.`
     : id==='trial'?`Hóa thành một tướng đã gặp trong chiến dịch trong ${TRIAL_SECONDS} giây.`
     : IONIA_GEAR[id].attack?`+${IONIA_GEAR[id].attack} Công kích.`:`+${IONIA_GEAR[id].defense} Giáp và Kháng phép.`;
   return <div className="grid items-start gap-4 md:grid-cols-[minmax(12rem,.82fr)_minmax(16rem,1.4fr)]">

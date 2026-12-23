@@ -47,12 +47,12 @@ const IRELIA_BODY_SIZE = 88;
 let shenSheetsPreloaded = false;
 
 export const KARMA_SHEETS: Record<KarmaAnimKind, { src: string; bodyHeight: number; fps: number }> = {
-  idle: { src: '/assets/aistudio/karma_idle_spritesheet_transparent_00ab8da4.png', bodyHeight: 395, fps: 6.5 },
-  move: { src: '/assets/aistudio/karma_run_spritesheet_transparent_1746f35f.png', bodyHeight: 363, fps: 10 },
-  jump: { src: '/assets/aistudio/karma_jump_spritesheet_transparent_0403ac9b.png', bodyHeight: 405, fps: 10 },
-  attack: { src: '/assets/aistudio/karma_attack_spritesheet_transparent_4bb017da.png', bodyHeight: 388, fps: 12 },
-  skill: { src: '/assets/aistudio/karma_skill_spritesheet_transparent_5ab1dbeb.png', bodyHeight: 393, fps: 11 },
-  hit: { src: '/assets/aistudio/karma_hit_spritesheet_transparent_cabf2e9b.png', bodyHeight: 383, fps: 12 },
+  idle: { src: '/assets/aistudio/karma_idle_spritesheet_transparent_00ab8da4.webp', bodyHeight: 395, fps: 6.5 },
+  move: { src: '/assets/aistudio/karma_run_spritesheet_transparent_1746f35f.webp', bodyHeight: 363, fps: 10 },
+  jump: { src: '/assets/aistudio/karma_jump_spritesheet_transparent_0403ac9b.webp', bodyHeight: 405, fps: 10 },
+  attack: { src: '/assets/aistudio/karma_attack_spritesheet_transparent_4bb017da.webp', bodyHeight: 388, fps: 12 },
+  skill: { src: '/assets/aistudio/karma_skill_spritesheet_transparent_5ab1dbeb.webp', bodyHeight: 393, fps: 11 },
+  hit: { src: '/assets/aistudio/karma_hit_spritesheet_transparent_cabf2e9b.webp', bodyHeight: 383, fps: 12 },
 };
 
 export interface KarmaFrame {
@@ -457,7 +457,7 @@ export function drawVillageShopkeeper(ctx: CanvasRenderingContext2D, npc: NpcDef
       ctx.restore();
     }
   } else {
-    const ally = (npc.id === 'merchant_shen' || npc.id === 'temple_shen') ? 'shen' : npc.id === 'merchant_irelia' ? 'irelia' : 'karma';
+    const ally = (npc.id === 'merchant_shen' || npc.id === 'temple_shen') ? 'shen' : (npc.id === 'merchant_irelia' || npc.id === 'border_irelia') ? 'irelia' : 'karma';
     drawIonianModel(ctx, ally, npc.x, npc.y, ally === 'irelia' ? IRELIA_BODY_SIZE : 94, playerX >= npc.x ? 1 : -1, false, 0, false, time, undefined, undefined, { owner: npc });
   }
   ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 13px "Beaufort for LoL", Georgia, serif'; ctx.fillStyle = '#aeeadf'; ctx.fillText(npc.name, npc.x, npc.y - 102); ctx.restore();

@@ -14,17 +14,17 @@ export const SHEN_RUN_LEGS_SRC = `${ROOT}/run-legs.png`;
 const SHEN_RUN_LEGS_COUNT = 6;
 const SHEN_AIRBORNE_HIP_Y = [315, 282, 189, 156, 260, 319] as const;
 function sheet(name: string, height: number, bodyHeight: number, fps: number, footY: readonly number[], anchorX: readonly number[]) {
-  return { src: `${ROOT}/${name}.png`, height, bodyHeight, fps, footY, anchorX };
+  return { src: `${ROOT}/${name}`, height, bodyHeight, fps, footY, anchorX };
 }
 
 export const SHEN_SHEETS: Record<ShenAnimation, ReturnType<typeof sheet>> = {
-  idle: sheet('idle', 310, 288, 7, [301, 301, 301, 301, 301, 301], [199, 199, 199, 199, 199, 199]),
+  idle: sheet('idle.webp', 310, 288, 7, [301, 301, 301, 301, 301, 301], [199, 199, 199, 199, 199, 199]),
   // Push/contact, passing pose, opposite-foot contact, opposite passing pose.
-  move: sheet('run', 535, 494, 11, [520, 520, 520, 520], [254, 256, 255, 256]),
-  jump: sheet('jump', 438, 290, 12, [427, 424, 351, 266, 421, 429], [189, 186, 185, 187, 186, 188]),
-  attack: sheet('attack', 326, 271, 15, [317, 317, 317, 317, 316, 316], [195, 195, 195, 175, 177, 195]),
-  skill: sheet('skill', 273, 253, 14, [264, 263, 264, 264, 263, 264], [193, 192, 193, 192, 193, 193]),
-  hit: sheet('hit', 313, 289, 17, [304, 304, 304, 304, 304, 304], [189, 190, 186, 192, 192, 192]),
+  move: sheet('run.webp', 535, 494, 11, [520, 520, 520, 520], [254, 256, 255, 256]),
+  jump: sheet('jump.webp', 438, 290, 12, [427, 424, 351, 266, 421, 429], [189, 186, 185, 187, 186, 188]),
+  attack: sheet('attack.png', 326, 271, 15, [317, 317, 317, 317, 316, 316], [195, 195, 195, 175, 177, 195]),
+  skill: sheet('skill.png', 273, 253, 14, [264, 263, 264, 264, 263, 264], [193, 192, 193, 192, 193, 193]),
+  hit: sheet('hit.webp', 313, 289, 17, [304, 304, 304, 304, 304, 304], [189, 190, 186, 192, 192, 192]),
 };
 
 export function getShenFrame(pose: ShenPose, time: number, width = 2048) {

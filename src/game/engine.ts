@@ -1,3 +1,5 @@
+import { BORDER_REGION, BORDER_FINISHED, BORDER_BRIEFING, cleanBorderWaveKills } from './systems/borderSkirmish';
+import { findSkillFooting, intersectsSolidTerrain } from './systems/skillTerrain';
 import { advanceFallsClimb } from './systems/spiritFalls';
 import { chargeYasuoFlow } from './systems/yasuoFlow';
 import { canSelectTrialChampion, TRIAL_SECONDS, type TrialChampion } from './systems/championTrial';
@@ -362,7 +364,12 @@ export class YasuoGameEngine {
     if (!npc || (requireNearby && Math.hypot(npc.x - p.x - p.w/2, npc.y - p.y - p.h) > 112)) return null;
     return {
       name: npc.name,
-      line: npc.dialog,
+      line: npcId==='border_irelia'
+        ? this.state.save.borderSkirmishCleared ? BORDER_FINISHED
+          : this.state.save.borderQuestAccepted && (this.state.save.borderWaveKills?.length??0)>0
+            ? `Còn ${7-cleanBorderWaveKills(this.state.save.borderWaveKills).length} tên Noxus ở các chốt. Hãy giữ vững tuyến phòng thủ!`
+            : BORDER_BRIEFING
+        : npc.dialog,
       x: npc.x - this.state.cameraX,
       y: npc.y - this.state.cameraY - 114,
     };
@@ -484,7 +491,7 @@ export class YasuoGameEngine {
     const tick = (now: number) => {
       const rawDt = (now - this.lastTimestamp) / 1000;
       this.lastTimestamp = now;
-      const dt = Math.min(rawDt, 0.05);
+      const dt = Math.max(0, Math.min(rawDt, 0.05));
 
       this.update(dt);
       if (this.state.hudVitalDirty) this.emitHud();
@@ -729,6 +736,7 @@ export class YasuoGameEngine {
     const waitingSpawns = new Set(this.state.respawnTimers.map((timer) => timer.spawnIndex));
     region.spawns.forEach((sp, index) => {
       if (waitingSpawns.has(index)) return;
+      if (!this.state.dev.isDevMode && regionId===BORDER_REGION && cleanBorderWaveKills(this.state.save.borderWaveKills).includes(index)) return;
       if (!this.state.dev.isDevMode && regionId === 'ionia_bridge' && !bridgeCleared(this.state.save)
           && this.state.save.bridgeWaveKills?.includes(index)) return;
       if (!this.state.dev.isDevMode && (sp.kind === 'boss_yone' || sp.kind === ATAKHAN_LEGACY_KIND) && this.state.save.bossesDefeated.includes(sp.kind)) return;
@@ -839,6 +847,7 @@ export class YasuoGameEngine {
   }
 
   private update(rawDt: number): void {
+    if (!Number.isFinite(rawDt) || rawDt <= 0) return;
     if (this.inputPaused) {
       soundFX.setYasuoWindWallActive(false);
       this.justPressedKeys.clear();
@@ -973,8 +982,12 @@ export class YasuoGameEngine {
         spawnFloatingText(this.state,p.x+p.w/2,p.y-16,`KHIÊN +${shield}`,'#67e8f9',.95);
       }
     }
-    if (!this.state.bridgeAssist?.collapse && region.resetOnFall && p.y > region.height + 12) {
-      if (!this.state.dev.isDevMode && region.id === 'wasteland_prologue') {
+    const invalidPosition = !Number.isFinite(p.x) || !Number.isFinite(p.y);
+    const trappedInTerrain = !region.resetOnFall && !climbed && !bridgeCinematicLocked(this.state.bridgeAssist) &&
+      p.ultTimer<=0 && this.state.yone.action?.kind!=='r' && this.state.yone.action?.kind!=='eBack' &&
+      intersectsSolidTerrain(region,p);
+    if (!this.state.bridgeAssist?.collapse && (invalidPosition || trappedInTerrain || p.y > region.height + 12)) {
+      if (!invalidPosition && !this.state.dev.isDevMode && region.id === 'wasteland_prologue') {
         recordDeathGold(this.state, this.lastDeathGoldFooting);
         p.hp = 0;
         resetPlayerCombatState(this.state);
@@ -982,15 +995,40 @@ export class YasuoGameEngine {
         this.setGameState('GAME_OVER');
         return;
       }
-      if (region.id === 'ionia_bridge' && startBridgeCollapse(this.state)) return;
-      // Other regions and Dev keep the existing traversal retry.
-      p.x = region.spawnX;
-      p.y = region.spawnY - p.h;
-      p.vx = p.vy = p.dashingTimer = 0;
+      if (!invalidPosition && region.id === 'ionia_bridge' && startBridgeCollapse(this.state)) return;
+      // Keep normal ravine/bridge retries; other maps recover to last confirmed floor.
+      // Never reset a save, HP, gold, quest, cooldowns or previously defeated enemies.
+      const last = this.lastDeathGoldFooting?.regionId===region.id ? this.lastDeathGoldFooting : undefined;
+      const retry = region.resetOnFall && !invalidPosition;
+      const desiredX = retry ? region.spawnX : (last ? last.x-p.w/2 : region.spawnX);
+      const desiredFoot = retry ? region.spawnY : (last?.y ?? region.spawnY);
+      const site = findSkillFooting(this.state,{...p,x:desiredX},desiredX,desiredFoot);
+      p.x = site?.x ?? region.spawnX;
+      p.y = site?.y ?? region.spawnY-p.h;
+      p.vx = p.vy = p.dashVx = p.dashingTimer = p.dropThroughTimer = 0;
+      p.ultTimer = p.ultSlashStep = 0;
+      p.ultTargets = [];
       p.onGround = true;
-      p.jumpsLeft = 1;
+      p.jumpsLeft = 2;
+      p.afterimages = [];
+      this.state.yone.action = null;
+      if (this.state.yone.spirit) {
+        this.state.yone.spirit = null;
+        p.cdE = Math.max(p.cdE,p.maxCdE);
+      }
+      this.state.allyChampion.shenR = undefined;
+      cancelIreliaW(this.state);
+      this.state.allyChampion.ireliaQVisual = undefined;
+      this.state.allyChampion.ireliaDashTimer = 0;
+      this.state.allyChampion.actionKind = 'none';
+      this.state.allyChampion.actionTimer = 0;
+      this.state.fallsClimb = undefined;
+      this.state.duelKnockup = this.state.duelRoot = this.state.duelStunTimer = 0;
+      this.state.duelStunnedUntilLanding = false;
       this.state.jumpBufferTimer = 0;
-      this.state.showBanner('Thử lại từ đầu đoạn đường.');
+      this.cancelMeleeOrder();
+      for (const point of p.scarfPoints) {point.x=p.x+p.w/2;point.y=p.y+18;}
+      this.state.showBanner(retry ? 'Thử lại từ đầu đoạn đường.' : 'Đã đưa nhân vật về vị trí an toàn.');
     }
     updateUltSequence(this.state, dt);
     updateBridgeEncounter(this.state, dt);

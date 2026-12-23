@@ -287,8 +287,33 @@ test('new game starts at level 1, climbs the ravine with single jumps, then cros
     assert.ok(state.save.spiritFallsCleared);
     assert.equal(state.save.questIndex,5);
     assert.equal(engine.travelToRegion('noxus_bastion'),false,'one more Ionia chapter remains');
-    // Check the later Noxus campaign as an existing player already there.
-    engine.loadRegion('noxus_bastion');
+    assert.ok(state.save.unlockedRegions.includes('ionia_border_gate'));
+    atPortal('ionia_spirit_falls','ionia_border_gate');
+    engine.triggerSkillFromUi('INTERACT');
+    assert.equal(state.save.currentRegion,'ionia_border_gate');
+    assert.equal(state.enemies.length,7,'all distinct border patrols spawn');
+    assert.ok(!state.enemies.some((e:typeof target)=>e.isBoss));
+    // Killing a patrol before the briefing preserves credit but does not skip Irelia.
+    const scout=state.enemies[0];
+    handleEnemyDeath(state,scout);
+    assert.equal(state.save.questKills,0);
+    assert.deepEqual(state.save.borderWaveKills,[scout.spawnIndex]);
+    engine.loadRegion('ionia_spirit_falls');
+    atPortal('ionia_spirit_falls','ionia_border_gate');
+    engine.triggerSkillFromUi('INTERACT');
+    assert.equal(state.enemies.length,6,'defeated patrol stays dead on revisit');
+    const irelia=REGIONS.ionia_border_gate.npcs.find(n=>n.id==='border_irelia')!;
+    interactAt(irelia.x,irelia.y);
+    assert.ok(state.save.borderQuestAccepted);assert.equal(state.save.questKills,1);
+    atPortal('ionia_border_gate','noxus_bastion');
+    assert.match(getNearbyInteraction(state).prompt!,/phòng tuyến/);
+    engine.triggerSkillFromUi('INTERACT');
+    assert.equal(state.save.currentRegion,'ionia_border_gate');
+    for(const enemy of state.enemies)handleEnemyDeath(state,enemy);
+    assert.equal(state.save.questIndex,6);
+    assert.ok(state.save.borderSkirmishCleared);
+    assert.ok(state.save.unlockedRegions.includes('noxus_bastion'));
+    engine.triggerSkillFromUi('INTERACT');
     assert.equal(state.save.currentRegion, 'noxus_bastion');
     const startingNoxusLevel = state.save.level;
     const firstTrooper = state.enemies.find((e: typeof target) => e.kind === 'noxus_trooper');
@@ -300,9 +325,9 @@ test('new game starts at level 1, climbs the ravine with single jumps, then cros
     engine.triggerSkillFromUi('INTERACT');
     assert.equal(state.save.currentRegion, 'noxus_bastion');
     for (const enemy of state.enemies.filter((e: typeof target) => e.kind === 'noxus_trooper')) handleEnemyDeath(state, enemy);
-    assert.equal(state.save.questIndex, 6, 'six troopers exist on the first pass; no waiting for the quest');
+    assert.equal(state.save.questIndex, 7, 'six troopers exist on the first pass; no waiting for the quest');
     handleEnemyDeath(state, darius);
-    assert.equal(state.save.questIndex, 7, 'Noxus story finished');
+    assert.equal(state.save.questIndex, 8, 'Noxus story finished');
     assert.ok(state.save.level < 20);
     engine.triggerSkillFromUi('INTERACT');
     assert.equal(state.save.currentRegion, 'noxus_bastion', 'Darius quest alone does not open Shurima');
@@ -318,11 +343,11 @@ test('new game starts at level 1, climbs the ravine with single jumps, then cros
     assert.equal(respawnedTrooper.level, currentLevel);
     assert.ok(respawnedTrooper.maxHp > firstTrooper.maxHp && respawnedTrooper.atk > firstTrooper.atk);
     assert.equal(firstTrooper.level, startingNoxusLevel, 'existing enemies never change level');
-    state.save.questIndex = 6;
+    state.save.questIndex = 7;
     assert.match(getNearbyInteraction(state).prompt!, /Chưa hoàn thành nhiệm vụ/);
     engine.triggerSkillFromUi('INTERACT');
     assert.equal(state.save.currentRegion, 'noxus_bastion', 'level 20 alone does not open Shurima');
-    state.save.questIndex = 7;
+    state.save.questIndex = 8;
     engine.triggerSkillFromUi('INTERACT');
     assert.equal(state.save.currentRegion, 'shurima_ruins');
 

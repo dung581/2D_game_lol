@@ -4,21 +4,14 @@ import { ChampionKind, EnemyKind, EnemySpawn, Platform, QuestDef, RegionDef, Reg
 export const CRITICAL_HIT_ICON_SRC = '/assets/aistudio/criticon.png';
 export const PORO_POTION_ICON_SRC = '/assets/icon/poro_health_potion.png';
 export const HAYUN_NPC_SRC = '/assets/npc/hayun.webp';
-export const IONIA_POTION_MERCHANT_SRC = '/assets/npc/ionia-potion-merchant.webp';
 export const PORO_POTION_BASE_HEAL_PERCENT = 8;
 export const PORO_POTION_MAX_HEAL_PERCENT = 20;
 
-export function getPoroPotionCapacity(healPercent: number): number {
-  return 2 + Number(healPercent >= 10) + Number(healPercent >= 15) + Number(healPercent >= 20);
-}
-
-export function getNextPoroPotionUpgrade(healPercent: number): { healPercent: number; cost: number; addsPotion: boolean } | null {
+/** Upgrade healing only; inventory quantity is independent of its healing tier. */
+export function getNextPoroPotionUpgrade(healPercent: number): { healPercent: number; cost: number } | null {
   if (healPercent >= PORO_POTION_MAX_HEAL_PERCENT) return null;
   const nextPercent = healPercent + 1;
-  const addsPotion = nextPercent === 10 || nextPercent === 15 || nextPercent === 20;
-  // The 15% and 20% capacity premiums carry into later tiers so prices never decrease.
-  const milestoneCost = (nextPercent >= 15 ? 2000 : 0) + (nextPercent >= 20 ? 2000 : 0);
-  return { healPercent: nextPercent, cost: (nextPercent - 8) * 1000 + milestoneCost, addsPotion };
+  return { healPercent: nextPercent, cost: (nextPercent - 8) * 1000 };
 }
 export const CHAMPION_NAMES: Record<ChampionKind, string> = {
   yasuo: 'Yasuo',
@@ -194,7 +187,13 @@ export const QUESTS: QuestDef[] = [
   {
     id:'q_ionia_spirit_falls',title:'Qua Thác Linh Thủy',
     description:'Leo dây lên đỉnh thác hoặc men hồ vào hang. Tìm mốc đường bên kia thác.',
-    regionHint:'Thác Linh Thủy',targetCount:1,rewardGold:145,rewardExp:125,
+    regionHint:'Thác Linh Thủy',targetCount:1,rewardGold:145,rewardExp:125,unlocksRegion:'ionia_border_gate',
+  },
+  {
+    id:'q_ionia_border_gate',title:'Giữ Cổng Biên Ionia',
+    description:'Gặp Irelia ở đầu cổng, đánh bại cả bảy tên Noxus ở ba chốt phòng tuyến để mở đường đến Pháo Đài Noxus.',
+    regionHint:'Cổng Biên Ionia',giver:'Irelia',targetCount:7,rewardGold:250,rewardExp:200,
+    unlocksRegion:'noxus_bastion',
   },
   {
     id: 'q_noxus_troopers',
@@ -656,7 +655,7 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
   ionia_forest: {
     id: 'ionia_forest',
     name: 'Rừng Linh Hồn Ionia',
-    subtitle: 'Vùng Chiến Đấu · Cấp 1–4',
+    subtitle: 'Vùng Chiến Đấu · Cấp 3+',
     bgImage: '/assets/terrain/campaign/rung-linh-hon.webp',
     width: 3000,
     height: 900,
@@ -747,7 +746,10 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
       {x:1190,y:579,w:185,h:26,style:'stone',oneWay:true},
       {x:925,y:711,w:115,h:22,style:'stone',oneWay:true},
     ],
-    portals:[{id:'falls_back_to_temple',x:87,y:700,targetRegion:'ionia_wind_temple',targetX:2050,targetY:750,label:'Đền Ba Chuông Gió'}],
+    portals:[
+      {id:'falls_back_to_temple',x:87,y:700,targetRegion:'ionia_wind_temple',targetX:2050,targetY:750,label:'Đền Ba Chuông Gió'},
+      {id:'falls_to_border',x:2280,y:765,targetRegion:'ionia_border_gate',targetX:160,targetY:700,label:'Cổng Biên Ionia'},
+    ],
     npcs:[],
     spawns:[
       {kind:'falls_skimmer',x:536,y:700,patrolMinX:465,patrolMaxX:630,respawnSec:46},
@@ -757,10 +759,41 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
       {kind:'falls_channeler',x:1745,y:765,patrolMinX:1695,patrolMaxX:1800,respawnSec:55},
     ],
   },
+  ionia_border_gate: {
+    id:'ionia_border_gate',name:'Cổng Biên Ionia',subtitle:'Ionia · Tuyến phòng thủ · Cấp 10+',
+    bgImage:'/assets/terrain/campaign/cong-bien-ionia.webp',
+    width:2920,height:900,groundY:700,ambientColor:'#c6ddaa',skyTop:'#29464a',skyBottom:'#889b86',
+    particleType:'sakura',spawnX:160,spawnY:700,
+    // Long war road with a single raised guard bastion and a lower eastern courtyard.
+    // The step is traversable with one jump; there are no voids or mandatory stacked platforms.
+    platforms:[
+      {x:0,y:700,w:1120,h:240,style:'stone'},
+      {x:1120,y:635,w:640,h:300,style:'stone'},
+      {x:1760,y:725,w:1160,h:215,style:'moss'},
+      // Optional wooden lookout above the eastern gate.
+      {x:1990,y:573,w:265,h:22,oneWay:true,style:'wood'},
+    ],
+    portals:[
+      {id:'border_back_to_falls',x:83,y:700,targetRegion:'ionia_spirit_falls',targetX:2190,targetY:765,label:'Thác Linh Thủy'},
+      {id:'border_to_noxus',x:2840,y:725,targetRegion:'noxus_bastion',targetX:160,targetY:620,label:'Pháo Đài Noxus'},
+    ],
+    npcs:[{id:'border_irelia',name:'Irelia',title:'Người Giữ Cổng Biên',x:295,y:700,
+      dialog:'Trinh sát Noxus đã vượt biên. Hãy dọn đủ bảy tên ở ba chốt dọc đường để mở cổng sang Noxus.'}],
+    // Three distinct groups, not a boss encounter; slots are saved until the skirmish is cleared.
+    spawns:[
+      {kind:'noxus_trooper',x:630,y:700,patrolMinX:540,patrolMaxX:760,respawnSec:55},
+      {kind:'noxus_trooper',x:914,y:700,patrolMinX:850,patrolMaxX:1050,respawnSec:55},
+      {kind:'noxus_trooper',x:1265,y:635,patrolMinX:1190,patrolMaxX:1390,respawnSec:55},
+      {kind:'noxus_cannoneer',x:1535,y:635,patrolMinX:1490,patrolMaxX:1710,respawnSec:65},
+      {kind:'noxus_cannoneer',x:2120,y:573,patrolMinX:2045,patrolMaxX:2210,respawnSec:65},
+      {kind:'noxus_trooper',x:2270,y:725,patrolMinX:2160,patrolMaxX:2370,respawnSec:55},
+      {kind:'noxus_trooper',x:2650,y:725,patrolMinX:2545,patrolMaxX:2740,respawnSec:55},
+    ],
+  },
   noxus_bastion: {
     id: 'noxus_bastion',
     name: 'Pháo Đài Noxus',
-    subtitle: 'Vùng Chiến Đấu · Cấp 4–8',
+    subtitle: 'Vùng Chiến Đấu · Cấp 10+',
     bgImage: '/assets/terrain/campaign/phao-dai-noxus.webp',
     width: 3100,
     height: 900,
@@ -782,13 +815,13 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
     ],
     portals: [
       {
-        id: 'back_to_forest',
+        id: 'back_to_border',
         x: 90,
         y: 700,
-        targetRegion: 'ionia_forest',
-        targetX: 2740,
-        targetY: 620,
-        label: 'Rừng Linh Hồn',
+        targetRegion: 'ionia_border_gate',
+        targetX: 2715,
+        targetY: 725,
+        label: 'Cổng Biên Ionia',
       },
       {
         id: 'to_shurima',
@@ -798,7 +831,7 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
         targetX: 160,
         targetY: 620,
         label: 'Phế Tích Shurima',
-        requiredQuestIndex: 7,
+        requiredQuestIndex: 8,
       },
     ],
     npcs: [],
@@ -818,7 +851,7 @@ const BASE_REGIONS: Record<RegionId, RegionDef> = {
   shurima_ruins: {
     id: 'shurima_ruins',
     name: 'Phế Tích Shurima',
-    subtitle: 'Vùng Chiến Đấu · Cấp 8+',
+    subtitle: 'Vùng Chiến Đấu · Cấp 20+',
     bgImage: '/assets/terrain/campaign/phe-tich-shurima.webp',
     width: 3200,
     height: 900,
@@ -947,6 +980,7 @@ export const REGION_ORDER: RegionId[] = [
   'ionia_forest',
   'ionia_wind_temple',
   'ionia_spirit_falls',
+  'ionia_border_gate',
   'noxus_bastion',
   'shurima_ruins',
 ];
@@ -958,6 +992,7 @@ export const REGION_MIN_LEVEL: Record<RegionId, number> = {
   ionia_forest: 3,
   ionia_wind_temple: 8,
   ionia_spirit_falls: 9,
+  ionia_border_gate: 10,
   noxus_bastion: 10,
   shurima_ruins: 20,
 };
@@ -973,6 +1008,7 @@ export const REGION_EXP_MULTIPLIER: Partial<Record<RegionId, number>> = {
   ionia_forest: 8,
   ionia_wind_temple: 10,
   ionia_spirit_falls: 12,
+  ionia_border_gate: 14,
   noxus_bastion: 32,
   shurima_ruins: 64,
 };

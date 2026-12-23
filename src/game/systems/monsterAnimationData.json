@@ -1,0 +1,58 @@
+{
+  "wasteland_stalker": {
+    "idleHeight": 202.75,
+    "frameCount": 16
+  },
+  "spirit_wisp": {
+    "idleHeight": 221.0,
+    "frameCount": 16
+  },
+  "temple_sentinel": {
+    "idleHeight": 222.5,
+    "frameCount": 16
+  },
+  "boss_azir": {
+    "idleHeight": 217.5,
+    "frameCount": 16
+  },
+  "noxus_trooper": {
+    "idleHeight": 219.75,
+    "frameCount": 16
+  },
+  "falls_channeler": {
+    "idleHeight": 224.25,
+    "frameCount": 16
+  },
+  "boss_darius": {
+    "idleHeight": 194.0,
+    "frameCount": 16
+  },
+  "temple_echo": {
+    "idleHeight": 227.5,
+    "frameCount": 16
+  },
+  "shadow_archer": {
+    "idleHeight": 222.75,
+    "frameCount": 16
+  },
+  "noxus_cannoneer": {
+    "idleHeight": 224.75,
+    "frameCount": 16
+  },
+  "wasteland_scout": {
+    "idleHeight": 227.0,
+    "frameCount": 16
+  },
+  "falls_skimmer": {
+    "idleHeight": 203.5,
+    "frameCount": 16
+  },
+  "sun_mage": {
+    "idleHeight": 216.75,
+    "frameCount": 16
+  },
+  "sand_sentinel": {
+    "idleHeight": 217.25,
+    "frameCount": 16
+  }
+}

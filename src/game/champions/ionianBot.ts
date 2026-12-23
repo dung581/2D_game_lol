@@ -1,3 +1,4 @@
+import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { findShenSoloLandingFor, shenSoloRecovery } from '../systems/shenSoloRecall';
 import { beginShenQ, beginShenW, shenCenter, shenEDamage, shenQDamage, shenQSpeed, shenRShield, shenRefugeProtects, tickShenKit, refundShenEnergy, refreshShenPassive,
    triggerShenPassive, SHEN_Q_SLOW_SECONDS, SHEN_E_TAUNT_SECONDS, SHEN_R_CHANNEL_SECONDS, SHEN_R_SHIELD_SECONDS } from './shenKit';
@@ -129,8 +130,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
             return false;
           }
         } else if (ally) {
-          e.x = Math.max(20,Math.min(REGIONS[ctx.save.currentRegion].width - e.w - 20,ally.x - e.facing * 24));
-          e.y = ally.y + ally.h - e.h;
+          Object.assign(e,safeSkillDestination(ctx,e,ally.x-e.facing*24,ally.y+ally.h-e.h,false,false));
           e.vy = 0;
           e.onGround = false;
           v.shenBlade = { ...shenCenter(e), hits: new Set() };
@@ -438,7 +438,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
         slash('#818cf8');
         shenPassive();
         const before = e.x;
-        if (lane) e.x = Math.min(lane.maxCenter, Math.max(lane.minCenter, a.x + dir * 154)) - e.w / 2;
+        if (lane) e.x = limitSkillTravelX(ctx,e,Math.min(lane.maxCenter,Math.max(lane.minCenter,a.x+dir*154))-e.w/2,20,false);
         const crossed = Math.min(before,e.x) <= p.x + p.w && Math.max(before,e.x) + e.w >= p.x && y <= 88;
         if (crossed) {
           const dealt = damagePlayer(ctx,shenEDamage(e.maxHp,ap),'skill',e.name+' · E','normal','magic');
@@ -477,7 +477,7 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
       cd.e = getAllyChampionCooldowns('irelia',bot.level).E;
     }
     if (move === 'q' && resolves) {
-      e.x = landX - e.w / 2;
+      e.x = limitSkillTravelX(ctx,e,landX-e.w/2,20,false);
       const hpBeforeHit = p.hp;
       const dealt = hit(IRELIA_Q_ATTACK_RATIO, false, IRELIA_Q_RANGE_X, 105);
       const landed = dealt !== null;

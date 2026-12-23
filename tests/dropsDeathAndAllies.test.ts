@@ -454,7 +454,7 @@ test('title continue preserves a living Story player and respawns early defeats 
   });
 });
 
-test('Karma’s +1 Poro upgrades preserve Dev stock without affecting Story upgrades or saves', () => {
+test('Karma healing upgrades do not grant extra stock; Dev and Story can buy without capacity limit', () => {
   withEngine((engine, state) => {
     engine.startDevMode();
     const karma = REGIONS.ionia_village.npcs.find(npc => npc.id === 'merchant_arelia')!;
@@ -464,10 +464,10 @@ test('Karma’s +1 Poro upgrades preserve Dev stock without affecting Story upgr
     assert.equal(state.save.hpPotions, 99);
 
     state.save.gold = 100_000;
-    for (const [previousTier, count] of [[9, 100], [14, 101], [19, 102]]) {
+    for (const previousTier of [9,14,19]) {
       state.save.hpPotionHealPercent = previousTier;
       assert.equal(engine.upgradeHpPotion().ok, true);
-      assert.equal(state.save.hpPotions, count);
+      assert.equal(state.save.hpPotions, 99);
       assert.equal(state.save.hpPotionHealPercent, previousTier + 1);
     }
 
@@ -478,13 +478,17 @@ test('Karma’s +1 Poro upgrades preserve Dev stock without affecting Story upgr
     engine.loadRegion('ionia_village');
     state.save.firstPotionGranted = true;
     state.save.gold = 100_000;
-    for (const [previousTier, count] of [[9, 3], [14, 4], [19, 5]]) {
-      state.save.hpPotionHealPercent = previousTier;
-      state.save.hpPotions = count - 1;
-      assert.equal(engine.upgradeHpPotion().ok, true);
-      assert.equal(state.save.hpPotions, count);
-      assert.equal(engine.buyPotion('hp').ok, false, 'Story cannot buy over capacity');
+    state.save.hpPotions = 99;
+    for (const previousTier of [9,14,19]) {
+      state.save.hpPotionHealPercent=previousTier;
+      const count=state.save.hpPotions;
+      assert.equal(engine.upgradeHpPotion().ok,true);
+      assert.equal(state.save.hpPotions,count);
+      assert.equal(engine.buyPotion('hp').ok,true);
+      assert.equal(state.save.hpPotions,count+1);
     }
+    state.save.gold=34;assert.equal(engine.buyPotion('hp').ok,false);
+    assert.equal(state.save.hpPotions,102);
   });
 });
 

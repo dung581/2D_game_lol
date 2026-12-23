@@ -1,3 +1,4 @@
+import {spriteImageHeader} from './helpers/spriteImageHeader';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,7 +7,8 @@ import {YONE_Q3_DASH,YONE_COOLDOWNS,YONE_MOVES} from '../src/game/yone';
 import {BOT_MOVES} from '../src/game/championBot';
 test('Yone uses the supplied 4x2 wind atlas, all eight frames during dash, mirrored in both directions',()=>{
  const bytes=readFileSync('public'+YONE_Q3_FORWARD_WIND_SRC);
- assert.equal(bytes.readUInt32BE(16),1774);assert.equal(bytes.readUInt32BE(20),887);
+ const image=spriteImageHeader(bytes);
+ assert.equal(image.width,1774);assert.equal(image.height,887);assert.equal(image.format,'webp');assert.ok(image.alpha);
  const {start,end}=YONE_Q3_DASH;
  for(let i=0;i<8;i++){const f=yoneQ3WindFrame(start+(i+.5)/8*(end-start),1774,887);assert.equal(f?.frame,i);assert.ok(f!.sx+f!.sw<=1774&&f!.sy+f!.sh<=887);}
  assert.equal(yoneQ3WindFrame(0,1774,887),undefined);

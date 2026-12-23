@@ -4,6 +4,8 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **W Mantra** | Chú thích khớp công thức **105% AP**, không đổi sát thương. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |
 | 22/12/2026 | Bản vá | 🔴 **Nerf nhẹ** | **Đạn đánh thường** | Tốc độ bay 640 → 590 px/s (bot 680 → 625), giữ tầm và sát thương. |
 | 22/12/2026 | Bản vá | 🟠 **Nerf** | **Q Nội Hỏa** | Cả Q thường và Q Mantra chỉ ngắm đích lúc bắn, không bẻ lái; không có đích thì bắn theo hướng nhìn. Giữ sát thương. |
 | 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Đánh thường** | Viên tròn xanh ngọc nhỏ và lửa cháy nhẹ phía trên, không dùng ảnh Q xoay nữa; giữ bám mục tiêu và sát thương vật lý. |

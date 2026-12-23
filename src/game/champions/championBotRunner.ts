@@ -1,3 +1,4 @@
+import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { yasuoUltShield,YASUO_R_SHIELD_AFTER } from '../systems/yasuoFlow';
 import { isForestYone } from '../systems/yoneForestEncounter';
 import { GRAVITY } from '../systems/physics';
@@ -309,7 +310,7 @@ function startBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotSt
     rGroundedAtCast: move === 'r' && bot.champion === 'yone' ? e.onGround : undefined,
     x: e.x,
     y: e.y,
-    endX: Math.max(minEndX, Math.min(maxEndX, destination)),
+    endX: yasuoR || move==='recall' ? Math.max(minEndX,Math.min(maxEndX,destination)) : limitSkillTravelX(ctx,e,Math.max(minEndX,Math.min(maxEndX,destination)),20,false),
     endY: yasuoR ? p.y + p.h - e.h - 18 : e.y,
     facing,
     impacts: [],
@@ -400,6 +401,7 @@ function advanceBotMove(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBot
     soundFX.playYoneR('gust');
   }
   if (action.elapsed >= spec.duration) {
+    if (spec.dash || move==='recall') Object.assign(e,safeSkillDestination(ctx,e,e.x,e.y,false,false));
     if (bot.champion==='yasuo' && move==='r') bot.shieldTimer=Math.min(bot.shieldTimer,YASUO_R_SHIELD_AFTER);
     bot.action = null;
     bot.thinkDelay = Math.max(bot.thinkDelay, 0.12);

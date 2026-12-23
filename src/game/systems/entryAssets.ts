@@ -1,3 +1,5 @@
+import {monsterAnimationSrc} from './monsterAnimation';
+import {monsterModelSrc} from './monsterModels';
 import { YASUO_E_MARK_ICON } from './yasuoEMarkVisual';
 import { IRELIA_MARK_ICON } from './ireliaMarkVisual';
 import { CHANNELING_ICON } from './skillChannel';
@@ -12,6 +14,7 @@ import type { EntryAsset } from './entryPreparation';
 
 export function getEntryVisuals(region: RegionId, dev: boolean): EntryAsset[] {
   const images = new Set([REGIONS[region].bgImage, CHAMPION_PORTRAITS.yasuo, CHANNELING_ICON, IRELIA_MARK_ICON, YASUO_E_MARK_ICON]);
+  for (const spawn of REGIONS[region].spawns) { const src=monsterAnimationSrc(spawn.kind)??monsterModelSrc(spawn.kind); if(src) images.add(src); }
   if (region === 'wasteland_prologue' || region === 'ionia_bridge') {
     images.add('/assets/terrain/ionia-ravine/rock-face.svg');
     images.add('/assets/terrain/ionia-ravine/moss-cap.svg');

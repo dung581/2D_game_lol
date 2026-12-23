@@ -4,6 +4,8 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **E / R** | Vô Ảnh Bộ dừng trước vách; dịch chuyển R tới điểm đáp không xuyên địa hình. |
 | 22/12/2026 | Bản vá | 🛠️ **Sửa lỗi** | **Q và R** | Q tính theo máu luyện tập hữu hạn của bù nhìn; status bar hiện icon R và thời gian vận sức còn lại. |
 | 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **R solo** | Không có đồng minh thì vận sức 3 giây để dịch chuyển tới điểm có sàn an toàn, xa địch tối thiểu 250 px. Đáp thành công nhận khiên bằng 5% máu tối đa trong 2 giây và hồi 15% máu đã mất. R cứu đồng minh giữ nguyên. |
 | 22/12/2026 | Bản vá | 🟢 **Buff** | **R Nhất Thống** | Khiên bằng 20% máu tối đa + 22% máu đã mất của đồng minh, cộng thêm 5% Sức mạnh phép của Shen. Người chơi và bot dùng chung. |
