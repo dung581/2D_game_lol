@@ -466,8 +466,9 @@ export function drawVillageShopkeeper(ctx: CanvasRenderingContext2D, npc: NpcDef
 
 export function drawBridgeAllies(
   ctx: CanvasRenderingContext2D, fight: BridgeAssist, time: number, cameraX: number, viewWidth: number,
-  player: { x: number; y: number; w: number; h: number }, floor: number,
+  player: { x: number; y: number; w: number; h: number; onGround?:boolean }, floor: number,
   deckOffset: (x: number) => number = () => 0,
+  projectDeck?: (x:number,y:number)=>number,
 ) {
   if (fight.enemy.retreatTime !== undefined && time - fight.enemy.retreatTime > 2.7) return;
   const elapsed = time - fight.startAt;
@@ -498,6 +499,25 @@ export function drawBridgeAllies(
       : run < 1 || allies?.karma.moving
       ? { kind: 'move' }
       : { kind: 'idle' };
+  if (fight.opened && allies) {
+    for (const [id,x,foot] of [['irelia',ix,iFloor],['shen',sx,sFloor],['karma',kx,kFloor]] as const) {
+      const ally=allies[id],brain=ally.brain;
+      if(!brain) {drawAllyUnit(ctx,id,ally,x,foot,id==='karma'?91:88,false,Boolean(ally.moving),showBars,time,undefined,tossed);continue;}
+      const size=id==='karma'?91:id==='shen'?90:IRELIA_BODY_SIZE;
+      const barrier=ally.barrier&&time<ally.barrier.expiresAt?ally.barrier.amount:0;
+      const karmaShield=barrier>0&&!!ally.karmaEShieldVisual;
+      const defeated=ally.defeated||ally.hp<=0;
+      const casterOffset=foot-(ally.y+ally.h);
+      if(casterOffset){ctx.save();ctx.translate(0,casterOffset);}
+      drawPlayableIonianChampion(ctx,id,{x:x-ally.w/2,y:ally.y,w:ally.w,h:ally.h,
+        vx:ally.moving?(ally.facing??1)*200:0,vy:0,facing:ally.facing??1,onGround:!tossed,
+        hitFlashTimer:ally.hitFlashTimer,defeatTimer:defeated?Math.max(.01,Math.min(.98,time-(ally.defeatedAt??time))):0},
+        brain.visual,defeated||karmaShield?0:barrier,time,[fight.enemy],undefined,false,projectDeck?(x,y)=>projectDeck(x,y)-casterOffset:undefined);
+      if(casterOffset)ctx.restore();
+      if(karmaShield&&!defeated)drawKarmaEShield(ctx,ally.karmaEShieldVisual,barrier,time,x,foot,size);
+      if(showBars&&!defeated)drawAllyHealthBar(ctx,ally,x,foot,size);
+    }
+  } else {
   drawAllyUnit(ctx, 'irelia', allies?.irelia, ix, iFloor, 86, atk > 0, run < 1 || Boolean(allies?.irelia.moving), showBars, time, undefined,tossed);
   const shenPose = tossed ? { kind:'jump' as const, progress:Math.min(.99,(elapsed-BRIDGE_BLAST_AT)/.72) }
     : (allies?.shen.hitFlashTimer ?? 0) > 0
@@ -506,9 +526,10 @@ export function drawBridgeAllies(
   drawAllyUnit(ctx, 'shen', allies?.shen, sx, sFloor, 88, shield || time - fight.shenAt < .4, run < 1 || Boolean(allies?.shen.moving), showBars, time, shenPose,tossed);
   drawAllyUnit(ctx, 'karma', allies?.karma, kx, kFloor, 91, karmaCast > 0, run < 1 || Boolean(allies?.karma.moving), showBars, time, karmaAnim,tossed);
 
+  }
   if (!fight.opened) drawBridgeIntroShock(ctx,fight,time,floor);
   ctx.save();
-  if (karmaCast > 0 && (!allies || !allies.karma.defeated)) {
+  if (!fight.opened && karmaCast > 0 && (!allies || !allies.karma.defeated)) {
     const t = 1 - karmaCast;
     const end = fight.enemy.x + fight.enemy.w / 2;
     const px = kx + (end - kx) * Math.min(1, t * 1.63);
@@ -520,7 +541,7 @@ export function drawBridgeAllies(
     ctx.fillStyle = glow;
     ctx.fillRect(px - radius - 8, py - radius - 8, 2 * (radius + 8), 2 * (radius + 8));
   }
-  if (atk > 0 && (!allies || !allies.irelia.defeated)) {
+  if (!fight.opened && atk > 0 && (!allies || !allies.irelia.defeated)) {
     ctx.globalAlpha = atk;
     const end = fight.enemy.x + fight.enemy.w / 2;
     for (let i = 0; i < 3; i++) {
@@ -530,10 +551,14 @@ export function drawBridgeAllies(
       ctx.beginPath(); ctx.moveTo(px + 19, py); ctx.lineTo(px - 14, py - 3); ctx.lineTo(px - 7, py + 3); ctx.closePath(); ctx.fill();
     }
   }
-  if (shield) {
+  const playerFoot=player.y+player.h;
+  const playerGuardOffset=!fight.collapse&&player.onGround!==false&&Math.abs(playerFoot-floor)<2?deckOffset(player.x+player.w/2):0;
+  if (shield && fight.guardSource==='karma' && fight.playerKarmaShieldAt!==undefined) {
+    drawKarmaEShield(ctx,{appliedAt:fight.playerKarmaShieldAt,expiresAt:fight.guardUntil},fight.guardHp,time,player.x+player.w/2,playerFoot+playerGuardOffset,88);
+  } else if (shield) {
     ctx.globalAlpha = .68;
     ctx.strokeStyle = '#8fc9fb'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(player.x + player.w / 2, player.y + player.h / 2, 30, 42, 0, -.8, Math.PI * 1.7); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(player.x + player.w / 2, player.y + player.h / 2 + playerGuardOffset, 30, 42, 0, -.8, Math.PI * 1.7); ctx.stroke();
   }
   ctx.restore();
 
@@ -626,6 +651,7 @@ export function drawPlayableIonianChampion(
   enemies: readonly EnemyEntity[] = [],
   shenAirborneClearance?: number,
   previewAnimation = false,
+  effectDeckProjection?: (x:number,y:number)=>number,
 ) {
   const cx = player.x + player.w / 2;
   const floor = player.y + player.h;
@@ -633,7 +659,11 @@ export function drawPlayableIonianChampion(
   const active = allyState.actionTimer > 0;
   const size = ally === 'karma' ? 91 : ally === 'shen' ? 90 : IRELIA_BODY_SIZE;
   if (ally === 'karma') prewarmKarmaEShield();
-  const wFinish = ally === 'irelia' && player.defeatTimer <= 0 ? allyState.ireliaWFinish : undefined;
+  const logicalWFinish = ally === 'irelia' && player.defeatTimer <= 0 ? allyState.ireliaWFinish : undefined;
+  const wFinish = logicalWFinish && effectDeckProjection ? { ...logicalWFinish,
+    origin: { ...logicalWFinish.origin, y: logicalWFinish.origin.y + effectDeckProjection(logicalWFinish.origin.x, logicalWFinish.origin.y) },
+    aim: { ...logicalWFinish.aim, y: logicalWFinish.aim.y + effectDeckProjection(logicalWFinish.aim.x, logicalWFinish.aim.y) },
+  } : logicalWFinish;
   const wHome = { x: cx, y: floor };
   const wFinishPoses = wFinish ? sampleIreliaWFinish(wFinish, time, size, wHome) : undefined;
   const wOrbit = ally === 'irelia'
@@ -642,6 +672,7 @@ export function drawPlayableIonianChampion(
   const q = ally === 'irelia' && player.defeatTimer <= 0 &&
     (allyState.actionKind === 'q' || allyState.actionKind === 'none') ? allyState.ireliaQVisual : undefined;
   const dash = q ? sampleIreliaQVisual(q, time) : undefined;
+  const dashOffset = q && dash ? effectDeckProjection?.(dash.x, q.floor) ?? 0 : 0;
   const swing = !dash && ally === 'irelia' && player.defeatTimer <= 0 &&
     (allyState.actionKind === 'basic' || allyState.actionKind === 'none') ? allyState.ireliaBasicVisual : undefined;
   const basic = swing ? sampleIreliaBasicVisual(swing, time) : undefined;
@@ -673,7 +704,7 @@ export function drawPlayableIonianChampion(
     ctx.strokeStyle = r.color;
     ctx.lineWidth = 5 * (1 - t) + 1.5;
     ctx.beginPath();
-    ctx.arc(r.x, r.y, r.radius + (r.maxRadius - r.radius) * t, 0, Math.PI * 2);
+    ctx.arc(r.x, r.y+(effectDeckProjection?.(r.x,r.y)??0), r.radius + (r.maxRadius - r.radius) * t, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -707,7 +738,7 @@ export function drawPlayableIonianChampion(
       if (Math.hypot(ex - cx, ey - y) > KARMA_MANTRA_W_RADIUS) continue;
       ctx.beginPath();
       ctx.moveTo(cx, y);
-      ctx.lineTo(ex, ey);
+      ctx.lineTo(ex, ey+(effectDeckProjection?.(ex,ey)??0));
       ctx.strokeStyle = '#34d399';
       ctx.lineWidth = 3 + progress * 4;
       ctx.stroke();
@@ -728,8 +759,8 @@ export function drawPlayableIonianChampion(
     ctx.lineWidth = 7 * alpha;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(b.x1, b.y1);
-    ctx.lineTo(b.x2, b.y2);
+    ctx.moveTo(ally==='karma'?cx:b.x1, ally==='karma'?player.y+player.h*.45:b.y1+(effectDeckProjection?.(b.x1,b.y1)??0));
+    ctx.lineTo(b.x2, b.y2+(effectDeckProjection?.(b.x2,b.y2)??0));
     ctx.stroke();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.5 * alpha;
@@ -762,7 +793,9 @@ export function drawPlayableIonianChampion(
   if (showSpiritBlade) {
     const recall = allyState.actionKind === 'q' && active && allyState.actionDuration > 0
       ? Math.sin(Math.PI * Math.min(1, allyState.actionTimer / allyState.actionDuration)) : 0;
-    drawShenSpiritBlade(ctx, sampleShenSpiritBlade(cx, floor, size, player.facing, time, allyState.shenEmpowerStacks, recall, allyState.shenBlade), size);
+    const anchor = allyState.shenBlade;
+    const visibleAnchor = anchor && effectDeckProjection ? { ...anchor, y: anchor.y + effectDeckProjection(anchor.x, anchor.y) } : anchor;
+    drawShenSpiritBlade(ctx, sampleShenSpiritBlade(cx, floor, size, player.facing, time, allyState.shenEmpowerStacks, recall, visibleAnchor), size);
   }
   const shenBlades = showSpiritBlade ? getShenQBladeOrbit(cx, player.y + 18, time, allyState.shenEmpowerStacks) : [];
   if (shenBlades.length) drawShenQBlades(ctx, shenBlades, true);
@@ -772,10 +805,16 @@ export function drawPlayableIonianChampion(
   // Do not filter every W orbit trail segment on guarded hits (costly on mobile Canvas).
   if (player.hitFlashTimer > 0 && wOrbit === undefined) ctx.filter = 'brightness(1.55)';
   const shenPose = ally === 'shen' ? selectShenPose({ ...player, vy: player.vy ?? 0 }, allyState) : undefined;
-  if (q) drawIreliaQPetals(ctx, q, time, size);
-  if (q && dash) drawIreliaQVisual(ctx, q, dash, size);
+  if (q) drawIreliaQPetals(ctx, q, time, size, effectDeckProjection);
+  if (q && dash) {
+    const visibleQ = effectDeckProjection && q.impact ? { ...q, impact: { ...q.impact, y: q.impact.y + effectDeckProjection(q.impact.x, q.impact.y) - dashOffset } } : q;
+    ctx.save();
+    ctx.translate(0, dashOffset);
+    drawIreliaQVisual(ctx, visibleQ, dash, size);
+    ctx.restore();
+  }
   if (swing && basic) drawIreliaBasicArc(ctx, basic, swing.aim.x, swing.aim.y, size);
-  drawIonianModel(ctx, ally, cx + (dash?.offsetX ?? 0), floor, size, dash?.facing ?? basic?.facing ?? (wFinishBody !== undefined ? wFinish?.facing : undefined) ?? player.facing,
+  drawIonianModel(ctx, ally, cx + (dash?.offsetX ?? 0), floor + dashOffset, size, dash?.facing ?? basic?.facing ?? (wFinishBody !== undefined ? wFinish?.facing : undefined) ?? player.facing,
     active && (ally !== 'irelia' || allyState.actionKind !== 'q'), 0, running, time,
     shenPose ?? karmaAnim, shenAirborneClearance, {
       onGround: player.onGround, vy: player.vy, hit: player.hitFlashTimer > 0 || allyState.hurtAnimTimer > 0,
@@ -795,7 +834,13 @@ export function drawPlayableIonianChampion(
     ctx.beginPath();ctx.arc(cx,player.y+player.h*.45,size*.29,0,Math.PI*2);ctx.stroke();
     ctx.restore();
   }
-  if (ally === 'irelia' && player.defeatTimer <= 0) drawIreliaE(ctx,time,size,allyState.ireliaEPlacement,allyState.ireliaECut,allyState.ireliaECutDelay !== undefined);
+  if (ally === 'irelia' && player.defeatTimer <= 0) {
+    const placement = allyState.ireliaEPlacement;
+    const cut = allyState.ireliaECut;
+    const visiblePlacement = placement && effectDeckProjection ? { ...placement, y1: placement.y1 + effectDeckProjection(placement.x1, placement.y1) } : placement;
+    const visibleCut = cut && effectDeckProjection ? { ...cut, y1: cut.y1 + effectDeckProjection(cut.x1, cut.y1), y2: cut.y2 + effectDeckProjection(cut.x2, cut.y2) } : cut;
+    drawIreliaE(ctx,time,size,visiblePlacement,visibleCut,allyState.ireliaECutDelay !== undefined);
+  }
   if (wFinish && wFinishPoses) drawIreliaWFinish(ctx, wFinish, wFinishPoses, size, wHome);
 
   if (shenBlades.length) drawShenQBlades(ctx, shenBlades, false);
@@ -808,7 +853,8 @@ export function drawPlayableIonianChampion(
     ctx.strokeStyle = '#93c5fd';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(allyState.shenBlade?.x ?? cx, allyState.shenBlade?.y ?? player.y + player.h / 2, SHEN_W_RADIUS, 0, Math.PI * 2);
+    const anchor = allyState.shenBlade;
+    ctx.arc(anchor?.x ?? cx, anchor ? anchor.y + (effectDeckProjection?.(anchor.x, anchor.y) ?? 0) : player.y + player.h / 2, SHEN_W_RADIUS, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();

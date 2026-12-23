@@ -278,13 +278,17 @@ test('living bridge allies keep fighting when Yasuo runs onto the bridge, and At
     state.player.hp = state.player.maxHp = 500;
     const bossX = atakhan.x + atakhan.w / 2;
     allies.irelia.x = bossX - 155;
-    allies.shen.x = bossX - 140;
+    allies.shen.x = bossX - 260;
     allies.karma.x = bossX - 300;
-    atakhan.aiState = 'windup';
+    allies.irelia.hp=180;
+    beginAtakhanAttack(state,atakhan,'cleave',{kind:'ally',allyId:'irelia',x:allies.irelia.x,y:allies.irelia.y+30,bottomY:floor,dist:155});
     const hpBeforeAssist = atakhan.hp;
     updateBridgeEncounter(state, 0.016);
-    assert.ok(atakhan.hp < hpBeforeAssist, 'Irelia E can land while Yasuo retreats');
     assert.ok((allies.irelia.barrier?.amount ?? 0) > 0, 'Shen protects a threatened ally rather than shielding far-away Yasuo');
+    atakhan.atakhanAction=undefined;atakhan.aiState='recover';
+    for(let i=0;i<80;i++){state.time+=.05;updateBridgeEncounter(state,.05);updateProjectiles(state,.05);}
+    assert.ok(atakhan.hp < hpBeforeAssist, 'Allies land real attacks while Yasuo retreats');
+    assert.ok(allies.irelia.brain && allies.shen.brain && allies.karma.brain, 'all allies use playable champion visual states');
     assert.equal(state.bridgeAssist.guardHp, 0, 'no global player shield in regular combat');
 
     // Kill all 3 allies; Atakhan must chase Yasuo even past the 560px leash.
@@ -293,6 +297,9 @@ test('living bridge allies keep fighting when Yasuo runs onto the bridge, and At
       allies[id].defeated = true;
     }
     const startX = atakhan.x;
+    // The preceding isolated ally simulation intentionally did not tick the boss recovery.
+    atakhan.aiState = 'chase';
+    atakhan.aiTimer = 0;
     updateAtakhanCombat(state, atakhan, 0.05);
     assert.equal(atakhan.facing, -1);
     assert.ok(atakhan.vx < 0, `Atakhan should chase Yasuo across the bridge, got vx=${atakhan.vx}`);
@@ -522,6 +529,7 @@ test('Campaign allies chase a relocated Atakhan, use their skills in range, and 
     for (let i = 0; i < 120; i++) {
       state.time += .05;
       updateBridgeEncounter(state, .05);
+      updateProjectiles(state,.05);
       state.floatingTexts.forEach((line: any) => lines.add(line.text));
     }
     assert.ok(enemy.hp < before);
@@ -532,13 +540,11 @@ test('Campaign allies chase a relocated Atakhan, use their skills in range, and 
     const fight = state.bridgeAssist;
     fight.contributed = false;
     enemy.hp = 198;
-    state.time += 10;
-    updateBridgeEncounter(state, .05);
+    for(let i=0;i<200;i++){state.time+=.05;updateBridgeEncounter(state,.05);updateProjectiles(state,.05);}
     assert.equal(enemy.hp, 195, 'allies cannot bypass the required first Yasuo strike');
     fight.contributed = true;
     enemy.hp = 104;
-    state.time += 10;
-    updateBridgeEncounter(state, .05);
+    for(let i=0;i<200;i++){state.time+=.05;updateBridgeEncounter(state,.05);updateProjectiles(state,.05);}
     assert.equal(enemy.hp, 101, 'allies never trigger the final retreat');
     assert.equal(enemy.dead, false);
     enemy.x = 0;

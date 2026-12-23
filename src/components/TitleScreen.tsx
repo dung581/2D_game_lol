@@ -103,7 +103,7 @@ interface TitleScreenProps {
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   existingSave, muted, onOpenAudio, onStartContinue, onNewGame, onStartDevMode,
 }) => {
-  const hasProgress = Boolean(existingSave && (existingSave.level > 1 || existingSave.totalKills > 0 || existingSave.questIndex > 0));
+  const hasProgress = existingSave !== null;
   const regionName = existingSave ? (REGIONS[existingSave.currentRegion]?.name || 'Đèo Gió Hoang Vắng') : 'Đèo Gió Hoang Vắng';
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
@@ -178,7 +178,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             {hasProgress ? 'Tiếp Tục Hành Trình' : 'Bắt Đầu Hành Trình'}
           </button>
           {hasProgress && (
-            <button type="button" onClick={onNewGame} className={`${ACTION} ${SECONDARY}`}>Chơi Mới</button>
+            <button type="button" onClick={onNewGame} aria-haspopup="dialog" className={`${ACTION} ${SECONDARY}`}>Chơi Mới</button>
           )}
           <button type="button" onClick={onStartDevMode} className={`${ACTION} ${SECONDARY}`}>Chế Độ Dev</button>
           <button type="button" onClick={onOpenAudio} aria-haspopup="dialog"

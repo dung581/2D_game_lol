@@ -1,11 +1,11 @@
+import { updateBridgeAllyTactics, cancelBridgeAllyCasts, bridgeAllyBox, type BridgeAllyBrain } from './bridgeAllyCombat';
+import { ireliaWGuardMultiplier } from '../champions/ireliaWBalance';
 import { recordCampaignChampions } from './championTrial';
 import { grantExp } from './quests';
 import { atakhanPhaseAt, bridgeArenaBounds, bridgePhaseHpFloor, BRIDGE_PHASE_SCENE_SECONDS, BRIDGE_COLLAPSE_SECONDS, BRIDGE_INTEGRITY_LIMIT_SECONDS, BRIDGE_INTEGRITY_MAX, type AtakhanPhase } from './bridgeBossPhases';
 import { soundFX } from '../audio';
 import { shenRefugeProtects } from '../champions/shenKit';
 import { makeKarmaEShieldVisual, type KarmaEShieldVisual } from '../champions/karmaShield';
-import { getIreliaRMoveScale } from './ireliaRVisual';
-import { IRELIA_BOT_BASIC_CAST_REACH } from '../worldData';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import type { DamageKind, EnemyEntity } from '../types';
 import type { GameEngineContext } from './context';
@@ -54,6 +54,8 @@ export interface BridgeAllyState {
   defeated: boolean;
   facing?: 1 | -1;
   moving?: boolean;
+  brain?: BridgeAllyBrain;
+  defeatedAt?: number;
 }
 
 export interface BridgeAssist {
@@ -69,6 +71,7 @@ export interface BridgeAssist {
   nextShenAt: number;
   guardUntil: number;
   guardSource?: 'shen' | 'karma';
+  playerKarmaShieldAt?: number;
   guardHp: number;
   contributed: boolean;
   opened: boolean;
@@ -215,12 +218,14 @@ export function damageBridgeAlly(
   const fight = ctx.bridgeAssist;
   const ally = fight?.allies?.[allyId];
   if (!fight || !fight.opened || !ally || ally.defeated || ally.hp <= 0) return null;
-  if (hitType === 'basic' && ctx.getChampion() === 'shen' &&
-      shenRefugeProtects(ctx.allyChampion,{...ally,x:ally.x-ally.w/2})) {
+  const friendlyShen=fight.allies?.shen;
+  if (hitType === 'basic' && ((ctx.getChampion() === 'shen' && shenRefugeProtects(ctx.allyChampion,bridgeAllyBox(ally))) ||
+      (friendlyShen&&!friendlyShen.defeated&&friendlyShen.brain&&shenRefugeProtects(friendlyShen.brain.visual,bridgeAllyBox(ally))))) {
     spawnFloatingText(ctx, ally.x, ally.y - 13, 'BẢO HỘ · CHẶN', '#93c5fd', .65);
     return 0;
   }
-  let dmg = Math.max(1, Math.round(rawAtk));
+  const guarded=allyId==='irelia'&&ally.brain?.visual.ireliaWHold!==undefined;
+  let dmg = Math.max(1, Math.round(rawAtk*(guarded?ireliaWGuardMultiplier(kind):1)));
   if (ally.barrier && ally.barrier.expiresAt > ctx.time && ally.barrier.amount > 0) {
     const absorbed = Math.min(ally.barrier.amount, dmg);
     ally.barrier.amount -= absorbed;
@@ -234,7 +239,9 @@ export function damageBridgeAlly(
   spawnBurst(ctx, ally.x, ally.y + ally.h / 2, '#ef4444', 6, 110);
   if (ally.hp <= 0) {
     ally.defeated = true;
-    if (allyId === 'shen') {
+    ally.defeatedAt=ctx.time;
+    if (ally.brain) {ally.brain.cast=undefined;ally.brain.tether=undefined;ally.brain.visual.actionTimer=0;ally.brain.visual.ireliaWHold=undefined;ally.brain.visual.beamEffect=null;}
+    if (allyId === 'shen' && fight.guardSource!=='karma') {
       fight.guardUntil = 0;
       fight.guardHp = 0;
     }
@@ -273,6 +280,7 @@ export function updateBridgeEncounter(ctx: GameEngineContext, dt = 0) {
   const fight = ctx.bridgeAssist;
   if (fight && !fight.collapse) syncBridgeAllies(fight, ctx.time, floor, dt);
   if (fight?.enemy.dead) {
+    cancelBridgeAllyCasts(fight);
     if (fight.allies) Object.values(fight.allies).forEach(ally => { ally.moving = false; });
     if (!bridgeCleared(ctx.save) && ctx.time - (fight.enemy.retreatTime ?? ctx.time) >= ATAKHAN_OUTRO_SEC) {
       ctx.save.bridgeAtakhanCleared = true;
@@ -411,7 +419,7 @@ export function updateBridgeEncounter(ctx: GameEngineContext, dt = 0) {
     const next = (fight.phase + 1) as 2|3;
     fight.phase = next;
     fight.phaseScene = {phase:next,startAt:ctx.time,cameraX:(px+enemy.x+enemy.w/2)/2};
-    if (fight.allies) for (const ally of Object.values(fight.allies)) ally.moving=false;
+    cancelBridgeAllyCasts(fight);
     enemy.atakhanAction = undefined;
     enemy.atakhanFlightPose = undefined;
     enemy.aiState = 'windup';
@@ -419,7 +427,7 @@ export function updateBridgeEncounter(ctx: GameEngineContext, dt = 0) {
     enemy.vx = enemy.vy = 0;
     p.vx = p.vy = p.dashVx = p.dashingTimer = 0;
     ctx.jumpBufferTimer = 0;
-    ctx.projectiles = ctx.projectiles.filter(shot=>shot.owner!==enemy && shot.sourceName!==enemy.name);
+    ctx.projectiles = ctx.projectiles.filter(shot=>!shot.bridgeAlly && shot.owner!==enemy && shot.sourceName!==enemy.name);
     addShake(ctx,next===3?9:6,.27);
     soundFX.playHit(true);
     spawnBurst(ctx,enemy.x+enemy.w/2,enemy.y+enemy.h/2,'#fb7185',next===3?24:15,190);
@@ -435,151 +443,4 @@ export function updateBridgeEncounter(ctx: GameEngineContext, dt = 0) {
   }
 
   updateBridgeAllyTactics(ctx, fight, dt);
-}
-
-const formation = {
-  irelia: { range: IRELIA_BOT_BASIC_CAST_REACH, speed: 214, band: 24 },
-  shen: { range: 135, speed: 182, band: 24 },
-  karma: { range: 315, speed: 207, band: 44 },
-} satisfies Record<BridgeAllyId, { range: number; speed: number; band: number }>;
-
-function updateBridgeAllyTactics(ctx: GameEngineContext, fight: BridgeAssist, dt: number): void {
-  const allies = fight.allies;
-  if (!allies) return;
-  const now = ctx.time, enemy = fight.enemy, player = ctx.player;
-  const bossX = enemy.x + enemy.w / 2, bossY = enemy.y + enemy.h * .48;
-  const playerX = player.x + player.w / 2;
-  const living = (ally: BridgeAllyState) => !ally.defeated && ally.hp > 0;
-  const deck = REGIONS.ionia_bridge.platforms.find(platform => platform.style === 'bridge');
-  if (!deck) return;
-  // Stay on the anchored deck even if Yasuo or Atakhan travels onto a bank.
-  const arena=bridgeArenaBounds(fight);
-  const clamp = (x: number, ally: BridgeAllyState) =>
-    Math.max((arena?.left ?? deck.x) + ally.w / 2 + 10, Math.min((arena?.right ?? deck.x + deck.w) - ally.w / 2 - 10, x));
-  const tactics = fight.tactics ??= { markedUntil: 0, nextIreliaE: fight.nextIreliaAt, nextShenE: fight.nextShenAt, nextKarmaE: fight.nextKarmaAt };
-  const bossAtDeckHeight = Math.abs(enemy.y + enemy.h - deck.y) <= 96;
-  const attack = enemy.atakhanAction;
-  const meleeDanger = enemy.aiState === 'windup';
-  const committed = attack && !attack.resolved;
-  const predictedHit = (x:number,y:number,w:number,h:number,id?:BridgeAllyId):boolean => {
-    if (!committed) return false;
-    if (attack.kind === 'volley') {
-      if (id ? attack.targetRef?.kind === 'ally' && attack.targetRef.id === id : attack.targetRef?.kind === 'player') return true;
-      const fx = x-attack.originX, fy = y+h*.5-(attack.originY-enemy.h*.5);
-      const angleDelta = Math.atan2(Math.sin(Math.atan2(fy,fx)-attack.angle),Math.cos(Math.atan2(fy,fx)-attack.angle));
-      return Math.hypot(fx,fy)<275 && Math.abs(angleDelta)<(attack.enraged?.50:.33);
-    }
-    return attack.zones.some(z=>x+w/2+7>z.x && x-w/2-7<z.x+z.w && y+h>z.y && y<z.y+z.h);
-  };
-  const onMark = (ally:BridgeAllyState,x=ally.x) => predictedHit(x,ally.y,ally.w,ally.h,ally.id);
-  const evasiveGoal=(ally:BridgeAllyState) => {
-    if (!committed || !onMark(ally)) return;
-    const width=ally.w*.5+17;
-    const candidates=(attack.zones.length ? attack.zones.flatMap(z=>[z.x-width,z.x+z.w+width])
-      : [ally.x-104,ally.x+104])
-      .map(x=>clamp(x,ally))
-      .filter(x=>!onMark(ally,x));
-    candidates.sort((a,b)=>Math.abs(a-ally.x)-Math.abs(b-ally.x));
-    return candidates[0];
-  };
-  const followup = !attack || attack.resolved;
-  const move = (ally: BridgeAllyState) => {
-    ally.moving = false;
-    if (!living(ally)) return;
-    const spec = formation[ally.id];
-    const signed = bossX - ally.x;
-    const distance = Math.abs(signed);
-    ally.facing = signed < 0 ? -1 : 1;
-    const evade=evasiveGoal(ally);
-    const natural=clamp(bossX - ally.facing * spec.range, ally);
-    const target=evade ?? natural;
-    // Do not enter an announced hazard just to reach formation.
-    if (evade===undefined && (Math.abs(distance-spec.range)<=spec.band || onMark(ally,natural))) return;
-    const walkScale = getIreliaRMoveScale(ctx.slashArcs, ally, ally.x, ally.y + ally.h, true);
-    const step = Math.sign(target - ally.x) * Math.min(Math.abs(target - ally.x), spec.speed * (evade===undefined ? 1 : 1.48) * walkScale * Math.max(0, Math.min(.05, dt)));
-    ally.x = clamp(ally.x + step, ally);
-    ally.moving = Math.abs(step) > .001;
-  };
-  Object.values(allies).forEach(move);
-
-  const range = (ally: BridgeAllyState, gap: number) => living(ally) && bossAtDeckHeight && Math.abs(bossX - ally.x) <= gap;
-  const impact = (damage: number, label: string, tint: string) => {
-    // A Yasuo hit is still required, and an ally never forces the scripted retreat.
-    const amount = Math.max(0, Math.min(damage, enemy.hp - Math.max(bridgePhaseHpFloor(fight)+1,fight.contributed ? BRIDGE_RETREAT_HP + 1 : 195)));
-    if (amount > 0) {
-      enemy.hp -= amount;
-      enemy.hitFlashTimer = .13;
-      ctx.hudVitalDirty = true;
-    }
-    spawnFloatingText(ctx, bossX, enemy.y - 20, label + (amount ? ' · ' + amount : ''), tint, .78);
-    spawnBurst(ctx, bossX, bossY, tint, 10, 112);
-  };
-  const irelia = allies.irelia;
-  if (range(irelia, 195) && now >= tactics.nextIreliaE && (!committed || !onMark(irelia))) {
-    tactics.nextIreliaE = now + 5.2;
-    tactics.markedUntil = now + 1.55;
-    fight.nextIreliaAt = Math.max(fight.nextIreliaAt, now + .2);
-    fight.ireliaAt = now;
-    impact(16, 'IRELIA · E ĐÁNH DẤU', '#7dd3fc');
-  } else if (range(irelia, tactics.markedUntil > now ? 228 : 133) && now >= fight.nextIreliaAt && !meleeDanger && followup) {
-    const marked = tactics.markedUntil > now;
-    tactics.markedUntil = 0;
-    fight.ireliaAt = now;
-    fight.nextIreliaAt = now + (marked ? 1.25 : 2.25);
-    if (marked) {
-      const flank=clamp(bossX+(irelia.facing??1)*87,irelia);
-      if (!onMark(irelia,flank)) { irelia.x=flank; irelia.facing=flank<bossX?1:-1; }
-    }
-    impact(marked ? 47 : 31, 'IRELIA · Q ĐÂM KIẾM', '#a7e5ff');
-  }
-
-  const shen = allies.shen;
-  const karma = allies.karma;
-  const threatened = Object.values(allies).filter(ally => living(ally) &&
-      (committed ? onMark(ally) : Math.abs(bossX-ally.x)<=185))
-    .sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp || Math.abs(bossX-a.x)-Math.abs(bossX-b.x));
-  const playerThreatened = Math.abs(playerX - shen.x) <= 360 &&
-    (committed ? predictedHit(playerX,player.y,player.w,player.h)
-      : Math.abs(playerX-bossX)<=225 && Math.abs(player.y+player.h-deck.y)<=80);
-  const shenCanShield = threatened.filter(ally => Math.abs(ally.x - shen.x) <= 285 &&
-    !(ally.barrier && ally.barrier.amount>0 && ally.barrier.expiresAt>now));
-  const shieldPlayer = playerThreatened && !(now<fight.guardUntil && fight.guardHp>0);
-  if (living(shen) && now >= fight.nextShenAt && meleeDanger && (shieldPlayer || shenCanShield.length)) {
-    fight.shenAt = now;
-    fight.nextShenAt = now + 4.3;
-    if (shieldPlayer && (!shenCanShield.length || player.hp/player.maxHp <= shenCanShield[0].hp/shenCanShield[0].maxHp)) {
-      fight.guardUntil = now + 2.1;
-      fight.guardHp = 85;
-      fight.guardSource = 'shen';
-      spawnFloatingText(ctx, playerX, player.y - 30, 'SHEN · R LÁ CHẮN', '#8ac8fc', .84);
-    } else if (shenCanShield[0]) {
-      const chosen = shenCanShield[0];
-      grantBridgeAllyShield(chosen, 82, 2.1, now);
-      spawnFloatingText(ctx,chosen.x,chosen.y-22,'SHEN · R TIẾP VIỆN','#8ac8fc',.8);
-    }
-  } else if (range(shen, 162) && now >= tactics.nextShenE && enemy.aiState === 'recover') {
-    tactics.nextShenE = now + 4.5;
-    fight.shenAt = now;
-    shen.x = clamp(bossX - (shen.facing ?? 1) * 100, shen);
-    impact(26, 'SHEN · E VÔ ẢNH BỘ', '#a5b4fc');
-  }
-
-  if (living(karma) && meleeDanger && now >= tactics.nextKarmaE) {
-    const vulnerable = threatened.find(ally => ally !== karma && Math.abs(ally.x - karma.x) <= 370 &&
-      !(ally.barrier && ally.barrier.amount > 0 && ally.barrier.expiresAt > now));
-    if (vulnerable) {
-      tactics.nextKarmaE = now + 5;
-      fight.karmaShieldAt = now;
-      grantBridgeAllyShield(vulnerable, 65, 2.25, now, true);
-      spawnFloatingText(ctx, vulnerable.x, vulnerable.y - 22, 'KARMA · E LÁ CHẮN', '#aaf6be', .7);
-      spawnBurst(ctx, vulnerable.x, vulnerable.y + vulnerable.h / 2, '#aaf6be', 8, 88);
-      return;
-    }
-  }
-  if (range(karma, 365) && now >= fight.nextKarmaAt && (!committed || !onMark(karma))) {
-    fight.karmaAt = now;
-    fight.nextKarmaAt = now + 3.1;
-    fight.slowUntil = now + 1.45;
-    impact(34, 'KARMA · Q LÀM CHẬM', '#aaf6be');
-  }
 }

@@ -4,6 +4,8 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Kiếm Hồn và vùng W có tọa độ hiển thị độc lập trên cầu. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **AI đồng minh Cầu Gió** | Kiếm Hồn, đánh thường cường hóa, W bảo vệ và R cứu đồng minh được thể hiện theo model/animation thật. |
 | 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |
 | 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **E / R** | Vô Ảnh Bộ dừng trước vách; dịch chuyển R tới điểm đáp không xuyên địa hình. |
 | 22/12/2026 | Bản vá | 🛠️ **Sửa lỗi** | **Q và R** | Q tính theo máu luyện tập hữu hạn của bù nhìn; status bar hiện icon R và thời gian vận sức còn lại. |

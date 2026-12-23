@@ -26,8 +26,8 @@ function ControlGroup({ title, controls }: { title: string; controls: readonly B
       <h3 className="mb-1 text-xs font-bold text-teal-300">{title}</h3>
       <dl className="divide-y divide-slate-800">
         {controls.map(([keys, action]) => (
-          <div key={keys} className="grid grid-cols-[minmax(5.5rem,auto)_1fr] items-baseline gap-2 py-1.5 text-xs">
-            <dt><kbd className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-semibold text-slate-100">{keys}</kbd></dt>
+          <div key={keys} className="grid grid-cols-[minmax(5.5rem,6rem)_1fr] items-baseline gap-2 py-1.5 text-xs">
+            <dt><kbd className="rounded-none border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-semibold text-slate-100">{keys}</kbd></dt>
             <dd className="text-slate-300">{action}</dd>
           </div>
         ))}
@@ -41,22 +41,21 @@ export function KeyboardControlsGuide({ champion }: { champion: ChampionKind }) 
     ? ALLY_CHAMPION_SKILLS[champion].skills.map(({ key, name }) => [key, name] as const)
     : CHAMPION_SKILLS[champion];
   return (
-    <details className="border-t border-slate-800">
-      <summary className="cursor-pointer px-3 py-3 text-sm font-semibold text-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-400">
-        Phím điều khiển
-      </summary>
-      <div className="space-y-3 px-3 pb-3">
-        <p className="text-xs text-slate-400">Đây là các phím mặc định. Trên điện thoại, dùng joystick và nút trên màn hình.</p>
-        <ControlGroup title="Di chuyển" controls={MOVEMENT} />
+    <div>
+      <p className="mb-3 text-xs leading-relaxed text-slate-400">Phím điều khiển mặc định trên máy tính. Điện thoại dùng joystick, Đánh, Đổi mục tiêu và các nút Q/W/E/R.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
+          <ControlGroup title="Di chuyển" controls={MOVEMENT}/>
+          <ControlGroup title="Tương tác và menu" controls={MENUS}/>
+        </div>
         <ControlGroup title={`Chiến đấu · ${CHAMPION_NAMES[champion]}`} controls={[
           ['A', 'Đánh thường'],
-          ['`', 'Đổi mục tiêu khi chức năng chọn mục tiêu đang bật (phím dưới Esc)'],
+          ['`', 'Đổi mục tiêu (phím dưới Esc)'],
           ...skills,
           ['1', 'Dùng bình máu Poro'],
           ...(champion === 'karma' || champion === 'irelia' ? [['2','Dùng bình hồi năng lượng'] as const] : []),
-        ]} />
-        <ControlGroup title="Tương tác và menu" controls={MENUS} />
+        ]}/>
       </div>
-    </details>
+    </div>
   );
 }

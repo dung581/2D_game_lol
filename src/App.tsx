@@ -289,7 +289,14 @@ export default function App() {
   }, [createEngine]);
 
   const handleStartContinue = useCallback(() => beginEntry('continue'), [beginEntry]);
-  const handleNewGame = useCallback(() => beginEntry('new'), [beginEntry]);
+  const handleNewGame = useCallback(() => {
+    if (existingSave || loadSaveData() || gameState !== 'TITLE_MENU') {
+      setActiveModal('CONFIRM_NEW_GAME');
+      return;
+    }
+    beginEntry('new');
+  }, [beginEntry,existingSave,gameState]);
+  const confirmNewGame = useCallback(() => beginEntry('new'), [beginEntry]);
   const handleStartDevMode = useCallback(() => beginEntry('dev'), [beginEntry]);
 
   useEffect(() => {
@@ -445,6 +452,7 @@ export default function App() {
         onCloseModal={() => setActiveModal(null)}
         onResume={handleResume}
         onRestart={handleRestart}
+        onConfirmNewGame={confirmNewGame}
         onRespawn={handleRespawn}
         onReturnTitle={handleReturnTitle}
         onBuyPotion={handleBuyPotion}

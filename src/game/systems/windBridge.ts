@@ -104,6 +104,13 @@ export function windBridgeBodyOffset(bridge: WindBridge, body: BridgeBody): numb
   return bodyOnDeck(bridge.deck, body) ? windBridgeSurfaceDip(bridge, body.x + body.w / 2) : 0;
 }
 
+/** Project a logical near-deck effect anchor into the visual bridge surface.
+ * Body-attached effects should prefer windBridgeBodyOffset when available. */
+export function windBridgeEffectOffset(bridge:WindBridge,x:number,y:number):number {
+  return x>=bridge.deck.x&&x<=bridge.deck.x+bridge.deck.w&&y>=bridge.deck.y-160&&y<=bridge.deck.y+8
+    ? windBridgeSurfaceDip(bridge,x) : 0;
+}
+
 export function drawWindBridgeDeck(
   ctx: CanvasRenderingContext2D, bridge: WindBridge, cameraX: number, viewWidth: number,
 ): void {

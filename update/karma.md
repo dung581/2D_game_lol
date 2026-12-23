@@ -4,6 +4,9 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Dây W/Mantra W bám từng đầu dây, khiên E/Mantra E theo chân người nhận, vòng hiệu ứng và đợt nổ Q bù độ võng cầu. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Điểm xuất đạn** | Q thường, Mantra Q và đánh thường xuất từ lòng bàn tay; tính độ võng cầu khi vẽ đường bay, không dịch hitbox. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **AI đồng minh Cầu Gió** | Giữ tầm đánh, bắn đạn Q/đánh thường, W nối dây, Mantra và E ưu tiên người đang gặp nguy hiểm; dùng hiệu ứng thật. |
 | 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **W Mantra** | Chú thích khớp công thức **105% AP**, không đổi sát thương. |
 | 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |
 | 22/12/2026 | Bản vá | 🔴 **Nerf nhẹ** | **Đạn đánh thường** | Tốc độ bay 640 → 590 px/s (bot 680 → 625), giữ tầm và sát thương. |

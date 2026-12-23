@@ -144,6 +144,9 @@ export interface PlayerSaveData {
   currentRegion: RegionId;
   unlockedRegions: RegionId[];
   questIndex: number;
+  /** IDs in chronological completion order (oldest first). */
+  questCompletionOrder?: string[];
+  questAcceptedIds?: string[];
   questKills: number;
   totalKills: number;
   bossesDefeated: EnemyKind[];
@@ -232,12 +235,16 @@ export interface EnemyEntity {
 }
 
 export interface Projectile {
+  /** Friendly campaign carrier; never attributed to the player’s combat stats. */
+  bridgeAlly?: 'irelia'|'shen'|'karma';
+  bridgeAllyMove?: 'basic'|'q'|'r';
   owner?: EnemyEntity;
   homing?: ProjectileHoming;
   lockedTargetOnly?: boolean;
   refundKarmaMantraOnHit?: boolean;
   karmaMantraBlastDamage?: number;
   karmaQVisual?: 'normal' | 'mantra' | 'basic';
+  karmaFlight?: import('./systems/karmaProjectileOrigin').KarmaProjectileFlight;
   x: number;
   y: number;
   vx: number;
@@ -315,6 +322,7 @@ export interface DropItem {
 }
 
 export interface Particle {
+  visualOffsetY?:number;
   x: number;
   y: number;
   vx: number;
@@ -330,6 +338,7 @@ export interface Particle {
 export type DamageKind = 'physical' | 'magic' | 'crit' | 'true';
 
 export interface FloatingText {
+  visualOffsetY?:number;
   x: number;
   y: number;
   vy: number;
@@ -405,6 +414,11 @@ export interface HudSnapshot {
   regionName: string;
   regionSubtitle: string;
   questIndex: number;
+  /** IDs in chronological completion order (oldest first). */
+  questCompletionOrder?: string[];
+  questAcceptedIds?: string[];
+  templeQuestAccepted?: boolean;
+  borderQuestAccepted?: boolean;
   questKills: number;
   unlockedRegions: RegionId[];
   totalKills: number;

@@ -47,7 +47,7 @@ export function yoneBotPose(bot: ChampionBotState): YoneAction | null {
   return { ...action, kind, duration, elapsed: action.elapsed / action.spec.duration * duration };
 }
 
-export function drawYoneSpiritMarks(ctx: CanvasRenderingContext2D, enemies: EnemyEntity[], spirit: YoneSpirit): void {
+export function drawYoneSpiritMarks(ctx: CanvasRenderingContext2D, enemies: EnemyEntity[], spirit: YoneSpirit, offset?: (enemy:EnemyEntity)=>number): void {
   const icon = getCachedImage(`${YONE_ASSETS}/spirit-mark.png`);
   if (!icon) return;
 
@@ -58,7 +58,7 @@ export function drawYoneSpiritMarks(ctx: CanvasRenderingContext2D, enemies: Enem
     if (!hasYoneSpiritMark(enemy, spirit)) continue;
     ctx.shadowBlur = isYoneExecuteReady(enemy, spirit) ? 12 : 5;
     const x = enemy.x + (enemy.w - size) / 2;
-    ctx.drawImage(icon, x, enemy.y - 61, size, size);
+    ctx.drawImage(icon, x, enemy.y - 61 + (offset?.(enemy) ?? 0), size, size);
   }
   ctx.restore();
 }
@@ -85,6 +85,7 @@ export function drawYoneRGround(
   action: YoneAction,
   region: RegionDef,
   windTextures = loadYoneRWindTextures(),
+  effectDeckProjection?: (x:number,y:number)=>number,
 ): void {
   const startX = action.x + p.w / 2;
   const strikeAt = YONE_MOVES.r.strike.at;
@@ -99,7 +100,7 @@ export function drawYoneRGround(
   // R travels horizontally at the snapshot height, even off the edge of a
   // platform. Never project the telegraph down onto the terrain below it.
   const foot = action.y + p.h;
-  const surfaceAt = () => foot;
+  const surfaceAt = (x:number) => foot + (effectDeckProjection?.(x, foot) ?? 0);
   if (sinceCut >= 0) {
     drawYoneRPetals(ctx, startX, fullLength, fullLength, action.facing, surfaceAt, sinceCut);
     return;
@@ -110,13 +111,14 @@ export function drawYoneRGround(
   ctx.save();
   ctx.globalAlpha = glowAlpha * (windTextures.some(Boolean) ? .24 : 1);
   // A single flat mist bed keeps both rails and the petals on the cast plane.
-  const glow = ctx.createLinearGradient(0, foot - 21, 0, foot + 7);
+  const mistFoot = surfaceAt((left + right) / 2);
+  const glow = ctx.createLinearGradient(0, mistFoot - 21, 0, mistFoot + 7);
   glow.addColorStop(0, 'rgba(164, 30, 64, 0)');
   glow.addColorStop(0.58, 'rgba(111, 21, 53, .14)');
   glow.addColorStop(0.82, 'rgba(246, 54, 86, .22)');
   glow.addColorStop(1, 'rgba(171, 14, 44, 0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(left, foot - 21, length, 28);
+  ctx.fillRect(left, mistFoot - 21, length, 28);
 
   drawYoneRWindTextures(ctx, startX, length, action.facing, surfaceAt, charge, windTextures);
   ctx.restore();
@@ -290,7 +292,8 @@ export function drawYone(
   ctx: CanvasRenderingContext2D,
   p: RenderPlayerState,
   yone: YoneRenderState,
-  time: number
+  time: number,
+  effectDeckProjection?: (x:number,y:number)=>number,
 ): void {
   const cx = p.x + p.w / 2;
   const foot = p.y + p.h;
@@ -333,7 +336,8 @@ export function drawYone(
   if (action?.kind === 'r') drawYoneRSlashTrail(ctx, atlas, p, action);
 
   if (yone.spirit) {
-    const anchor = yone.spirit;
+    const logicalAnchor = yone.spirit;
+    const anchor = effectDeckProjection ? { ...logicalAnchor, y: logicalAnchor.y + effectDeckProjection(logicalAnchor.x + p.w / 2, logicalAnchor.y + p.h) } : logicalAnchor;
     const anchorX = anchor.x + p.w / 2;
     const anchorY = anchor.y + p.h / 2;
     const spiritY = p.y + p.h / 2;

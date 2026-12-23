@@ -3,6 +3,9 @@ import { TEMPLE_BELLS } from '../src/game/systems/windTemple';
 import { BRIDGE_PHASE_SCENE_SECONDS, bridgeArenaBounds } from '../src/game/systems/bridgeBossPhases';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createElement, type ComponentProps } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { GameHud } from '../src/components/GameHud';
 import { YasuoGameEngine } from '../src/game/engine';
 import { soundFX } from '../src/game/audio';
 import { getNearbyInteraction, handleEnemyDeath } from '../src/game/systems/quests';
@@ -148,8 +151,18 @@ test('new game starts at level 1, climbs the ravine with single jumps, then cros
     assert.ok(Math.abs(p.x+p.w/2-getBridgeIntroCenter())<120);
     assert.equal(p.hp,hpBeforeBlast,'cinematic knockback is cosmetic');
     assert.equal(state.projectiles.length,0,'normal combat starts after the landing, not during the cutscene');
-    for (let tick = 0; tick < 25; tick++) engine.update(dt);
-    assert.ok(atakhan.hp < atakhan.maxHp, 'Irelia assists after the opening strike');
+    const renderHud = () => renderToStaticMarkup(createElement(GameHud, {
+      hud: buildHudSnapshot(state),
+    } as ComponentProps<typeof GameHud>));
+    assert.equal(buildHudSnapshot(state).activeBoss?.uid, atakhan.uid);
+    const fightHud = renderHud();
+    for (const layout of ['mobile', 'desktop']) {
+      assert.match(fightHud, new RegExp(`data-encounter-stack="${layout}" class="flex flex-col items-stretch gap-1[^"]*"[^>]*>[\\s\\S]*?data-enemy-card="${layout}"[\\s\\S]*?data-bridge-card="${layout}" class="w-full rounded`));
+    }
+    assert.equal((fightHud.match(/aria-label="Độ bền Cầu Gió"/g) ?? []).length, 2);
+    assert.match(fightHud, /Cầu Gió · P1\/3/);
+    for (let tick = 0; tick < 90; tick++) engine.update(dt);
+    assert.ok(atakhan.hp < atakhan.maxHp, 'real ally skills and projectiles land after the opening strike');
     damageEnemy(state, atakhan, 340, false, false, 'Test', 'skill', 'physical', (m) => handleEnemyDeath(state, m));
     assert.equal(atakhan.dead, false, 'a burst that ended the old encounter must not finish the boss after allied assistance');
     const arena=bridgeArenaBounds(encounter)!;
@@ -179,6 +192,7 @@ test('new game starts at level 1, climbs the ravine with single jumps, then cros
     assert.ok(p.x+p.w<=arena.right+1e-6);
     damageEnemy(state, atakhan, atakhan.maxHp * 2, false, false, 'Test', 'skill', 'physical', (m) => handleEnemyDeath(state, m));
     assert.ok(atakhan.dead);
+    assert.doesNotMatch(renderHud(), /data-bridge-card=/, 'bridge meter disappears after victory');
     assert.equal(bridgeArenaBounds(encounter),undefined,'the victory outro is not held by the arena');
     assert.equal(state.save.bossesDefeated.includes('boss_azakana'), false);
     const beforeReward = { gold:state.save.gold, exp:state.save.exp, level:state.save.level, next:state.save.expToNext };

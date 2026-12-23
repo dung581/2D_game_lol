@@ -250,3 +250,150 @@ test('bridge teammates move out of announced danger and shield a threatened ally
   assert.ok((allies.irelia.barrier?.amount ?? 0)>0,'Shen protects the exposed low-health ally');
   assert.equal(s.bridgeAssist.guardHp,0,'no wasted global shield on the safe player');
 }));
+
+function structuralFight(s:any,e:any,phase:1|2|3=1) {
+  s.dev.isDevMode=false;
+  s.save.currentRegion='ionia_bridge';
+  s.save.unlockedRegions=['wasteland_prologue','ionia_bridge'];
+  s.save.bridgeAtakhanCleared=false;
+  e.bridgeSkirmish=true;
+  const floor=REGIONS.ionia_bridge.groundY;
+  const center=getBridgeIntroCenter();
+  e.x=center-e.w/2;
+  e.y=floor-e.h;
+  s.player.x=center+90;
+  s.player.y=floor-s.player.h;
+  s.bridgeAssist={enemy:e,opened:true,phase,bridgeIntegrity:100};
+  return {floor,center};
+}
+
+test('Atakhan resolved strikes damage the deck even when the player dodges, once per cast',()=>withFight((s,e)=>{
+  const {center}=structuralFight(s,e);
+  beginAtakhanAttack(s,e,'cleave');
+  // Same otherwise valid attack, but player exits its hitbox during the warning.
+  s.player.x=center-200;
+  updateAtakhanCombat(s,e,.60);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,100,'warning cannot damage the deck');
+  updateAtakhanCombat(s,e,.11);
+  assert.ok(Math.abs(s.bridgeAssist.bridgeIntegrity-98.35)<1e-8);
+  assert.equal(s.player.hp,1000,'dodging still prevents player damage');
+  updateAtakhanCombat(s,e,1);
+  assert.ok(Math.abs(s.bridgeAssist.bridgeIntegrity-98.35)<1e-8,'recovery cannot repeat damage');
+}));
+
+test('bridge phase rupture damage scales with ground zones; dive damages the deck more than cleave',()=>withFight((s,e)=>{
+  const {floor,center}=structuralFight(s,e);
+  const target={kind:'player' as const,x:center+160,y:floor-40,bottomY:floor,dist:160};
+  const measured=[];
+  for(const phase of [1,2,3]) {
+    s.bridgeAssist.phase=phase;
+    s.bridgeAssist.bridgeIntegrity=100;
+    beginAtakhanAttack(s,e,'rupture',target);
+    assert.equal(e.atakhanAction.zones.length,phase);
+    updateAtakhanCombat(s,e,1.06);
+    measured.push(100-s.bridgeAssist.bridgeIntegrity);
+    s.player.hp=1000;
+  }
+  const actual=measured.map(x=>Math.round(x*100)/100);
+  assert.deepEqual(actual,[1.35,2.7,3.5]);
+  s.bridgeAssist.bridgeIntegrity=100;
+  beginAtakhanAttack(s,e,'dive',target);
+  updateAtakhanCombat(s,e,1.18);
+  assert.ok(Math.abs(s.bridgeAssist.bridgeIntegrity-96.9)<1e-8);
+}));
+
+test('no structural strike damage from airborne volleys, missed deck, cancelled attack or Dev mode',()=>withFight((s,e)=>{
+  const {floor}=structuralFight(s,e);
+  beginAtakhanAttack(s,e,'volley');
+  updateAtakhanCombat(s,e,.86);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,100);
+  e.x=0;
+  beginAtakhanAttack(s,e,'cleave',{kind:'player',x:0,y:floor-40,bottomY:floor,dist:0});
+  updateAtakhanCombat(s,e,.71);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,100,'strike outside deck cannot damage it');
+  structuralFight(s,e);
+  beginAtakhanAttack(s,e,'cleave');
+  e.suspendedTimer=1;
+  updateEnemies(s,.05);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,100);
+  assert.equal(e.atakhanAction,undefined);
+  e.suspendedTimer=0;
+  s.dev.isDevMode=true;
+  beginAtakhanAttack(s,e,'cleave');
+  updateAtakhanCombat(s,e,.71);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,100);
+}));
+
+test('a structural strike can collapse the bridge and preserves the existing defeat cutscene',()=>withFight((s,e)=>{
+  const {center}=structuralFight(s,e);
+  s.bridgeAssist.bridgeIntegrity=1;
+  beginAtakhanAttack(s,e,'cleave');
+  s.player.x=center-200;
+  updateAtakhanCombat(s,e,.71);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,0);
+  assert.ok(s.bridgeAssist.collapse);
+  assert.equal(e.atakhanAction,undefined);
+  assert.equal(s.player.hp,1000);
+  s.time+=1.3;
+  updateBridgeEncounter(s,1.3);
+  assert.equal(s.gameState,'GAME_OVER');
+  assert.notEqual(s.save.bridgeAtakhanCleared,true);
+}));
+
+test('bridge attack damage does not alter Atakhan damage to combatants, and phase scenes block structural damage',()=>withFight((s,e)=>{
+  const {floor,center}=structuralFight(s,e);
+  const allies=createBridgeAllies(center,floor,s.time);
+  allies.irelia.x=center+54;
+  allies.shen.x=center-250;
+  allies.karma.x=center-300;
+  s.bridgeAssist.allies=allies;
+  const target={kind:'player' as const,x:center+90,y:floor-40,bottomY:floor,dist:90};
+  const playerHp=s.player.hp, allyHp=allies.irelia.hp;
+  // A bridge encounter with no integrity tracking represents the old attack-only path.
+  s.bridgeAssist.bridgeIntegrity=undefined;
+  beginAtakhanAttack(s,e,'cleave',target);
+  updateAtakhanCombat(s,e,.71);
+  const damage=[playerHp-s.player.hp,allyHp-allies.irelia.hp];
+  assert.ok(damage.every(x=>x>0));
+  s.player.hp=playerHp;
+  s.player.invulnTimer=0;
+  allies.irelia.hp=allyHp;
+  s.bridgeAssist.bridgeIntegrity=100;
+  beginAtakhanAttack(s,e,'cleave',target);
+  updateAtakhanCombat(s,e,.71);
+  assert.deepEqual([playerHp-s.player.hp,allyHp-allies.irelia.hp],damage);
+  assert.ok(s.bridgeAssist.bridgeIntegrity<100);
+  s.bridgeAssist.bridgeIntegrity=100;
+  beginAtakhanAttack(s,e,'cleave',target);
+  s.bridgeAssist.phaseScene={phase:2,startAt:s.time,cameraX:center};
+  updateAtakhanCombat(s,e,.71);
+  assert.equal(s.bridgeAssist.bridgeIntegrity,100);
+}));
+
+test('bridge Karma normal Q, Mantra Q and basic attack launch from the extended hand',()=>withFight((s,e)=>{
+  const {floor,center}=structuralFight(s,e);
+  const allies=createBridgeAllies(center,floor,s.time-10);
+  s.bridgeAssist.allies=allies;
+  allies.irelia.defeated=allies.shen.defeated=true;
+  const a=allies.karma;
+  a.x=center-265;
+  s.player.x=center+300;
+  updateBridgeEncounter(s,.01);
+  const b=a.brain!;
+  for(const [move,mantra] of [['basic',false],['q',false],['q',true]] as const){
+    s.projectiles=[];
+    b.visual.karmaMantra=mantra;
+    b.visual.karmaMantraTimer=mantra?5:0;
+    b.cast={move,facing:1,impactAt:.2,resolved:false,mantra};
+    b.visual.actionKind=move;
+    b.visual.actionTimer=b.visual.actionDuration=.4;
+    s.time+=.21;
+    updateBridgeEncounter(s,.21);
+    const shot=s.projectiles[0];
+    assert.ok(shot);
+    assert.equal(shot.x,a.x+31);
+    assert.equal(shot.y,floor-53);
+    assert.equal(shot.karmaFlight.source.onGround,true);
+    assert.equal(shot.karmaQVisual,move==='basic'?'basic':mantra?'mantra':'normal');
+  }
+}));

@@ -27,3 +27,18 @@ test('installed PWA permits both portrait and landscape and title text uses Rune
   assert.equal(manifest.orientation, 'any');
   assert.match(readFileSync('src/components/TitleScreen.tsx', 'utf8'), /<h1[^>]*>Khám phá Runeterra<\/h1>/);
 });
+
+test('new game is gated by an explicit confirmation whenever a save exists; title hotkeys stop in modal', () => {
+  const request = source.slice(source.indexOf('const handleNewGame ='),source.indexOf('const handleStartDevMode ='));
+  assert.match(request,/existingSave \|\| loadSaveData\(\) \|\| gameState !== 'TITLE_MENU'/);
+  assert.match(request,/setActiveModal\('CONFIRM_NEW_GAME'\);\s*return;/);
+  assert.match(source,/onConfirmNewGame=\{confirmNewGame\}/);
+  assert.match(source,/gameState !== 'TITLE_MENU' \|\| activeModal !== null \|\| loadingEntry/);
+  const modal=readFileSync('src/components/GameModals.tsx','utf8');
+  assert.match(modal,/role="alertdialog"/);
+  assert.match(modal,/autoFocus onClick=\{onCancel\}/);
+  assert.match(modal,/onClick=\{onConfirm\}/);
+  assert.match(modal,/showModal\(\)/);
+  assert.doesNotMatch(modal,/onCancel=\{[^}]*onConfirm/);
+  assert.match(readFileSync('src/components/TitleScreen.tsx','utf8'),/hasProgress = existingSave !== null/);
+});

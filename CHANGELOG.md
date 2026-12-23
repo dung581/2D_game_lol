@@ -6,6 +6,20 @@
 
 **Chi tiết từng tướng:** [Yasuo](update/yasuo.md) · [Yone](update/yone.md) · [Karma](update/karma.md) · [Shen](update/shen.md) · [Irelia](update/irelia.md).
 
+## 23/12/2026 · v0.2.1
+
+| Nhóm | Loại | Mục | Thay đổi người chơi thấy |
+| :--- | :--- | :--- | :--- |
+| **AI & bot** | 🔵 **Cập nhật** | **Đồng minh Cầu Gió** | Irelia, Shen và Karma dùng trạng thái animation, hiệu ứng kỹ năng và nhịp quyết định chung với bot Dev; áp sát/giữ tầm, né vùng báo trước, lựa chọn khiên theo nguy hiểm và máu. Đòn đánh có thời gian thi triển và kiểm tra trúng thực tế, không tự kết liễu Atakhan thay người chơi. |
+| **Giao diện** | 🟠 **Sửa lỗi** | **HUD Cầu Gió** | Thanh độ bền nằm ngay dưới thanh máu Atakhan, tách riêng trên cả điện thoại và máy tính. |
+| **Cân bằng** | 🟢 **Buff** | **Atakhan – Phá cầu** | Ngoài hao mòn theo thời gian, vuốt trúng cầu giảm **1,65 điểm %**, nứt đất **1,35 điểm % mỗi vùng** (tối đa 3,5), bổ nhào **3,1 điểm %**. Né đòn vẫn cứu nhân vật nhưng không cứu cầu khỏi đòn đã trúng mặt cầu. |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Đạn Karma** | Q và đòn thường xuất từ tay theo hướng nhìn; bù độ võng Cầu Gió khi hiển thị đường bay. Giữ tốc độ, sát thương và cơ chế bám mục tiêu. |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Auto đánh trên điện thoại** | Chạm Đánh chọn mục tiêu hợp lệ đang thấy, áp sát an toàn và đánh tiếp nếu bật Tự đánh khi đổi mục tiêu. Chạm địch/đổi mục tiêu hoạt động bằng cảm ứng; di chuyển hoặc dùng kỹ năng vẫn hủy lệnh. |
+| **Sửa lỗi** | 🟠 **Sửa lỗi** | **Hiệu ứng chiến đấu Cầu Gió** | Dây W thường/Mantra và khiên E của Karma bám đúng độ võng của từng nhân vật. Rà và đồng bộ các hiệu ứng tách khỏi model của Yasuo, Yone, Irelia, Shen; không đổi vật lý, hitbox hoặc chỉ số. |
+| **Giao diện** | 🔵 **Cập nhật** | **Nhật ký nhiệm vụ** | Hai tab **Chưa hoàn thành / Đã hoàn thành**. Chỉ hiện nhiệm vụ đã nhận; ẩn toàn bộ tên, phần thưởng và số lượng nhiệm vụ chưa nhận. Nhiệm vụ cần làm trước lên đầu, lịch sử xếp mới hoàn thành trước, lưu thứ tự từ bản này. |
+| **Giao diện** | 🟠 **Sửa lỗi** | **Xác nhận chơi mới** | Nếu đã có save, hỏi xác nhận trước khi ghi đè. Hủy hoặc Esc giữ nguyên toàn bộ tiến độ; nút Chơi lại sau chiến thắng cũng dùng chung cảnh báo. |
+| **Giao diện** | 🔵 **Cập nhật** | **Cài đặt** | Chia ba tab Âm thanh / Chiến đấu / Điều khiển. Thanh danh mục và phiên bản cố định, nội dung cuộn riêng, công tắc rõ ràng và bố cục gọn trên cả máy tính lẫn điện thoại. |
+
 ## 23/12/2026 · v0.2.0
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |

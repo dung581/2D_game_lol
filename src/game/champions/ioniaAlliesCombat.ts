@@ -1,3 +1,4 @@
+import { karmaHandOrigin, karmaProjectileFlight } from '../systems/karmaProjectileOrigin';
 import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { findShenSoloLandingFor, shenSoloRecovery } from '../systems/shenSoloRecall';
 import { beginShenQ, beginShenW, getShenBlade, refreshShenPassive, refundShenEnergy, shenCenter, shenEDamage, shenQDamage, shenQSpeed, shenRefugeProtects, shenRShield, tickShenKit, triggerShenPassive,
@@ -343,8 +344,7 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
   if (champ === 'karma' && target) {
     p.facing = target.x + target.w / 2 < px ? -1 : 1;
     soundFX.playIonianCue(champ, 'basic', () => soundFX.playSlash());
-    const x = px + p.facing * 26;
-    const y = py - 4;
+    const {x,y} = karmaHandOrigin(p,p.facing);
     const angle = Math.atan2(target.y + target.h / 2 - y, target.x + target.w / 2 - x);
     ctx.projectiles.push({
       x, y,
@@ -359,13 +359,14 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
       fromPlayer: true,
       life: KARMA_BASIC_BOLT_LIFETIME,
       karmaQVisual: 'basic',
+      karmaFlight: karmaProjectileFlight(p,{x,y},target),
       style: 'orb',
       isSkill: false,
       sourceName: 'Đánh thường',
       damageKind: 'physical',
       hitIds: new Set<number>(),
     });
-    spawnBurst(ctx, px + p.facing * 24, py - 4, '#86efac', 5, 90);
+    spawnBurst(ctx, x, y, '#86efac', 5, 90);
     return;
   }
 
@@ -480,9 +481,8 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
       const target = selectRangedBasicTarget(champ, p, ctx.enemies, ctx.rangedBasicTargetUid, KARMA_TARGET_RANGE.q, true);
       spend();
       if (target) p.facing = target.x + target.w / 2 < px ? -1 : 1;
-      const muzzleOffset = 26;
-      const x = px + p.facing * muzzleOffset;
-      const y = py - 4;
+      const {x,y} = karmaHandOrigin(p,p.facing);
+      const muzzleOffset = Math.abs(x-px);
       const angle = target ? Math.atan2(target.y + target.h / 2 - y, target.x + target.w / 2 - x) : 0;
       const speed = mantra ? 580 : 620;
       const freeAimLife = (KARMA_TARGET_RANGE.q - muzzleOffset) / speed;
@@ -507,6 +507,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
         isSkill: true,
         sourceName: mantra ? 'Q Nội Hỏa (Mantra)' : 'Q Nội Hỏa',
         karmaQVisual: mantra ? 'mantra' : 'normal',
+        karmaFlight: karmaProjectileFlight(p,{x,y},target),
         damageKind: 'magic',
         splashRadius: mantra ? 125 : 74,
         karmaMantraBlastDamage: mantra ? stats.magicPower * KARMA_BLAST_POWER : undefined,

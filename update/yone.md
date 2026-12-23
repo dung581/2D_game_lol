@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Hiệu ứng nền R, dấu và dây E bám đúng vị trí model trên cầu. |
 | 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |
 | 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Q3 / E / R** | Cú lao, xuất hồn và nhập xác dùng kiểm tra va chạm/điểm đáp chung; R không đặt mục tiêu vào trong vách. |
 | 22/12/2026 | Bản vá | 🟢 **Buff** | **Q3 – Tầm gió** | Tầm gió trúng **225 → 248 px** (+10%); quãng lao giữ **182 px**, gió vươn ra phía trước. |

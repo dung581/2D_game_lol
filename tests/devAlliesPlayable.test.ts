@@ -1666,6 +1666,7 @@ test('menu advertises only potion key 1, Karma owns the potion quest, and Đèo 
     window.matchMedia = () => ({ matches: false }) as MediaQueryList;
     const hud: ReturnType<typeof buildHudSnapshot> = {
       ...buildHudSnapshot(state), firstPotionGranted: false, isDevMode: false,
+      questIndex:1, questKills:0, questAcceptedIds:['q_karma_first_potions'],regionId:'ionia_village',
       unlockedRegions: ['wasteland_prologue', 'ionia_bridge', 'ionia_village'],
     };
     const gameHud = renderToStaticMarkup(createElement(GameHud, { hud } as ComponentProps<typeof GameHud>));
@@ -1676,6 +1677,8 @@ test('menu advertises only potion key 1, Karma owns the potion quest, and Đèo 
         hud, gameState: 'PLAYING', activeModal,
       } as ComponentProps<typeof GameModals>));
     assert.match(renderModal('QUEST_LOG'), /Nói chuyện với Karma tại Làng Cổ Ionia/);
+    assert.doesNotMatch(renderModal('QUEST_LOG'), /Quyết Đấu Tướng Quân Darius|Chinh Phục Đĩa Mặt Trời|Giải Phong Ấn Đền Ba Chuông Gió/);
+    assert.match(gameHud,/aria-label="Nhiệm vụ, còn 1"/);
     const map = renderModal('WORLD_MAP');
     const position = (region: string) => {
       const point = map.match(new RegExp('style="left:([\\d.]+)%;top:([\\d.]+)%"[^>]*><button[^>]+aria-label="' + region));
@@ -2701,6 +2704,64 @@ test('optional auto-attack on focus is off by default and a new key-selected tar
   });
 });
 
+test('mobile attack tap acquires a visible target and keeps attacking with auto-focus on', () => {
+  for(const champ of ['yasuo','yone','shen','irelia','karma'] as const) withDevEngine((engine,s)=>{
+    selectDevUnit(s,champ);
+    s.dev.panelOpen=false; s.dev.enemyAiActive=false; s.cameraX=300; s.cameraY=180;
+    s.getViewportSize=()=>({viewW:390,viewH:844});
+    const p=s.player,target=s.enemies[0],floor=REGIONS.ionia_village.groundY;
+    Object.assign(p,{x:350,y:floor-p.h,onGround:true,vx:0,vy:0});
+    Object.assign(target,{x:530,y:floor-target.h,onGround:true,hp:10000,maxHp:10000,isDummy:false});
+    s.enemies=[target,{...target,uid:target.uid+1,x:800}];
+    engine.setMeleeTargetingEnabled(false);
+    engine.setAutoAttackOnFocus(true);
+    // A very short tap during hitstop must survive the clearing of justPressedKeys.
+    s.hitstopTimer=.03;
+    engine.setTouchKey('MobileAttack',true);
+    engine.setTouchKey('MobileAttack',false);
+    assert.equal(s.rangedBasicTargetUid,target.uid);
+    assert.equal(engine.meleeAttackOrder.repeat,true);
+    engine.update(1/60);
+    const dt=1/60;
+    for(let i=0;i<240&&target.hp===10000;i++){
+      engine.update(dt);
+    }
+    assert.ok(target.hp<10000,champ+' lands a hit');
+    const hp=target.hp;
+    for(let i=0;i<240&&target.hp===hp;i++)engine.update(dt);
+    assert.ok(target.hp<hp,champ+' continues without holding attack');
+    engine.setTouchKey('ArrowLeft',true);
+    assert.equal(engine.meleeAttackOrder,undefined);
+    engine.setTouchKey('ArrowLeft',false);
+  });
+});
+
+test('mobile cycle, direct attack restart and tap when auto-focus is off preserve manual controls', ()=>withDevEngine((engine,s)=>{
+  selectDevUnit(s,'irelia');s.dev.panelOpen=false;s.dev.enemyAiActive=false;
+  s.cameraX=300;s.cameraY=180;s.getViewportSize=()=>({viewW:390,viewH:844});
+  const p=s.player,a=s.enemies[0],floor=REGIONS.ionia_village.groundY;
+  Object.assign(p,{x:400,y:floor-p.h,onGround:true,vx:0,vy:0});
+  Object.assign(a,{x:470,y:floor-a.h,hp:10000,maxHp:10000,isDummy:false});
+  const b={...a,uid:a.uid+1,x:580};s.enemies=[a,b];
+  engine.setAutoAttackOnFocus(true);
+  engine.cycleBasicTarget();
+  assert.equal(engine.meleeAttackOrder.uid,b.uid);
+  engine.cycleBasicTarget();
+  assert.equal(engine.meleeAttackOrder.uid,a.uid);
+  engine.setTouchKey('KeyQ',true);engine.setTouchKey('KeyQ',false);
+  assert.equal(engine.meleeAttackOrder,undefined);
+  engine.justPressedKeys.clear();
+  engine.setTouchKey('MobileAttack',true);engine.setTouchKey('MobileAttack',false);
+  assert.equal(engine.meleeAttackOrder.uid,a.uid);
+  assert.equal(engine.meleeAttackOrder.repeat,true);
+  engine.setAutoAttackOnFocus(false);
+  engine.setTouchKey('MobileAttack',true);engine.setTouchKey('MobileAttack',false);
+  assert.equal(engine.meleeAttackOrder.repeat,false);
+  engine.handleInputs(1/60);
+  assert.equal(engine.meleeAttackOrder,undefined,'one tap with auto off performs one hit');
+  assert.ok(a.hp<10000);
+}));
+
 test('auto-focus attack uses Karma ranged reach without changing ordinary manual attack behavior', () => {
   withDevEngine((engine,s)=>{
     selectDevUnit(s,'karma');
@@ -3122,7 +3183,7 @@ test('Karma can free-aim normal Q and Mantra Q, but not basic attacks', () => {
     assert.equal(regular.homing, undefined);
     assert.equal(regular.lockedTargetOnly, false);
     assert.ok(s.player.cdQ > 0);
-    assert.ok(Math.abs(26 + regular.life * Math.abs(regular.vx) - 520) < 1e-6);
+    assert.ok(Math.abs(Math.abs(regular.x-s.player.x-s.player.w/2) + regular.life * Math.abs(regular.vx) - 520) < 1e-6);
     target.x = regular.x - target.w / 2 - 10;
     target.y = regular.y - target.h / 2;
     s.enemies = [target];
@@ -3157,6 +3218,8 @@ test('Karma bot tracks with physical basic attacks but has straight magic Q', ()
       updateIonianBot(s, e, e.bot, 'karma', .01);
       assert.equal(s.projectiles.length, 1);
       assert.equal(s.projectiles[0].karmaQVisual, move === 'basic' ? 'basic' : 'normal');
+      assert.equal(s.projectiles[0].x,e.x+e.w/2-31);
+      assert.equal(s.projectiles[0].y,e.y+e.h-53);
       assert.equal(s.projectiles[0].damageKind, move === 'basic' ? 'physical' : 'magic');
       assert.equal(s.projectiles[0].homing?.target.kind, move === 'basic' ? 'player' : undefined);
       assert.equal(s.projectiles[0].lockedTargetOnly, move === 'basic');

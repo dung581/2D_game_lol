@@ -1,3 +1,4 @@
+import { getQuestCompletionOrder, POTION_QUEST_ID, recordQuestCompletion, recordQuestAcceptance } from './systems/questJournal';
 import { migrateCampaignRoute } from './systems/campaignRoute';
 import { isTrialChampion, TRIAL_CAPACITY } from './systems/championTrial';
 import { cleanBagDrops, normalizePotionCount,sanitizeManaPotionPercent } from './systems/bagItems';
@@ -20,6 +21,8 @@ export function createInitialSave(): PlayerSaveData {
     currentRegion: 'wasteland_prologue',
     unlockedRegions: ['wasteland_prologue'],
     questIndex: 0,
+    questCompletionOrder: [],
+    questAcceptedIds:['q_tutorial_wasteland'],
     campaignRouteVersion: 3,
     templeBellsSolved:false, spiritFallsCleared:false,
     borderQuestAccepted:false, borderSkirmishCleared:false, borderWaveKills:[],
@@ -32,6 +35,7 @@ export function createInitialSave(): PlayerSaveData {
 export function grantFirstPoroPotions(save: PlayerSaveData): boolean {
   if (save.firstPotionGranted) return false;
   save.hpPotions = normalizePotionCount(save.hpPotions + 2);
+  recordQuestCompletion(save, POTION_QUEST_ID);
   save.firstPotionGranted = true;
   return true;
 }
@@ -55,7 +59,7 @@ export function loadSaveData(): PlayerSaveData | null {
       blade: ioniaGearStored?.blade === true && parsed.ioniaGear?.blade !== true,
       guard: ioniaGearStored?.guard === true && parsed.ioniaGear?.guard !== true,
     };
-    return {
+    const save: PlayerSaveData = {
       ...base,
       ...stored,
       ...migrateCampaignRoute(parsed,base),
@@ -81,6 +85,9 @@ export function loadSaveData(): PlayerSaveData | null {
         bridgeWaveKills: [...new Set(bridgeWaveKills.filter((i) => Number.isInteger(i) && i >= 0 && i < REGIONS.ionia_bridge.spawns.length))],
       } : {}),
     };
+    save.questCompletionOrder = getQuestCompletionOrder(save);
+    recordQuestAcceptance(save);
+    return save;
   } catch {
     return null;
   }

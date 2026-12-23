@@ -426,7 +426,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
     ctx.globalAlpha = Math.max(0, (p.life / p.maxLife) * p.alpha);
     ctx.fillStyle = p.color;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y+(p.visualOffsetY??0), p.size, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -447,7 +447,7 @@ export function drawFloatingTexts(ctx: CanvasRenderingContext2D, floatingTexts: 
     ctx.strokeStyle = 'rgba(7, 11, 20, 0.92)';
     const icon = ft.critical ? critIcon : null;
     const iconSize = Math.round(fontSize * 0.88);
-    const textY = ft.y + (category === 'status' ? -2 : 0);
+    const textY = ft.y + (ft.visualOffsetY??0) + (category === 'status' ? -2 : 0);
     const textX = icon ? ft.x + (iconSize + 3) / 2 : ft.x;
     if (icon) {
       const iconX = textX - ctx.measureText(ft.text).width / 2 - iconSize - 3;

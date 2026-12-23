@@ -1,3 +1,4 @@
+import { getQuestAcceptedIds, getQuestCompletionOrder } from './questJournal';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_PATROL_COUNT, cleanBorderWaveKills } from './borderSkirmish';
 import { metTrialChampions } from './championTrial';
 import { BRIDGE_INTEGRITY_MAX } from './bridgeBossPhases';
@@ -131,6 +132,10 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     regionName: region.name,
     regionSubtitle: region.subtitle,
     questIndex: ctx.save.questIndex,
+    questCompletionOrder: getQuestCompletionOrder(ctx.save),
+    questAcceptedIds:getQuestAcceptedIds(ctx.save),
+    templeQuestAccepted:ctx.save.templeQuestAccepted,
+    borderQuestAccepted:ctx.save.borderQuestAccepted,
     questKills: ctx.save.questKills,
     unlockedRegions: [...ctx.save.unlockedRegions],
     totalKills: ctx.save.totalKills,

@@ -4,6 +4,7 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Tường gió, lốc Q3 và dấu/tàn ảnh R hiển thị theo độ võng cầu. |
 | 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **E / R** | E ngừng ở vách; R tìm điểm đáp có sàn phù hợp. Bot không chọn E qua khe không an toàn. |
 | 22/12/2026 | Bản vá | 🟢 **Buff** | **R Trăn Trối** | Tầm dùng R **285 → 400 px**, không phụ thuộc hướng nhìn hoặc khung camera; bot cùng tầm. |
 | 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Dấu E** | Icon E không viền vàng trên đầu địch với vòng quét từ 12 giờ, không đếm số. |

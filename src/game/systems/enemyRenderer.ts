@@ -1,6 +1,5 @@
 import {drawMonsterModel} from './monsterModels';
 import { resourceStyle } from './combatResource';
-import { drawIreliaE } from './ireliaE';
 import { drawIreliaMark } from './ireliaMarkVisual';
 import { drawYasuoEMark } from './yasuoEMarkVisual';
 import { enemyControlStatus } from './stunBirds';
@@ -222,7 +221,8 @@ export function drawEnemy(
   ctx: CanvasRenderingContext2D,
   e: EnemyEntity,
   time: number,
-  yoneExecuteReady: boolean
+  yoneExecuteReady: boolean,
+  effectDeckProjection?: (x:number,y:number)=>number,
 ): void {
   const cx = e.x + e.w / 2;
   const bob = ENEMY_TEMPLATES[e.kind].hovers ? Math.sin(time * 4 + e.uid) * 4 : 0;
@@ -230,11 +230,7 @@ export function drawEnemy(
     drawHealingEffect(ctx, cx, e.y + e.h * 0.4 + bob, e.w, e.h, time);
   }
   if (e.bot) {
-    drawChampionBot(ctx, e, e.bot, time);
-    if (e.bot.champion === 'irelia' && !e.dead && e.hp > 0) {
-      const visual = e.bot.ionian?.visual;
-      drawIreliaE(ctx, time, 88, visual?.ireliaEPlacement, visual?.ireliaECut, visual?.ireliaECutDelay !== undefined);
-    }
+    drawChampionBot(ctx, e, e.bot, time,effectDeckProjection);
   } else {
     drawEnemyBody(ctx, e, bob, time);
   }

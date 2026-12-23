@@ -93,10 +93,10 @@ export function sampleIreliaQPetals(q: IreliaQVisual, time: number, size: number
   return petals;
 }
 
-export function drawIreliaQPetals(ctx: CanvasRenderingContext2D, q: IreliaQVisual, time: number, size: number) {
+export function drawIreliaQPetals(ctx: CanvasRenderingContext2D, q: IreliaQVisual, time: number, size: number, project?: (x:number,y:number)=>number) {
   for (const petal of sampleIreliaQPetals(q, time, size)) {
     ctx.save();
-    ctx.translate(petal.x, petal.y);
+    ctx.translate(petal.x, petal.y + (project?.(petal.x, q.floor) ?? 0));
     ctx.rotate(petal.angle);
     ctx.scale(petal.size, petal.size);
     ctx.globalAlpha *= petal.alpha;

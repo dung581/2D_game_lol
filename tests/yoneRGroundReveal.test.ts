@@ -28,13 +28,13 @@ test('Yone R reveals petals no farther than the advancing red trail, then lifts 
     createLinearGradient: () => ({ addColorStop: noop }),
     fillRect: (x: number, _y: number, w: number) => rects.push([x, x + w]),
   } as unknown as CanvasRenderingContext2D;
-  const draw = (elapsed: number, facing: 1 | -1) => {
+  const draw = (elapsed: number, facing: 1 | -1, project?: (x:number,y:number)=>number) => {
     rects.length = paths.length = petalPositions.length = texturesDrawn.length = 0;
     petalRotationPending = false;
     drawYoneRGround(drawing, p, {
       kind: 'r', x: 680, y: region.groundY - p.h, facing, duration: YONE_MOVES.r.duration,
       elapsed, endX: 680 + 310 * facing, impacts: [],
-    }, region, [{}, {}, {}] as CanvasImageSource[]);
+    }, region, [{}, {}, {}] as CanvasImageSource[], project);
   };
   assert.equal(yoneRWindTravel(1), 1);
   assert.ok(yoneRWindTravel(1) - yoneRWindTravel(.8) > yoneRWindTravel(.2));
@@ -73,6 +73,20 @@ test('Yone R reveals petals no farther than the advancing red trail, then lifts 
     draw(strike.at + YONE_R_PETAL_LIFETIME + .001, facing);
     assert.equal(petalPositions.length, 0);
   }
+  // Bridge projection uses each petal’s own anchor, not the caster’s height.
+  draw(strike.at, 1);
+  const flat = [...petalPositions];
+  const projection = (x: number, y: number) => {
+    assert.equal(y, region.groundY);
+    return (x - 700) / 10;
+  };
+  draw(strike.at, 1, projection);
+  assert.equal(petalPositions.length, flat.length);
+  petalPositions.forEach(([x,y], i) => {
+    assert.equal(x, flat[i][0]);
+    assert.ok(Math.abs(y - flat[i][1] - projection(x,region.groundY)) < 1e-8);
+  });
+
 });
 
 test('R wind textures are local PNGs with recorded provenance', () => {

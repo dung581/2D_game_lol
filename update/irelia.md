@@ -4,6 +4,8 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Đường Q, vệt W, hai điểm E và đạn R được bù độ võng cầu; bỏ vẽ E trùng ở bot. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **AI đồng minh Cầu Gió** | Q áp sát và quay về địch; E đặt/khép dao, W gồng và đánh thường, R phóng dao theo trạng thái hình ảnh thật. |
 | 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Campaign** | NPC Irelia giao chính tuyến giữ Cổng Biên Ionia. |
 | 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |
 | 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Q Đâm Kiếm** | Chặn lướt xuyên vách và không nhận hit/reset Q qua vách; Q vẫn ra sau mục tiêu khi sàn hợp lệ. |

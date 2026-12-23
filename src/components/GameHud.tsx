@@ -1,3 +1,4 @@
+import {buildQuestJournal} from '../game/systems/questJournal';
 import { GameVersionLabel } from './GameVersionLabel';
 import { MANA_POTION_ICON_SRC, sanitizeManaPotionPercent, MANA_POTION_SECONDS } from '../game/systems/bagItems';
 import { SkillResourceCost, type SkillResourceCostValue } from './SkillResourceCost';
@@ -10,7 +11,7 @@ import { Link2, Map as MapIcon, Pause, ScrollText } from 'lucide-react';
 import React, { useRef } from 'react';
 import { HudSnapshot } from '../game/types';
 import {
-  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, KARMA_ICONS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, QUESTS, IRELIA_ICONS, SHEN_ICONS,
+  CHAMPION_NAMES, CHAMPION_PASSIVES, CHAMPION_PORTRAITS, KARMA_ICONS, LAST_BREATH_ICON_SRC, PORO_POTION_ICON_SRC, IRELIA_ICONS, SHEN_ICONS,
   SWEEPING_BLADE,
 } from '../game/worldData';
 import { ALLY_CHAMPION_SKILLS, IRELIA_W_MAX_HOLD, SHEN_Q_EMPOWER_STACKS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
@@ -67,8 +68,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   const statusTimer = hud.yoneRecallTimer ?? hud.yoneSpiritTimer;
   const activeBoss = hud.activeBoss;
   const showTouchControls = useShowTouchControls();
-  const pendingQuests = Math.max(0,QUESTS.length-hud.questIndex) +
-    Number(hud.unlockedRegions.includes('ionia_village') && !hud.firstPotionGranted) + Number(!!hud.atakhanTracePending);
+  const pendingQuests=buildQuestJournal(hud).pending.length;
 
   const bossCard = (compact:boolean) => activeBoss && (
             <div key={activeBoss.uid} data-enemy-card={compact ? 'mobile' : 'desktop'} className={`bg-[#090f1c]/92 border border-rose-500/60 px-2 py-1.5 ${compact?'w-full':'w-48 lg:w-64'}`}>
@@ -165,6 +165,25 @@ export const GameHud: React.FC<GameHudProps> = ({
               )}
             </div>
           );
+
+  // Bridge integrity is a second meter of the same encounter, not a separate
+  // fixed-position overlay. Keep it in normal flow beneath the enemy card.
+  const encounterCards = (compact:boolean) => (activeBoss || hud.bridgeEncounter) && (
+    <div data-encounter-stack={compact ? 'mobile' : 'desktop'} className={`flex flex-col items-stretch gap-1 ${compact?'w-full':'w-48 lg:w-64'}`}>
+      {bossCard(compact)}
+      {hud.bridgeEncounter && (
+        <div data-bridge-card={compact ? 'mobile' : 'desktop'} className="w-full rounded border border-amber-400/60 bg-[#0b1220]/95 px-2 py-1 text-left text-[10px] text-amber-100">
+            <div className="mb-0.5 flex justify-between gap-1">
+              <span>Cầu Gió · P{hud.bridgeEncounter.phase}/3</span><strong>{hud.bridgeEncounter.integrity}%</strong>
+            </div>
+            <div role="meter" aria-label="Độ bền Cầu Gió" aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={hud.bridgeEncounter.integrity} className="h-1.5 bg-slate-800">
+              <div style={{width:`${hud.bridgeEncounter.integrity}%`}} className={`h-full ${hud.bridgeEncounter.integrity<=30?'bg-red-500':'bg-amber-400'}`} />
+            </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
@@ -290,25 +309,14 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         </div>
 
-          <div className="hidden portrait:max-md:block" aria-label="Máu và trạng thái kẻ địch trên điện thoại">
-            {bossCard(true)}
+          <div className="sm:hidden portrait:max-md:block" aria-label="Máu và trạng thái kẻ địch trên điện thoại">
+            {encounterCards(true)}
           </div>
         </div>
 
-        {hud.bridgeEncounter && (
-          <div className="pointer-events-none fixed left-1/2 top-[max(4.5rem,calc(env(safe-area-inset-top)+4.25rem))] z-20 w-[min(52vw,16rem)] -translate-x-1/2 rounded border border-amber-400/60 bg-[#0b1220]/95 px-2 py-1 text-left text-[10px] text-amber-100 sm:top-[max(.75rem,env(safe-area-inset-top))] sm:left-[62%] sm:w-40 lg:left-[65%] lg:w-48">
-            <div className="mb-0.5 flex justify-between gap-1">
-              <span>Cầu Gió · P{hud.bridgeEncounter.phase}/3</span><strong>{hud.bridgeEncounter.integrity}%</strong>
-            </div>
-            <div role="meter" aria-label="Độ bền Cầu Gió" aria-valuemin={0} aria-valuemax={100}
-              aria-valuenow={hud.bridgeEncounter.integrity} className="h-1.5 bg-slate-800">
-              <div style={{width:`${hud.bridgeEncounter.integrity}%`}} className={`h-full ${hud.bridgeEncounter.integrity<=30?'bg-red-500':'bg-amber-400'}`} />
-            </div>
-          </div>
-        )}
-        {/* Top-Center: Tutorial and Boss Bar */}
-        <div className="hidden sm:flex portrait:max-md:hidden flex-col items-center gap-2 max-w-md text-center">
-          {bossCard(false)}
+        {/* Top-Center: stacked encounter meters on desktop and wider landscape screens */}
+        <div className="hidden sm:flex portrait:max-md:hidden flex-col items-center max-w-md text-center">
+          {encounterCards(false)}
         </div>
 
         {/* Top-Right: Utility Buttons and Quest List */}

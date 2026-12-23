@@ -1,3 +1,4 @@
+import { recordQuestCompletion, TRACE_QUEST_ID } from './questJournal';
 import type { EnemyEntity, PlayerSaveData, RegionDef } from '../types';
 import { QUESTS } from '../worldData';
 import type { GameEngineContext } from './context';
@@ -35,6 +36,7 @@ export function isAtakhanOutroPlaying(ctx: GameEngineContext): boolean {
 
 export function unlockTempleFromAtakhan(ctx: GameEngineContext): boolean {
   if (ctx.dev.isDevMode || ctx.save.currentRegion !== 'ionia_forest' || !hasPendingAtakhanTrace(ctx.save)) return false;
+  recordQuestCompletion(ctx.save, TRACE_QUEST_ID);
   ctx.save.unlockedRegions.push('ionia_wind_temple');
   ctx.showBanner('Dấu Hoa Hồng Đen dẫn đến Đền Ba Chuông Gió, sâu trong Ionia.');
   ctx.persistSave();

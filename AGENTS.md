@@ -9,3 +9,9 @@
 ## Quy ước phiên bản
 
 - Phiên bản hiển thị lấy từ version trong package.json; đồng bộ trường phiên bản gốc của package-lock.json trong mỗi lần phát hành. Dùng SemVer MAJOR.MINOR.PATCH (bản nhỏ) hoặc tăng MINOR khi thêm tính năng/campaign lớn; MAJOR khi thay đổi lớn, không tương thích. Bản khởi đầu v0.1.0. Không tự tăng nhiều lần trong một gói đã gộp. Mã Git Vercel ngắn chỉ là định danh bản build, không thay số phiên bản.
+
+## Quy trình kiểm thử trước khi gửi bản vá
+
+- Ưu tiên chạy các testcase liên quan trực tiếp tới tính năng hoặc lỗi vừa sửa, gồm cả các luồng dễ bị ảnh hưởng và một số testcase hồi quy cần thiết. Không mặc định chạy toàn bộ `npm test` cho mỗi bản vá nhỏ.
+- Chạy kiểm tra kiểu `npm run lint` và `npm run build` khi thay đổi có ảnh hưởng đến TypeScript, giao diện, asset hoặc tích hợp. Với giao diện, kiểm tra trực tiếp luồng thao tác trên kích thước màn hình phù hợp nếu có thể.
+- Chỉ chạy toàn bộ test suite khi thay đổi lớn, đụng hệ thống dùng chung có phạm vi rộng, trước khi chốt bản phát hành lên main, hoặc khi các test trọng tâm phát hiện dấu hiệu hồi quy. Không tuyên bố toàn bộ test đạt nếu chỉ chạy test trọng tâm.

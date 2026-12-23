@@ -3,7 +3,7 @@ import { karmaWireBlocked } from './karmaWindWall';
 import { getEnemyOffense } from './encounterBalance';
 import type { AtakhanAction, EnemyEntity } from '../types';
 import { ENEMY_TEMPLATES, REGIONS } from '../worldData';
-import { areAllBridgeAlliesDefeated, damageBridgeAlly, type BridgeAllyId } from './bridgeEncounter';
+import { areAllBridgeAlliesDefeated, damageBridgeAlly, startBridgeCollapse, type BridgeAllyId } from './bridgeEncounter';
 import { addShake, damagePlayer, knockupDuelPlayer, spawnBurst, spawnFloatingText } from './combat';
 import type { GameEngineContext } from './context';
 import type { HomingTarget } from './homingProjectile';
@@ -119,6 +119,30 @@ export function beginAtakhanAttack(
   };
 }
 
+// Structural damage is measured in bridge-integrity percentage points, not champion HP.
+// Keep the existing time pressure, and add an impact only for a resolved strike on the deck.
+const BRIDGE_STRIKE_INTEGRITY = { cleave: 1.65, rupture: 1.35, dive: 3.1 } as const;
+const BRIDGE_MAX_STRIKE_INTEGRITY = 3.5;
+
+function damageBridgeFromStrike(ctx: GameEngineContext, e: EnemyEntity, a: AtakhanAction): void {
+  const fight = ctx.bridgeAssist;
+  if (a.kind === 'volley' || !usesBridgeTactics(ctx,e) || !fight || fight.enemy !== e ||
+      !fight.phase || fight.phaseScene || fight.collapse || e.dead ||
+      fight.bridgeIntegrity === undefined) return;
+  const deck = REGIONS.ionia_bridge.platforms.find(platform => platform.style === 'bridge');
+  if (!deck) return;
+  const impacts = a.zones.filter(z =>
+    z.x < deck.x + deck.w && z.x + z.w > deck.x &&
+    z.y < deck.y + deck.h && z.y + z.h >= deck.y - 2
+  ).length;
+  if (!impacts) return;
+  // Multizone ruptures in later phases hit more of the bridge, with a cap per cast.
+  const loss = Math.min(BRIDGE_MAX_STRIKE_INTEGRITY, BRIDGE_STRIKE_INTEGRITY[a.kind] * impacts);
+  fight.bridgeIntegrity = Math.max(0, fight.bridgeIntegrity - loss);
+  ctx.hudVitalDirty = true;
+  if (fight.bridgeIntegrity <= 1e-6) startBridgeCollapse(ctx);
+}
+
 function resolveAttack(ctx: GameEngineContext, e: EnemyEntity, a: AtakhanAction): void {
   const spec = ATAKHAN_SKILLS[a.kind];
   if (a.kind === 'volley') {
@@ -159,6 +183,7 @@ function resolveAttack(ctx: GameEngineContext, e: EnemyEntity, a: AtakhanAction)
       }
     }
     for (const z of a.zones) spawnBurst(ctx, z.x + z.w / 2, z.y + z.h - 10, '#fb7185', 12, 145);
+    damageBridgeFromStrike(ctx,e,a);
   }
 }
 
@@ -190,7 +215,7 @@ export function chooseAtakhanMove(ctx:GameEngineContext,e:EnemyEntity,target:Ata
 
 /** Runs only after the bridge introduction has returned control to the player. */
 export function updateAtakhanCombat(ctx: GameEngineContext, e: EnemyEntity, dt: number): void {
-  if (ctx.bridgeAssist?.enemy===e && ctx.bridgeAssist.phaseScene) return;
+  if (ctx.bridgeAssist?.enemy===e && (ctx.bridgeAssist.phaseScene || ctx.bridgeAssist.collapse)) return;
   if (e.dead || ctx.player.hp <= 0 || (ctx.dev.isDevMode && (ctx.dev.panelOpen || !ctx.dev.enemyAiActive))) {
     cancelAtakhanAttack(e);
     e.aggroAlert = false;
@@ -225,6 +250,7 @@ export function updateAtakhanCombat(ctx: GameEngineContext, e: EnemyEntity, dt: 
     if (!a.resolved && a.elapsed >= a.windup) {
       a.resolved = true;
       resolveAttack(ctx, e, a);
+      if (ctx.bridgeAssist?.enemy === e && ctx.bridgeAssist.collapse) return;
       if(a.kind==='dive') {
         e.atakhanFlightPose=undefined;
         addShake(ctx,12,.28);

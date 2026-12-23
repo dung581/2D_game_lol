@@ -76,6 +76,8 @@ test('loadSaveData writes and reloads valid save data', () => {
     currentRegion: 'ionia_forest' as const,
     unlockedRegions: ['wasteland_prologue', 'ionia_village', 'ionia_forest'] as Array<'wasteland_prologue' | 'ionia_village' | 'ionia_forest'>,
     questIndex: 2,
+    questCompletionOrder: ['q_tutorial_wasteland', 'q_karma_first_potions', 'q_ionia_spirits'],
+    questAcceptedIds:['q_ionia_boss'],
     questKills: 4,
     totalKills: 25,
     bossesDefeated: ['boss_azakana'] as Array<'boss_azakana'>,

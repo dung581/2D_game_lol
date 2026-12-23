@@ -1,3 +1,5 @@
+import { onBridgeAllyProjectileHit } from './bridgeAllyCombat';
+import { bridgeCinematicLocked } from './bridgeBossPhases';
 import {isYoneBotUntargetable,isYonePlayerUntargetable} from '../yone';
 import { placeIreliaRVisual } from './ireliaRVisual';
 import { IRELIA_MARK_SECONDS, recordIreliaPassiveHit } from '../champions/ireliaPassive';
@@ -150,6 +152,26 @@ export function updateProjectiles(ctx: GameEngineContext, dt: number): void {
           break;
         }
       }
+    }
+
+    // Friendly bridge casts share the real projectile renderer and collision, but
+    // stay separate from player contribution, passive stacks and kill credit.
+    if (proj.bridgeAlly) {
+      const fight=ctx.bridgeAssist,boss=fight?.enemy,ally=fight?.allies?.[proj.bridgeAlly];
+      if(!fight||!boss||boss.dead||!ally||ally.defeated||bridgeCinematicLocked(fight))removed=true;
+      if(!removed&&boss&&Math.max(previousX,proj.x)+proj.radius>=boss.x&&Math.min(previousX,proj.x)-proj.radius<=boss.x+boss.w&&
+        Math.max(previousY,proj.y)+proj.radius>=boss.y&&Math.min(previousY,proj.y)-proj.radius<=boss.y+boss.h){
+        let count=1;
+        if(rVolley){
+          count=Math.max(1,ctx.projectiles.filter(q=>q.ireliaRVolleyVisual===rVolley&&q.life>0&&q.y+q.radius>=boss.y&&q.y-q.radius<=boss.y+boss.h).length);
+          placeIreliaRVisual(ctx.slashArcs,rVolley,boss,{x:proj.x,y:proj.y});
+        }
+        onBridgeAllyProjectileHit(ctx,proj,count);
+        if(proj.karmaMantraBlastDamage)queueKarmaBlast(ctx,{x:proj.x,y:proj.y,radius:100,damage:proj.karmaMantraBlastDamage,bridgeAlly:'karma'});
+        removed=true;
+      }
+      if(removed)ctx.projectiles.splice(i,1);
+      continue;
     }
 
     // Player-owned projectiles hit enemies (Karma basic/Q/Mantra, Irelia R blades)

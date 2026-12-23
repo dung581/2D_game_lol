@@ -1,3 +1,4 @@
+import { karmaHandOrigin, karmaProjectileFlight } from '../systems/karmaProjectileOrigin';
 import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { findShenSoloLandingFor, shenSoloRecovery } from '../systems/shenSoloRecall';
 import { beginShenQ, beginShenW, shenCenter, shenEDamage, shenQDamage, shenQSpeed, shenRShield, shenRefugeProtects, tickShenKit, refundShenEnergy, refreshShenPassive,
@@ -70,7 +71,8 @@ export interface IonianBotState {
   wTimeline?: KarmaWTimeline & { magicPower: number; refunded: boolean; mantra: boolean };
 }
 const center = (p: { x: number; y: number; w: number; h: number }) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
-const windup: Record<Move, number> = { basic: 0.19, q: 0.25, w: IRELIA_BOT_W_CHANNEL_SECONDS, e: 0.32, r: 0.34 };
+export const IONIAN_BOT_WINDUP: Record<Move, number> = { basic: 0.19, q: 0.25, w: IRELIA_BOT_W_CHANNEL_SECONDS, e: 0.32, r: 0.34 };
+const windup=IONIAN_BOT_WINDUP;
 
 export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: ChampionBotState, champ: PlayableIonianAlly, dt: number): boolean {
   const brain = bot.ionian ??= { visual: createInitialAllyChampionState(), marked: 0, tether: 0 };
@@ -399,9 +401,10 @@ export function updateIonianBot(ctx: GameEngineContext, e: EnemyEntity, bot: Cha
         brain.wTimeline = { remaining: brain.tether, ticks: 0, magicPower: ap, refunded: false, mantra };
       } else if ((move === 'q' && d <= 520) || (move === 'basic' && d <= 480)) {
         const skill = move === 'q', speed = skill ? 620 : KARMA_BOT_BASIC_BOLT_SPEED;
-        const angle = Math.atan2(dy, dx);
+        const origin=karmaHandOrigin(e,dir);
+        const angle = Math.atan2(b.y-origin.y,b.x-origin.x);
         ctx.projectiles.push({
-          owner: e, x: a.x, y: a.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          owner: e, ...origin, karmaFlight: karmaProjectileFlight(e,origin,p), vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
           homing: skill ? undefined : { target: { kind: 'player' }, turnRate: RANGED_BASIC_TURN_RATE },
           lockedTargetOnly: !skill, radius: mantra ? 20 : skill ? 13 : 8,
           damage: skill ? ap * (mantra ? 2.1 : 1.3) : e.atk * .8, damageKind: skill ? 'magic' : 'physical',

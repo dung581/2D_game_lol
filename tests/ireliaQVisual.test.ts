@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ireliaBladePoses, IRELIA_BLADE_AXES } from '../src/game/systems/ireliaBlades';
-import { beginIreliaQVisual, ireliaQBladeFormation, ireliaQTravelTime, sampleIreliaQPetals, sampleIreliaQVisual } from '../src/game/systems/ireliaQVisual';
+import { beginIreliaQVisual, drawIreliaQPetals, ireliaQBladeFormation, ireliaQTravelTime, sampleIreliaQPetals, sampleIreliaQVisual } from '../src/game/systems/ireliaQVisual';
 
 test('Irelia Q visual travels from original to actual position, and works mirrored', () => {
   for (const [a,b,sign] of [[40,240,1],[240,40,-1]] as const) {
@@ -78,4 +78,21 @@ test('Q faces along the dash until arrival, then faces back while the trail keep
     assert.equal(landed.facing, landingFacing);
     assert.equal(landed.direction, direction);
   }
+});
+
+test('Irelia dash petals track their own bridge deck offset without changing logical samples', () => {
+  const q = beginIreliaQVisual(0, 100, 300, 620, 1);
+  const time = .16, size = 90;
+  const positions: Array<[number,number]> = [];
+  const noop = () => {};
+  const canvas = { save:noop, restore:noop, translate:(x:number,y:number)=>positions.push([x,y]),
+    rotate:noop,scale:noop,beginPath:noop,moveTo:noop,bezierCurveTo:noop,quadraticCurveTo:noop,fill:noop,globalAlpha:1 } as unknown as CanvasRenderingContext2D;
+  const logical = sampleIreliaQPetals(q,time,size);
+  assert.ok(logical.length > 0);
+  drawIreliaQPetals(canvas,q,time,size,(x,y)=> {
+    assert.equal(y,q.floor);
+    return x/10;
+  });
+  assert.deepEqual(positions,logical.map(({x,y})=>[x,y+x/10]));
+  assert.deepEqual(sampleIreliaQPetals(q,time,size),logical);
 });

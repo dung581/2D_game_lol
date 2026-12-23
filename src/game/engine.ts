@@ -1,3 +1,4 @@
+import {recordQuestAcceptance} from './systems/questJournal';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_BRIEFING, cleanBorderWaveKills } from './systems/borderSkirmish';
 import { findSkillFooting, intersectsSolidTerrain } from './systems/skillTerrain';
 import { advanceFallsClimb } from './systems/spiritFalls';
@@ -16,7 +17,7 @@ import { findMeleeJumpPlan, getLockedBasicTarget, getMeleeApproachVelocity, canA
 import { advanceShenRunDistance, SHEN_LANDING_DURATION } from './systems/shenSprites';
 import { advanceYoneMoveAudio, createYoneMoveAudioState } from './yoneGameAudio';
 import { loadAutoAttackOnFocus, loadMeleeTargeting } from './settings';
-import { cycleRangedBasicTarget, hasBasicTargeting, selectRangedBasicTarget } from './systems/rangedBasicTarget';
+import { cycleRangedBasicTarget, hasBasicTargeting, isTargetInView, selectRangedBasicTarget } from './systems/rangedBasicTarget';
 import { bridgeCleared } from './systems/bridgeWave';
 import { soundFX } from './audio';
 import {
@@ -103,7 +104,7 @@ import {
 } from './systems/quests';
 import { ATAKHAN_LEGACY_KIND, getAtakhanTracePosition, isAtakhanOutroPlaying, updateAtakhanOutro } from './systems/atakhanStory';
 import { startBridgeCollapse, updateBridgeEncounter } from './systems/bridgeEncounter';
-import { createWindBridge, updateWindBridgeLoads, type BridgeLoad, type WindBridge } from './systems/windBridge';
+import { createWindBridge, updateWindBridgeLoads, windBridgeBodyOffset, windBridgeEffectOffset, type BridgeLoad, type WindBridge } from './systems/windBridge';
 import {
   CombatSkill,
   NpcId,
@@ -218,6 +219,13 @@ export class YasuoGameEngine {
         viewW: this.canvas.clientWidth || window.innerWidth,
         viewH: this.canvas.clientHeight || window.innerHeight,
       }),
+      effectOffsetAt:(x,y)=>{
+        const bridge=this.windBridge;
+        if(!bridge||this.state.bridgeAssist?.collapse)return 0;
+        const bodies=[this.state.player,...this.state.enemies,...Object.values(this.state.bridgeAssist?.allies??{}).map(a=>({x:a.x-a.w/2,y:a.y,w:a.w,h:a.h,onGround:Math.abs(a.y+a.h-bridge.deck.y)<2}))];
+        const body=bodies.find(b=>Math.abs(b.x+b.w/2-x)<2&&y>=b.y-50&&y<=b.y+b.h+5);
+        return body?windBridgeBodyOffset(bridge,body):windBridgeEffectOffset(bridge,x,y);
+      },
       persistSave: () => {
         if (!this.state.dev.isDevMode) {
           writeSaveData(this.state.save);
@@ -403,8 +411,9 @@ export class YasuoGameEngine {
 
   private handleAttackPointer = (e: PointerEvent): void => {
     const s = this.state;
+    const touch=e.pointerType==='touch'||e.pointerType==='pen';
     if (e.button !== 0 || !e.isPrimary || this.inputPaused || s.gameState !== 'PLAYING' ||
-        !s.meleeTargetingEnabled || s.getChampion() === 'karma' || (s.dev.isDevMode && s.dev.panelOpen) ||
+        (!touch && (!s.meleeTargetingEnabled || s.getChampion() === 'karma')) || (s.dev.isDevMode && s.dev.panelOpen) ||
         bridgeCinematicLocked(s.bridgeAssist)) return;
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -418,7 +427,8 @@ export class YasuoGameEngine {
     e.preventDefault();
     this.cancelMeleeOrder();
     s.rangedBasicTargetUid = target.uid;
-    this.meleeAttackOrder = { uid: target.uid };
+    this.meleeAttackOrder = { uid: target.uid, repeat:s.autoAttackOnFocus };
+    this.faceBasicTarget(target);
   };
 
   private handleKeyDown = (e: KeyboardEvent): void => {
@@ -687,6 +697,7 @@ export class YasuoGameEngine {
     const deck = regionId === 'ionia_bridge' ? region.platforms.find((p) => p.style === 'bridge') : undefined;
     this.windBridge = deck ? createWindBridge(deck, 52) : undefined;
     this.state.save.currentRegion = regionId;
+    if(!this.state.dev.isDevMode)recordQuestAcceptance(this.state.save);
     if (!this.state.save.unlockedRegions.includes(regionId)) {
       this.state.save.unlockedRegions.push(regionId);
     }
@@ -797,6 +808,24 @@ export class YasuoGameEngine {
     return this.heldKeys.has('KeyW') || this.heldKeys.has('IreliaPointerW');
   }
 
+  // A mobile tap can end between two simulation frames (including hitstop).
+  // Start the target order immediately instead of relying on a held keyboard key.
+  private startMobileBasicAttack(): void {
+    const s=this.state;
+    if(this.inputPaused||s.gameState!=='PLAYING'||s.player.hp<=0||s.fallsClimb||
+      (s.dev.isDevMode&&s.dev.panelOpen)||bridgeCinematicLocked(s.bridgeAssist))return;
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','MobileDrop'].some(key=>this.heldKeys.has(key)))return;
+    const {viewW,viewH}=s.getViewportSize();
+    const view={x:s.cameraX,y:s.cameraY,width:viewW,height:viewH};
+    const target=getLockedBasicTarget(s)??selectRangedBasicTarget(s.getChampion(),s.player,
+      s.enemies.filter(e=>isBasicTargetable(s,e)&&isTargetInView(e,view)),undefined,Infinity);
+    if(!target)return;
+    if(this.meleeAttackOrder?.uid!==target.uid)this.cancelMeleeOrder();
+    s.rangedBasicTargetUid=target.uid;
+    this.meleeAttackOrder={uid:target.uid,repeat:s.autoAttackOnFocus};
+    this.faceBasicTarget(target);
+  }
+
   public setTouchKey(code: string, down: boolean): void {
     if (code === 'KeyW' && (this.state.getChampion() === 'irelia' || this.heldKeys.has('IreliaPointerW'))) {
       code = 'IreliaPointerW';
@@ -805,6 +834,7 @@ export class YasuoGameEngine {
       if (this.isManualCombatInput(code)) this.cancelMeleeOrder();
       if (!this.heldKeys.has(code)) {
         this.justPressedKeys.add(code);
+        if(code==='MobileAttack')this.startMobileBasicAttack();
       }
       this.heldKeys.add(code);
     } else {
@@ -1286,14 +1316,14 @@ export class YasuoGameEngine {
 
   private handleBasicAttackInput(dt: number, manualMove: boolean, skillPressed: boolean): void {
     const s = this.state, p = s.player, champ = s.getChampion();
-    const pressed = this.justPressedKeys.has('KeyA');
-    const held = this.heldKeys.has('KeyA');
+    const pressed = this.justPressedKeys.has('KeyA') || this.justPressedKeys.has('MobileAttack');
+    const held = this.heldKeys.has('KeyA') || this.heldKeys.has('MobileAttack');
     if (skillPressed) { this.cancelMeleeOrder(); return; }
     if (manualMove) this.meleeAttackOrder = undefined;
     const target = getLockedBasicTarget(s);
     if (target && pressed) this.faceBasicTarget(target);
-    if (champ !== 'karma' && target && pressed && !manualMove && this.meleeAttackOrder?.uid !== target.uid) {
-      this.meleeAttackOrder = { uid: target.uid };
+    if ((champ !== 'karma' || s.autoAttackOnFocus) && target && pressed && !manualMove && this.meleeAttackOrder?.uid !== target.uid) {
+      this.meleeAttackOrder = { uid: target.uid, repeat:s.autoAttackOnFocus };
     }
 
     const order = this.meleeAttackOrder;

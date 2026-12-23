@@ -234,6 +234,7 @@ export function addShake(ctx: GameEngineContext, intensity: number, duration: nu
 }
 
 export function spawnBurst(ctx: GameEngineContext, x: number, y: number, color: string, count: number, speed: number): void {
+  const visualOffsetY=ctx.effectOffsetAt?.(x,y)??0;
   for (let i = 0; i < count; i++) {
     const ang = Math.random() * Math.PI * 2;
     const spd = speed * (0.35 + Math.random() * 0.65);
@@ -241,6 +242,7 @@ export function spawnBurst(ctx: GameEngineContext, x: number, y: number, color: 
     ctx.particles.push({
       x,
       y,
+      visualOffsetY,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd,
       size: 2.2 + Math.random() * 2.8,
@@ -266,6 +268,7 @@ export function spawnFloatingText(
   ctx.floatingTexts.push({
     x,
     y,
+    visualOffsetY:ctx.effectOffsetAt?.(x,y)??0,
     vy: -52,
     text,
     color,
@@ -544,7 +547,8 @@ export function damagePlayer(
   if (p.hp <= 0 || (p.invulnTimer > 0 && !unstoppable && !sameStrike) || ctx.gameState !== 'PLAYING') return null;
 
   const assist = ctx.bridgeAssist;
-  if (champ === 'shen' && shenRefugeProtects(ctx.allyChampion,p) && hitType === 'basic' && mode === 'normal') {
+  const shenAlly=assist?.opened?assist.allies?.shen:undefined;
+  if (((champ === 'shen' && shenRefugeProtects(ctx.allyChampion,p)) || (shenAlly&&!shenAlly.defeated&&shenAlly.brain&&shenRefugeProtects(shenAlly.brain.visual,p))) && hitType === 'basic' && mode === 'normal') {
     if (!soundFX.playIonianImpact('shen', 'wHit')) soundFX.playBlockProjectile();
     spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, 'BẢO HỘ · CHẶN', '#93c5fd', 0.85);
     return 0;
@@ -553,7 +557,7 @@ export function damagePlayer(
     const blocked = Math.min(rawAtk, assist.guardHp);
     assist.guardHp -= blocked;
     rawAtk -= blocked;
-    spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, 'SHEN · CHẶN ĐÒN', '#93c5fd', .7);
+    spawnFloatingText(ctx, p.x + p.w / 2, p.y - 22, (assist.guardSource==='karma'?'KARMA':'SHEN')+' · CHẶN ĐÒN', '#93c5fd', .7);
     if (rawAtk <= 0) return 0;
   }
   const resistanceKind = kind === 'crit' ? 'physical' : kind;

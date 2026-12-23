@@ -1,3 +1,4 @@
+import { QuestJournal } from './QuestJournal';
 import { GameVersionLabel } from './GameVersionLabel';
 import { TRIAL_CAPACITY, TRIAL_COST, TRIAL_ITEM_ICON, type TrialChampion } from '../game/systems/championTrial';
 import { PlayerInventory, type BagItemAction } from './PlayerInventory';
@@ -9,7 +10,7 @@ import { TARGET_RETICLE_SRC } from '../game/systems/targetReticle';
 import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
 import { IONIA_GEAR, type IoniaGear } from '../game/systems/ioniaGear';
-import { Gamepad2, Settings, Volume2, VolumeX, X } from 'lucide-react';
+import { Keyboard, Settings, Swords, Volume2, VolumeX, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { GameScreenState, HudSnapshot, RegionId } from '../game/types';
 import {
@@ -17,7 +18,6 @@ import {
   CHAMPION_STAT_ICONS,
   CRITICAL_HIT_ICON_SRC,
   PORO_POTION_ICON_SRC,
-  QUESTS,
   REGION_ORDER,
   REGIONS,
   REGION_MIN_LEVEL,
@@ -43,6 +43,7 @@ const WORLD_MAP_POINTS: Record<RegionId, { x: number; y: number }> = {
 export type ActiveModalType =
   | null
   | 'AUDIO'
+  | 'CONFIRM_NEW_GAME'
   | 'NPC_MERCHANT'
   | 'NPC_SHEN'
   | 'NPC_IRELIA'
@@ -71,6 +72,7 @@ interface GameModalsProps {
   onOpenSettings?: () => void;
   onResume: () => void;
   onRestart: () => void;
+  onConfirmNewGame?: () => void;
   onRespawn: () => void;
   onReturnTitle: () => void;
   onBagAction?: BagItemAction;
@@ -85,11 +87,11 @@ interface GameModalsProps {
 function VolumeSlider({ label, value, onChange }: { label: string; value: number; onChange?: (value: number) => void }) {
   const percent = Math.round(value * 100);
   return (
-    <label className="block text-sm text-slate-200">
-      <span className="flex justify-between gap-3"><span>{label}</span><span>{percent}%</span></span>
+    <label className="grid gap-1.5 border-b border-slate-800 pb-3 text-sm text-slate-200" >
+      <span className="flex justify-between gap-3"><span>{label}</span><span className="font-mono-num text-teal-300">{percent}%</span></span>
       <input type="range" aria-label={label} min={0} max={100} step={1} value={percent}
         onChange={event => onChange?.(Number(event.currentTarget.value) / 100)}
-        className="mt-1 w-full cursor-pointer accent-teal-400" />
+        className="h-5 w-full cursor-pointer accent-teal-400"  />
     </label>
   );
 }
@@ -99,12 +101,12 @@ type AudioMixerProps = Pick<GameModalsProps, 'muted' | 'onToggleMute' | 'volume'
 function AudioMixer({ muted, onToggleMute, volume = DEFAULT_GAME_VOLUME, onVolume,
   channelVolumes = DEFAULT_CHANNEL_VOLUME, onChannelVolume }: AudioMixerProps) {
   return (
-    <div className="grid gap-3 px-4 pb-4">
+    <div className="grid gap-3" >
       <VolumeSlider label="Âm lượng game" value={volume} onChange={onVolume} />
       <VolumeSlider label="Hiệu ứng (SFX)" value={channelVolumes.sfx} onChange={value => onChannelVolume?.('sfx', value)} />
       <VolumeSlider label="Giọng tướng" value={channelVolumes.voice} onChange={value => onChannelVolume?.('voice', value)} />
       <button type="button" onClick={onToggleMute}
-        className="mt-1 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm text-slate-200 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
+        className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-none border border-slate-700 bg-slate-900 px-3 text-sm text-slate-200 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
         {muted ? <VolumeX aria-hidden="true" className="size-4" /> : <Volume2 aria-hidden="true" className="size-4" />}
         {muted ? 'Bật lại âm thanh' : 'Tắt tiếng tất cả'}
       </button>
@@ -115,63 +117,88 @@ function AudioMixer({ muted, onToggleMute, volume = DEFAULT_GAME_VOLUME, onVolum
 type CombatSettingsProps = Pick<GameModalsProps, 'meleeTargeting' | 'onMeleeTargeting' | 'autoAttackOnFocus' | 'onAutoAttackOnFocus'>;
 
 function CombatSettings({ meleeTargeting, onMeleeTargeting, autoAttackOnFocus, onAutoAttackOnFocus }: CombatSettingsProps) {
-  return (<>
-    <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
-      <input type="checkbox" role="switch" aria-label="Khóa mục tiêu cận chiến" checked={meleeTargeting}
-        onChange={(event) => onMeleeTargeting?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
-      <span className="min-w-0 flex-1"><span className="block text-sm text-slate-100">Khóa mục tiêu cận chiến</span>
-        <span className="block text-xs text-slate-400">Phím ` (dưới Esc) chọn địch trên màn hình. Bấm A để chạy tới tầm đánh.</span>
+  const options=[
+    {title:'Khóa mục tiêu cận chiến',detail:'Máy tính: phím ` chọn địch, A chạy tới tầm đánh. Điện thoại: chạm địch hoặc nút Đổi mục tiêu.',enabled:meleeTargeting,change:onMeleeTargeting,reticle:true},
+    {title:'Tự đánh khi đổi mục tiêu',detail:'Đổi mục tiêu hoặc bấm Đánh để áp sát và đánh liên tục. Di chuyển hoặc dùng chiêu để hủy.',enabled:autoAttackOnFocus,change:onAutoAttackOnFocus},
+  ];
+  return <div className="divide-y divide-slate-800">
+    {options.map(item=><label key={item.title} className="flex cursor-pointer items-start gap-3 py-3 first:pt-0">
+      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-100">{item.title}</span>
+        <span className="mt-1 block text-xs leading-relaxed text-slate-400">{item.detail}</span>
       </span>
-      <span aria-hidden="true" data-target-reticle-preview="" className="ml-auto block size-9 shrink-0 self-center bg-no-repeat"
-        style={{ backgroundImage: `url(${TARGET_RETICLE_SRC})`, backgroundSize: '300% 200%', backgroundPosition: '0% 100%' }} />
-    </label>
-    <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800 px-3 py-3">
-      <input type="checkbox" role="switch" aria-label="Tự đánh khi đổi mục tiêu" checked={autoAttackOnFocus}
-        onChange={(event) => onAutoAttackOnFocus?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 shrink-0 accent-teal-400" />
-      <span className="min-w-0 flex-1"><span className="block text-sm text-slate-100">Tự đánh khi đổi mục tiêu</span>
-        <span className="block text-xs text-slate-400">Bấm dấu huyền để áp sát và đánh thường liên tục vào mục tiêu mới. Di chuyển hoặc dùng chiêu để hủy.</span>
+      {item.reticle&&<span aria-hidden="true" data-target-reticle-preview="" className="block size-8 shrink-0 self-center bg-no-repeat"
+        style={{backgroundImage:`url(${TARGET_RETICLE_SRC})`,backgroundSize:'300% 200%',backgroundPosition:'0% 100%'}}/>}
+      <span className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
+        <input type="checkbox" role="switch" aria-label={item.title} checked={Boolean(item.enabled)}
+          onChange={event=>item.change?.(event.currentTarget.checked)} className="peer sr-only"/>
+        <span aria-hidden="true" className="relative block h-6 w-11 rounded-full border border-slate-600 bg-slate-800 after:absolute after:left-0.5 after:top-0.5 after:size-[18px] after:rounded-full after:bg-slate-400 after:transition-transform peer-checked:border-teal-400 peer-checked:bg-teal-700 peer-checked:after:translate-x-5 peer-checked:after:bg-white peer-focus-visible:ring-2 peer-focus-visible:ring-teal-300"/>
+        <span aria-hidden="true" className="text-[10px] text-slate-400 peer-checked:text-teal-300">{item.enabled?'Bật':'Tắt'}</span>
       </span>
-    </label>
-  </>);
+    </label>)}
+  </div>;
 }
+
+const SETTINGS_TABS=[
+  {id:'audio',title:'Âm thanh',icon:Volume2},
+  {id:'combat',title:'Chiến đấu',icon:Swords},
+  {id:'controls',title:'Điều khiển',icon:Keyboard},
+] as const;
+type SettingsTab=typeof SETTINGS_TABS[number]['id'];
 
 function SettingsDialog({ onClose, settings, champion, ...mixer }: AudioMixerProps & {
   onClose: () => void; settings: CombatSettingsProps; champion: NonNullable<GameModalsProps['hud']>['champion'];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [tab,setTab]=useState<SettingsTab>('audio');
+  const panel=useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
     return () => { if (element?.open) element.close(); };
   }, []);
+  useEffect(()=>{if(panel.current)panel.current.scrollTop=0;},[tab]);
   return (
     <dialog id="game-audio-dialog" ref={dialog} aria-labelledby="game-audio-title"
       onCancel={event => { event.preventDefault(); onClose(); }}
       onKeyDown={event => event.stopPropagation()}
-      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[min(46rem,calc(100%_-_1.5rem))] overflow-y-auto rounded-xl border border-slate-700 bg-[#0b1220] text-slate-100 shadow-2xl backdrop:bg-black/65">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-800 bg-[#0b1220] px-4 py-3 sm:px-5">
-        <h2 id="game-audio-title" className="font-display text-xl font-bold">Cài đặt</h2>
+      className="m-auto max-h-[calc(100dvh_-_1.5rem)] w-[min(40rem,calc(100%_-_1.5rem))] max-w-none flex-col overflow-hidden rounded-none border border-slate-700 bg-[#0b1220] text-slate-100 shadow-2xl backdrop:bg-black/65 open:flex">
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-800 px-4 py-2 sm:px-5">
+        <h2 id="game-audio-title" className="font-display text-lg font-bold">Cài đặt</h2>
         <button type="button" onClick={onClose} aria-label="Đóng cài đặt"
-          className="flex size-11 cursor-pointer items-center justify-center rounded-md border border-slate-700 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
+          className="flex size-10 cursor-pointer items-center justify-center rounded-none border border-slate-700 hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400">
           <X aria-hidden="true" className="size-4" />
         </button>
       </header>
-      <div className="grid items-start gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-5">
-        <section aria-labelledby="settings-audio" className="min-w-0 rounded-lg border border-slate-800 bg-slate-900/50">
-          <h3 id="settings-audio" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-teal-300">
-            <Volume2 aria-hidden="true" className="size-4" /> Âm thanh
-          </h3>
-          <AudioMixer {...mixer} />
+      <div role="tablist" aria-label="Danh mục cài đặt" className="grid shrink-0 grid-cols-3 border-b border-slate-800 bg-slate-950/45 px-2 sm:px-4">
+        {SETTINGS_TABS.map((item,index)=><button key={item.id} id={'settings-'+item.id} role="tab" type="button"
+          aria-selected={tab===item.id} aria-controls={'settings-panel-'+item.id} tabIndex={tab===item.id?0:-1}
+          onClick={()=>setTab(item.id)}
+          onKeyDown={event=>{
+            const next=event.key==='ArrowRight'?(index+1)%3:event.key==='ArrowLeft'?(index+2)%3:event.key==='Home'?0:event.key==='End'?2:-1;
+            if(next<0)return;
+            event.preventDefault();
+            const nextTab=SETTINGS_TABS[next].id;setTab(nextTab);
+            dialog.current?.querySelector<HTMLElement>('#settings-'+nextTab)?.focus();
+          }}
+          className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border-b-2 px-1 text-xs font-semibold transition-colors sm:text-sm ${tab===item.id?'border-teal-400 bg-teal-950/40 text-teal-200':'border-transparent text-slate-400 hover:text-slate-100'}`}>
+          <item.icon aria-hidden="true" className="size-4 shrink-0"/><span>{item.title}</span>
+        </button>)}
+      </div>
+      <div ref={panel} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 [scrollbar-color:#334155_transparent] [scrollbar-width:thin] sm:px-5">
+        <section role="tabpanel" id="settings-panel-audio" aria-labelledby="settings-audio" hidden={tab!=='audio'}>
+          <AudioMixer {...mixer}/>
         </section>
-        <section aria-labelledby="settings-controls" className="min-w-0 rounded-lg border border-slate-800 bg-slate-900/50">
-          <h3 id="settings-controls" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-teal-300">
-            <Gamepad2 aria-hidden="true" className="size-4" /> Điều khiển
-          </h3>
-          <CombatSettings {...settings} />
-          <KeyboardControlsGuide champion={champion} />
+        <section role="tabpanel" id="settings-panel-combat" aria-labelledby="settings-combat" hidden={tab!=='combat'}>
+          <CombatSettings {...settings}/>
+        </section>
+        <section role="tabpanel" id="settings-panel-controls" aria-labelledby="settings-controls" hidden={tab!=='controls'}>
+          <KeyboardControlsGuide champion={champion}/>
         </section>
       </div>
-      <GameVersionLabel location="settings" className="block px-4 pb-3 text-right" />
+      <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 px-4 py-2 text-[10px] text-slate-400 sm:px-5">
+        <span>Cài đặt được lưu tự động</span>
+        <GameVersionLabel location="settings" className="text-right" />
+      </footer>
     </dialog>
   );
 }
@@ -195,6 +222,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onCloseModal,
   onResume,
   onRestart,
+  onConfirmNewGame,
   onRespawn,
   onReturnTitle,
   onBuyPotion,
@@ -215,6 +243,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   const audioMixer = { muted, onToggleMute, volume, onVolume, channelVolumes, onChannelVolume };
   const combatSettings = { meleeTargeting, onMeleeTargeting, autoAttackOnFocus, onAutoAttackOnFocus };
+  if (activeModal === 'CONFIRM_NEW_GAME') return <NewGameConfirmation onCancel={onCloseModal} onConfirm={onConfirmNewGame} />;
   if (activeModal === 'AUDIO') return <SettingsDialog onClose={onCloseModal} {...audioMixer} settings={combatSettings} champion={hud?.champion ?? 'yasuo'} />;
 
   if (gameState === 'PAUSED') {
@@ -348,98 +377,9 @@ export const GameModals: React.FC<GameModalsProps> = ({
   }
 
   if (activeModal === 'QUEST_LOG') {
-    const activeQuest = QUESTS[hud.questIndex];
-    const karmaUnlocked = hud.unlockedRegions.includes('ionia_village');
     return (
       <ModalShell title="Danh Sách Nhiệm Vụ" onClose={onCloseModal}>
-        <p className="mb-4 text-sm leading-relaxed text-slate-300">
-          Theo dõi toàn bộ nhiệm vụ đã hoàn thành, nhiệm vụ hiện tại và các chặng tiếp theo tại Runeterra.
-        </p>
-
-        <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-          {hud.atakhanTracePending && <section className="border border-amber-700/70 bg-amber-950/30 p-3">
-            <h3 className="text-sm font-semibold text-amber-200">Dấu vết của Atakhan</h3>
-            <p className="mt-1 text-xs text-slate-300">Theo dấu về phía đông Rừng Linh Hồn.</p>
-          </section>}
-          {QUESTS.map((q, idx) => {
-            const done = idx < hud.questIndex;
-            const active = idx === hud.questIndex;
-            return (
-              <div
-                key={q.id}
-                className={`border p-3 ${
-                  active
-                    ? 'border-teal-500/70 bg-teal-950/30'
-                    : done
-                    ? 'border-emerald-800/60 bg-emerald-950/20'
-                    : 'border-slate-800 bg-slate-950/60 opacity-60'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-100">
-                    {idx + 1}. {q.title}
-                  </span>
-                  <span
-                    className={`text-xs font-mono-num whitespace-nowrap ${
-                      done ? 'text-emerald-300' : active ? 'text-amber-300' : 'text-slate-400'
-                    }`}
-                  >
-                    {done ? '✓ Hoàn thành' : active ? `${Math.min(hud.questKills, q.targetCount)}/${q.targetCount}` : 'Chưa mở'}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-400">{q.description}</p>
-                <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400 font-mono-num">
-                  <span>Vùng: {q.regionHint}{q.giver ? ' · Giao bởi '+q.giver : ''}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-amber-300">+{q.rewardGold} Vàng</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-purple-300">+{q.rewardExp} EXP</span>
-                </div>
-              </div>
-            );
-          })}
-
-          <div
-            className={`border p-3 ${
-              hud.firstPotionGranted
-                ? 'border-emerald-800/60 bg-emerald-950/20'
-                : karmaUnlocked
-                ? 'border-teal-500/70 bg-teal-950/30'
-                : 'border-slate-800 bg-slate-950/60 opacity-60'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-slate-100">
-                Nhiệm vụ phụ · Gặp Karma nhận 2 Bình máu Poro
-              </span>
-              <span
-                className={`text-xs font-mono-num whitespace-nowrap ${
-                  hud.firstPotionGranted ? 'text-emerald-300' : karmaUnlocked ? 'text-teal-300' : 'text-slate-400'
-                }`}
-              >
-                {hud.firstPotionGranted ? '✓ Hoàn thành' : karmaUnlocked ? 'Đang thực hiện' : 'Chưa mở'}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-slate-400">
-              Nói chuyện với Karma tại Làng Cổ Ionia để nhận 2 Bình máu Poro miễn phí.
-            </p>
-            <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400 font-mono-num">
-              <span>Vùng: Làng Cổ Ionia</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-emerald-300">+2 Bình máu Poro</span>
-            </div>
-          </div>
-        </div>
-
-        {activeQuest ? (
-          <div className="mt-4 text-xs text-teal-300">
-            Nhiệm vụ hiện tại: Đi tới {activeQuest.regionHint} để hoàn thành mục tiêu.
-          </div>
-        ) : (
-          <div className="mt-4 text-xs text-emerald-300">
-            Bạn đã hoàn thành toàn bộ nhiệm vụ cốt truyện Runeterra!
-          </div>
-        )}
+        <QuestJournal hud={hud} />
       </ModalShell>
     );
   }
@@ -719,6 +659,29 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
   return null;
 };
+
+/** Native modal traps focus, including the title's Enter shortcut and touch.
+ * Cancel receives focus first; no save action occurs until explicit confirm. */
+function NewGameConfirmation({onCancel,onConfirm}:{onCancel:()=>void;onConfirm?:()=>void}) {
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const dialog=ref.current;
+    if(dialog&&!dialog.open)dialog.showModal();
+    return ()=>{if(dialog?.open)dialog.close();};
+  },[]);
+  return <dialog ref={ref} role="alertdialog" aria-modal="true" aria-labelledby="new-game-title" aria-describedby="new-game-warning"
+    onCancel={event=>{event.preventDefault();onCancel();}}
+    className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-none border border-amber-400/60 bg-[#0b1220] p-5 text-slate-100 shadow-2xl backdrop:bg-black/75">
+    <h2 id="new-game-title" className="border-b border-slate-700 pb-3 font-display text-lg font-bold text-amber-200">Bắt đầu hành trình mới?</h2>
+    <p id="new-game-warning" className="mt-4 text-sm leading-relaxed text-slate-300">
+      Bạn có muốn dừng phần chơi hiện tại và bắt đầu lại từ đầu không? <strong className="text-amber-200">Tiến độ, cấp độ và vật phẩm đã lưu sẽ bị ghi đè.</strong>
+    </p>
+    <div className="mt-5 grid grid-cols-2 gap-3">
+      <button type="button" autoFocus onClick={onCancel} className="min-h-11 border border-teal-500/70 bg-teal-950/80 px-3 py-2 text-sm font-semibold text-teal-100 hover:bg-teal-900 cursor-pointer">Hủy</button>
+      <button type="button" onClick={onConfirm} className="min-h-11 border border-rose-500/70 bg-rose-950/80 px-3 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-900 cursor-pointer">Chơi mới</button>
+    </div>
+  </dialog>;
+}
 
 interface ModalShellProps {
   title: React.ReactNode;

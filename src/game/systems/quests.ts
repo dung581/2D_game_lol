@@ -1,3 +1,4 @@
+import { recordQuestAcceptance, recordQuestCompletion } from './questJournal';
 import { BORDER_REGION, BORDER_QUEST, BORDER_PATROL_COUNT, BORDER_FINISHED, cleanBorderWaveKills } from './borderSkirmish';
 import { FALLS_QUEST, nearFallsMarker, nearFallsRope, startFallsClimb } from './spiritFalls';
 import { nearbyTempleBell, nextTempleBellStep, TEMPLE_GATE_X,TEMPLE_GATE_Y, WIND_TEMPLE_QUEST } from './windTemple';
@@ -419,12 +420,14 @@ export function tryInteract(ctx: GameEngineContext): void {
       if (npc.id === 'merchant_shen' || npc.id === 'temple_shen') recordCampaignChampions(ctx, 'shen');
       if (npc.id === 'temple_shen' && !ctx.dev.isDevMode && !ctx.save.templeQuestAccepted) {
         ctx.save.templeQuestAccepted=true;
+        recordQuestAcceptance(ctx.save);
         ctx.persistSave();
         ctx.emitHud();
       }
       if (npc.id === 'merchant_irelia' || npc.id==='border_irelia') recordCampaignChampions(ctx, 'irelia');
       if (npc.id==='border_irelia' && !ctx.dev.isDevMode && QUESTS[ctx.save.questIndex]?.id===BORDER_QUEST) {
         ctx.save.borderQuestAccepted=true;
+        recordQuestAcceptance(ctx.save);
         ctx.save.questKills=cleanBorderWaveKills(ctx.save.borderWaveKills).length;
         if (ctx.save.questKills>=BORDER_PATROL_COUNT) completeCurrentQuest(ctx);
         ctx.persistSave();ctx.emitHud();
@@ -542,8 +545,10 @@ export function completeCurrentQuest(ctx: GameEngineContext): void {
     ctx.save.borderSkirmishCleared=true;
     ctx.save.borderQuestAccepted=true;
   }
+  recordQuestCompletion(ctx.save, q.id);
   ctx.save.questIndex += 1;
   ctx.save.questKills = 0;
+  recordQuestAcceptance(ctx.save);
   soundFX.playLevelUp();
 
   if (q.id === ATAKHAN_QUEST) {

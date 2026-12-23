@@ -179,6 +179,7 @@ export interface GameEngineContext {
 
   getChampion(): ChampionKind;
   getViewportSize(): { viewW: number; viewH: number };
+  effectOffsetAt?(x:number,y:number):number;
   persistSave(): void;
   emitHud(): void;
   showBanner(msg: string): void;

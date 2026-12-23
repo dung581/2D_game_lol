@@ -11,7 +11,8 @@ export function drawChampionBot(
   ctx: CanvasRenderingContext2D,
   e: EnemyEntity,
   bot: ChampionBotState,
-  time: number
+  time: number,
+  effectDeckProjection?: (x:number,y:number)=>number,
 ): void {
   const showKarmaShield = !e.dead && e.hp > 0 && bot.karmaEShieldVisual;
   const drawShield = (size: number) => {
@@ -20,7 +21,7 @@ export function drawChampionBot(
   if (isPlayableIonianAlly(bot.champion)) {
     drawPlayableIonianChampion(ctx, bot.champion, { ...e, defeatTimer: 0 },
       bot.ionian?.visual ?? createInitialAllyChampionState(),
-      showKarmaShield && time < showKarmaShield.expiresAt && isKarmaEShieldReady() ? 0 : bot.shield, time);
+      showKarmaShield && time < showKarmaShield.expiresAt && isKarmaEShieldReady() ? 0 : bot.shield, time,[],undefined,false,effectDeckProjection);
     drawShield(bot.champion === 'karma' ? 91 : bot.champion === 'shen' ? 90 : 88);
     return;
   }
@@ -48,7 +49,7 @@ export function drawChampionBot(
     afterimages: [],
   };
   if (bot.champion === 'yone') {
-    drawYone(ctx, pose, { action: yoneBotPose(bot), spirit: bot.spirit, shield: bot.shield, wShieldRemaining: bot.yoneWShieldRemaining }, time);
+    drawYone(ctx, pose, { action: yoneBotPose(bot), spirit: bot.spirit, shield: bot.shield, wShieldRemaining: bot.yoneWShieldRemaining }, time,effectDeckProjection);
   } else {
     drawYasuo(ctx, pose, time);
   }

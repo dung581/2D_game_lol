@@ -505,7 +505,7 @@ export const WildRiftCombatCluster: React.FC<WildRiftCombatClusterProps> = ({
 
       {/* Primary Basic Attack button anchored bottom-right */}
       <HoldActionButton
-        keyCode="KeyA"
+        keyCode="MobileAttack"
         label="Đánh"
         ariaLabel="Đánh thường (A)"
         title="Đánh thường · Chạm hoặc giữ để đánh liên tiếp"
@@ -525,7 +525,8 @@ export const WildRiftCombatCluster: React.FC<WildRiftCombatClusterProps> = ({
         onTouchKey={onTouchKey}
       />
       <button type="button" aria-label="Đổi mục tiêu" title="Đổi mục tiêu trong tầm nhìn"
-        onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();onCycleTarget?.();}}
+        onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();onCycleTarget?.();}}
+        onClick={e=>{e.stopPropagation();if(e.detail===0)onCycleTarget?.();}}
         className="pointer-events-auto absolute bottom-0 right-0 flex h-11 w-[70px] touch-manipulation items-center justify-center gap-1 rounded-xl border border-teal-400/80 bg-[#090f1c]/92 text-[10px] font-bold leading-tight text-teal-100 shadow-md active:bg-teal-950 focus-visible:ring-2 focus-visible:ring-teal-200">
         <Crosshair aria-hidden="true" className="size-4 shrink-0 text-teal-300" />
         <span>Đổi mục<br/>tiêu</span>

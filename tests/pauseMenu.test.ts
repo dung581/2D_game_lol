@@ -31,3 +31,18 @@ test('title and pause share the same organized audio and control settings', () =
     assert.ok(title.includes(label), label);
   }
 });
+
+test('settings use three accessible tabs; only audio is initially visible and switches remain available',()=>{
+  const markup=renderToStaticMarkup(createElement(GameModals,{
+    gameState:'TITLE_MENU',activeModal:'AUDIO',meleeTargeting:true,autoAttackOnFocus:true,
+  } as ComponentProps<typeof GameModals>));
+  assert.equal((markup.match(/role="tab"/g)??[]).length,3);
+  assert.match(markup,/id="settings-audio" role="tab"[^>]*aria-selected="true"/);
+  assert.match(markup,/id="settings-combat" role="tab"[^>]*aria-selected="false"/);
+  assert.match(markup,/id="settings-controls" role="tab"[^>]*aria-selected="false"/);
+  assert.match(markup,/id="settings-panel-combat"[^>]*hidden=""/);
+  assert.match(markup,/id="settings-panel-controls"[^>]*hidden=""/);
+  assert.doesNotMatch(markup,/id="settings-panel-audio"[^>]*hidden/);
+  assert.match(markup,/aria-label="Khóa mục tiêu cận chiến"[^>]*checked/);
+  assert.match(markup,/aria-label="Tự đánh khi đổi mục tiêu"[^>]*checked/);
+});
