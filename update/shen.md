@@ -4,6 +4,21 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Chạy Q** | Thêm 5 frame chạy cầm Linh Kiếm WebP lossless, dùng chung player/bot/Dev. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **W** | Tan biến mượt trong 0,24 giây cuối với frame trung gian, không đổi model/asset hoặc cơ chế. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **W 2.5D** | Vòng mới WebP lossless, lớp sau lưng và lớp trước chân nhân vật. Không đổi cơ chế. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **W** | Bộ effect mới WebP lossless; hiện vòm ngay lúc kích hoạt, không chờ bung. Không đổi cơ chế. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **W** | Thay effect vòm mới WebP lossless, nền vòng đứng yên tuyệt đối; mái vòm mở nhanh và tan dần. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **W** | Giữ nguyên hình dáng chân vòng; chỉ mái vòm chạy hiệu ứng. Không đổi cơ chế. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **W** | Tăng tốc hiệu ứng bung vòm **0,24 → 0,10 giây**; không đổi thời gian tác dụng. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Vòm W** | Đồng bộ điểm neo 8 frame, vòm không bay theo dao động của model linh kiếm; giữ tâm thật và bán kính 86 px. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Linh kiếm** | Đứng dọc, mũi hướng xuống, bay lên xuống nhẹ; giữ góc khi Q kéo kiếm. Không đổi vùng W hay va chạm. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Remodel** | Model chibi mới, riêng Q/W/E/R, 2 kiểu đánh thường và 2 kiểu Q cường hóa; linh kiếm 5 frame, W 8 frame. Chuyển toàn bộ sang WebP lossless, căn chân theo trục chung, đồng bộ player/bot/NPC/Cầu Gió/Dev. Không đổi cơ chế. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **E Khiêu khích** | Địch quay sang Shen, tiến tới tầm đánh và đánh thường bằng cơ chế/hoạt ảnh gốc; địch tầm xa bắn đòn thường. Ngay cả khi AI Dev tắt vẫn phản ứng, khống chế cứng tạm ngăn đòn và hết khống chế tiếp tục. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiển thị Khiêu khích** | Trên đầu địch chỉ có icon và chữ Khiêu khích, không vòng quét hoặc số đếm; status bar không đổi. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **E Vô Ảnh Bộ** | Không còn gây đồng thời sát thương E Yasuo, không hiện dấu E Yasuo và không lấy hồi chiêu của Yasuo. Khiêu khích hiện đúng icon và đồng hồ theo thời gian thực. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **R tự dùng toàn bản đồ** | Chọn điểm đáp an toàn xa nhất trên toàn map, kể cả bậc cao. Bỏ giới hạn 660 px ngang và 290 px dọc; không vượt cổng khóa hoặc sang map khác, cách địch ít nhất 250 px. Player/bot dùng chung; hồi máu, khiên và R đồng minh giữ nguyên. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **R tự dùng** | Luôn chọn điểm đáp an toàn xa nhất tính từ vị trí hiện tại khi hết vận sức. Giữ giới hạn ngang 660 px, dọc 290 px, cách địch tối thiểu 250 px và kiểm tra địa hình/cổng khóa. Cả player và bot dùng chung; hồi máu, khiên và R cứu đồng minh giữ nguyên. |
 | 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Kiếm Hồn và vùng W có tọa độ hiển thị độc lập trên cầu. |
 | 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **AI đồng minh Cầu Gió** | Kiếm Hồn, đánh thường cường hóa, W bảo vệ và R cứu đồng minh được thể hiện theo model/animation thật. |
 | 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |

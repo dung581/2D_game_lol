@@ -108,9 +108,10 @@ export default function App() {
     introOpen.current = false;
     setIntroAnchor(null);
   }, []);
-  const openNpcMenu = useCallback((mode: NpcDialogueMode) => {
+  const openNpcMenu = useCallback(() => {
+    const shop=nearbyShopModal(engineRef.current);
     closeIntro();
-    if (mode === 'intro') setActiveModal('NPC_MERCHANT');
+    if (shop) setActiveModal(shop);
   }, [closeIntro]);
   const claimIntroGift = useCallback(() => engineRef.current?.finishAreliaIntro() ?? false, []);
   const [meleeTargeting, setMeleeTargeting] = useState(loadMeleeTargeting);
@@ -192,9 +193,7 @@ export default function App() {
         const npc = engine.getNpcDialogue(npcId);
         if (!npc) return;
         const mode = needsIntro ? 'intro' : 'merchant';
-        const line = mode === 'merchant' && npcId === 'merchant_arelia'
-          ? 'Bình Poro còn dùng tốt chứ? Ta có thể giúp ngươi nâng cấp nó.'
-          : npc.line;
+        const line = npc.line;
         introOpen.current = true;
         setIntroAnchor({ id: npcId, ...npc, mode, line });
       },
@@ -443,7 +442,7 @@ export default function App() {
       {NpcDialogue && introAnchor && npcAnchor && !activeModal && gameState === 'PLAYING' && (
         <NpcDialogue
           anchor={npcAnchor} advanceRef={advanceNpc} mode={introAnchor.mode} speaker={introAnchor.name} line={introAnchor.line}
-          onClaim={claimIntroGift} onClose={closeIntro} onMenu={() => openNpcMenu(introAnchor.mode)}
+          onClaim={claimIntroGift} onClose={closeIntro} onMenu={openNpcMenu} canOpenShop={['merchant_arelia','merchant_hayun','merchant_shen','merchant_irelia'].includes(introAnchor.id)}
         />
       )}
 

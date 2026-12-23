@@ -370,7 +370,7 @@ test('Yasuo gains cyan rage only from real movement; E fills it and immediately 
   engine.triggerSkillFromUi('E');
   for(let i=0;i<28;i++) engine.update(1/60);
   assert.ok(p.x>320,'E caused real movement');
-  assert.equal(p.resource.current,0,'the full rage bar is spent on the shield');
+  assert.equal(p.resource.current,100,'Flow is held until damage is absorbed');
   assert.equal(s.yone.shield,Math.round(p.maxHp*.03));
   assert.equal(s.yone.shieldTimer,0,'shield is ready without an incoming hit');
   for(let i=0;i<90;i++)engine.update(1/60);
@@ -422,20 +422,21 @@ test('Dev gives mana champions 99 MP potions, non-mana forms have no MP stock',(
  }
 }));
 
-test('Yasuo HUD keeps full cyan Flow while the prepared shield exists, without changing stored rage',()=>withEngine((engine,s)=>{
+test('Yasuo HUD shows actual full cyan Flow before a hit and empty Flow after it',()=>withEngine((engine,s)=>{
  engine.selectDevUnit('yasuo');
- const p=s.player;p.resource.current=0;
+ const p=s.player;p.resource.current=100;
  s.yone.shield=67;
  const render=()=>renderToStaticMarkup(createElement(GameHud,{hud:buildHudSnapshot(s)} as ComponentProps<typeof GameHud>));
  const full=render();
  assert.match(full,/data-combat-resource="rage"[\s\S]*?100\/100[\s\S]*?aria-label="Nộ"[^>]*aria-valuenow="100"[\s\S]*?width:100%;background-color:#38bdf8/);
- assert.equal(p.resource.current,0,'display does not bank a second shield');
- s.yone.shield=0;
+ assert.equal(p.resource.current,100,'display matches the stored resource');
+ p.resource.current=0;
+ // Partial shield may still exist, but Flow was consumed by the first hit.
  assert.match(render(),/aria-label="Nộ"[^>]*aria-valuenow="0"/);
  p.resource.current=45;
  assert.match(render(),/aria-label="Nộ"[^>]*aria-valuenow="45"/);
  engine.selectDevUnit('yasuo_bot');
- const e=s.enemies.find((x:any)=>x.bot?.champion==='yasuo');e.bot.shield=67;e.resource.current=0;
+ const e=s.enemies.find((x:any)=>x.bot?.champion==='yasuo');e.bot.shield=67;e.resource.current=100;
  const both=render();
  assert.match(both,/Trạng thái kẻ địch/);
  assert.match(both,/aria-label="Nộ"[^>]*aria-valuenow="100"/);

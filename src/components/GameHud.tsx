@@ -9,7 +9,8 @@ import { MANA_POTION_ICON_SRC, sanitizeManaPotionPercent, MANA_POTION_SECONDS } 
 import { SkillResourceCost, type SkillResourceCostValue } from './SkillResourceCost';
 import { championSkillCost, RESOURCE_STYLE, resourceStyle, type ResourceMeter } from '../game/systems/combatResource';
 import type { CombatSkill } from '../game/types';
-import { SHEN_R_CHANNEL_SECONDS } from '../game/champions/shenKit';
+import { SHEN_R_CHANNEL_SECONDS, SHEN_E_TAUNT_SECONDS } from '../game/champions/shenKit';
+import { TAUNT_ICON } from '../game/systems/shenTauntVisual';
 import { IRELIA_PASSIVE_SECONDS } from '../game/champions/ireliaPassive';
 import { AIRBORNE_ICON, STUN_ICON } from '../game/systems/stunBirds';
 import { Link2, Map as MapIcon, Pause, ScrollText } from 'lucide-react';
@@ -80,14 +81,14 @@ export const GameHud: React.FC<GameHudProps> = ({
               <div className="mb-1"><VitalCaption boss label={<>{activeBoss.name}{activeBoss.level !== undefined && <span className="ml-1 text-amber-300">Lv.{activeBoss.level}</span>}</>}
                 value={<>{activeBoss.isDummy ? '∞/∞' : `${Math.ceil(activeBoss.hp)}/${Math.ceil(activeBoss.maxHp)}`}{activeBoss.shield > 0 && <span className="ml-1 text-white">+{Math.ceil(activeBoss.shield)}</span>}</>} /></div>
               <HealthBar hp={activeBoss.hp} maxHp={activeBoss.maxHp} shield={activeBoss.shield} executeReady={activeBoss.yoneExecuteReady} infinite={activeBoss.isDummy} />
-              {activeBoss.resource && <CombatResourceBar boss champion={activeBoss.champion} resource={activeBoss.resource} shield={activeBoss.shield} />}
+              {activeBoss.resource && <CombatResourceBar boss champion={activeBoss.champion} resource={activeBoss.resource} />}
               {activeBoss.devGear&&<div data-dev-bot-gear="" className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
                 {activeBoss.devGear.map(id=><img key={id} title={IONIA_GEAR[id].title} alt={IONIA_GEAR[id].title} src={IONIA_GEAR[id].icon} className="size-5 border border-slate-700 object-contain"/>)}
                 <span className="flex items-center gap-0.5 text-rose-300"><img src={PORO_POTION_ICON_SRC} alt="HP" className="size-4"/>{activeBoss.hpPotions}</span>
                 {activeBoss.resource?.kind==='mana'&&<span className="flex items-center gap-0.5 text-sky-300"><img src={MANA_POTION_ICON_SRC} alt="MP" className="size-4"/>{activeBoss.mpPotions}</span>}
               </div>}
               {(activeBoss.isDummy || activeBoss.champion || activeBoss.hpPotionRegenTimer > 0 || activeBoss.shield > 0 ||
-                activeBoss.yoneSpiritTimer !== null || activeBoss.markedByETimer > 0 || activeBoss.crowdControl) && (
+                activeBoss.yoneSpiritTimer !== null || activeBoss.markedByETimer > 0 || (activeBoss.tauntRemaining??0)>0 || activeBoss.crowdControl) && (
                 <div className="mt-1 flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái kẻ địch">
                   {activeBoss.isDummy && (
                     <StatusTooltip label="Bù nhìn bất tử" detail="Máu vô hạn; dùng để luyện đòn đánh và kỹ năng.">
@@ -143,6 +144,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                       borderClass="border-amber-600"
                     />
                   )}
+                  {(activeBoss.tauntRemaining??0)>0 && <TimedStatusIcon src={TAUNT_ICON} remaining={activeBoss.tauntRemaining!} maxDuration={activeBoss.tauntMaxDuration??SHEN_E_TAUNT_SECONDS} title="Khiêu khích" description="Bị buộc đánh thường vào Shen." borderClass="border-orange-500/70" precision={1} />}
                   {activeBoss.crowdControl === 'stunned' ? (
                     <StatusTooltip
                       label="Choáng"
@@ -240,9 +242,10 @@ export const GameHud: React.FC<GameHudProps> = ({
                 value={`${hud.hp}/${hud.maxHp}`} />
               <HealthBar hp={hud.hp} maxHp={hud.maxHp} shield={hud.yoneShield} executeReady={hud.duelPlayerExecuteReady} />
             </div>
-            {hud.resource && <CombatResourceBar champion={hud.champion} resource={hud.resource} shield={hud.yoneShield} />}
+            {hud.resource && <CombatResourceBar champion={hud.champion} resource={hud.resource} />}
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} shield={hud.yoneShield} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
+              {(hud.tauntRemaining??0)>0 && <TimedStatusIcon src={TAUNT_ICON} remaining={hud.tauntRemaining!} maxDuration={hud.tauntMaxDuration??SHEN_E_TAUNT_SECONDS} title="Khiêu khích" description="Bị buộc đánh thường vào Shen." borderClass="border-orange-500/70" precision={1} />}
               {isIoniaGearEquipped(hud.ioniaGear,'darkSeal') && <DarkSealStatus stacks={hud.darkSealStacks} />}
               {hud.bootBuff&&<TimedStatusIcon src={IONIA_GEAR[hud.bootBuff.id].icon} remaining={hud.bootBuff.remaining} maxDuration={BOOT_PROC_SECONDS}
                 title={IONIA_GEAR[hud.bootBuff.id].title} description={`+${Math.round(hud.bootBuff.bonus*100)}% hiệu ứng khi kết liễu.`} borderClass="border-amber-400/80" precision={1} statusId={hud.bootBuff.id}/>}
@@ -653,12 +656,9 @@ function VitalCaption({ label, value, boss = false, color }: {
   );
 }
 
-function CombatResourceBar({ resource, champion, boss = false, shield = 0 }: { resource: ResourceMeter; champion?:HudSnapshot['champion']; boss?: boolean; shield?:number }) {
+function CombatResourceBar({ resource, champion, boss = false }: { resource: ResourceMeter; champion?:HudSnapshot['champion']; boss?: boolean }) {
   const { label, color } = resourceStyle(resource.kind,champion);
-  // Yasuo spends the internal Flow resource when the shield is prepared.
-  // Show full blue Flow while that shield exists; no extra charge is granted.
-  const flowPrepared=champion==='yasuo'&&resource.kind==='rage'&&shield>0;
-  const visibleCurrent=flowPrepared?resource.max:resource.current;
+  const visibleCurrent=resource.current;
   return (
     <div className={`space-y-1 ${boss ? 'mt-1' : ''}`} data-combat-resource={resource.kind}>
       <VitalCaption boss={boss} label={label} value={`${visibleCurrent}/${resource.max}`} color={color} />

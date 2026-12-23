@@ -2,6 +2,7 @@ import {drawMonsterModel} from './monsterModels';
 import { resourceStyle } from './combatResource';
 import { drawIreliaMark } from './ireliaMarkVisual';
 import { drawYasuoEMark } from './yasuoEMarkVisual';
+import { drawShenTaunt } from './shenTauntVisual';
 import { enemyControlStatus } from './stunBirds';
 import { drawChampionBot } from '../champions/botRenderer';
 import type { EnemyEntity } from '../types';
@@ -306,6 +307,7 @@ export function drawEnemy(
   drawIreliaMark(ctx, e, bob);
 
   drawYasuoEMark(ctx, e, bob);
+  drawShenTaunt(ctx,e,time,bob);
 
   if (!e.isDummy && !e.devPracticeMinion && (e.aggroAlert || (!enemyControlStatus(e) && e.aiState === 'windup'))) {
     ctx.save();

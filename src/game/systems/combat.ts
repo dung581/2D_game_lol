@@ -1,7 +1,7 @@
 import {botGearDefense,botGearShield,botHelmetHit,botResolvedHit,botSkillDamageScale} from './devBotGear';
 import { helmetDefense, recordHelmetHit } from './doranHelmet';
 import {isYoneBotUntargetable,isYonePlayerUntargetable} from '../yone';
-import { YASUO_FLOW_SHIELD_WINDOW } from './yasuoFlow';
+import { YASUO_FLOW_SHIELD_RATIO, YASUO_FLOW_SHIELD_WINDOW } from './yasuoFlow';
 import { bridgeCinematicLocked, bridgePhaseHpFloor } from './bridgeBossPhases';
 import { shenRefugeProtects } from '../champions/shenKit';
 import { isChampionTarget } from './targetKind';
@@ -234,10 +234,13 @@ export function computeIncomingDamage(input: IncomingDamageInput): IncomingDamag
 
 export function tickChampionShield(
   shield: number, shieldTimer: number, passiveCd: number, dt: number,
-  yasuoCooldown: number
+  yasuoCooldown: number,
+  preparedYasuoMaxHp?: number
 ): { shield: number; shieldTimer: number; passiveCd: number } {
   if (shieldTimer > 0) {
     if (shieldTimer > dt + 1e-9) return { shield, shieldTimer: shieldTimer - dt, passiveCd };
+    // An unused R shield loses only the temporary bonus, not the prepared Flow.
+    if (shield > 0 && preparedYasuoMaxHp !== undefined) return { shield: Math.max(1,Math.round(preparedYasuoMaxHp*YASUO_FLOW_SHIELD_RATIO)), shieldTimer: 0, passiveCd: 0 };
     return { shield: 0, shieldTimer: 0, passiveCd: Math.max(0, yasuoCooldown - Math.max(0, dt - shieldTimer)) };
   }
   return { shield, shieldTimer, passiveCd: Math.max(0, passiveCd - dt) };
@@ -399,7 +402,10 @@ export function damageEnemy(
 
   if (!Number.isFinite(result.finalDamage) || !Number.isFinite(result.shieldAbsorbed)) return 0;
   if (e.bot) {
-    if (e.bot.champion === 'yasuo' && result.shieldAbsorbed > 0 && e.bot.shieldTimer <= 0) e.bot.shieldTimer = YASUO_FLOW_SHIELD_WINDOW;
+    if (e.bot.champion === 'yasuo' && result.shieldAbsorbed > 0) {
+      if (e.resource?.kind==='rage') e.resource.current=0;
+      if (e.bot.shieldTimer <= 0) e.bot.shieldTimer = YASUO_FLOW_SHIELD_WINDOW;
+    }
     e.bot.shield -= result.shieldAbsorbed;
   }
   const hpFloor = e.bridgeSkirmish && ctx.bridgeAssist?.enemy === e ? bridgePhaseHpFloor(ctx.bridgeAssist) : 0;
@@ -412,7 +418,7 @@ export function damageEnemy(
     if (e.isBoss) e.bossEngaged = true;
     if (e.bot) e.botEngaged = true;
   }
-  if (e.bot) e.bot.shield -= result.shieldAbsorbed;
+  // Shield absorption was applied once above.
   if (ctx.getChampion() === 'zed' && e.zedMark && dmg > 0) e.zedMark.recordedDamage += e.isDummy ? dmg : Math.min(dmg, e.hp);
   if (e.isBoss && !ctx.dev.isDevMode && (dmg > 0 || result.shieldAbsorbed > 0)) e.bossEngaged = true;
   if (!e.isDummy && (dmg > 0 || result.shieldAbsorbed > 0)) ctx.hudVitalDirty = true;
@@ -563,6 +569,7 @@ export function resetPlayerCombatState(
   ctx.yone.spirit = null;
   ctx.yone.shield = 0;
   ctx.yone.shieldTimer = 0;
+  if (p.resource?.kind==='rage') p.resource.current=0;
   ctx.yone.nextSlashRight = false;
   ctx.yone.q3Recovery = 0;
   resetAllyChampionState(ctx.allyChampion);
@@ -660,7 +667,10 @@ export function damagePlayer(
   }
 
   if (result.shieldAbsorbed > 0) {
-    if (champ === 'yasuo' && ctx.yone.shieldTimer <= 0) ctx.yone.shieldTimer = YASUO_FLOW_SHIELD_WINDOW;
+    if (champ === 'yasuo') {
+      if (p.resource?.kind==='rage') p.resource.current=0;
+      if (ctx.yone.shieldTimer <= 0) ctx.yone.shieldTimer = YASUO_FLOW_SHIELD_WINDOW;
+    }
     ctx.yone.shield -= result.shieldAbsorbed;
     ctx.hudVitalDirty = true;
   }

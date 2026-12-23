@@ -94,7 +94,7 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
   const previousShield = bot.shield;
   const previousShieldTimer = bot.shieldTimer;
   Object.assign(bot, tickChampionShield(bot.shield, bot.shieldTimer, bot.passiveCd, dt,
-    0));
+    0,bot.champion==='yasuo'&&e.resource?.kind==='rage'&&e.resource.current>=e.resource.max?e.maxHp:undefined));
   if (bot.yoneWShieldRemaining) bot.yoneWShieldRemaining = bot.shield > 0
     ? Math.min(bot.shieldTimer, Math.max(0, bot.yoneWShieldRemaining - dt)) : 0;
   if (previousShield !== bot.shield) ctx.hudVitalDirty = true;
@@ -103,34 +103,23 @@ export function updateChampionBot(ctx: GameEngineContext, e: EnemyEntity, bot: C
 
   if (followingPlatformRoute) return false;
 
-  if ((e.shenTauntedUntil ?? 0) > ctx.time && ctx.player.hp > 0 &&
-      e.airborneTimer <= 0 && e.suspendedTimer <= 0 && !e.stunnedUntilLanding && (e.stunTimer ?? 0) <= 0 &&
-      (!ctx.dev.isDevMode || (ctx.dev.enemyAiActive && !ctx.dev.panelOpen))) {
-    bot.action = null;
-    if (bot.ionian) {
-      bot.ionian.cast = undefined;
-      bot.ionian.visual.shenRBot = undefined;
+  // Taunt is an explicit forced basic attack, independent of normal Dev AI decisions.
+  const taunted=(e.shenTauntedUntil??0)>ctx.time&&ctx.player.hp>0;
+  if (taunted && !isPlayableIonianAlly(bot.champion)) {
+    if (e.airborneTimer>0 || e.suspendedTimer>0 || e.stunnedUntilLanding || (e.stunTimer??0)>0 || (ctx.dev.isDevMode&&ctx.dev.panelOpen)) {
+      bot.action=null;e.vx=0;return false;
     }
-    const p = ctx.player;
-    const x = e.x + e.w / 2;
-    const gap = p.x + p.w / 2 - x;
-    const dir = gap < 0 ? -1 : 1;
-    e.facing = dir;
-    const reach = bot.champion === 'karma' ? 380 : 84;
-    const span = e.onGround ? getWalkableSpanAt(REGIONS[ctx.save.currentRegion],x,e.y + e.h,e.w) : null;
-    const close = Math.abs(gap) <= reach && Math.abs(e.y - p.y) <= 64;
-    e.vx = !close && span && canStepInDirection(REGIONS[ctx.save.currentRegion],x,e.y + e.h,e.w,dir,6)
-      ? botMoveSpeed(e) * dir : 0;
-    if (close && bot.cooldowns.basic <= 0) {
-      bot.cooldowns.basic = getChampionBasicAttackTime(bot.champion,bot.level);
-      damageDevBotPlayer(ctx,e,e.atk * .85,'basic',e.name + ' · Khiêu khích','normal','physical');
-      if (bot.ionian) {
-        const v = bot.ionian.visual;
-        v.actionKind = 'basic';
-        v.shenBasicEmpowered = false;
-        v.actionTimer = v.actionDuration = .22;
-      }
-    }
+    const p=ctx.player,x=e.x+e.w/2;
+    const gap=p.x+p.w/2-x,dir:1|-1=gap<0?-1:1;
+    e.facing=dir;
+    if(bot.action?.move!=='basic') bot.action=null;
+    if(bot.action){bot.action.facing=dir;return advanceBotMove(ctx,e,bot,dt);}
+    const reach=(BOT_MOVES[bot.champion].basic?.reach??81)+p.w/2;
+    const close=Math.abs(gap)<=reach&&Math.abs(e.y+e.h/2-p.y-p.h/2)<=45;
+    const region=REGIONS[ctx.save.currentRegion];
+    const span=e.onGround?getWalkableSpanAt(region,x,e.y+e.h,e.w):null;
+    e.vx=!close&&span&&canStepInDirection(region,x,e.y+e.h,e.w,dir,6)?botMoveSpeed(e)*dir:0;
+    if(close&&bot.cooldowns.basic<=0){startBotMove(ctx,e,bot,'basic');return advanceBotMove(ctx,e,bot,dt);}
     return false;
   }
 

@@ -11,7 +11,7 @@
 | Tổng số bản đồ | **9** |
 | Nhiệm vụ chính có ID trong `QUESTS` | **9** |
 | Mốc bắt buộc ngoài danh sách chính | Dọn cầu, đẩy lùi Atakhan, nhận bình Poro của Karma |
-| Nhiệm vụ phụ hiện có | **1** nhiệm vụ nhận bình Poro (bắt buộc để vào rừng); **1** dấu vết Atakhan cho save cũ, có điều kiện |
+| Nhiệm vụ phụ hiện có | **1** nhiệm vụ nhận bình Poro (bắt buộc để vào rừng); **4** nhiệm vụ Starter ở Làng Ionia; **1** dấu vết Atakhan cho save cũ, có điều kiện |
 | Boss Campaign | Atakhan, Yone, Darius, Azir (Atakhan là trận hỗ trợ bắt buộc, không phải boss rừng của tuyến hiện tại). |
 | Kết thúc hiện tại | Hạ Azir và hoàn thành nhiệm vụ cuối → màn hình Chiến thắng; có thể tiếp tục khám phá. |
 | Sau Yone | **3 bản đồ Ionia**: Đền Ba Chuông Gió → Thác Linh Thủy → Cổng Biên Ionia. Không thêm boss ở ba map này. |
@@ -77,14 +77,14 @@ Các mốc này điều khiển luồng Campaign, dù chưa có thẻ quest riê
 | P01 | `q_karma_first_potions` · **Gặp Karma nhận 2 Bình máu Poro** | Karma, Làng Cổ Ionia | Khi tới làng có lời dẫn gặp Karma; trò chuyện và nhận quà một lần. | 2 Bình HP Poro | **Có** với tuyến hiện tại, vì cổng rừng khóa đến khi nhận. Nhiệm vụ phụ có thật trong game; v0.2.1 ghi thêm vào nhật ký. |
 | L01 | `q_atakhan_trace` · **Dấu vết của Atakhan** | Rừng Linh Hồn, gần cổng đông | Chỉ xuất hiện ở **save cũ**: đã qua quest boss rừng, đã hạ enemy ID Atakhan cũ nhưng chưa mở đền/Noxus. Xem hoặc tương tác dấu Hoa Hồng Đen nếu bỏ lỡ cảnh rút lui. | Mở khóa Đền Ba Chuông Gió; không có thưởng quest vàng/EXP riêng. | Ngoại lệ tương thích save, **không phải nhiệm vụ bắt buộc của phần chơi mới**. |
 
-### 5.1. Hoạt động NPC đã có nhưng chưa phải nhiệm vụ phụ
+### 5.1. Hoạt động NPC và nhiệm vụ Starter
 
 | NPC | Chức năng đã có | Có quest riêng không? |
 | :--- | :--- | :--- |
-| Hayun · Người Buôn Cổ Vật | Không bán Thẻ Thử Tướng mới; thẻ cũ vẫn dùng được. Bán Giày thường 400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> (Lv3); 5 giày nâng cấp Lv10: nâng 1.000&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> hoặc mua thẳng 1.400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. | Chưa. |
-| Karma · Làng | Tặng bình Poro (P01); bán bình HP **35&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, MP **40&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**; nâng % hồi độc lập; bình hồi trong 6 giây; Nhẫn Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+; bán Phong ấn hắc ám **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 10+. | Có P01; các lần mua/nâng cấp không phải quest. |
-| Shen · Làng | Bán Khiên Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+; bán Mũ Doran **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 10+. | Chưa có quest phụ riêng; giao Q04 ở đền. |
-| Irelia · Làng | Bán Kiếm Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+, +10 Công và +2,5% hút máu toàn phần; bán Lưỡi hái **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 10+. | Chưa có quest phụ riêng; giao Q06 ở cổng biên. |
+| Hayun · Người Buôn Cổ Vật | Không bán Thẻ Thử Tướng mới; thẻ cũ vẫn dùng được. Bán Giày thường 400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> (Lv3); 5 giày nâng cấp Lv10: nâng 1.000&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> hoặc mua thẳng 1.400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. | Có nhiệm vụ Giày thường. |
+| Karma · Làng | Tặng bình Poro (P01); bán bình HP **35&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, MP **40&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**; nâng % hồi độc lập; bình hồi trong 6 giây; Nhẫn Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+; bán Phong ấn hắc ám **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 10+. | Có P01 và nhiệm vụ Nhẫn Doran. |
+| Shen · Làng | Bán Khiên Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+; bán Mũ Doran **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 10+. | Có nhiệm vụ Khiên Doran; giao Q04 ở đền. |
+| Irelia · Làng | Bán Kiếm Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+, +10 Công và +2,5% hút máu toàn phần; bán Lưỡi hái **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 10+. | Có nhiệm vụ Kiếm Doran; giao Q06 ở cổng biên. |
 | Bù nhìn tập kiếm | Thử kỹ năng, không có nhiệm vụ hoặc thưởng farm. | Không. |
 
 ## 6. Quy tắc hoàn thành, quay lại và nhận thưởng
@@ -110,7 +110,7 @@ Các mục dưới đây là **nhận xét kiểm tra kịch bản / đề xuấ
 | :--- | :--- | :--- | :--- |
 | Cao | Atakhan không có dòng nhiệm vụ chính riêng | Dọn cầu và đẩy lùi Atakhan bắt buộc nhưng không nằm trong 9 ID QUESTS. | Có thể thêm thẻ chính tuyến theo sự kiện để người chơi biết mục tiêu rõ ràng, không phá questIndex/save cũ. |
 | Cao | Tính liền mạch của đoạn chuyển sang Noxus và Shurima | Nhiệm vụ Noxus/Shurima đều tự nhận, chưa có NPC đối thoại dẫn dắt. | Viết lời dẫn động cơ của Yasuo, kết nối trinh sát Noxus với Darius, lý do tiếp tục sang Shurima. |
-| Cao | Nhiệm vụ phụ theo từng NPC | Hayun/Shen/Irelia ở làng chỉ bán đồ; Karma chỉ tặng bình. | Mỗi NPC có tuyến phụ riêng, tự chọn: Hayun cổ vật, Karma linh hồn, Shen phong ấn, Irelia dân làng; **chưa triển khai**. |
+| Cao | Nhiệm vụ phụ theo từng NPC | Đã có 4 nhiệm vụ hướng dẫn mua trang bị tân thủ. | Có thể mở rộng thêm nhiệm vụ riêng theo cốt truyện sau này, chưa triển khai. |
 | Trung bình | Nguy cơ lệch quest khi thắng Yone trước đủ bóng ma | Cổng đền kiểm tra thắng Yone + cấp; Q03 có cơ chế tự ghi nhận sau Q02, nhưng cổng không yêu cầu Q02 xong. | QA thử vào đền khi quest rừng chưa hoàn thành, bấm chuông, quay lại rừng; tránh mạch nhiệm vụ nhảy cóc. |
 | Trung bình | Darius trước khi hoàn thành lính | Code xử lý thắng Yone sớm nhưng Darius vẫn theo questIndex; Darius có thể respawn. | Kiểm tra thắng Darius trước Q07 có buộc đấu lại không; chọn khóa boss, ghi chiến thắng, hoặc giải thích rõ. |
 | Trung bình | Hiển thị EXP nhiệm vụ | UI dùng giá trị EXP gốc, nhưng engine nhân hệ số của rừng/Noxus/Shurima. | Kiểm tra con số hiện cho người chơi có nên là thưởng thực nhận. |
@@ -128,3 +128,16 @@ Các mục dưới đây là **nhận xét kiểm tra kịch bản / đề xuấ
 | Câu đố, dây leo, chốt biên giới | [windTemple.ts](src/game/systems/windTemple.ts), [spiritFalls.ts](src/game/systems/spiritFalls.ts), [borderSkirmish.ts](src/game/systems/borderSkirmish.ts) |
 | Nhật ký nhiệm vụ (bản vá v0.2.1 đã gửi) | `src/game/systems/questJournal.ts`, `src/components/QuestJournal.tsx` |
 | Thử tướng / trang bị | [championTrial.ts](src/game/systems/championTrial.ts), [ioniaGear.ts](src/game/systems/ioniaGear.ts) |
+
+## Nhiệm vụ tân thủ Starter tại Làng Cổ Ionia (v0.2.4)
+
+Bốn nhiệm vụ phụ độc lập, chỉ xuất hiện khi **nói chuyện với đúng NPC**. Hội thoại giới thiệu công dụng, giá và cấp yêu cầu, có nút mở cửa hàng. Mua đúng món sau khi nhận nhiệm vụ tự hoàn thành và thưởng trực tiếp một lần; nếu đã sở hữu từ trước (kể cả đồ trong ba lô, giày đã nâng cấp), gặp đúng NPC sẽ ghi nhận hoàn thành. Không bắt buộc mua hết, không chặn cổng đi rừng, không tính trong Dev.
+
+| ID | NPC / Tên nhiệm vụ | Mục tiêu | Giá mua / Cấp yêu cầu | Thưởng một lần |
+| :--- | :--- | :--- | :--- | :--- |
+| `q_starter_hayun` | Hayun · Bước chân tân thủ | Mua Giày thường | 400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> · cấp 3+ | 100&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> + 100 EXP |
+| `q_starter_karma` | Karma · Sức mạnh linh hồn | Nhận quà Poro như cũ, sau đó mua Nhẫn Doran | 450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> · cấp 3+ | 100&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> + 100 EXP |
+| `q_starter_shen` | Shen · Thế thủ đầu tiên | Mua Khiên Doran | 450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> · cấp 3+ | 100&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> + 100 EXP |
+| `q_starter_irelia` | Irelia · Lưỡi kiếm khởi hành | Mua Kiếm Doran | 450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> · cấp 3+ | 100&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> + 100 EXP |
+
+Tổng thưởng tối đa 400 vàng + 400 EXP. Thưởng cố định không nhân hệ số map. Ba trang bị Doran vẫn dùng chung một ô Starter; đổi món không mất vật phẩm cũ. Không thưởng thêm khi bán/mua lại.

@@ -6,7 +6,7 @@ import { MANA_POTION_BASE_HEAL_PERCENT } from './bagItems';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_PATROL_COUNT, cleanBorderWaveKills } from './borderSkirmish';
 import { metTrialChampions } from './championTrial';
 import { BRIDGE_INTEGRITY_MAX } from './bridgeBossPhases';
-import { SHEN_PASSIVE_COOLDOWN, shenQSpeed } from '../champions/shenKit';
+import { SHEN_PASSIVE_COOLDOWN, SHEN_E_TAUNT_SECONDS, shenQSpeed } from '../champions/shenKit';
 import { snapshotResource } from './combatResource';
 import { isChampionTarget } from './targetKind';
 import { ireliaPassiveAttackBonus, ireliaPassiveAttackSpeedMultiplier } from '../champions/ireliaPassive';
@@ -75,7 +75,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
   const nearbyHudTargets = nearbyEnemies.filter(e => e.isBoss || isChampionTarget(e));
   const byDistance = (a: (typeof nearbyEnemies)[number], b: (typeof nearbyEnemies)[number]) =>
     Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px);
-  const hasControl = (e: (typeof ctx.enemies)[number]) => isStunned(e) || e.airborneTimer > 0;
+  const hasControl = (e: (typeof ctx.enemies)[number]) => isStunned(e) || e.airborneTimer > 0 || (e.shenTauntedUntil??0)>ctx.time;
   const activeBossEntity =
     nearbyEnemies.find(e => e.uid === ctx.rangedBasicTargetUid && hasControl(e)) ??
     nearbyHudTargets.find(e => !e.isDummy) ??
@@ -86,7 +86,11 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
   const computedStats = computeChampionStats(ctx.save.level, champion, ctx.save.ioniaGear,ctx.save.darkSealStacks);
   const ireliaStacks = champion === 'irelia' ? ctx.allyChampion?.ireliaPassiveStacks ?? 0 : 0;
 
+  const playerTaunt=ctx.shenTaunt;
+  const tauntRemaining=p.hp>0&&playerTaunt&&ctx.enemies.some(e=>e.uid===playerTaunt.uid&&!e.dead&&e.hp>0)?Math.max(0,playerTaunt.until-ctx.time):0;
   return {
+    tauntRemaining,
+    tauntMaxDuration:playerTaunt?.maxDuration??SHEN_E_TAUNT_SECONDS,
     hp: Math.ceil(p.hp),
     resource: snapshotResource(p.resource),
     maxHp: p.maxHp,
@@ -147,6 +151,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     questIndex: ctx.save.questIndex,
     questCompletionOrder: getQuestCompletionOrder(ctx.save),
     questAcceptedIds:getQuestAcceptedIds(ctx.save),
+    starterQuestCompletedIds:[...(ctx.save.starterQuestCompletedIds??[])],
     templeQuestAccepted:ctx.save.templeQuestAccepted,
     borderQuestAccepted:ctx.save.borderQuestAccepted,
     questKills: ctx.save.questKills,
@@ -186,6 +191,8 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
           yoneSpiritTimer: activeBossEntity.bot?.spirit?.remaining ?? null,
           yoneSpiritMaxDuration: YONE_SPIRIT_DURATION,
           markedByETimer: activeBossEntity.markedByETimer,
+          tauntRemaining:Math.max(0,(activeBossEntity.shenTauntedUntil??0)-ctx.time),
+          tauntMaxDuration:activeBossEntity.shenTauntMaxDuration??SHEN_E_TAUNT_SECONDS,
           shenRRemaining: activeBossEntity.bot?.champion === 'shen' && activeBossEntity.bot.ionian?.visual.shenRBot ? Math.max(0,activeBossEntity.bot.ionian.visual.shenRBot.until-ctx.time) : undefined,
           stunRemaining: isStunned(activeBossEntity) ? Math.max(0, activeBossEntity.stunTimer ?? 0,
             activeBossEntity.stunnedUntilLanding ? activeBossEntity.suspendedTimer : 0) : 0,

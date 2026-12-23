@@ -123,7 +123,7 @@ test('all village NPCs provide their own in-world dialogue and an anchor', () =>
       engine.triggerSkillFromUi('INTERACT');
       const bubble = engine.getNpcDialogue(npc.id);
       assert.equal(bubble?.name, npc.name);
-      assert.equal(bubble?.line, npc.dialog);
+      assert.match(bubble?.line??'', /Mở cửa hàng và mua/);
       assert.ok(Number.isFinite(bubble?.x) && Number.isFinite(bubble?.y));
     }
     assert.deepEqual(opens, [['merchant_hayun', false], ['merchant_arelia', true], ['merchant_shen', false], ['merchant_irelia', false]]);

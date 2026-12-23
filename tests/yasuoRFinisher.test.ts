@@ -4,7 +4,7 @@ import { soundFX } from '../src/game/audio';
 import { YasuoGameEngine } from '../src/game/engine';
 import { getLastBreathTargets } from '../src/game/champions/yasuo';
 import { LAST_BREATH } from '../src/game/worldData';
-import { computeOutgoingDamage } from '../src/game/systems/combat';
+import { computeOutgoingDamage, damagePlayer } from '../src/game/systems/combat';
 
 test('disabling random crit works even with R buff active and a winning roll', () => {
   const hit = {
@@ -53,18 +53,22 @@ test('Dev player Yasuo lands three non-critical R slashes and one critical finis
     target.x += 60;
     assert.deepEqual(getLastBreathTargets(state),[]);
     target.x -= 60;
+    state.player.resource.current=100;
+    state.yone.shield=Math.round(state.player.maxHp*.03);
     engine.triggerSkillFromUi('R');
     assert.ok(state.player.ultTimer > 0);
     assert.equal(state.player.facing,1);
     assert.equal(state.yone.shield,Math.round(state.player.maxHp*.04));
-    assert.equal(state.player.resource.current,0);
+    assert.equal(state.player.resource.current,100);
     assert.ok(Math.abs(state.yone.shieldTimer-(.96+1))<1e-7);
     for(let i=0;i<240&&state.player.ultTimer>0;i++)engine.update(1/120);
     assert.equal(state.player.ultTimer,0);
     assert.ok(state.yone.shieldTimer>.98&&state.yone.shieldTimer<=1);
     assert.equal(state.yone.shield,Math.round(state.player.maxHp*.04));
     for(let i=0;i<160&&state.yone.shieldTimer>0;i++)engine.update(1/120);
-    assert.equal(state.yone.shield,0,'R shield expires even when not struck');
+    assert.equal(state.yone.shield,Math.round(state.player.maxHp*.03),'unused R shield downgrades to the ordinary prepared shield');
+    assert.equal(state.player.resource.current,100);
+    assert.equal(state.yone.shieldTimer,0);
 
 
     const hits = state.dev.damageLogs
@@ -72,6 +76,30 @@ test('Dev player Yasuo lands three non-critical R slashes and one critical finis
       .slice().reverse();
     assert.deepEqual(hits.map((hit: { note: string }) => hit.note), ['Thường', 'Thường', 'Thường', 'Chí mạng']);
     assert.deepEqual(hits.map((hit: { finalDamage: number }) => hit.finalDamage), [71, 71, 88, 172]);
+    // An actual hit after R consumes the prepared passive exactly once.
+    state.player.invulnTimer=0;
+    const normalShield=state.yone.shield;
+    assert.equal(damagePlayer(state,5,'skill','Test','normal','true'),0);
+    assert.equal(state.player.resource.current,0);
+    assert.equal(state.yone.shield,normalShield-5);
+    assert.equal(state.yone.shieldTimer,1.25);
+    // R refills Flow even from zero. Ignored hits must not consume it.
+    target.x=state.player.x+80;target.y=state.player.y-25;target.onGround=false;
+    target.airborneTimer=.75;target.knockedUpAt=state.time;target.stunnedUntilLanding=false;
+    state.player.cdR=0;
+    engine.triggerSkillFromUi('R');
+    assert.ok(state.player.ultTimer>0);
+    assert.equal(state.player.resource.current,100);
+    const rShield=state.yone.shield;
+    assert.equal(damagePlayer(state,5,'skill','Test','normal','true'),null);
+    assert.equal(state.player.resource.current,100);assert.equal(state.yone.shield,rShield);
+    for(let i=0;i<240&&state.player.ultTimer>0;i++)engine.update(1/120);
+    state.player.invulnTimer=0;
+    assert.equal(damagePlayer(state,5,'skill','Test','normal','true'),0);
+    assert.equal(state.player.resource.current,0);
+    assert.equal(state.yone.shield,rShield-5);
+    for(let i=0;i<160&&state.yone.shieldTimer>0;i++)engine.update(1/120);
+    assert.equal(state.yone.shield,0,'a used R shield does not prepare a second shield');
   } finally {
     engine?.destroy();
     Math.random = previousRandom;
