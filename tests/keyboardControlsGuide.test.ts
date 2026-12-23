@@ -5,16 +5,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { GameModals } from '../src/components/GameModals';
 import { KeyboardControlsGuide } from '../src/components/KeyboardControlsGuide';
 
-test('pause settings show actual navigation, combat and menu bindings without duplicate audio settings', () => {
+test('pause settings show actual navigation, combat and menu bindings inside the shared settings', () => {
   const html = renderToStaticMarkup(createElement(GameModals, {
-    gameState: 'PAUSED', activeModal: null,
+    gameState: 'PAUSED', activeModal: 'AUDIO',
   } as ComponentProps<typeof GameModals>));
   assert.match(html, /Phím điều khiển/);
   for (const label of ['Di chuyển trái / phải', 'Rơi qua sàn', 'Đánh thường', 'Tường Gió', 'bình máu Poro',
     'F / Enter', 'Mở cửa hàng', 'Bản đồ Runeterra', 'Túi đồ và nâng bình máu', 'Tạm dừng / tiếp tục']) {
     assert.ok(html.includes(label), label);
   }
-  assert.doesNotMatch(html, /1\/2\/3|Âm lượng game/);
+  assert.doesNotMatch(html, /1\/2\/3/);
 });
 
 test('the list shows the selected champion skills', () => {

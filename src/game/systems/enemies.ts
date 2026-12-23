@@ -1,5 +1,11 @@
+import { recordCampaignChampions } from './championTrial';
+import { SHEN_Q_SLOW_MOVE_SCALE } from '../champions/shenKit';
+import { CHAMPION_RESOURCE, newCombatResource, updateResource } from './combatResource';
+import { getIreliaRMoveScale } from './ireliaRVisual';
+import { cancelRavinePursuit, isRavineMeleePursuer, updateRavinePursuit } from './ravinePursuit';
 import { ATAKHAN_LEGACY_KIND } from './atakhanStory';
-import { updateDevBossDescent } from './devBossMovement';
+import { getEngagedForestYone, isForestYone } from './yoneForestEncounter';
+import { cancelBotPlatformRoute, botPlatformDropThrough, updateBotPlatformPursuit, updateFallbackBossDescent, consumeBotClimbFrame } from './botPlatformPursuit';
 import { RANGED_BASIC_TURN_RATE } from './rangedBasicTarget';
 import { createChampionBot } from '../championBot';
 import { updateChampionBot } from '../champions/championBotRunner';
@@ -45,6 +51,8 @@ export function spawnEnemyFromTemplate(
     isBoss: tmpl.isBoss,
     isDummy: Boolean(tmpl.isDummy),
     bot: tmpl.botChampion ? createChampionBot(tmpl.botChampion, ctx.save.level) : undefined,
+    resource: newCombatResource(tmpl.resource ?? (tmpl.botChampion ? CHAMPION_RESOURCE[tmpl.botChampion] : undefined),
+      tmpl.botChampion ? ctx.save.level : stats.level ?? 1),
     x: left,
     y: y - tmpl.h,
     vx: 0,
@@ -85,9 +93,10 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
   const py = ctx.player.y + ctx.player.h / 2;
 
   for (const e of ctx.enemies) {
-    if (e.dead || (e.bridgeSkirmish && !ctx.bridgeAssist?.opened)) continue;
+    if (e.dead || (e.bridgeSkirmish && (!ctx.bridgeAssist?.opened || ctx.bridgeAssist.phaseScene || ctx.bridgeAssist.collapse))) continue;
     const tmpl = ENEMY_TEMPLATES[e.kind];
 
+    updateResource(e.resource, dt);
     if (e.onGround && e.bot) e.bot.jumpCount = 0;
 
     e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
@@ -103,16 +112,32 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       cancelAtakhanAttack(e);
       e.suspendedTimer -= dt;
       e.devDrop = undefined;
+      cancelBotPlatformRoute(e);
+      cancelRavinePursuit(e);
+      e.aggroAlert = false;
       if (e.bot) e.bot.action = null;
       e.vx = 0;
       e.vy = 0;
       continue;
     }
 
-    if (!ctx.dev.isDevMode && e.kind === 'boss_yone' &&
-        Math.hypot(px - (e.x + e.w / 2), py - (e.y + e.h / 2)) < 460) e.bossEngaged = true;
-    const controlledDevDrop = updateDevBossDescent(ctx, e);
-    if (!controlledDevDrop && e.bot && updateChampionBot(ctx, e, e.bot, dt)) continue;
+    if (e.isBoss && e.bot) {
+      const detectionRange = e.kind === 'boss_yone' ? 460 : 480;
+      e.aggroAlert = ctx.player.hp > 0 && (!ctx.dev.isDevMode || ctx.dev.enemyAiActive) &&
+        ((isForestYone(ctx, e) && e.bossEngaged === true) ||
+          Math.hypot(px - (e.x + e.w / 2), py - (e.y + e.h / 2)) < detectionRange);
+      if (e.aggroAlert && e.kind === 'boss_yone') {
+        if (isForestYone(ctx,e)) recordCampaignChampions(ctx,'yone');
+        e.bossEngaged = true;
+      }
+    }
+    const shenTaunt = !e.isDummy && (e.shenTauntedUntil ?? 0) > ctx.time;
+    if (shenTaunt) { cancelBotPlatformRoute(e); cancelRavinePursuit(e); }
+    const followingPlatformRoute = !shenTaunt && updateBotPlatformPursuit(ctx, e, dt);
+    const controlledDevDescent = !shenTaunt && !followingPlatformRoute && updateFallbackBossDescent(ctx, e);
+    const controlledPlatformRoute = followingPlatformRoute || controlledDevDescent;
+    if (!controlledDevDescent && e.bot && updateChampionBot(ctx, e, e.bot, dt, followingPlatformRoute)) continue;
+    if (consumeBotClimbFrame(e)) continue;
 
     e.vy = Math.min(920, e.vy + GRAVITY * dt);
 
@@ -129,12 +154,41 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       ? onHomeLedge && px >= e.patrolMinX && px <= e.patrolMaxX && Math.abs(ey - py) < 55
       : !start || Math.abs(ey - py) < 74;
 
+    const ravinePursuer = isRavineMeleePursuer(ctx, e);
+    let ravineChasing = false;
+    const aiActive = ctx.player.hp > 0 && (!ctx.dev.isDevMode || ctx.dev.enemyAiActive);
+    if (!aiActive) e.aggroAlert = false;
+    else if (!e.bot && !e.isDummy && !ravinePursuer && e.kind !== 'boss_azakana') {
+      const committed = e.aiState === 'windup' || e.aiState === 'recover';
+      e.aggroAlert = (distToPlayer <= 480 && canChase) || Boolean(committed && e.aggroAlert);
+    }
     const timedStun = (e.stunTimer ?? 0) > 0;
     if (timedStun) e.vx = 0;
     const stunned = e.airborneTimer > 0 || e.stunnedUntilLanding || timedStun;
-    if (!controlledDevDrop && !e.bot && !e.isDummy && !stunned) {
+    if (shenTaunt && aiActive && !e.bot && !stunned) {
+      cancelAtakhanAttack(e);
+      e.aggroAlert = true;
+      e.facing = px >= ex ? 1 : -1;
+      const reach = e.attackType === 'ranged' ? Math.min(150,tmpl.attackRange) : 82;
+      if (distToPlayer <= reach) {
+        e.vx = 0;
+        if (e.attackCooldown <= 0) {
+          e.attackCooldown = 1.15;
+          e.aiState = 'recover';
+          e.aiTimer = .32;
+          damagePlayer(ctx, e.atk, 'basic', e.name + ' · Khiêu khích');
+        }
+      } else {
+        e.aiState = 'chase';
+        if (ravinePursuer) ravineChasing = updateRavinePursuit(ctx, e, dt);
+        if (!ravineChasing) e.vx = groundedSpan && canStepInDirection(region,ex,e.y + e.h,e.w,e.facing,4) ? e.facing * tmpl.speed : 0;
+      }
+    } else if (ctx.dev.isDevMode && e.devPracticeMinion && !stunned) {
+      e.vx = 0;
+    } else if (!controlledPlatformRoute && !e.bot && !e.isDummy && !stunned) {
       if (e.kind === 'boss_azakana') {
         updateAtakhanCombat(ctx, e, dt);
+        if(e.atakhanAction?.kind==='dive' && !e.atakhanAction.resolved) continue;
       } else if (e.aiState === 'windup') {
         e.vx = 0;
         e.aiTimer -= dt;
@@ -153,8 +207,10 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       } else if (ctx.dev.isDevMode && !ctx.dev.enemyAiActive) {
         e.facing = px >= ex ? 1 : -1;
         e.vx = 0;
-      } else if (distToPlayer <= 480 && canChase) {
-        if (e.isBoss && !ctx.dev.isDevMode) e.bossEngaged = true;
+      } else if (ravinePursuer && (ravineChasing = updateRavinePursuit(ctx, e, dt))) {
+        // The ravine AI planned its own movement and landing.
+      } else if (!ravinePursuer && distToPlayer <= 480 && canChase) {
+        if (e.isBoss) e.bossEngaged = true;
         e.facing = px >= ex ? 1 : -1;
         if (distToPlayer <= tmpl.attackRange && e.attackCooldown <= 0) {
           e.aiState = 'windup';
@@ -182,20 +238,22 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       }
     } else if (!e.bot && stunned) {
       cancelAtakhanAttack(e);
+      cancelRavinePursuit(e);
       e.vx *= 0.94;
     }
 
     const slow = e.bridgeSkirmish && (ctx.bridgeAssist?.slowUntil ?? 0) > ctx.time ? .62 : 1;
-    e.x += e.vx * dt * slow;
+    const wallSlow = getIreliaRMoveScale(ctx.slashArcs, e, e.x + e.w / 2, e.y + e.h, false);
+    e.x += e.vx * dt * Math.min(slow, wallSlow, (e.shenQSlowUntil ?? 0) > ctx.time ? SHEN_Q_SLOW_MOVE_SCALE : 1);
     e.x = Math.max(20, Math.min(region.width - e.w - 20, e.x));
-    if (!stunned && groundedSpan && !controlledDevDrop) {
+    if (!stunned && groundedSpan && !controlledPlatformRoute && e.onGround) {
       const clampedX = clampLeftXToSpan(e.x, e.w, groundedSpan);
       if (clampedX !== e.x) {
         e.x = clampedX;
         e.vx = 0;
       }
     }
-    if (!stunned && onHomeLedge) {
+    if (!stunned && onHomeLedge && !ravineChasing && (!ravinePursuer || e.aiState === 'patrol')) {
       const center = e.x + e.w / 2;
       const safe = Math.max(e.patrolMinX, Math.min(e.patrolMaxX, center));
       if (center !== safe) {
@@ -211,6 +269,7 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
     e.onGround = false;
 
     for (const plat of region.platforms) {
+      if (plat.oneWay && botPlatformDropThrough(e)) continue;
       if (e.x + e.w <= plat.x + 4 || e.x >= plat.x + plat.w - 4) continue;
       if (e.vy >= 0 && prevFootY <= plat.y + 10 && newFootY >= plat.y) {
         e.y = plat.y - e.h;
@@ -236,6 +295,9 @@ export function updateEnemies(ctx: GameEngineContext, dt: number): void {
       e.airborneTimer = 0;
       e.stunnedUntilLanding = false;
       e.devDrop = undefined;
+      cancelBotPlatformRoute(e);
+      cancelRavinePursuit(e);
+      e.aggroAlert = false;
       e.aiState = 'patrol';
     }
   }
@@ -249,7 +311,7 @@ export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void
 
   if (e.attackType === 'ranged' || e.attackType === 'summon') {
     const count = e.isBoss ? 3 : 1;
-    const isSkillProj = e.isBoss || e.kind === 'noxus_cannoneer' || e.kind === 'sun_mage';
+    const isSkillProj = e.isBoss || e.kind === 'noxus_cannoneer' || e.kind === 'sun_mage' || e.kind==='falls_channeler';
     for (let i = 0; i < count; i++) {
       const angleBase = Math.atan2(py - ey, px - ex);
       const angle = angleBase + (i - (count - 1) / 2) * 0.22;
@@ -312,12 +374,13 @@ export function executeEnemyAttack(ctx: GameEngineContext, e: EnemyEntity): void
   const hitDist = e.isBoss ? 125 : 88;
   if (Math.hypot(px - ex, py - ey) <= hitDist) {
     const hitKind: 'basic' | 'skill' = e.isBoss || e.attackType === 'leap' ? 'skill' : 'basic';
-    damagePlayer(ctx, e.atk, hitKind, e.name);
+    damagePlayer(ctx, e.atk, hitKind, e.name,'normal',e.kind==='falls_skimmer'?'magic':'physical');
   }
 }
 
 export function updateRespawns(ctx: GameEngineContext, dt: number): void {
   const region = REGIONS[ctx.save.currentRegion];
+  if (getEngagedForestYone(ctx)) return;
   for (let i = ctx.respawnTimers.length - 1; i >= 0; i--) {
     ctx.respawnTimers[i].timer -= dt;
     if (ctx.respawnTimers[i].timer <= 0) {

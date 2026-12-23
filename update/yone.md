@@ -4,6 +4,22 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Hiệu ứng nền R, dấu và dây E bám đúng vị trí model trên cầu. |
+| 23/12/2026 | Bản vá | 🔵 **Cập nhật** | **Tối ưu asset** | Nén sprite WebP lossless, giữ toàn bộ pixel và frame; thêm AAC dự phòng cho âm thanh. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Q3 / E / R** | Cú lao, xuất hồn và nhập xác dùng kiểm tra va chạm/điểm đáp chung; R không đặt mục tiêu vào trong vách. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **Q3 – Tầm gió** | Tầm gió trúng **225 → 248 px** (+10%); quãng lao giữ **182 px**, gió vươn ra phía trước. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **Q3** | Kết thúc cú lao trúng mục tiêu đang khóa sẽ quay mặt về phía nó; không xoay trong cú lao. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **W** | Hồi chiêu **7 → 6 giây**. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **E** | Không thể bị chọn và miễn sát thương **0,1 giây** khi xuất hồn. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Q3** | Gió cong 8 frame trước mũi lao, cực quang đỏ kiểu Karma xoay chậm quanh thân 5 giây/vòng khi Q3 sẵn sàng. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **E Nhập Xác** | Gây lại **30% → 40%** sát thương đã ghi dấu. |
+| 22/12/2026 | Bản vá | 🔴 **Nerf** | **E Kết liễu** | Ngưỡng **8% → 7%** máu tối đa đối với mục tiêu đã ghi dấu; không áp dụng bù nhìn. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **R Đoạt Mệnh** | Tầm chém **390 → 417 px**, quãng lao **356 → 381 px**, cả người chơi lẫn bot; không đổi sát thương hoặc hồi chiêu. |
+| 22/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Bot Rừng Linh Hồn** | Dùng chung tìm đường nhảy lên và xuống bậc; không bỏ đuổi vì người chơi chạy xa sau khi chạm trán. Khóa lối ra và tạm dừng hồi sinh quái tới khi trận kết thúc. |
+| 21/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Âm trúng và Dev** | Bỏ tiếng trúng mặc định đè lên âm riêng. Bỏ hồi chiêu chỉ có hiệu lực trong Dev; Hồi đầy dọn cả linh hồn E. |
+| 21/12/2026 | Bản vá | 🔵 **Cập nhật** | **Trạng thái R** | Hiện icon và chữ Đang vận trên đầu trong nhịp chuẩn bị R; ẩn khi bắt đầu lao. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách** | Áp sát tới 50 px thay vì 72 px; chọn chiêu thường xuyên hơn và giữ E đến khi gặp khoảng cách phù hợp. Không đổi chỉ số hay kỹ năng. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot tập đấu** | Khoảng dừng áp sát 110 → 72 px, bỏ lùi thụ động khi đã sát. Q1/Q2 đúng tầm được ưu tiên trước E/W; giữ phản xạ né và luật R. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **W hoạt ảnh** | Thêm bộ chém chéo hai kiếm; có các lượt chỉnh tông màu/tỉ lệ rồi chuyển sang dựng hai kiếm trên bộ dáng Idle gốc. |
 | 20/12/2026 | Main | 🛠️ **Sửa lỗi** | **W trúng đòn** | Phát sprite va chạm chỉ ở mục tiêu thực sự trúng. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **HUD Q3** | Hiện thời gian còn giữ Q3; bộ đếm dùng chung chỉ hiển thị số. |

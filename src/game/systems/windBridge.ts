@@ -9,15 +9,17 @@ export interface WindBridge {
   positions: Float32Array;
   velocities: Float32Array;
   step: number;
+  restDip?: number;
 }
 
-export function createWindBridge(deck: Platform): WindBridge {
+export function createWindBridge(deck: Platform, restDip = 0): WindBridge {
   const segments = Math.ceil(deck.w / STEP);
   return {
     deck,
     positions: new Float32Array(segments + 1),
     velocities: new Float32Array(segments + 1),
     step: deck.w / segments,
+    restDip,
   };
 }
 
@@ -92,8 +94,21 @@ export function windBridgeDip(bridge: WindBridge, x: number): number {
   return bridge.positions[left] + (bridge.positions[left + 1] - bridge.positions[left]) * (index - left);
 }
 
+export function windBridgeSurfaceDip(bridge: WindBridge, x: number): number {
+  const t = (x - bridge.deck.x) / bridge.deck.w;
+  if (t <= 0 || t >= 1) return 0;
+  return (bridge.restDip ?? 0) * Math.sin(Math.PI * t) ** 1.2 + windBridgeDip(bridge, x);
+}
+
 export function windBridgeBodyOffset(bridge: WindBridge, body: BridgeBody): number {
-  return bodyOnDeck(bridge.deck, body) ? windBridgeDip(bridge, body.x + body.w / 2) : 0;
+  return bodyOnDeck(bridge.deck, body) ? windBridgeSurfaceDip(bridge, body.x + body.w / 2) : 0;
+}
+
+/** Project a logical near-deck effect anchor into the visual bridge surface.
+ * Body-attached effects should prefer windBridgeBodyOffset when available. */
+export function windBridgeEffectOffset(bridge:WindBridge,x:number,y:number):number {
+  return x>=bridge.deck.x&&x<=bridge.deck.x+bridge.deck.w&&y>=bridge.deck.y-160&&y<=bridge.deck.y+8
+    ? windBridgeSurfaceDip(bridge,x) : 0;
 }
 
 export function drawWindBridgeDeck(
@@ -105,7 +120,7 @@ export function drawWindBridgeDeck(
   const first = Math.max(x, x + Math.floor((cameraX - 35 - x) / dx) * dx);
   const last = Math.min(x + w, cameraX + viewWidth + 36);
   if (first >= last) return;
-  const height = (at: number) => y + windBridgeDip(bridge, at);
+  const height = (at: number) => y + windBridgeSurfaceDip(bridge, at);
   const cables = (offset: number, stroke: string, thickness: number) => {
     ctx.beginPath();
     ctx.moveTo(first, height(first) - offset);

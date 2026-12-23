@@ -1,3 +1,4 @@
+import { bridgeAllyHit } from '../systems/bridgeAllyCombat';
 import { damageEnemy, damagePlayer, spawnBurst } from '../systems/combat';
 import type { GameEngineContext } from '../systems/context';
 import { handleEnemyDeath } from '../systems/quests';
@@ -12,6 +13,7 @@ export interface KarmaBlast {
   damage: number;
   remaining: number;
   hostile?: boolean;
+  bridgeAlly?: 'karma';
 }
 
 export function queueKarmaBlast(ctx: GameEngineContext, blast: Omit<KarmaBlast, 'remaining'>) {
@@ -28,6 +30,7 @@ export function updateKarmaBlasts(ctx: GameEngineContext, dt: number) {
     blasts.splice(i, 1);
     const { x, y, radius, damage } = blast;
     spawnBurst(ctx, x, y, '#bef264', 30, 260);
+    if(blast.bridgeAlly){const boss=ctx.bridgeAssist?.enemy;if(boss&&!boss.dead){const nx=Math.max(boss.x,Math.min(x,boss.x+boss.w)),ny=Math.max(boss.y,Math.min(y,boss.y+boss.h));if(Math.hypot(nx-x,ny-y)<=radius)bridgeAllyHit(ctx,'karma',damage,'magic','Q CƯỜNG HÓA NỔ');}continue;}
     if (blast.hostile) {
       const p = ctx.player;
       const nx = Math.max(p.x, Math.min(x, p.x + p.w));

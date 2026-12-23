@@ -4,6 +4,18 @@
 
 | Ngày | Trạng thái | Loại | Mục | Thay đổi |
 | :--- | :--- | :--- | :--- | :--- |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **Hiệu ứng Cầu Gió** | Tường gió, lốc Q3 và dấu/tàn ảnh R hiển thị theo độ võng cầu. |
+| 23/12/2026 | Bản vá | 🟠 **Sửa lỗi** | **E / R** | E ngừng ở vách; R tìm điểm đáp có sàn phù hợp. Bot không chọn E qua khe không an toàn. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **R Trăn Trối** | Tầm dùng R **285 → 400 px**, không phụ thuộc hướng nhìn hoặc khung camera; bot cùng tầm. |
+| 22/12/2026 | Bản vá | 🔵 **Cập nhật** | **Dấu E** | Icon E không viền vàng trên đầu địch với vòng quét từ 12 giờ, không đếm số. |
+| 22/12/2026 | Bản vá | 🔵 **Sửa cơ chế** | **E Quét Kiếm** | Sát thương riêng E lướt là phép, tính qua kháng phép; Q xoáy giữ loại sát thương vật lý. |
+| 22/12/2026 | Bản vá | 🟢 **Buff** | **R Trăn Trối** | R hợp lệ tạo ngay khiên nội tại 4% máu tối đa, kéo dài hết hoạt ảnh + 1 giây; không cộng chồng. Nội tại di chuyển vẫn 3%. |
+| 22/12/2026 | Bản vá | 🟢 **Buff AI** | **Bot E+Q1 / E+Q2** | Bot biết lướt và chém xoay cả hai tầng thường, chỉ cộng tầng khi trúng; không hất tung, không ép chí mạng. Kiểm tra riêng hồi E/Q và địa hình an toàn. |
+| 22/12/2026 | Bản vá | 🔵 **Làm lại** | **Nội tại** | Tích Nộ xanh theo quãng đường, đủ 100 tạo khiên 3% máu tối đa ngay; không hồi theo thời gian và không dùng bình mana. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách mặc định** | Chọn Yasuo trong Dev là dùng bản Thử thách, không cần tham số URL; Campaign không đổi. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot Thử thách** | Nhịp xem xét hành động 0,135 → 0,060 giây (chưa cộng độ trễ theo bot); cho phép bắt đầu E từ xa hơn trên cùng mặt sàn và tận dụng sơ hở bằng Q. Không đổi quãng lướt hay tầm trúng; bật trực tiếp trong mục Độ khó bot của Dev. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot nơ-ron** | Thử mạng 6→6→1 học chọn cự ly. Bot mặc định giữ nguyên; ứng viên chỉ bật bằng `?neuralYasuo=1`. Không đổi phòng thủ, chỉ số hay Campaign. |
+| 21/12/2026 | Bản thử Dev | 🔵 **Cập nhật** | **Bot tập đấu** | Khoảng dừng khi áp sát 96 → 66 px; nhịp quyết định cơ bản 0,17 → 0,135 giây. Bỏ lùi tự động ở cự ly sát, giữ các phản xạ phòng thủ và mọi chỉ số. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **Thoại và SFX** | Bổ sung giọng tướng cùng tiếng Q chọc/trúng, W dựng/chặn đạn, E lướt và từng nhịp R. |
 | 20/12/2026 | Main | 🛠️ **Sửa lỗi** | **Âm thanh mobile** | Nạp và giải mã âm thanh theo luồng khởi động để giảm hụt tiếng và phát muộn trên Safari. |
 | 20/12/2026 | Main | 🔵 **Cập nhật** | **HUD Q3** | Hiện thời gian còn giữ được Q3; bộ đếm dùng chung chỉ hiển thị số. |

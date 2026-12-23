@@ -1,3 +1,4 @@
+import { recordQuestCompletion, TRACE_QUEST_ID } from './questJournal';
 import type { EnemyEntity, PlayerSaveData, RegionDef } from '../types';
 import { QUESTS } from '../worldData';
 import type { GameEngineContext } from './context';
@@ -15,12 +16,12 @@ export function hasPendingAtakhanTrace(save: PlayerSaveData): boolean {
   const bossQuestIndex = QUESTS.findIndex((quest) => quest.id === ATAKHAN_QUEST);
   return bossQuestIndex >= 0 && save.questIndex > bossQuestIndex
     && save.bossesDefeated.includes(ATAKHAN_LEGACY_KIND)
-    && !save.unlockedRegions.includes('noxus_bastion');
+    && !save.unlockedRegions.includes('ionia_wind_temple') && !save.unlockedRegions.includes('noxus_bastion');
 }
 
 export function getAtakhanTracePosition(region: RegionDef, save: PlayerSaveData, dev: boolean) {
   if (dev || region.id !== 'ionia_forest' || !hasPendingAtakhanTrace(save)) return null;
-  const gate = region.portals.find((portal) => portal.targetRegion === 'noxus_bastion');
+  const gate = region.portals.find((portal) => portal.targetRegion === 'ionia_wind_temple');
   return gate ? { x: gate.x - 215, y: gate.y } : null;
 }
 
@@ -33,10 +34,11 @@ export function isAtakhanOutroPlaying(ctx: GameEngineContext): boolean {
   return enemy?.retreatTime !== undefined && ctx.time - enemy.retreatTime < ATAKHAN_OUTRO_SEC;
 }
 
-export function unlockNoxusFromAtakhan(ctx: GameEngineContext): boolean {
+export function unlockTempleFromAtakhan(ctx: GameEngineContext): boolean {
   if (ctx.dev.isDevMode || ctx.save.currentRegion !== 'ionia_forest' || !hasPendingAtakhanTrace(ctx.save)) return false;
-  ctx.save.unlockedRegions.push('noxus_bastion');
-  ctx.showBanner('Vệt khói mang ấn Hoa Hồng Đen bay về Noxus. Đường sang Pháo Đài đã mở!');
+  recordQuestCompletion(ctx.save, TRACE_QUEST_ID);
+  ctx.save.unlockedRegions.push('ionia_wind_temple');
+  ctx.showBanner('Dấu Hoa Hồng Đen dẫn đến Đền Ba Chuông Gió, sâu trong Ionia.');
   ctx.persistSave();
   ctx.emitHud();
   return true;
@@ -45,5 +47,5 @@ export function unlockNoxusFromAtakhan(ctx: GameEngineContext): boolean {
 export function updateAtakhanOutro(ctx: GameEngineContext): void {
   if (ctx.dev.isDevMode || ctx.save.currentRegion !== 'ionia_forest' || !hasPendingAtakhanTrace(ctx.save)) return;
   const enemy = locateAtakhanOutro(ctx.enemies);
-  if (enemy?.retreatTime !== undefined && ctx.time - enemy.retreatTime >= ATAKHAN_OUTRO_SEC) unlockNoxusFromAtakhan(ctx);
+  if (enemy?.retreatTime !== undefined && ctx.time - enemy.retreatTime >= ATAKHAN_OUTRO_SEC) unlockTempleFromAtakhan(ctx);
 }

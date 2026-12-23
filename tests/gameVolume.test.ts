@@ -26,7 +26,7 @@ test('game volume starts at 55%, persists custom values and accepts zero', () =>
   }
 });
 
-test('speaker dialog displays the default game-volume control', () => {
+test('settings displays the default game-volume control', () => {
   const html = renderToStaticMarkup(createElement(GameModals, { gameState: 'PAUSED', activeModal: 'AUDIO' } as ComponentProps<typeof GameModals>));
   assert.match(html, /type="range" aria-label="Âm lượng game"[^>]*value="55"/);
   const custom = renderToStaticMarkup(createElement(GameModals, { gameState: 'PAUSED', activeModal: 'AUDIO', volume: .21 } as ComponentProps<typeof GameModals>));
@@ -125,8 +125,8 @@ test('R and regular SFX start at 5%; the voice channel remains independent', () 
   }
 });
 
-test('the dedicated audio dialog exposes all controls and mute on any screen', () => {
-  for (const gameState of ['TITLE_MENU', 'PLAYING'] as const) {
+test('settings includes all audio controls and mute from the title and pause', () => {
+  for (const gameState of ['TITLE_MENU', 'PAUSED'] as const) {
     const markup = renderToStaticMarkup(createElement(GameModals, {
       gameState, activeModal: 'AUDIO', muted: false,
       volume: .28,
@@ -136,7 +136,7 @@ test('the dedicated audio dialog exposes all controls and mute on any screen', (
     assert.match(markup, /aria-label="Hiệu ứng \(SFX\)"[^>]*value="5"/);
     assert.match(markup, /aria-label="Giọng tướng"[^>]*value="20"/);
     assert.match(markup, /Tắt tiếng tất cả/);
-    assert.match(markup, /Đóng cài đặt âm thanh/);
+    assert.match(markup, /Đóng cài đặt/);
     assert.doesNotMatch(markup, /Tiếp Tục/);
   }
   const muted = renderToStaticMarkup(createElement(GameModals, {

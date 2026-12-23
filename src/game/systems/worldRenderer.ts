@@ -1,3 +1,5 @@
+import { drawKarmaQFireball } from './karmaQVisual';
+import { drawIreliaRProjectile } from './ireliaRVisual';
 import { drawYoneWHitEffect } from '../champions/yoneWHitEffect';
 import type {
   DropItem,
@@ -10,7 +12,7 @@ import type {
   RegionDef,
   SlashArcEffect,
 } from '../types';
-import { CRITICAL_HIT_ICON_SRC, IONIA_POTION_MERCHANT_SRC } from '../worldData';
+import { CRITICAL_HIT_ICON_SRC } from '../worldData';
 import { getCachedImage } from './imageCache';
 import { CAMPAIGN_SCENES } from './campaignScenery';
 
@@ -39,14 +41,16 @@ export function drawSkyAndBackdrop(
     : null);
   if (bgImg) {
     const imgAspect = bgImg.width / bgImg.height;
-    const drawH = Math.max(viewH * 1.05, 760);
+    const referenceRoute = ravine || windBridge;
+    const drawH = Math.max(viewH * 1.05, 760, referenceRoute ? (viewW + 56) / imgAspect : 0);
     const drawW = drawH * imgAspect;
     const parallaxX = -(cameraX * 0.28) % drawW;
     ctx.save();
     ctx.globalAlpha = scene?.alpha ?? (windBridge ? 0.87 : ravine ? 0.76 : 0.52);
     if (panoramic) {
       // Mirror adjacent panorama tiles so the ridgelines meet at either edge.
-      const offset = Math.max(0, drawW - viewW) * (scene?.framing ?? (windBridge ? 0.28 : 0.4)) + cameraX * (scene?.rate ?? (windBridge ? 0.30 : 0.22));
+      const drift = Math.max(0, drawW - viewW) * (scene?.framing ?? (windBridge ? 0.28 : 0.4)) + cameraX * (scene?.rate ?? (windBridge ? 0.30 : 0.22));
+      const offset = referenceRoute ? Math.min(Math.max(0, drawW - viewW), drift) : drift;
       const firstTile = Math.floor(offset / drawW);
       for (let tile = firstTile, x = firstTile * drawW - offset; x < viewW; tile++, x += drawW) {
         if (tile % 2 === 0) ctx.drawImage(bgImg, x, viewH - drawH, drawW, drawH);
@@ -220,8 +224,6 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
   const cx = npc.x;
   const footY = npc.y;
   const bob = Math.sin(time * 2.5) * 2;
-  const isElder = npc.id === 'elder_souma';
-  const merchantImage = isElder ? null : getCachedImage(IONIA_POTION_MERCHANT_SRC);
 
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
@@ -229,14 +231,7 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
   ctx.ellipse(cx, footY, 20, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  if (merchantImage) {
-    ctx.save();
-    ctx.translate(cx, 0);
-    ctx.scale(playerX < cx ? 1 : -1, 1);
-    ctx.drawImage(merchantImage, -34, footY - 88 + bob, 68, 88);
-    ctx.restore();
-  } else {
-    ctx.fillStyle = isElder ? '#1e3a5f' : '#451a03';
+    ctx.fillStyle = '#451a03';
     ctx.beginPath();
     ctx.moveTo(cx - 16, footY);
     ctx.lineTo(cx - 12, footY - 46 + bob);
@@ -245,7 +240,7 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = isElder ? '#2dd4bf' : '#d97706';
+    ctx.fillStyle = '#d97706';
     ctx.fillRect(cx - 10, footY - 36 + bob, 20, 8);
 
     ctx.fillStyle = '#e2b89b';
@@ -253,53 +248,23 @@ export function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, time: number
     ctx.arc(cx, footY - 54 + bob, 11, 0, Math.PI * 2);
     ctx.fill();
 
-    if (isElder) {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath();
-      ctx.moveTo(cx - 6, footY - 48 + bob);
-      ctx.lineTo(cx + 6, footY - 48 + bob);
-      ctx.lineTo(cx, footY - 32 + bob);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#cbd5e1';
-      ctx.beginPath();
-      ctx.moveTo(cx - 22, footY - 58 + bob);
-      ctx.lineTo(cx + 22, footY - 58 + bob);
-      ctx.lineTo(cx, footY - 72 + bob);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = '#a16207';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(cx + 18, footY);
-      ctx.lineTo(cx + 18, footY - 64 + bob);
-      ctx.stroke();
-      ctx.fillStyle = '#5eead4';
-      ctx.beginPath();
-      ctx.arc(cx + 18, footY - 66 + bob, 4, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(cx - 18, footY - 44 + bob, 10, 26);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(cx - 11, footY - 62 + bob, 22, 5);
-    }
-  }
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(cx - 18, footY - 44 + bob, 10, 26);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(cx - 11, footY - 62 + bob, 22, 5);
 
   ctx.font = '600 12px "Beaufort for LoL", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(7, 11, 20, 0.8)';
   const tw = ctx.measureText(npc.name).width + 14;
-  const nameplateTop = footY - (merchantImage ? 111 : 94) + bob;
+  const nameplateTop = footY - 94 + bob;
   ctx.fillRect(cx - tw / 2, nameplateTop, tw, 20);
-  ctx.fillStyle = isElder ? '#5eead4' : '#fcd34d';
+  ctx.fillStyle = '#fcd34d';
   ctx.fillText(npc.name, cx, nameplateTop + 14);
 
   ctx.font = '700 16px "Beaufort for LoL", Georgia, serif';
-  ctx.fillStyle = isElder ? '#fde047' : '#38bdf8';
-  ctx.fillText(isElder ? '!' : '$', cx, nameplateTop - 8 + Math.sin(time * 5) * 3);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText('$', cx, nameplateTop - 8 + Math.sin(time * 5) * 3);
   ctx.restore();
 }
 
@@ -338,6 +303,8 @@ export function drawHealingEffect(
 }
 
 export function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: number): void {
+  if (drawKarmaQFireball(ctx, proj, time)) return;
+  if (proj.ireliaRVolleyVisual) { drawIreliaRProjectile(ctx, proj); return; }
   ctx.save();
   ctx.translate(proj.x, proj.y);
 
@@ -376,6 +343,7 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, 
 }
 
 export function drawSlashArc(ctx: CanvasRenderingContext2D, arc: SlashArcEffect): void {
+  if (arc.kind === 'irelia_r_wall') return;
   if (arc.kind === 'yone_w_hit') {
     drawYoneWHitEffect(ctx, arc);
     return;
@@ -412,6 +380,24 @@ export function drawSlashArc(ctx: CanvasRenderingContext2D, arc: SlashArcEffect)
   ctx.restore();
 }
 
+export function drawDeathGoldPouch(ctx: CanvasRenderingContext2D, x: number, floorY: number, time: number): void {
+  ctx.save();
+  ctx.translate(x, floorY - 11);
+  ctx.fillStyle = 'rgba(18, 13, 8, .45)';
+  ctx.beginPath(); ctx.ellipse(0, 8, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#935324'; ctx.strokeStyle = '#fbca66'; ctx.lineWidth = 1.8;
+  ctx.shadowColor = '#f8b633'; ctx.shadowBlur = 8 + Math.sin(time * 4) * 3;
+  ctx.beginPath();
+  ctx.moveTo(-4, -6); ctx.lineTo(-8, -13); ctx.quadraticCurveTo(0, -16, 8, -13); ctx.lineTo(4, -6);
+  ctx.bezierCurveTo(18, 5, 10, 12, 0, 11); ctx.bezierCurveTo(-10, 12, -18, 5, -4, -6);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.beginPath(); ctx.moveTo(-5, -6); ctx.lineTo(5, -6); ctx.stroke();
+  ctx.fillStyle = '#ffe091';
+  ctx.beginPath(); ctx.arc(0, 3, 3.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 export function drawDrop(ctx: CanvasRenderingContext2D, drop: DropItem, time: number): void {
   const hover = Math.sin(time * 6 + drop.x) * 3;
   ctx.save();
@@ -440,7 +426,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
     ctx.globalAlpha = Math.max(0, (p.life / p.maxLife) * p.alpha);
     ctx.fillStyle = p.color;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y+(p.visualOffsetY??0), p.size, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -461,7 +447,7 @@ export function drawFloatingTexts(ctx: CanvasRenderingContext2D, floatingTexts: 
     ctx.strokeStyle = 'rgba(7, 11, 20, 0.92)';
     const icon = ft.critical ? critIcon : null;
     const iconSize = Math.round(fontSize * 0.88);
-    const textY = ft.y + (category === 'status' ? -2 : 0);
+    const textY = ft.y + (ft.visualOffsetY??0) + (category === 'status' ? -2 : 0);
     const textX = icon ? ft.x + (iconSize + 3) / 2 : ft.x;
     if (icon) {
       const iconX = textX - ctx.measureText(ft.text).width / 2 - iconSize - 3;

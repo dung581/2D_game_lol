@@ -1,3 +1,5 @@
+import { safeSkillDestination } from '../systems/skillTerrain';
+import {isYoneBotUntargetable} from '../yone';
 import { ATAKHAN_LEGACY_KIND } from '../systems/atakhanStory';
 import { aimMeleeBasicAttack, isBasicTargetable } from '../systems/meleeTargeting';
 import { soundFX } from '../audio';
@@ -15,6 +17,7 @@ import {
   getChampionAttackSpeedScale,
   getChampionBasicAttackTime,
 } from '../worldData';
+import { yasuoUltShield, YASUO_R_SHIELD_AFTER } from '../systems/yasuoFlow';
 import { selectYasuoAnimFrame } from './yasuoRenderer';
 
 function isRecoveringFromTornado(ctx: GameEngineContext): boolean {
@@ -48,7 +51,7 @@ export function tryBasicAttackYasuo(ctx: GameEngineContext): void {
     }
   }
   if (target) {
-    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear).attack;
+    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
     damageEnemy(
       ctx,
       target,
@@ -76,7 +79,7 @@ export function tryCastQ(ctx: GameEngineContext): void {
   p.cdQ = isQ3 ? Q3_MIN_COOLDOWN : noCd ? 0 : p.maxCdQ;
   p.attackAnimTimer = 0.30 / qSpeedScale;
 
-  const baseDmg = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear).attack;
+  const baseDmg = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
 
   // If Q is cast during E dash -> EQ Circular Wind Slash!
   if (p.dashingTimer > 0) {
@@ -279,12 +282,10 @@ export function getLastBreathTargets(ctx: GameEngineContext): EnemyEntity[] {
   const p = ctx.player;
   const px = p.x + p.w / 2;
   const py = p.y + p.h / 2;
-  const { viewW, viewH } = ctx.getViewportSize();
   const candidates = ctx.enemies.flatMap((enemy) => {
-    if (enemy.dead || (enemy.onGround && enemy.kind !== ATAKHAN_LEGACY_KIND) || enemy.airborneTimer <= 0 || enemy.knockedUpAt === -Infinity || enemy.stunnedUntilLanding) return [];
+    if (enemy.dead || isYoneBotUntargetable(enemy) || (enemy.onGround && enemy.kind !== ATAKHAN_LEGACY_KIND) || enemy.airborneTimer <= 0 || enemy.knockedUpAt === -Infinity || enemy.stunnedUntilLanding) return [];
     const x = enemy.x + enemy.w / 2;
     const y = enemy.y + enemy.h / 2;
-    if (x < ctx.cameraX || x > ctx.cameraX + viewW || y < ctx.cameraY || y > ctx.cameraY + viewH) return [];
     const distance = Math.hypot(x - px, y - py);
     return distance <= LAST_BREATH.range ? [{ enemy, x, y, distance }] : [];
   });
@@ -313,6 +314,9 @@ export function tryCastR(ctx: GameEngineContext): void {
   p.cdR = noCd ? 0 : p.maxCdR;
   ctx.tutorialFlags.ult = true;
   p.ultTimer = LAST_BREATH.duration;
+  Object.assign(ctx.yone,yasuoUltShield(p.resource,p.maxHp,ctx.yone.shield,p.ultTimer));
+  ctx.hudVitalDirty = true;
+  soundFX.playYasuoSfx('shieldOn');
   p.ultSlashStep = 0;
   p.ultTargets = targets;
   p.invulnTimer = 1.15;
@@ -339,8 +343,9 @@ export function tryCastR(ctx: GameEngineContext): void {
 
   p.ultStartX = p.x;
   p.ultStartY = p.y;
-  p.ultGroundY = Math.max(80, supportY - p.h);
-  p.ultAirX = Math.max(12, Math.min(region.width - p.w - 12, anchorCx - p.w / 2 - p.facing * 22));
+  const landing=safeSkillDestination(ctx,p,anchorCx-p.w/2-p.facing*22,Math.max(80,supportY-p.h),true);
+  p.ultGroundY = landing.y;
+  p.ultAirX = landing.x;
   p.ultAirY = Math.max(70, Math.min(p.ultGroundY - 64, anchor.y - 26));
   p.vx = 0;
   p.vy = 0;
@@ -363,11 +368,12 @@ export function updateUltSequence(ctx: GameEngineContext, dt: number): void {
   if (p.ultTimer <= 0) return;
 
   p.ultTimer = Math.max(0, p.ultTimer - dt);
+  if (p.ultTimer === 0 && ctx.yone.shieldTimer > YASUO_R_SHIELD_AFTER) ctx.yone.shieldTimer = YASUO_R_SHIELD_AFTER;
   p.vx = 0;
   p.vy = 0;
 
   const elapsed = LAST_BREATH.duration - p.ultTimer;
-  const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear).attack;
+  const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
 
   // Smoothly drive Yasuo through Startup Leap -> Aerial Flurry -> Ground Slam Finisher
   if (elapsed < 0.11) {

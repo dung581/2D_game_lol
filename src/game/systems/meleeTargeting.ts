@@ -1,8 +1,10 @@
+import {jumpSpeedScale} from './bootEffects';
+import {isYoneBotUntargetable} from '../yone';
 import type { ChampionKind, EnemyEntity } from '../types';
-import { REGIONS } from '../worldData';
-import { GRAVITY, JUMP_SPEED, MOVE_SPEED } from './physics';
+import { IRELIA_BASIC_REACH, REGIONS, getChampionMoveSpeed } from '../worldData';
+import { GRAVITY, JUMP_SPEED } from './physics';
 import type { GameEngineContext, PlayerCombatState } from './context';
-import { isTargetInView, selectRangedBasicTarget } from './rangedBasicTarget';
+import { isTargetInView, KARMA_TARGET_RANGE, selectRangedBasicTarget } from './rangedBasicTarget';
 import { getWalkableSpanAt, type WalkableSpan } from './terrainAwareness';
 
 type Body = Pick<PlayerCombatState, 'x' | 'y' | 'w' | 'h'>;
@@ -14,12 +16,31 @@ export function isMeleeBasicInRange(champion: ChampionKind, p: Body, e: Body): b
   if (champion === 'yasuo') return dx - e.w / 2 < 84 && dy <= (p.h + e.h) * 0.42;
   if (champion === 'yone') return dx - e.w / 2 <= 84 && dy <= 46 + e.h * 0.25;
   if (champion === 'shen') return dx - e.w / 2 <= 92 && e.y + e.h >= p.y - 16 && e.y <= p.y + p.h + 10;
-  if (champion === 'irelia') return dx - e.w / 2 <= 110 && e.y + e.h >= p.y - 18 && e.y <= p.y + p.h + 12;
+  if (champion === 'irelia') return dx - e.w / 2 <= IRELIA_BASIC_REACH && e.y + e.h >= p.y - 18 && e.y <= p.y + p.h + 12;
   return false;
 }
 
+export function isApproachAttackInRange(champion: ChampionKind, p: Body, e: Body): boolean {
+  if (champion !== 'karma') return isMeleeBasicInRange(champion, p, e);
+  return Math.hypot(centerX(e) - centerX(p), e.y + e.h / 2 - (p.y + p.h / 2)) <= KARMA_TARGET_RANGE.basic;
+}
+
+/** A locked melee approach aims for the target's footing, not a hit from
+ * an overlapping ledge above or below it. Ranged and airborne targets still
+ * use ordinary weapon reach. */
+export function canAttackFromApproach(ctx: GameEngineContext, p: Body, target: EnemyEntity): boolean {
+  const champion = ctx.getChampion();
+  if (!isApproachAttackInRange(champion, p, target)) return false;
+  if (champion === 'karma') return true;
+  const region = REGIONS[ctx.save.currentRegion];
+  const targetSpan = getWalkableSpanAt(region, centerX(target), target.y + target.h, target.w);
+  if (!targetSpan) return true;
+  const playerSpan = getWalkableSpanAt(region, centerX(p), p.y + p.h, p.w);
+  return playerSpan?.y === targetSpan.y && playerSpan.minX === targetSpan.minX && playerSpan.maxX === targetSpan.maxX;
+}
+
 export function isBasicTargetable(ctx: GameEngineContext, e: EnemyEntity): boolean {
-  return !e.dead && (!e.bridgeSkirmish || Boolean(ctx.bridgeAssist?.opened));
+  return !e.dead && !isYoneBotUntargetable(e) && (!e.bridgeSkirmish || Boolean(ctx.bridgeAssist?.opened));
 }
 
 export function getLockedBasicTarget(ctx: GameEngineContext): EnemyEntity | undefined {
@@ -51,8 +72,9 @@ export function getMeleeApproachVelocity(ctx: GameEngineContext, target: EnemyEn
   const min = Math.min(span.maxCenter, span.minCenter + offset);
   const max = Math.max(min, span.maxCenter - offset);
   const safeCenter = Math.max(min, Math.min(max, centerX(target)));
-  if (!isMeleeBasicInRange(ctx.getChampion(), { ...p, x: safeCenter - p.w / 2 }, target)) return undefined;
-  return Math.max(-MOVE_SPEED, Math.min(MOVE_SPEED, (safeCenter - centerX(p)) / dt));
+  if (!canAttackFromApproach(ctx, { ...p, x: safeCenter - p.w / 2 }, target)) return undefined;
+  const moveSpeed = getChampionMoveSpeed(ctx.getChampion(),ctx.save.ioniaGear);
+  return Math.max(-moveSpeed, Math.min(moveSpeed, (safeCenter - centerX(p)) / dt));
 }
 
 export interface MeleeJumpPlan {
@@ -69,11 +91,11 @@ const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(ma
 const safeMin = (s: WalkableSpan) => Math.min(s.maxCenter, s.minCenter + 3);
 const safeMax = (s: WalkableSpan) => Math.max(safeMin(s), s.maxCenter - 3);
 
-function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: number, x: number, targetX: number, dt: number): MeleeJumpPlan | undefined {
-  const step = clamp(dt, 1 / 60, 0.05);
+function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: number, x: number, targetX: number, dt: number, moveSpeed: number, maxFall: number, allowDropThrough: boolean, jumpSpeed: number, maxDrop: number): MeleeJumpPlan | undefined {
+  const step = clamp(dt, allowDropThrough ? 1/60 : 1/120, 0.05);
   // Prefer a controlled drop through a one-way platform when the same physics
   // and timer as manual drop predict a safe landing; otherwise try a normal jump.
-  if (b.y > a.y && b.y - a.y <= 230) {
+  if (allowDropThrough && b.y > a.y && b.y - a.y <= maxDrop) {
     const from = Math.max(safeMin(a), safeMin(b));
     const to = Math.min(safeMax(a), safeMax(b));
     if (from <= to) {
@@ -83,7 +105,7 @@ function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: nu
         if (supportedBySolid) continue;
         let y = a.y + 4, vy = 0;
         for (let elapsed = 0; elapsed < 1; elapsed += step) {
-          vy = Math.min(980, vy + GRAVITY * step);
+          vy = Math.min(maxFall, vy + GRAVITY * step);
           const nextY = y + vy * step;
           const hit = region.platforms.find(p => (!p.oneWay || elapsed >= 0.24) &&
             y <= p.y + 10 && nextY >= p.y &&
@@ -97,9 +119,9 @@ function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: nu
       }
     }
   }
-  const arc = JUMP_SPEED - GRAVITY * step / 2;
+  const arc = jumpSpeed - GRAVITY * step / 2;
   const disc = arc ** 2 + 2 * GRAVITY * (b.y - a.y);
-  if (disc <= 0 || b.y - a.y > 230) return undefined;
+  if (disc <= 0 || b.y - a.y > maxDrop) return undefined;
   const time = (arc + Math.sqrt(disc)) / GRAVITY;
   const landOptions = [clamp(x, safeMin(b), safeMax(b)), clamp(targetX, safeMin(b), safeMax(b)), (safeMin(b) + safeMax(b)) / 2];
   if (b.y > a.y) {
@@ -112,11 +134,11 @@ function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: nu
   for (const landingX of landOptions) {
     const launchX = clamp(landingX, safeMin(a), safeMax(a));
     const velocity = (landingX - launchX) / Math.max(0.01, time - step);
-    if (Math.abs(velocity) > MOVE_SPEED) continue;
-    let y = a.y, vy = -JUMP_SPEED, currentX = launchX;
+    if (Math.abs(velocity) > moveSpeed) continue;
+    let y = a.y, vy = -jumpSpeed, currentX = launchX;
     for (let elapsed = 0; elapsed < time + step * 3; elapsed += step) {
-      currentX += clamp(landingX - currentX, -MOVE_SPEED * step, MOVE_SPEED * step);
-      vy = Math.min(980, vy + GRAVITY * step);
+      currentX += clamp(landingX - currentX, -moveSpeed * step, moveSpeed * step);
+      vy = Math.min(maxFall, vy + GRAVITY * step);
       const nextY = y + vy * step;
       if (vy >= 0) {
         const hit = region.platforms.find(p => y <= p.y + 10 && nextY >= p.y &&
@@ -137,31 +159,39 @@ function getJumpStep(region: Region, a: WalkableSpan, b: WalkableSpan, width: nu
 /** Search only connected platforms joined by simulated, single-jump landings. */
 export function findMeleeJumpPlan(ctx: GameEngineContext, target: EnemyEntity, dt: number): MeleeJumpPlan | undefined {
   const p = ctx.player, region = REGIONS[ctx.save.currentRegion];
-  const start = getWalkableSpanAt(region, centerX(p), p.y + p.h, p.w);
-  if (!start || !p.onGround) return undefined;
+  return findSafePlatformRoute(region, p, centerX(target), target.y + target.h, dt, getChampionMoveSpeed(ctx.getChampion(),ctx.save.ioniaGear), span => {
+    const safeX = clamp(centerX(target), safeMin(span), safeMax(span));
+    return canAttackFromApproach(ctx, { ...p, x: safeX - p.w / 2, y: span.y - p.h }, target);
+  },{jumpSpeed:JUMP_SPEED*jumpSpeedScale(ctx.save.ioniaGear)});
+}
+
+export function findSafePlatformRoute(
+  region: Region, body: Body & { onGround: boolean }, targetX: number, targetY: number,
+  dt: number, moveSpeed: number, isGoal: (span: WalkableSpan) => boolean,
+  { maxFall = 980, allowDropThrough = true, maxHops = 5, jumpSpeed = JUMP_SPEED, maxDrop = 230 } = {},
+): MeleeJumpPlan | undefined {
+  const start = getWalkableSpanAt(region, centerX(body), body.y + body.h, body.w);
+  if (!start || !body.onGround) return undefined;
   const key = (span: WalkableSpan) => [span.minX, span.maxX, span.y].join(':');
   const spans = new Map<string, WalkableSpan>();
   for (const pl of region.platforms) {
-    const span = getWalkableSpanAt(region, pl.x + pl.w / 2, pl.y, p.w);
+    const span = getWalkableSpanAt(region, pl.x + pl.w / 2, pl.y, body.w);
     if (span) spans.set(key(span), span);
   }
   const visited = new Set([key(start)]);
   const queue: Array<{ at: WalkableSpan; x: number; first?: MeleeJumpPlan; hops: number }> = [
-    { at: start, x: centerX(p), hops: 0 },
+    { at: start, x: centerX(body), hops: 0 },
   ];
   for (let i = 0; i < queue.length; i++) {
     const from = queue[i];
-    if (from.hops > 0) {
-      const safeX = clamp(centerX(target), safeMin(from.at), safeMax(from.at));
-      if (isMeleeBasicInRange(ctx.getChampion(), { ...p, x: safeX - p.w / 2, y: from.at.y - p.h }, target)) return from.first;
-    }
-    if (from.hops >= 5) continue;
+    if (from.hops > 0 && isGoal(from.at)) return from.first;
+    if (from.hops >= maxHops) continue;
     const rows = [...spans.values()].sort((a, b) =>
-      Math.abs(a.y - (target.y + target.h)) - Math.abs(b.y - (target.y + target.h)));
+      Math.abs(a.y - targetY) - Math.abs(b.y - targetY));
     for (const to of rows) {
       const id = key(to);
       if (visited.has(id)) continue;
-      const step = getJumpStep(region, from.at, to, p.w, from.x, centerX(target), dt);
+      const step = getJumpStep(region, from.at, to, body.w, from.x, targetX, dt, moveSpeed, maxFall, allowDropThrough, jumpSpeed, maxDrop);
       if (!step) continue;
       visited.add(id);
       queue.push({ at: to, x: step.landingX, first: from.first ?? step, hops: from.hops + 1 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseBotMove, createChampionBot } from '../src/game/championBot';
+import { HARD_DEV_YASUO_BOT_POLICY, chooseBotMove, createChampionBot } from '../src/game/championBot';
 
 function baseSituation(overrides: Partial<Parameters<typeof chooseBotMove>[1]> = {}) {
   return {
@@ -58,7 +58,9 @@ test('Yasuo bot executes EQ3/E gap-closers, Q3 tornado, Q1/Q2, and basic attacks
 
   bot.qStacks = 0;
   bot.cooldowns.e = 0;
-  assert.equal(chooseBotMove(bot, baseSituation({ distance: 160 })), 'e');
+  assert.equal(chooseBotMove(bot, baseSituation({ distance: 160 })), 'eq1');
+  bot.qStacks=1;assert.equal(chooseBotMove(bot, baseSituation({distance:160})), 'eq2');
+  bot.qStacks=0;bot.cooldowns.q=.5;assert.equal(chooseBotMove(bot,baseSituation({distance:160})), 'e');bot.cooldowns.q=0;
 
   bot.cooldowns.e = 3;
   assert.equal(chooseBotMove(bot, baseSituation({ distance: 110 })), 'q1');
@@ -118,4 +120,36 @@ test('Yone holds R against a normal jump or an exposed attack and prioritizes Q3
   assert.equal(chooseBotMove(bot, baseSituation({ distance: 200, opponentAttacking: true })), 'q3');
   assert.equal(chooseBotMove(bot, baseSituation({ distance: 200, opponentAirborne: true, opponentKnockedUp: true })), 'r');
   assert.notEqual(chooseBotMove(bot, baseSituation({ distance: 200, opponentKnockedUp: true, opponentInvuln: 0.6 })), 'r');
+});
+
+test('hard Yasuo can use E to close against a retreat only with safe footing', () => {
+  const bot = createChampionBot('yasuo', 30);
+  const situation = baseSituation({ distance: 230, height: 0, opponentForwardSpeed: 295, safeDashLane: true });
+  assert.equal(chooseBotMove(bot, situation), undefined);
+  bot.yasuoPolicy = HARD_DEV_YASUO_BOT_POLICY;
+  assert.equal(chooseBotMove(bot, situation), 'e');
+  assert.equal(chooseBotMove(bot, { ...situation, safeDashLane: false }), undefined);
+  assert.equal(chooseBotMove(bot, { ...situation, opponentKnockedUp: true }), 'r');
+});
+
+test('hard Yasuo capitalizes on a visible opening without changing the normal Q reach', () => {
+  const bot = createChampionBot('yasuo', 30);
+  bot.cooldowns.e = 2;
+  bot.yasuoPolicy = HARD_DEV_YASUO_BOT_POLICY;
+  const situation = baseSituation({ distance: 138, opponentOpening: true });
+  assert.equal(chooseBotMove(bot, situation), 'q1');
+  assert.equal(chooseBotMove(bot, { ...situation, opponentOpening: false }), undefined);
+  assert.equal(chooseBotMove(bot, { ...situation, opponentInvuln: 0.5 }), undefined);
+});
+
+test('Yasuo EQ1 and EQ2 require both cooldowns and safe dash landing; EQ3 still distinct',()=>{
+ const b=createChampionBot('yasuo',30);
+ const sense=baseSituation({distance:160,safeDashLane:true});
+ for(let stacks=0;stacks<3;stacks++){
+  b.qStacks=stacks;
+  assert.equal(chooseBotMove(b,sense),['eq1','eq2','eq3'][stacks]);
+  assert.ok(!chooseBotMove(b,{...sense,safeDashLane:false})?.startsWith('eq'));
+  b.cooldowns.q=.3;assert.ok(!chooseBotMove(b,sense)?.startsWith('eq'));b.cooldowns.q=0;
+  b.cooldowns.e=.3;assert.ok(!chooseBotMove(b,sense)?.startsWith('eq'));b.cooldowns.e=0;
+ }
 });

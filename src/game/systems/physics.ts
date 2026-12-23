@@ -1,3 +1,8 @@
+import { limitSkillTravelX } from './skillTerrain';
+import { FALLS_GROTTO } from './spiritFalls';
+import { bridgeArenaBounds } from './bridgeBossPhases';
+import { BRIDGE_BLAST_AT, getBridgeIntroCenter } from './bridgeEncounter';
+import { getIreliaRMoveScale } from './ireliaRVisual';
 import { selectYasuoAnimFrame } from '../champions/yasuoRenderer';
 import { REGIONS, SWEEPING_BLADE } from '../worldData';
 import { computeChampionStats, damageEnemy } from './combat';
@@ -47,12 +52,21 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
   }
 
   const prevX = p.x;
-  p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt)));
+  const poolDrag = region.id==='ionia_spirit_falls' && p.x+p.w/2>=FALLS_GROTTO.left && p.x+p.w/2<=FALLS_GROTTO.right &&
+    p.y+p.h>=FALLS_GROTTO.floor-24 ? .78 : 1;
+  const walkScale = dashDt > 0 ? 1 : getIreliaRMoveScale(ctx.slashArcs, p, p.x + p.w / 2, p.y + p.h, true);
+  p.x = Math.max(12, Math.min(region.width - p.w - 12, p.x + p.vx * (dashDt || dt) * walkScale * poolDrag));
+
+  if (dashDt > 0 || region.id==='ionia_wind_temple' || region.id==='ionia_spirit_falls' || region.id==='ionia_border_gate') {
+    const intended = p.x;
+    p.x = limitSkillTravelX(ctx,{x:prevX,y:p.y,w:p.w,h:p.h},intended);
+    if (p.x !== intended) p.vx = 0;
+  }
 
   if (dashDt > 0) {
     const sweptLeft = Math.min(prevX, p.x);
     const sweptRight = Math.max(prevX, p.x) + p.w;
-    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear).attack;
+    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
     for (const e of ctx.enemies) {
       if (e.dead || e.markedByETimer > 0) continue;
       if (
@@ -73,8 +87,9 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
           false,
           'E Lướt',
           'skill',
-          'physical',
-          (deadEnemy) => handleEnemyDeath(ctx, deadEnemy)
+          ctx.getChampion()==='yasuo'?'magic':'physical',
+          (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
+          false, {applyArmorPenBonus:ctx.getChampion()!=='yasuo'}
         );
         ctx.slashArcs.push({
           x: e.x + e.w / 2,
@@ -99,21 +114,22 @@ export function updatePlayerPhysics(ctx: GameEngineContext, dt: number): void {
   const wasOnGround = p.onGround;
   p.onGround = false;
 
+  let landing: typeof region.platforms[number] | undefined;
   for (const plat of region.platforms) {
-    if (p.x + p.w <= plat.x + 4 || p.x >= plat.x + plat.w - 4) continue;
+    // Solid floor contact ends only when the entire body has cleared its edge.
+    // A 4px artificial gap would start falling into the solid side and trigger rescue.
+    const edgeInset = plat.oneWay ? 4 : 0;
+    if (p.x + p.w <= plat.x + edgeInset || p.x >= plat.x + plat.w - edgeInset) continue;
     if (plat.oneWay && p.dropThroughTimer > 0) continue;
-
-    if (p.vy >= 0 && prevFootY <= plat.y + 10 && newFootY >= plat.y) {
-      p.y = plat.y - p.h;
-      p.vy = 0;
-      p.onGround = true;
-      p.jumpsLeft = 2;
-      if (!wasOnGround) {
-        p.scaleX = 1.15;
-        p.scaleY = 0.86;
-      }
-      break;
-    }
+    if (p.vy >= 0 && prevFootY <= plat.y + 10 && newFootY >= plat.y &&
+        (!landing || plat.y < landing.y)) landing = plat;
+  }
+  if (landing) {
+    p.y = landing.y - p.h;
+    p.vy = 0;
+    p.onGround = true;
+    p.jumpsLeft = 2;
+    if (!wasOnGround) {p.scaleX = 1.15;p.scaleY = 0.86;}
   }
 
   if (p.onGround) {
@@ -158,7 +174,15 @@ export function updateCamera(ctx: GameEngineContext, dt: number): void {
   const { viewW, viewH } = ctx.getViewportSize();
   const region = REGIONS[ctx.save.currentRegion];
 
-  const targetX = Math.max(0, Math.min(region.width - viewW, ctx.player.x + ctx.player.w / 2 - viewW * 0.45));
+  const fight = ctx.bridgeAssist;
+  const phaseFocus = fight?.phaseScene?.cameraX ?? (fight?.collapse ? ctx.player.x + ctx.player.w/2 : undefined);
+  const introFocus = fight && !fight.opened ? ctx.time-fight.startAt<BRIDGE_BLAST_AT ? fight.introX : getBridgeIntroCenter() : undefined;
+  const lockX=phaseFocus ?? introFocus;
+  const bounds=bridgeArenaBounds(fight);
+  const follow=ctx.player.x+ctx.player.w/2-viewW*.45;
+  const framed = !bounds ? follow : bounds.right-bounds.left<=viewW
+    ? (bounds.left+bounds.right-viewW)/2 : Math.max(bounds.left,Math.min(bounds.right-viewW,follow));
+  const targetX = Math.max(0, Math.min(region.width - viewW, lockX === undefined ? framed : lockX - viewW * .5));
   const targetY = Math.max(0, Math.min(region.height - viewH, ctx.player.y + ctx.player.h / 2 - viewH * 0.58));
 
   ctx.cameraX += (targetX - ctx.cameraX) * Math.min(1, dt * 8.5);

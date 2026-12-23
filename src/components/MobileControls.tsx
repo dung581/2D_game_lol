@@ -1,4 +1,5 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Share, Swords, X } from 'lucide-react';
+import { SkillResourceCost, type SkillResourceCostValue } from './SkillResourceCost';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crosshair, Swords } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const TOUCH_MEDIA_QUERY = '(max-width: 767px), (pointer: coarse)';
@@ -20,166 +21,6 @@ export function useShowTouchControls(): boolean {
 
   return showTouch;
 }
-
-export function useMobileFullscreen() {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [isIos, setIsIos] = useState(false);
-  const [showHint, setShowHint] = useState(false);
-
-  useEffect(() => {
-    if (typeof document === 'undefined' || typeof window === 'undefined') return;
-    const doc = document as Document & {
-      webkitFullscreenElement?: Element | null;
-    };
-    const nav = navigator as Navigator & { standalone?: boolean };
-    const ua = nav.userAgent || '';
-    const iosDetected =
-      /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    setIsIos(iosDetected);
-
-    const standaloneDetected =
-      Boolean(window.matchMedia?.('(display-mode: fullscreen)').matches) ||
-      Boolean(window.matchMedia?.('(display-mode: standalone)').matches) ||
-      Boolean(nav.standalone);
-    setIsStandalone(standaloneDetected);
-
-    const syncState = () => {
-      setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
-    };
-    syncState();
-    document.addEventListener('fullscreenchange', syncState);
-    document.addEventListener('webkitfullscreenchange', syncState);
-    return () => {
-      document.removeEventListener('fullscreenchange', syncState);
-      document.removeEventListener('webkitfullscreenchange', syncState);
-    };
-  }, []);
-
-  const toggleFullscreen = useCallback(() => {
-    if (typeof document === 'undefined') return;
-    const docEl = document.documentElement as HTMLElement & {
-      webkitRequestFullscreen?: () => Promise<void> | void;
-    };
-    const doc = document as Document & {
-      fullscreenEnabled?: boolean;
-      webkitFullscreenEnabled?: boolean;
-      webkitFullscreenElement?: Element | null;
-      webkitExitFullscreen?: () => Promise<void> | void;
-    };
-
-    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
-      const exit = doc.exitFullscreen?.bind(doc) ?? doc.webkitExitFullscreen?.bind(doc);
-      Promise.resolve(exit?.()).catch(() => {});
-      return;
-    }
-
-    const req = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
-    if (!req || doc.fullscreenEnabled === false) {
-      setShowHint(true);
-      return;
-    }
-
-    Promise.resolve(req()).catch(() => {
-      setShowHint(true);
-    });
-  }, []);
-
-  return {
-    isFullscreen,
-    isStandalone,
-    isIos,
-    showHint,
-    closeHint: () => setShowHint(false),
-    toggleFullscreen,
-  };
-}
-
-interface MobileFullscreenButtonProps {
-  className?: string;
-  iconClassName?: string;
-}
-
-export const MobileFullscreenButton: React.FC<MobileFullscreenButtonProps> = ({
-  className = 'flex h-10 w-10 items-center justify-center border border-slate-700/80 bg-[#090f1c]/90 text-slate-200 transition-colors hover:border-teal-400/70 hover:text-teal-300 shrink-0 cursor-pointer sm:h-11 sm:w-11',
-  iconClassName = 'h-4 w-4',
-}) => {
-  const { isFullscreen, isStandalone, isIos, showHint, closeHint, toggleFullscreen } = useMobileFullscreen();
-
-  if (isStandalone) return null;
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={toggleFullscreen}
-        title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-        aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Bật toàn màn hình'}
-        className={className}
-      >
-        {isFullscreen ? <Minimize2 className={iconClassName} /> : <Maximize2 className={iconClassName} />}
-      </button>
-
-      {showHint && (
-        <div
-          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
-          onClick={closeHint}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Hướng dẫn bật toàn màn hình"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm border border-teal-500/50 bg-[#090f1c]/95 p-4 text-left text-slate-100 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-sm font-bold text-teal-300">
-                {isIos ? 'Toàn màn hình trên iPhone' : 'Không thể bật toàn màn hình'}
-              </h2>
-              <button
-                type="button"
-                onClick={closeHint}
-                aria-label="Đóng"
-                className="flex h-7 w-7 shrink-0 items-center justify-center border border-slate-700 text-slate-300 hover:border-teal-400 hover:text-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {isIos ? (
-              <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-200">
-                <p>
-                  Trình duyệt trên iPhone không cho phép ẩn thanh địa chỉ trực tiếp. Để chơi toàn màn hình 100%:
-                </p>
-                <p className="flex items-center gap-1.5 text-amber-200">
-                  <span>1. Bấm nút</span>
-                  <Share className="h-3.5 w-3.5 shrink-0" />
-                  <strong>Chia sẻ</strong>
-                  <span>ở góc trên/dưới trình duyệt.</span>
-                </p>
-                <p className="text-amber-200">
-                  2. Chọn <strong>Thêm vào MH chính</strong> rồi mở game từ màn hình chính.
-                </p>
-              </div>
-            ) : (
-              <p className="mt-2.5 text-xs leading-relaxed text-slate-200">
-                Trình duyệt hiện tại đang chặn chế độ toàn màn hình. Bạn có thể mở trang trực tiếp trong tab mới hoặc chọn <strong>Thêm vào MH chính</strong> để chơi toàn màn hình.
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={closeHint}
-              className="mt-3.5 h-9 w-full bg-teal-500 text-xs font-semibold text-slate-950 hover:bg-teal-400 cursor-pointer"
-            >
-              Đã hiểu
-            </button>
-          </div>
-        </div>
-      )}
-    </>
-  );
-};
 
 interface MovePadProps {
   isYone: boolean;
@@ -511,12 +352,14 @@ export interface RadialSkillConfig {
   stacks?: number;
   maxStacks?: number;
   quantity?: number;
+  resourceCost?: SkillResourceCostValue;
   titleText?: string;
   iconSrc?: string;
   size: number;
   right: number;
   bottom: number;
   onClick: () => void;
+  onHoldChange?: (down: boolean) => void;
 }
 
 const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) => {
@@ -527,9 +370,10 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
   const angle = onCd && skill.maxCd > 0 ? Math.min(1, skill.cd / skill.maxCd) * 360 : 0;
 
   const release = useCallback(() => {
+    if (pointerIdRef.current !== null) skill.onHoldChange?.(false);
     pointerIdRef.current = null;
     setPressed(false);
-  }, []);
+  }, [skill.onHoldChange]);
 
   return (
     <div
@@ -540,13 +384,14 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
         type="button"
         // Fire immediately on pointerdown so skills work reliably during multi-touch joystick drag on iOS/Android
         onPointerDown={(e) => {
-          if (skill.disabled) return;
+          if (skill.disabled || pointerIdRef.current !== null) return;
           e.preventDefault();
           e.stopPropagation();
           pointerIdRef.current = e.pointerId;
           e.currentTarget.setPointerCapture?.(e.pointerId);
           setPressed(true);
-          skill.onClick();
+          if (skill.onHoldChange) skill.onHoldChange(true);
+          else skill.onClick();
         }}
         onPointerUp={(e) => {
           if (pointerIdRef.current === e.pointerId) release();
@@ -599,12 +444,15 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
                 background: `conic-gradient(from 0deg, transparent 0deg ${360 - angle}deg, rgba(2,6,23,0.86) ${360 - angle}deg 360deg)`,
               }}
             />
-            <span className="pointer-events-none relative z-10 text-xs font-bold text-white drop-shadow font-mono-num">
+            <span aria-hidden="true" data-mobile-skill-cooldown className="pointer-events-none absolute inset-0 z-10 grid place-items-center whitespace-nowrap text-[11px] leading-none font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] font-mono-num">
               {skill.cd >= 10 ? Math.ceil(skill.cd) : Math.max(0.1, skill.cd).toFixed(1)}
             </span>
           </>
         )}
       </button>
+
+      {/* Keep the 5-clock cost badge outside the rounded, clipped icon button. */}
+      <SkillResourceCost cost={skill.resourceCost} placement="radial" />
 
       {/* Tiny key tag */}
       <span
@@ -637,31 +485,33 @@ const RadialSkillButton: React.FC<{ skill: RadialSkillConfig }> = ({ skill }) =>
 
 interface WildRiftCombatClusterProps {
   isYone: boolean;
-  skills: [RadialSkillConfig, RadialSkillConfig, RadialSkillConfig, RadialSkillConfig, RadialSkillConfig];
+  skills: readonly RadialSkillConfig[];
+  onCycleTarget?: () => void;
   onTouchKey: (code: string, down: boolean) => void;
 }
 
 export const WildRiftCombatCluster: React.FC<WildRiftCombatClusterProps> = ({
   isYone,
   skills,
+  onCycleTarget,
   onTouchKey,
 }) => {
   return (
-    <div className="relative h-[166px] w-[208px] shrink-0 select-none touch-none">
+    <div className="relative h-[214px] w-[208px] shrink-0 select-none touch-none">
       {/* Radial skills (Q, W, E, R) + HP potion (1) positioned tightly around Attack like Wild Rift */}
       {skills.map((skill) => (
-        <RadialSkillButton key={skill.hotkey} skill={skill} />
+        <RadialSkillButton key={skill.hotkey} skill={{...skill,bottom:skill.bottom+48}} />
       ))}
 
       {/* Primary Basic Attack button anchored bottom-right */}
       <HoldActionButton
-        keyCode="KeyA"
+        keyCode="MobileAttack"
         label="Đánh"
         ariaLabel="Đánh thường (A)"
         title="Đánh thường · Chạm hoặc giữ để đánh liên tiếp"
         icon={<Swords className={`h-7 w-7 ${isYone ? 'text-rose-300' : 'text-amber-300'}`} />}
         className="absolute h-[70px] w-[70px]"
-        style={{ right: 0, bottom: 0 }}
+        style={{ right: 0, bottom: 48 }}
         idleClass={
           isYone
             ? 'border-2 border-rose-400/90 bg-[#090f1c]/88 text-rose-100 shadow-[0_4px_18px_rgba(244,63,94,0.28)]'
@@ -674,6 +524,13 @@ export const WildRiftCombatCluster: React.FC<WildRiftCombatClusterProps> = ({
         }
         onTouchKey={onTouchKey}
       />
+      <button type="button" aria-label="Đổi mục tiêu" title="Đổi mục tiêu trong tầm nhìn"
+        onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();onCycleTarget?.();}}
+        onClick={e=>{e.stopPropagation();if(e.detail===0)onCycleTarget?.();}}
+        className="pointer-events-auto absolute bottom-0 right-0 flex h-11 w-[70px] touch-manipulation items-center justify-center gap-1 rounded-xl border border-teal-400/80 bg-[#090f1c]/92 text-[10px] font-bold leading-tight text-teal-100 shadow-md active:bg-teal-950 focus-visible:ring-2 focus-visible:ring-teal-200">
+        <Crosshair aria-hidden="true" className="size-4 shrink-0 text-teal-300" />
+        <span>Đổi mục<br/>tiêu</span>
+      </button>
     </div>
   );
 };

@@ -1,3 +1,5 @@
+import { drawYoneOrbitAurora } from '../systems/karmaRGroundVisual';
+import { drawYoneQ3ForwardWind, YONE_Q3_FORWARD_WIND_SRC } from '../systems/yoneQ3Visual';
 import { tetherOrbit, tetherPetals } from './yoneTetherMotion';
 import { drawYoneWShield, YONE_W_SHIELD_SRC } from './yoneWShield';
 import { drawYoneSpiritIdle } from './yoneSpiritIdle';
@@ -30,7 +32,6 @@ export interface YoneRenderState {
   wShieldRemaining?: number;
 }
 
-const YONE_Q3_WIND_SRC = `${YONE_ASSETS}/q3-wind.webp`;
 const YONE_Q3_GROUND_WIND_SRC = `${YONE_ASSETS}/q3-ground-wind.webp`;
 
 const YONE_BOT_POSES: Partial<Record<BotMoveId, YoneAction['kind']>> = {
@@ -46,7 +47,7 @@ export function yoneBotPose(bot: ChampionBotState): YoneAction | null {
   return { ...action, kind, duration, elapsed: action.elapsed / action.spec.duration * duration };
 }
 
-export function drawYoneSpiritMarks(ctx: CanvasRenderingContext2D, enemies: EnemyEntity[], spirit: YoneSpirit): void {
+export function drawYoneSpiritMarks(ctx: CanvasRenderingContext2D, enemies: EnemyEntity[], spirit: YoneSpirit, offset?: (enemy:EnemyEntity)=>number): void {
   const icon = getCachedImage(`${YONE_ASSETS}/spirit-mark.png`);
   if (!icon) return;
 
@@ -57,7 +58,7 @@ export function drawYoneSpiritMarks(ctx: CanvasRenderingContext2D, enemies: Enem
     if (!hasYoneSpiritMark(enemy, spirit)) continue;
     ctx.shadowBlur = isYoneExecuteReady(enemy, spirit) ? 12 : 5;
     const x = enemy.x + (enemy.w - size) / 2;
-    ctx.drawImage(icon, x, enemy.y - 61, size, size);
+    ctx.drawImage(icon, x, enemy.y - 61 + (offset?.(enemy) ?? 0), size, size);
   }
   ctx.restore();
 }
@@ -84,6 +85,7 @@ export function drawYoneRGround(
   action: YoneAction,
   region: RegionDef,
   windTextures = loadYoneRWindTextures(),
+  effectDeckProjection?: (x:number,y:number)=>number,
 ): void {
   const startX = action.x + p.w / 2;
   const strikeAt = YONE_MOVES.r.strike.at;
@@ -98,7 +100,7 @@ export function drawYoneRGround(
   // R travels horizontally at the snapshot height, even off the edge of a
   // platform. Never project the telegraph down onto the terrain below it.
   const foot = action.y + p.h;
-  const surfaceAt = () => foot;
+  const surfaceAt = (x:number) => foot + (effectDeckProjection?.(x, foot) ?? 0);
   if (sinceCut >= 0) {
     drawYoneRPetals(ctx, startX, fullLength, fullLength, action.facing, surfaceAt, sinceCut);
     return;
@@ -109,13 +111,14 @@ export function drawYoneRGround(
   ctx.save();
   ctx.globalAlpha = glowAlpha * (windTextures.some(Boolean) ? .24 : 1);
   // A single flat mist bed keeps both rails and the petals on the cast plane.
-  const glow = ctx.createLinearGradient(0, foot - 21, 0, foot + 7);
+  const mistFoot = surfaceAt((left + right) / 2);
+  const glow = ctx.createLinearGradient(0, mistFoot - 21, 0, mistFoot + 7);
   glow.addColorStop(0, 'rgba(164, 30, 64, 0)');
   glow.addColorStop(0.58, 'rgba(111, 21, 53, .14)');
   glow.addColorStop(0.82, 'rgba(246, 54, 86, .22)');
   glow.addColorStop(1, 'rgba(171, 14, 44, 0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(left, foot - 21, length, 28);
+  ctx.fillRect(left, mistFoot - 21, length, 28);
 
   drawYoneRWindTextures(ctx, startX, length, action.facing, surfaceAt, charge, windTextures);
   ctx.restore();
@@ -231,21 +234,21 @@ function drawYoneRSlashTrail(
 }
 
 function drawYoneQ3Wind(
-  ctx: CanvasRenderingContext2D, p: RenderPlayerState, action: YoneAction, sheet: HTMLImageElement | null, ground: boolean
+  ctx: CanvasRenderingContext2D, p: RenderPlayerState, action: YoneAction, sheet: HTMLImageElement | null
 ): void {
   const { start, end } = YONE_Q3_DASH;
-  if (!sheet || action.elapsed < start || action.elapsed >= end || (ground && !p.onGround)) return;
+  if (!sheet || action.elapsed < start || action.elapsed >= end || !p.onGround) return;
 
   const progress = (action.elapsed - start) / (end - start);
   const frameWidth = sheet.naturalWidth / 6;
-  const height = ground ? 15 : Math.min(36, p.h * 0.5);
-  const width = ground ? 137 : 158;
+  const height = 15;
+  const width = 137;
   ctx.save();
   ctx.translate(p.x + p.w / 2, p.y + p.h);
   ctx.scale(action.facing, 1);
-  ctx.globalAlpha *= (ground ? 0.54 : 0.95) * Math.min(1, (1 - progress) * 7);
+  ctx.globalAlpha *= 0.54 * Math.min(1, (1 - progress) * 7);
   ctx.drawImage(sheet, Math.floor(progress * 6) * frameWidth, 0, frameWidth, sheet.naturalHeight,
-    ground ? -21 : 58, ground ? -height : -p.h * 0.40 - height / 2, width, height);
+    -21, -height, width, height);
   ctx.restore();
 }
 
@@ -289,7 +292,8 @@ export function drawYone(
   ctx: CanvasRenderingContext2D,
   p: RenderPlayerState,
   yone: YoneRenderState,
-  time: number
+  time: number,
+  effectDeckProjection?: (x:number,y:number)=>number,
 ): void {
   const cx = p.x + p.w / 2;
   const foot = p.y + p.h;
@@ -297,7 +301,7 @@ export function drawYone(
   const atlas = getCachedImage(`${YONE_ASSETS}/sprites.webp`);
   const wSheet = getCachedImage(YONE_W_SPRITE_SRC);
   loadYoneRWindTextures();
-  const q3Wind = getCachedImage(YONE_Q3_WIND_SRC);
+  const q3Wind = getCachedImage(YONE_Q3_FORWARD_WIND_SRC);
   const q3GroundWind = getCachedImage(YONE_Q3_GROUND_WIND_SRC);
   const wShieldSheet = getCachedImage(YONE_W_SHIELD_SRC);
   const q3ReadyGround = getCachedImage(YONE_ASSETS + '/q3-ready-ground.webp');
@@ -319,6 +323,7 @@ export function drawYone(
   }
   if (q3Ready || q3ReadyFade) {
     drawYoneQ3Ready(ctx, p, q3ReadyGround, readyFrame, readyAlpha, false);
+    drawYoneOrbitAurora(ctx,cx,foot,91,time,Math.min(1,readyAlpha/.76),false);
   }
   if (!atlas) {
     ctx.fillStyle = '#9f1239';
@@ -327,11 +332,12 @@ export function drawYone(
     return;
   }
 
-  if (action?.kind === 'q3') drawYoneQ3Wind(ctx, p, action, q3GroundWind, true);
+  if (action?.kind === 'q3') drawYoneQ3Wind(ctx, p, action, q3GroundWind);
   if (action?.kind === 'r') drawYoneRSlashTrail(ctx, atlas, p, action);
 
   if (yone.spirit) {
-    const anchor = yone.spirit;
+    const logicalAnchor = yone.spirit;
+    const anchor = effectDeckProjection ? { ...logicalAnchor, y: logicalAnchor.y + effectDeckProjection(logicalAnchor.x + p.w / 2, logicalAnchor.y + p.h) } : logicalAnchor;
     const anchorX = anchor.x + p.w / 2;
     const anchorY = anchor.y + p.h / 2;
     const spiritY = p.y + p.h / 2;
@@ -434,8 +440,9 @@ export function drawYone(
   ctx.shadowBlur = 0;
   if (q3Ready || q3ReadyFade) {
     drawYoneQ3Ready(ctx, p, q3ReadyGround, readyFrame, readyAlpha, true);
+    drawYoneOrbitAurora(ctx,cx,foot,91,time,Math.min(1,readyAlpha/.76),true);
   }
-  if (action?.kind === 'q3') drawYoneQ3Wind(ctx, p, action, q3Wind, false);
+  if (action?.kind === 'q3') drawYoneQ3ForwardWind(ctx, q3Wind, p, action.facing, action.elapsed);
 
   if (action?.kind === 'r' && action.impacts.length) {
     const progress = (action.elapsed - YONE_MOVES.r.strike.at) / 0.47;

@@ -1,4 +1,4 @@
-import type { Platform, RegionDef, RegionId } from '../types';
+import type { RegionDef, RegionId } from '../types';
 
 type Scene = {
   alpha: number; framing: number; rate: number; fallback: string;
@@ -13,6 +13,12 @@ export const CAMPAIGN_SCENES: Partial<Record<RegionId, Scene>> = {
     layer: '#726e59', face: '#4d5851', shadow: '#283d40', trim: '#8e6550', accent: '#e6a685', mist: '89,132,126' },
   ionia_forest: { alpha: .83, framing: .20, rate: .27, fallback: IONIA_BG, cap: '#456b56', light: '#80ac89',
     layer: '#365650', face: '#30454a', shadow: '#152b35', trim: '#465642', accent: '#89d6c4', mist: '52,122,118' },
+  ionia_wind_temple: { alpha:.87, framing:.20, rate:.26, fallback:IONIA_BG, cap:'#53675c', light:'#a2bd9d',
+    layer:'#455951', face:'#344753', shadow:'#172b34', trim:'#79694c', accent:'#c6b080', mist:'62,116,114' },
+  ionia_spirit_falls: { alpha:.93, framing:.27, rate:.25, fallback:IONIA_BG, cap:'#406459', light:'#8fb492',
+    layer:'#37535a', face:'#314353', shadow:'#18283b', trim:'#5c7777', accent:'#8ae9de', mist:'60,133,147' },
+  ionia_border_gate: {alpha:.94,framing:.27,rate:.27,fallback:IONIA_BG,cap:'#65756a',light:'#b3bc8f',
+    layer:'#4d5f54',face:'#38463b',shadow:'#1f302e',trim:'#857c59',accent:'#f5c97c',mist:'107,144,114'},
   noxus_bastion: { alpha: .88, framing: .24, rate: .29, fallback: '/src/assets/images/region_noxus_bg_1797381566853.webp',
     cap: '#665656', light: '#ac8881', layer: '#584349', face: '#41353d', shadow: '#261f2b', trim: '#6c453c', accent: '#d8896a', mist: '117,70,70' },
   shurima_ruins: { alpha: .88, framing: .28, rate: .28, fallback: '/src/assets/images/region_shurima_bg_1797381567048.webp',
@@ -32,77 +38,6 @@ function poly(ctx: CanvasRenderingContext2D, color: string, points: number[]) {
   ctx.fill();
 }
 
-export function drawCampaignGround(ctx: CanvasRenderingContext2D, plat: Platform, regionId: RegionId, cameraX: number, vw: number) {
-  const p = CAMPAIGN_SCENES[regionId];
-  if (!p) return;
-  const { x, y, w, h } = plat;
-  const wood = plat.style === 'wood';
-  const narrow = h <= 32;
-  const left = Math.max(x, cameraX - 20), right = Math.min(x + w, cameraX + vw + 20);
-  if (left >= right) return;
-  const end = x + w;
-  ctx.save();
-  ctx.translate(0, y);
-  // Keep a flat, unbroken landing cue; only the decorative underside has chamfered, weathered edges.
-  const trim = narrow ? 7 : 20;
-  ctx.beginPath();
-  ctx.moveTo(x, 0);
-  ctx.lineTo(end, 0);
-  ctx.lineTo(end, Math.min(h, 6));
-  ctx.lineTo(end - trim * .4, h * .44);
-  ctx.lineTo(end - trim, h);
-  ctx.lineTo(x + trim, h);
-  ctx.lineTo(x + trim * .24, h * .56);
-  ctx.lineTo(x, 6);
-  ctx.closePath();
-  ctx.clip();
-
-  const body = ctx.createLinearGradient(0, 0, 0, h);
-  body.addColorStop(0, wood ? p.trim : p.face);
-  body.addColorStop(.43, wood ? p.face : p.face);
-  body.addColorStop(1, p.shadow);
-  ctx.fillStyle = body;
-  ctx.fillRect(left, 0, right - left, h);
-  const span = wood ? 82 : 117;
-  const first = x + (Math.floor((left - x) / span) - 1) * span;
-  for (let at = first; at < right; at += span) {
-    const n = Math.floor((at + 2048 + x) / 31) % 5;
-    if (wood) {
-      ctx.strokeStyle = p.trim;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(at + 9, 9 + n);
-      ctx.quadraticCurveTo(at + 42, 6 + n, at + 78, 11 + n * .5);
-      ctx.moveTo(at + 24, 15 + n * .4);
-      ctx.quadraticCurveTo(at + 60, 13, at + 82, 18);
-      ctx.stroke();
-      ctx.fillStyle = p.light;
-      ctx.fillRect(at + 4, 7, 1.8, 1.8);
-    } else if (narrow) {
-      poly(ctx, p.layer, [at, 2, at + 73 - n * 4, 2, at + 63, 8 + n, at + 15, 14, at - 7, 11]);
-      poly(ctx, p.shadow, [at + 70, 4, at + 82, 3, at + 77, h * .7, at + 66, h, at + 61, h]);
-    } else {
-      poly(ctx, p.layer, [at - 19, 7, at + 70, 5, at + 95 + n * 3, 34, at + 49, 72, at + 4, 46 + n * 6]);
-      poly(ctx, p.shadow, [at + 81, 9, at + 120, 26, at + 97 - n, 108, at + 61, 146, at + 74, 71, at + 58, 35]);
-      poly(ctx, p.face, [at + 11, 68 + 4 * n, at + 59, 81, at + 73, 120, at + 43, 170, at + 4, 160, at - 5, 115]);
-      ctx.strokeStyle = p.trim;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      ctx.moveTo(at + 8, 52 + n * 4);
-      ctx.lineTo(at + 31, 45 + n * 6);
-      ctx.lineTo(at + 53, 56);
-      ctx.moveTo(at + 18, 119);
-      ctx.lineTo(at + 38, 114 + n * 4);
-      ctx.stroke();
-    }
-  }
-  ctx.fillStyle = wood ? p.trim : p.cap;
-  ctx.fillRect(left, 0, right - left, narrow ? 4 : 6);
-  ctx.fillStyle = p.light;
-  ctx.fillRect(left, 0, right - left, 1.65);
-  ctx.restore();
-}
-
 function lantern(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
   ctx.fillStyle = '#41544e';
   ctx.fillRect(x - 3, y - 55, 6, 53);
@@ -118,14 +53,14 @@ export function drawCampaignSetDressing(
 ) {
   const p = CAMPAIGN_SCENES[region.id];
   if (!p) return;
-  const y = region.groundY;
   for (let index = 1; index <= 5; index++) {
     const x = region.width * (index / 6) - 24;
+    const y = (region.id==='ionia_wind_temple'||region.id==='ionia_spirit_falls'||region.id==='ionia_border_gate') ? (region.platforms.find(p=>!p.oneWay && x>=p.x && x<p.x+p.w)?.y??region.groundY) : region.groundY;
     if (!inView(x, cameraX, vw) || region.portals.some((portal) => Math.abs(x - portal.x) < 115)
       || region.npcs.some((npc) => Math.abs(x - npc.x) < 105)) continue;
     ctx.save();
     ctx.globalAlpha = .5;
-    if (region.id === 'ionia_village') {
+    if (region.id === 'ionia_village' || region.id === 'ionia_wind_temple' || region.id==='ionia_border_gate') {
       lantern(ctx, x, y, p.accent);
       ctx.strokeStyle = '#677750';
       ctx.lineWidth = 1.4;
@@ -135,7 +70,7 @@ export function drawCampaignSetDressing(
       ctx.moveTo(x + 16, y - 2);
       ctx.quadraticCurveTo(x + 21, y - 14, x + 29, y - 17);
       ctx.stroke();
-    } else if (region.id === 'ionia_forest') {
+    } else if (region.id === 'ionia_forest' || region.id==='ionia_spirit_falls') {
       for (let f = -2; f <= 2; f++) {
         const dx = f * 8;
         ctx.fillStyle = f % 2 ? p.cap : p.light;

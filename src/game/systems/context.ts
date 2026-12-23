@@ -1,3 +1,5 @@
+import type { FallsClimb } from './spiritFalls';
+import type { CombatResource } from './combatResource';
 import type { KarmaBlast } from '../champions/karmaMantraBlast';
 import type { YasuoAnimName } from '../sprites';
 import type {
@@ -18,13 +20,14 @@ import type {
   TornadoProjectile,
   WindWallEntity,
 } from '../types';
-import { DUELIST_R_COOLDOWN, SWEEPING_BLADE, YASUO_PASSIVE_COOLDOWN } from '../worldData';
+import { DUELIST_R_COOLDOWN, SWEEPING_BLADE } from '../worldData';
 import type { BridgeAssist } from './bridgeEncounter';
 import type { YoneAction, YoneSpirit } from '../yone';
 import type { AllyChampionState } from '../champions/ioniaAlliesCombat';
 import type { ZedState } from '../champions/zedCombat';
 
 export interface PlayerCombatState {
+  resource?: CombatResource;
   x: number;
   y: number;
   w: number;
@@ -56,6 +59,10 @@ export interface PlayerCombatState {
   ultGroundY: number;
   armorPenTimer: number;
   hpPotionCooldown: number;
+  manaPotionRegen?: number;
+  manaPotionCooldown?: number;
+  manaPotionRegenTickTimer?: number;
+  manaPotionRegenMaxDuration?: number;
   hpPotionRegenTimer: number;
   hpPotionRegenMaxDuration: number;
   hpPotionRegenTickTimer: number;
@@ -89,7 +96,7 @@ export interface DevSandboxState {
   noCooldown: boolean;
   enemyAiActive: boolean;
   panelOpen: boolean;
-  yasuoAnimOverride: YasuoAnimName | 'auto';
+  animationOverride: string;
   damageLogs: DevDamageLogEntry[];
   lastDamageDealt: number;
   totalDamageDealt: number;
@@ -126,6 +133,10 @@ export interface GameEngineCallbacks {
 
 export interface GameEngineContext {
   time: number;
+  bootProc?: {id:'bootsGlutton'|'bootsImmortal';bonus:number;until:number};
+  doranHelmet?: import('./doranHelmet').DoranHelmetState;
+  scytheProc?: {gold:number;until:number};
+  doranRingRecovery?: {remaining:number;kind:'mana'};
   bridgeAssist?: BridgeAssist;
   gameState: GameScreenState;
   save: PlayerSaveData;
@@ -136,6 +147,8 @@ export interface GameEngineContext {
   player: PlayerCombatState;
   duelKnockup: number;
   duelRoot?: number;
+  shenQSlowUntil?: number;
+  shenTaunt?: { uid: number; until: number };
   duelStunTimer?: number;
   duelStunnedUntilLanding: boolean;
   coyoteTimer: number;
@@ -152,7 +165,12 @@ export interface GameEngineContext {
   nextEnemyUid: number;
   rangedBasicTargetUid?: number;
   meleeTargetingEnabled?: boolean;
+  autoAttackOnFocus?: boolean;
   enemies: EnemyEntity[];
+  trialRemaining?: number;
+  templeBellStep?: number;
+  fallsClimb?: FallsClimb;
+  templeBellRings?: Partial<Record<'leaf'|'wave'|'moon',number>>;
   respawnTimers: Array<{ spawnIndex: number; timer: number }>;
   projectiles: Projectile[];
   karmaBlasts?: KarmaBlast[];
@@ -167,6 +185,7 @@ export interface GameEngineContext {
 
   getChampion(): ChampionKind;
   getViewportSize(): { viewW: number; viewH: number };
+  effectOffsetAt?(x:number,y:number):number;
   persistSave(): void;
   emitHud(): void;
   showBanner(msg: string): void;
@@ -192,7 +211,7 @@ export function createInitialPlayerState(): PlayerCombatState {
     hp: 200,
     maxHp: 200,
     passiveCd: 0,
-    passiveMaxCd: YASUO_PASSIVE_COOLDOWN,
+    passiveMaxCd: 0,
     hitFlashTimer: 0,
     invulnTimer: 0,
     dashingTimer: 0,

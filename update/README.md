@@ -4,13 +4,13 @@ Chọn tướng để xem ngày trên từng dòng, xếp từ mới nhất đ�
 
 | Ngày mới nhất | Tướng | Điểm chính |
 | :--- | :--- | :--- |
-| 20/12/2026 | [Yasuo](yasuo.md) | Bot chặn đạn bằng W, đếm ngược Q3, cập nhật âm thanh |
-| 20/12/2026 | [Yone](yone.md) | Hoạt ảnh W mới, khiên xoay, đếm ngược Q3 |
-| 20/12/2026 | [Karma](karma.md) | Cân bằng W/E/R và giảm chống chịu |
-| 20/12/2026 | [Shen](shen.md) | Hoạt ảnh mới, sửa bộ đếm Q, hỗ trợ đánh Atakhan |
-| 20/12/2026 | [Irelia](irelia.md) | Bộ kỹ năng trong Dev, phối hợp đánh Atakhan |
+| 22/12/2026 | [Yasuo](yasuo.md) | E sát thương phép; R hồi khiên và Nộ; bot biết E+Q1/Q2/Q3 |
+| 22/12/2026 | [Yone](yone.md) | Bot truy đuổi qua các tầng, khóa trận ở Rừng Linh Hồn |
+| 22/12/2026 | [Karma](karma.md) | Đạn thường chậm nhẹ, Q bay thẳng, cửa hàng có nâng cấp MP |
+| 22/12/2026 | [Shen](shen.md) | Kiếm Hồn riêng, nội năng, Q bù nhìn và R đếm ngược |
+| 22/12/2026 | [Irelia](irelia.md) | Q hồi máu khi kết liễu, W giữ pose khi trúng đòn |
 
-🟢 **Buff** · 🔴 **Nerf** · 🛠️ **Sửa lỗi** · 🔵 **Cập nhật** · 🟣 **Thử nghiệm**
+🟢 **Buff** · 🔴 **Nerf** · 🟠 **Sửa lỗi** · 🔵 **Cập nhật** · 🟣 **Thử nghiệm**
 
 Thay đổi toàn game, bản đồ và cài đặt: [CHANGELOG.md](../CHANGELOG.md). Mốc đối chiếu: [2fa880bc](https://github.com/khanh2142/2D_game_lol/commit/2fa880bc) trên `main`.
 

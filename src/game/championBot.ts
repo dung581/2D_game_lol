@@ -1,8 +1,10 @@
+import type { KarmaEShieldVisual } from './champions/karmaShield';
 import type { ChampionKind } from './types';
-import { DUELIST_R_COOLDOWN, LAST_BREATH, Q3_MIN_COOLDOWN } from './worldData';
+import { DUELIST_R_COOLDOWN, LAST_BREATH, Q3_MIN_COOLDOWN, SWEEPING_BLADE } from './worldData';
 import { YONE_COOLDOWNS, YONE_MOVES, YONE_Q3_DASH, YONE_R_DAMAGE_SCALE, YONE_R_DASH } from './yone';
 
-export type BotMoveId = 'basic' | 'q1' | 'q2' | 'q3' | 'eq3' | 'w' | 'e' | 'r' | 'recall';
+export type BotMoveId = 'basic' | 'q1' | 'q2' | 'q3' | 'eq1' | 'eq2' | 'eq3' | 'w' | 'e' | 'r' | 'recall';
+export const isBotEQ = (move: BotMoveId|undefined) => move==='eq1'||move==='eq2'||move==='eq3';
 type BotSlot = 'basic' | 'q' | 'w' | 'e' | 'r';
 
 export interface BotMove {
@@ -15,6 +17,7 @@ export interface BotMove {
   dash?: { distance: number; start: number; end: number };
 }
 
+const yasuoSpin: BotMove = { duration: .51, at: .26, reach: 105, power: 1.2, slot: 'e', cooldown: SWEEPING_BLADE.missCooldown, dash: { distance: 146, start: .09, end: .34 } };
 const yasuoThrust: BotMove = { duration: 0.44, at: 0.21, reach: 128, power: 1, slot: 'q', cooldown: 0.90 };
 
 export const BOT_MOVES: Record<ChampionKind, Partial<Record<BotMoveId, BotMove>>> = {
@@ -23,8 +26,7 @@ export const BOT_MOVES: Record<ChampionKind, Partial<Record<BotMoveId, BotMove>>
     q1: yasuoThrust,
     q2: yasuoThrust,
     q3: { ...yasuoThrust, at: 0.25, reach: 325, power: 1.45, cooldown: Q3_MIN_COOLDOWN },
-    eq3: { duration: 0.51, at: 0.26, reach: 105, power: 1.60, slot: 'e', cooldown: 3,
-      dash: { distance: 146, start: 0.09, end: 0.34 } },
+    eq1: yasuoSpin, eq2: yasuoSpin, eq3: {...yasuoSpin,power:1.60},
     w: { duration: 0.34, at: 0.14, reach: 0, power: 0, slot: 'w', cooldown: 8.5 },
     e: { duration: 0.34, at: 0.19, reach: 160, power: 0.85, slot: 'e', cooldown: 3,
       dash: { distance: 150, start: 0.05, end: 0.29 } },
@@ -70,9 +72,65 @@ export interface BotAction {
   impacts: Array<{ x: number; y: number }>;
 }
 
+export interface YasuoBotPolicy {
+  pursuitSpacing: number;
+  neuralSpacing?: readonly number[];
+  closeGap?: number;
+  readMotion?: boolean;
+  punishOpening?: boolean;
+  thinkPeriod: number;
+  retreatBefore: number;
+  dashMax: number;
+  tornadoMax: number;
+  spinMax: number;
+}
+
+export const BASELINE_YASUO_BOT_POLICY: Readonly<YasuoBotPolicy> = {
+  pursuitSpacing: 96, thinkPeriod: 0.17, retreatBefore: 55, dashMax: 185, tornadoMax: 325, spinMax: 185,
+};
+
+// Selected offline using Dev duels; only assigned to sandbox spawns.
+export const TRAINED_DEV_YASUO_BOT_POLICY: Readonly<YasuoBotPolicy> = {
+  ...BASELINE_YASUO_BOT_POLICY, pursuitSpacing: 66, thinkPeriod: 0.135, retreatBefore: 0,
+};
+
+export interface YoneBotPolicy {
+  pursuitSpacing: number;
+  thinkPeriod: number;
+  reactR: boolean;
+  eMin: number;
+  earlyQ: boolean;
+  q3Range: number;
+  lowHpRecall: number;
+  prioritizeW: boolean;
+  retreatBefore: number;
+}
+
+export const BASELINE_YONE_BOT_POLICY: Readonly<YoneBotPolicy> = {
+  pursuitSpacing: 110, thinkPeriod: 0.17, reactR: false, eMin: 106, earlyQ: false, q3Range: 227, lowHpRecall: 0.23, prioritizeW: false, retreatBefore: 55,
+};
+
+export const TRAINED_YONE_BOT_POLICY: Readonly<YoneBotPolicy> = {
+  ...BASELINE_YONE_BOT_POLICY, pursuitSpacing: 72, earlyQ: true, retreatBefore: 0,
+};
+
+// A deliberately opt-in Dev challenge. Same move specs, cooldowns and damage.
+export const HARD_DEV_YASUO_BOT_POLICY: Readonly<YasuoBotPolicy> = {
+  ...TRAINED_DEV_YASUO_BOT_POLICY,
+  thinkPeriod: 0.06,
+  closeGap: 245,
+  punishOpening: true,
+};
+
+export const HARD_DEV_YONE_BOT_POLICY: Readonly<YoneBotPolicy> = {
+  ...TRAINED_YONE_BOT_POLICY, pursuitSpacing: 50, thinkPeriod: 0.07, eMin: 145,
+};
+
 export interface ChampionBotState {
+  yonePolicy?: Readonly<YoneBotPolicy>;
   ionian?: import('./champions/ionianBot').IonianBotState;
   champion: ChampionKind;
+  yasuoPolicy?: Readonly<YasuoBotPolicy>;
   level: number;
   cooldowns: Record<BotSlot, number>;
   action: BotAction | null;
@@ -88,6 +146,7 @@ export interface ChampionBotState {
   targetLock: number;
   shield: number;
   shieldTimer: number;
+  karmaEShieldVisual?: KarmaEShieldVisual;
   yoneWShieldRemaining?: number;
   hpPotions: number;
   hpPotionCooldown: number;
@@ -109,6 +168,11 @@ export function createChampionBot(champion: ChampionKind, level: number): Champi
 }
 
 interface BotSituation {
+  safeDashLane?: boolean;
+  opponentOpening?: boolean;
+  opponentGrounded?: boolean;
+  opponentForwardSpeed?: number;
+  tornadoInterceptHeight?: number;
   distance: number;
   height: number;
   opponentAirborne: boolean;
@@ -120,6 +184,10 @@ interface BotSituation {
   healthRatio: number;
 }
 
+function alreadyInRange(distance: number, estimate: number, reach: number): boolean {
+  return distance <= reach && estimate >= -12 && estimate <= reach + 45;
+}
+
 export function chooseBotMove(bot: ChampionBotState, sense: BotSituation): BotMoveId | undefined {
   const { distance, height } = sense;
   const { q, w, e, r, basic } = bot.cooldowns;
@@ -128,19 +196,40 @@ export function chooseBotMove(bot: ChampionBotState, sense: BotSituation): BotMo
   const q3Ready = bot.qStacks >= 2 && q <= 0;
 
   if (bot.champion === 'yasuo') {
+    const policy = bot.yasuoPolicy ?? BASELINE_YASUO_BOT_POLICY;
     if (w <= 0 && sense.projectileInbound) return 'w';
     if (r <= 0 && sense.opponentKnockedUp && sense.opponentInvuln < 0.60 && Math.hypot(distance, height) <= LAST_BREATH.range) return 'r';
-    if (canHitSoon && aligned && e <= 0 && bot.targetLock <= 0 && distance >= 107 && distance <= 185) {
-      if (q3Ready) return 'eq3';
-      if (distance > 140 || (distance >= 114 && q > 0)) return 'e';
+    const gap = sense.safeDashLane ? policy.closeGap ?? 0 : 0;
+    const opening = policy.punishOpening && sense.opponentOpening;
+    const drift = sense.opponentForwardSpeed ?? 0;
+    const estimate = distance + (policy.readMotion ? drift * 0.20 : 0);
+    const tornadoWindow = !policy.readMotion || sense.opponentGrounded !== false ||
+      Math.abs(sense.tornadoInterceptHeight ?? height) < 50 || bot.qTimer < 0.33;
+    const tryTornado = q3Ready && (aligned || !!policy.readMotion && tornadoWindow) &&
+      alreadyInRange(distance, estimate, policy.tornadoMax) && tornadoWindow && (canHitSoon || distance > 175);
+    if (canHitSoon && aligned && e <= 0 && bot.targetLock <= 0 && distance >= 107) {
+      if (!q3Ready && q<=0 && sense.safeDashLane!==false && distance<=policy.spinMax && estimate>=35 && estimate<=225) return bot.qStacks===1?'eq2':'eq1';
+      if (q3Ready && sense.safeDashLane!==false && distance <= policy.spinMax && (!policy.readMotion || (estimate >= 35 && estimate <= 225 && tornadoWindow))) return 'eq3';
+      if (!q3Ready && sense.safeDashLane!==false && ((distance <= policy.dashMax && (distance > 140 || (distance >= 114 && q > 0))) ||
+          (gap > 0 && distance > 155 && distance <= gap && (drift > 45 || opening || distance > 200)))) return 'e';
     }
-    if (q3Ready && aligned && distance <= 325 && (canHitSoon || distance > 175)) return 'q3';
+    if (tryTornado) return 'q3';
+    if (opening && bot.qStacks < 2 && q <= 0 && canHitSoon && aligned && estimate >= 0 && estimate <= 143 && distance <= 155) {
+      return bot.qStacks === 1 ? 'q2' : 'q1';
+    }
+    // Do not let the generic melee-Q fallback fire a tornado we just chose to hold.
+    if (policy.readMotion && q3Ready) return basic <= 0 && canHitSoon && height <= 49 && distance < 86 ? 'basic' : undefined;
   } else if (bot.champion === 'yone') {
-    if (bot.spirit && (sense.executeReady || bot.spirit.remaining <= 0.30 || sense.healthRatio < 0.23)) return 'recall';
+    const policy = bot.yonePolicy ?? BASELINE_YONE_BOT_POLICY;
+    if (bot.spirit && (sense.executeReady || bot.spirit.remaining <= 0.30 || sense.healthRatio < policy.lowHpRecall)) return 'recall';
     // Spend R on confirmed crowd control rather than telegraph it against a free-moving target.
-    if (r <= 0 && sense.opponentKnockedUp && height <= 95 && sense.opponentInvuln < 0.45 && distance <= 325) return 'r';
-    if (q3Ready && canHitSoon && aligned && distance <= 227) return 'q3';
-    if (e <= 0 && !bot.spirit && aligned && distance >= 106 && distance < 235) return 'e';
+    if (r <= 0 && sense.opponentKnockedUp && height <= 95 && sense.opponentInvuln < 0.45 && distance <= Math.round(YONE_MOVES.r.strike.reach * 325 / 390)) return 'r';
+    if (q3Ready && canHitSoon && aligned && distance <= policy.q3Range) return 'q3';
+    if (policy.earlyQ && q <= 0 && !q3Ready && canHitSoon && aligned && distance <= 172) return bot.qStacks === 1 ? 'q2' : 'q1';
+    if (policy.reactR && r <= 0 && sense.opponentAttacking && !sense.opponentAirborne
+      && canHitSoon && height <= 40 && distance <= 150) return 'r';
+    if (policy.prioritizeW && w <= 0 && bot.shield <= 0 && canHitSoon && aligned && distance <= 156) return 'w';
+    if (e <= 0 && !bot.spirit && aligned && distance >= policy.eMin && distance < 235) return 'e';
     if (w <= 0 && bot.shield <= 0 && canHitSoon && aligned && distance <= 156) return 'w';
   } else if (bot.champion === 'zed') {
     if (q <= 0 && canHitSoon && aligned && distance <= 132) return q3Ready ? 'q2' : 'q1';

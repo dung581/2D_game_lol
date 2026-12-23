@@ -1,3 +1,6 @@
+import { spriteImageHeader } from './helpers/spriteImageHeader';
+import { shenWeaponPose, SHEN_SCABBARD_SRC } from '../src/game/systems/shenWeaponPose';
+import { SHEN_SPIRIT_BLADE_SRC } from '../src/game/systems/shenSpiritBlade';
 import { shenFabricOffset } from '../src/game/systems/shenRunFabric';
 import { getShenQBladeOrbit } from '../src/game/systems/ioniaAlliesRenderer';
 import assert from 'node:assert/strict';
@@ -8,10 +11,11 @@ import { advanceShenRunDistance, getShenAirborneAnchor, getShenFrame, getShenRun
 test('all six transparent Shen sheets exist with geometry for every frame', () => {
   for (const kind of Object.keys(SHEN_SHEETS) as ShenAnimation[]) {
     const sheet = SHEN_SHEETS[kind];
-    const png = readFileSync(new URL('../public' + sheet.src, import.meta.url));
-    assert.equal(png.readUInt32BE(16), 2048);
-    assert.equal(png.readUInt32BE(20), sheet.height);
-    assert.equal(png[25], 6, 'RGBA sprites must preserve transparency');
+    const image = spriteImageHeader(readFileSync(new URL('../public' + sheet.src, import.meta.url)));
+    assert.equal(image.width, 2048);
+    assert.equal(image.height, sheet.height);
+    assert.equal(image.alpha, true, 'RGBA sprites must preserve transparency');
+    assert.equal(image.format, ['attack', 'skill'].includes(kind) ? 'png' : 'webp');
     let next = 0;
     for (let i = 0; i < sheet.footY.length; i++) {
       const frame = getShenFrame({ kind, frame: i }, 0);
@@ -94,5 +98,17 @@ test('Shen fabric trails behind with speed and ripples without moving its anchor
     }
     assert.notEqual(shenFabricOffset(anchor - 100, anchor, 320, .02, band).y,
       shenFabricOffset(anchor - 100, anchor, 320, .19, band).y);
+  }
+});
+
+test('Shen keeps the empowered last swing, then returns to sheathed steel without replacing the separate Spirit Blade', () => {
+  assert.equal(shenWeaponPose(0,false),'sheathed');
+  assert.equal(shenWeaponPose(0,true,false),'steel');
+  assert.equal(shenWeaponPose(3,false),'spirit');
+  assert.equal(shenWeaponPose(0,true,true),'spirit','last Q stack is consumed when the animation starts');
+  assert.equal(shenWeaponPose(0,false,true),'sheathed');
+  assert.notEqual(SHEN_SCABBARD_SRC,SHEN_SPIRIT_BLADE_SRC);
+  for (const src of [SHEN_SCABBARD_SRC,SHEN_SPIRIT_BLADE_SRC]) {
+    assert.match(readFileSync(new URL('../public'+src,import.meta.url),'utf8'),/^<svg /);
   }
 });

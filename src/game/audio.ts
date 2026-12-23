@@ -1,3 +1,4 @@
+import { championClipUrl, detectGameAudioSupport, gameAudioTransportUrl, supportsGameAudioCodec, yoneREffectUrl, yoneVoiceUrl, type GameAudioCodec } from './audioAssets';
 import { ionianLocalClip, ionianLocalPreload, ionianVoiceCue, isIonianAudioChampion, type IonianAudioCue, type IonianImpactCue, type IonianAudioChampion } from './ionianGameAudio';
 import { DEFAULT_CHANNEL_VOLUME, loadChannelVolume, loadGameVolume, normalizeGameVolume, type AudioChannel } from './settings';
 import { chooseYoneRVoice, YONE_R_VOICE_LINES, type YoneRVoiceLine } from './yoneRVoice';
@@ -18,14 +19,11 @@ const YONE_R_CLIP_NAMES = ['charge', 'charge-alt', 'dash', 'hit', 'gust'] as con
 type YoneRClipName = (typeof YONE_R_CLIP_NAMES)[number];
 
 type AudioChampion = 'yasuo' | 'yone';
+type VoiceOwner = 'player' | 'bot';
 const STARTUP_CUES = {
   yasuo: ['basicCast', 'qCast', 'wCast', 'eCast', 'wLoop', 'move', 'q1Voice', 'q2Voice', 'q3Voice', 'wVoice', 'eVoice', 'rVoice'],
   yone: ['basicCast', 'qCast', 'wCast', 'eCast', 'firstMove', 'move', 'qVoice', 'q3Voice', 'wVoice'],
 } as const;
-const championClipUrl = (champion: AudioChampion | IonianAudioChampion, cue: string, index = 0) =>
-  `/assets/${champion}/game-audio/${cue}-${index}.ogg`;
-const yoneVoiceUrl = (action: 'e' | 'r', line: string) => `/assets/yone/${action}-voice/${line}.ogg`;
-const yoneREffectUrl = (part: string) => `/assets/yone/r-audio/${part}.ogg`;
 const DECODE_TIMEOUT_MS = 3_500;
 const MAX_DECODED_BYTES = 24 * 1024 * 1024;
 const MAX_PENDING_DECODES = 16;
@@ -35,6 +33,8 @@ export class SoundFXEngine {
   private yoneRVoices: Partial<Record<YoneRVoiceLine, HTMLAudioElement>> = {};
   private lastYoneRVoice?: YoneRVoiceLine;
   private yoneEVoices: Partial<Record<YoneEVoiceLine, HTMLAudioElement>> = {};
+  private activeVoiceOwner?: VoiceOwner;
+  private voicePlaybackAttempt = 0;
   private activeChampionVoice?: HTMLAudioElement;
   private activeBufferedVoice?: AudioBufferSourceNode;
   private activeWindBuffer?: AudioBufferSourceNode;
@@ -42,10 +42,13 @@ export class SoundFXEngine {
   private pendingDecodes = new Map<string, Promise<void>>();
   private failedDecodes = new Map<string, number>();
   private decodedBytes = 0;
-  private championGameClips = new Map<string, { audio: HTMLAudioElement; channel: AudioChannel }>();
+  private audioSupport?: ReturnType<typeof detectGameAudioSupport>;
+  private preferAacAfterDecodeFailure = false;
+  private championGameClips = new Map<string, { clips: HTMLAudioElement[]; channel: AudioChannel }>();
   private yasuoWindLoop?: HTMLAudioElement;
   private wantsYasuoWind = false;
   private windPlaybackRequested = false;
+  private windPlaybackAttempt = 0;
   private ctx: AudioContext | null = null;
   private muted = false;
   private gameVolume = loadGameVolume();
@@ -70,6 +73,32 @@ export class SoundFXEngine {
     await Promise.all(urls.map(url => this.warmClip(ctx, url)));
   }
 
+  private audioTransportCodec(): GameAudioCodec {
+    const support = this.audioSupport ??= detectGameAudioSupport();
+    return this.preferAacAfterDecodeFailure || (support?.aac && !support.ogg) ? 'aac' : 'ogg';
+  }
+
+  private makeMediaClip(url: string): HTMLAudioElement | undefined {
+    if (typeof Audio === 'undefined') return;
+    const codec = this.audioTransportCodec();
+    const audio = new Audio(gameAudioTransportUrl(url, codec));
+    if (!supportsGameAudioCodec(audio, codec)) return;
+    return audio;
+  }
+
+  private isCurrentMediaClip(clip: HTMLAudioElement, url: string): boolean {
+    // Browser media src is usually absolute; canonical cue keys are root-relative.
+    return clip.src.endsWith(gameAudioTransportUrl(url, this.audioTransportCodec()));
+  }
+
+  private decodeClip(ctx: AudioContext, bytes: ArrayBuffer): Promise<AudioBuffer> {
+    // Older WebKit provides the callback form instead of a promise.
+    return new Promise<AudioBuffer>((resolve, reject) => {
+      const decoded = ctx.decodeAudioData(bytes, resolve, reject);
+      if (decoded && typeof decoded.then === 'function') decoded.then(resolve, reject);
+    });
+  }
+
   private warmClip(ctx: AudioContext, url: string): Promise<void> {
     const pending = this.pendingDecodes.get(url);
     if (pending) return pending;
@@ -79,11 +108,24 @@ export class SoundFXEngine {
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
-    const load = async () => {
-      const response = await fetch(url, { signal: controller.signal });
+    const fetchBytes = async (codec: GameAudioCodec) => {
+      const response = await fetch(gameAudioTransportUrl(url, codec), { signal: controller.signal });
       if (!response.ok) throw new Error('Audio unavailable');
-      const bytes = await response.arrayBuffer();
-      return ctx.decodeAudioData(bytes);
+      return response.arrayBuffer();
+    };
+    const load = async () => {
+      const codec = this.audioTransportCodec();
+      const bytes = await fetchBytes(codec);
+      try {
+        return await this.decodeClip(ctx, bytes);
+      } catch (error) {
+        // A few browsers report Vorbis media support but reject it in Web Audio.
+        // Retry only after an actual decoder error (never a fetch failure/timeout).
+        if (codec !== 'ogg' || !this.audioSupport?.aac || controller.signal.aborted) throw error;
+        const buffer = await this.decodeClip(ctx, await fetchBytes('aac'));
+        this.preferAacAfterDecodeFailure = true;
+        return buffer;
+      }
     };
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -157,7 +199,15 @@ export class SoundFXEngine {
       (this.activeChampionVoice && !this.activeChampionVoice.paused && !this.activeChampionVoice.ended));
   }
 
+  private allowsVoice(owner: VoiceOwner, priority: boolean): boolean {
+    if (owner === 'bot' && (Date.now() < this.ionianPriorityUntil.player ||
+        (this.activeVoiceOwner === 'player' && this.voiceIsPlaying()))) return false;
+    return priority || !this.voiceIsPlaying() || (owner === 'player' && this.activeVoiceOwner === 'bot');
+  }
+
   private stopVoice(): void {
+    this.voicePlaybackAttempt++;
+    this.activeVoiceOwner = undefined;
     this.activeChampionVoice?.pause();
     this.activeChampionVoice = undefined;
     if (this.activeBufferedVoice) {
@@ -167,10 +217,11 @@ export class SoundFXEngine {
     }
   }
 
-  private playBufferedVoice(ctx: AudioContext, buffer: AudioBuffer, trim = 1): boolean {
+  private playBufferedVoice(ctx: AudioContext, buffer: AudioBuffer, owner: VoiceOwner, trim = 1): boolean {
     this.stopVoice();
     const voice = this.playBuffer(ctx, buffer, 'voice', trim);
     if (!voice) return false;
+    this.activeVoiceOwner = owner;
     this.activeBufferedVoice = voice;
     voice.addEventListener('ended', () => {
       if (this.activeBufferedVoice === voice) this.activeBufferedVoice = undefined;
@@ -178,49 +229,59 @@ export class SoundFXEngine {
     return true;
   }
 
-  private localIonianEnabled(): boolean {
-    return true;
-  }
-
-  private ionianVoiceRequest = 0;
-  private ionianPriorityUntil = 0;
+  // Live for both Story and Dev; separate request tokens stop a bot's queued
+  // audio from cancelling a player's line while its buffer is still loading.
+  private ionianVoiceRequest = { player: 0, bot: 0 };
+  private ionianPriorityUntil = { player: 0, bot: 0 };
   private localIonianChampion?: IonianAudioChampion;
 
-  /** Play only in a dev session; keep existing sound when a clip is missing. */
-  public playIonianCue(champion: IonianAudioChampion, cue: IonianAudioCue, fallback: () => void = () => {}): void {
-    if (!this.localIonianEnabled()) { fallback(); return; }
+  private playIonianSfxMedia(url: string, fallback: () => void): boolean {
+    const clip = this.getChampionGameClip(url, 'sfx');
+    if (!clip || clip.readyState < 2) return false;
+    try {
+      clip.currentTime = 0;
+      void clip.play().catch(fallback);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Play the buffered clip first, then fall back to media or a synthesized cue. */
+  public playIonianCue(champion: IonianAudioChampion, cue: IonianAudioCue, fallback: () => void = () => {}, owner: VoiceOwner = 'player'): void {
     const ctx = this.ensureContext();
-    if (!ctx) fallback();
-    if (ctx && this.effectiveVolume('sfx') > 0) {
+    if (this.effectiveVolume('sfx') > 0) {
       const url = ionianLocalClip(champion, cue, 'sfx');
-      const buffer = url ? this.getBuffer(ctx, url) : undefined;
-      if (!buffer || !this.playBuffer(ctx, buffer, 'sfx', .84)) fallback();
+      const buffer = ctx && url ? this.getBuffer(ctx, url) : undefined;
+      const buffered = ctx && buffer && this.playBuffer(ctx, buffer, 'sfx', .84);
+      if (!buffered && !(url && (!ctx || !this.pendingDecodes.has(url)) && this.playIonianSfxMedia(url, fallback))) fallback();
     }
 
     const basic = cue === 'basic' || cue === 'empoweredBasic';
     if (basic && Math.random() >= .28) return;
-    const priority = cue === 'r' && (!this.localIonianChampion || this.localIonianChampion === champion);
+    const priority = (cue === 'r' || (champion === 'irelia' && (cue === 'wcharge' || cue === 'w'))) &&
+      (!this.localIonianChampion || this.localIonianChampion === champion);
     const clip = ionianVoiceCue(champion, cue) ??
       (!basic && (cue === 'q' || cue === 'w' || cue === 'e' || cue === 'r')
         ? ionianVoiceCue(champion, 'basic') : undefined);
-    if (clip) void this.playLocalIonianVoice(champion, clip, priority);
+    if (clip) void this.playLocalIonianVoice(champion, clip, priority, owner);
   }
 
-  private async playLocalIonianVoice(champion: IonianAudioChampion, cue: string, priority: boolean): Promise<void> {
+  private async playLocalIonianVoice(champion: IonianAudioChampion, cue: string, priority: boolean, owner: VoiceOwner): Promise<void> {
     if (this.effectiveVolume('voice') === 0) return;
     const now = Date.now();
-    if (!priority && (this.voiceIsPlaying() || now < this.ionianPriorityUntil)) return;
-    const request = ++this.ionianVoiceRequest;
+    if (!this.allowsVoice(owner, priority) || (!priority && now < this.ionianPriorityUntil[owner])) return;
+    const request = ++this.ionianVoiceRequest[owner];
     const deadline = now + 950;
-    if (priority) this.ionianPriorityUntil = deadline;
+    if (priority) this.ionianPriorityUntil[owner] = deadline;
     try {
-      while (request === this.ionianVoiceRequest && Date.now() < deadline && this.effectiveVolume('voice') > 0) {
-        if (!priority && this.voiceIsPlaying()) return;
-        if (this.playChampionCue(champion, cue, 1, 'voice')) return;
+      while (request === this.ionianVoiceRequest[owner] && Date.now() < deadline && this.effectiveVolume('voice') > 0) {
+        if (!this.allowsVoice(owner, priority)) return;
+        if (this.playChampionCue(champion, cue, 1, 'voice', undefined, owner)) return;
         await new Promise<void>(resolve => setTimeout(resolve, 55));
       }
     } finally {
-      if (priority && request === this.ionianVoiceRequest) this.ionianPriorityUntil = 0;
+      if (priority && request === this.ionianVoiceRequest[owner]) this.ionianPriorityUntil[owner] = 0;
     }
   }
 
@@ -228,35 +289,36 @@ export class SoundFXEngine {
 
   /** Replaces the generic impact only when a local original is ready. */
   public playIonianImpact(champion: IonianAudioChampion, cue: IonianImpactCue): boolean {
-    if (!this.localIonianEnabled()) return false;
     const url = ionianLocalClip(champion, cue, 'sfx') ??
       (cue === 'empoweredBasicHit' ? ionianLocalClip(champion, 'basicHit', 'sfx') : undefined);
     if (!url) return false;
     if (this.effectiveVolume('sfx') === 0) return true;
     const ctx = this.ensureContext();
-    if (!ctx) return false;
-    const buffer = this.getBuffer(ctx, url);
-    if (!buffer || ctx.state !== 'running') return false;
-    const now = ctx.currentTime;
-    if (now - (this.recentIonianImpacts.get(url) ?? -Infinity) < .075) return true;
-    if (!this.playBuffer(ctx, buffer, 'sfx', .84)) return false;
+    const now = Date.now();
+    if (now - (this.recentIonianImpacts.get(url) ?? -Infinity) < 75) return true;
+    const buffer = ctx && this.getBuffer(ctx, url);
+    if (!(ctx && buffer && this.playBuffer(ctx, buffer, 'sfx', .84)) &&
+        !((!ctx || !this.pendingDecodes.has(url)) && this.playIonianSfxMedia(url, () => this.playHit(cue === 'wHit')))) return false;
     this.recentIonianImpacts.set(url, now);
     return true;
   }
 
   /** Warm the short gameplay effects before combat begins; do not wait for the first hit. */
   public preloadChampionGameAudio(champion: ChampionKind): void {
-    this.ionianVoiceRequest++;
-    this.ionianPriorityUntil = 0;
+    this.ionianVoiceRequest.player++;
+    this.ionianVoiceRequest.bot++;
+    this.ionianPriorityUntil = { player: 0, bot: 0 };
     this.localIonianChampion = isIonianAudioChampion(champion) ? champion : undefined;
     if (this.localIonianChampion) {
-      if (!this.localIonianEnabled() || this.muted || this.gameVolume === 0) return;
+      if (this.muted || this.gameVolume === 0) return;
       const ctx = this.ensureContext();
       const priority = championClipUrl(this.localIonianChampion, 'rVoice');
       const clips = ionianLocalPreload(this.localIonianChampion);
-      for (const url of [priority, ...clips.filter(url => url !== priority)]) {
+      const readySfx = this.localIonianChampion === 'irelia'
+        ? (['wcharge', 'w', 'wHit', 'eplace', 'e', 'eHit'] as const).map(cue => ionianLocalClip('irelia', cue, 'sfx')!) : [];
+      for (const url of new Set([...readySfx, priority, ...clips])) {
         if (ctx) void this.warmClip(ctx, url);
-        else if (url.includes('Voice-')) this.getChampionGameClip(url, 'voice');
+        else this.getChampionGameClip(url, url.includes('Voice-') ? 'voice' : 'sfx');
       }
       return;
     }
@@ -297,7 +359,7 @@ export class SoundFXEngine {
     for (const audio of Object.values(this.yoneRClips)) {
       if (audio) this.syncClipVolume(audio, 'sfx', YONE_R_SFX_TRIM);
     }
-    for (const { audio, channel } of this.championGameClips.values()) this.syncClipVolume(audio, channel);
+    for (const { clips, channel } of this.championGameClips.values()) for (const audio of clips) this.syncClipVolume(audio, channel);
     if (this.yasuoWindLoop) this.syncClipVolume(this.yasuoWindLoop, 'sfx', .68);
     for (const clip of [...Object.values(this.yoneRVoices), ...Object.values(this.yoneEVoices)]) {
       if (clip) this.syncClipVolume(clip, 'voice');
@@ -326,7 +388,7 @@ export class SoundFXEngine {
     if (mute) {
       for (const audio of Object.values(this.yoneRClips)) audio?.pause();
       this.stopVoice();
-      for (const { audio } of this.championGameClips.values()) audio.pause();
+      for (const { clips } of this.championGameClips.values()) for (const audio of clips) audio.pause();
     }
   }
 
@@ -348,7 +410,7 @@ export class SoundFXEngine {
           bus.connect(this.master);
           this.buses[channel] = bus;
         }
-        for (const { audio, channel } of this.championGameClips.values()) this.routeClip(audio, channel);
+        for (const { clips, channel } of this.championGameClips.values()) for (const audio of clips) this.routeClip(audio, channel);
         if (this.yasuoWindLoop) this.routeClip(this.yasuoWindLoop, 'sfx', .68);
         this.syncVolume();
       }
@@ -422,6 +484,19 @@ export class SoundFXEngine {
     source.start(ctx.currentTime + delay);
   }
 
+  public playAtakhanCollapseRoar(): void {
+    this.playTone(92,43,.61,'sawtooth',.13);
+    this.playTone(136,57,.55,'triangle',.12,.035);
+    this.playNoiseBurst(.62,680,.18,.045);
+    this.playNoiseBurst(.28,1510,.11,.12);
+  }
+
+  public playTempleBell(note:number, correct:boolean):void {
+    const base=correct ? note : note*.67;
+    this.playTone(base,base*.99,.57,'sine',.095);
+    this.playTone(base*2.76,base*2.71,.32,'sine',.035);
+  }
+
   public playJump(): void {
     this.playTone(210, 460, 0.11, 'sine', 0.09);
     this.playNoiseBurst(0.08, 1200, 0.05);
@@ -447,6 +522,15 @@ export class SoundFXEngine {
     this.playTone(585, 780, 0.22, 'triangle', 0.06, 0.05);
   }
 
+  /** Charge has its own short blade cue plus voice, at any passive stack count. */
+  public playIreliaWCharge(): void {
+    this.playIonianCue('irelia', 'wcharge', () => {
+      this.playNoiseBurst(0.25, 2250, .095);
+      this.playTone(315, 565, .25, 'triangle', .08);
+      this.playTone(710, 1060, .21, 'sine', .06, .045);
+    });
+  }
+
   public playBlockProjectile(): void {
     this.playTone(880, 1320, 0.09, 'sine', 0.09);
   }
@@ -460,9 +544,10 @@ export class SoundFXEngine {
     if (typeof Audio === 'undefined') return;
     for (const part of YONE_R_CLIP_NAMES) {
       const existing = this.yoneRClips[part];
-      if (existing) { this.routeClip(existing, 'sfx', YONE_R_SFX_TRIM); continue; }
-      const audio = new Audio(`/assets/yone/r-audio/${part}.ogg`);
-      if (!audio.canPlayType('audio/ogg; codecs=vorbis')) continue;
+      const url = yoneREffectUrl(part);
+      if (existing && !existing.error && this.isCurrentMediaClip(existing, url)) { this.routeClip(existing, 'sfx', YONE_R_SFX_TRIM); continue; }
+      const audio = this.makeMediaClip(url);
+      if (!audio) continue;
       audio.preload = 'auto';
       this.yoneRClips[part] = audio;
       this.routeClip(audio, 'sfx', YONE_R_SFX_TRIM);
@@ -470,9 +555,10 @@ export class SoundFXEngine {
     }
     for (const line of YONE_R_VOICE_LINES) {
       const existing = this.yoneRVoices[line];
-      if (existing) { this.routeClip(existing, 'voice'); continue; }
-      const voice = new Audio(`/assets/yone/r-voice/${line}.ogg`);
-      if (!voice.canPlayType('audio/ogg; codecs=vorbis')) continue;
+      const url = yoneVoiceUrl('r',line);
+      if (existing && !existing.error && this.isCurrentMediaClip(existing, url)) { this.routeClip(existing, 'voice'); continue; }
+      const voice = this.makeMediaClip(url);
+      if (!voice) continue;
       voice.preload = 'auto';
       this.yoneRVoices[line] = voice;
       this.routeClip(voice, 'voice');
@@ -480,9 +566,10 @@ export class SoundFXEngine {
     }
     for (const line of [...YONE_E_LINES.cast, ...YONE_E_LINES.recall]) {
       const existing = this.yoneEVoices[line];
-      if (existing) { this.routeClip(existing, 'voice'); continue; }
-      const voice = new Audio(`/assets/yone/e-voice/${line}.ogg`);
-      if (!voice.canPlayType('audio/ogg; codecs=vorbis')) continue;
+      const url = yoneVoiceUrl('e',line);
+      if (existing && !existing.error && this.isCurrentMediaClip(existing, url)) { this.routeClip(existing, 'voice'); continue; }
+      const voice = this.makeMediaClip(url);
+      if (!voice) continue;
       voice.preload = 'auto';
       this.yoneEVoices[line] = voice;
       this.routeClip(voice, 'voice');
@@ -494,25 +581,29 @@ export class SoundFXEngine {
   private getChampionGameClip(url: string, channel: AudioChannel): HTMLAudioElement | undefined {
     if (typeof Audio === 'undefined') return;
     const cached = this.championGameClips.get(url);
-    if (cached && !cached.audio.error) return cached.audio;
-    const audio = new Audio(url);
-    if (!audio.canPlayType('audio/ogg; codecs=vorbis')) return;
+    const clips = cached?.clips.filter(clip => !clip.error && this.isCurrentMediaClip(clip, url)) ?? [];
+    // Only effects need overlap. Keep the media fallback bounded per variant.
+    const available = channel === 'voice' ? clips[0] : clips.find(clip => clip.paused || clip.ended);
+    if (available) return available;
+    if (clips.length >= 2) return;
+    const audio = this.makeMediaClip(url);
+    if (!audio) return;
     audio.preload = 'auto';
     this.routeClip(audio, channel);
-    this.championGameClips.set(url, { audio, channel });
+    this.championGameClips.set(url, { clips: [...clips, audio], channel });
     audio.load?.();
     return audio;
   }
 
   private playChampionCue(champion: AudioChampion | IonianAudioChampion, cue: string, count: number, channel: AudioChannel,
-    fallback: () => void = () => {}): boolean {
+    fallback: () => void = () => {}, owner: VoiceOwner = 'player'): boolean {
     if (count <= 0 || this.effectiveVolume(channel) === 0) return false;
     const url = championClipUrl(champion, cue, Math.floor(Math.random() * count));
     const ctx = this.ensureContext();
     if (ctx) {
       const buffer = this.getBuffer(ctx, url, championClipUrl(champion, cue));
       if (buffer && ctx.state === 'running') {
-        if (channel === 'voice') return this.playBufferedVoice(ctx, buffer);
+        if (channel === 'voice') return this.playBufferedVoice(ctx, buffer, owner);
         return Boolean(this.playBuffer(ctx, buffer, channel));
       }
       // Do not start a gesture-gated media player for every uncached variant on Safari.
@@ -521,7 +612,7 @@ export class SoundFXEngine {
     }
     const clip = this.getChampionGameClip(url, channel);
     if (!clip || clip.readyState < 3) { fallback(); return false; }
-    if (channel === 'voice') { this.playChampionVoiceClip(clip); return true; }
+    if (channel === 'voice') { this.playChampionVoiceClip(clip, owner); return true; }
     try { clip.currentTime = 0; void clip.play().catch(fallback); return true; }
     catch { fallback(); return false; }
   }
@@ -543,9 +634,9 @@ export class SoundFXEngine {
     else if (cue === 'respawn') this.playPotion();
   }
 
-  public playYoneGameVoice(cue: YoneGameCue, priority = false): boolean {
-    if ((!priority && this.voiceIsPlaying()) || Math.random() >= yoneVoiceChance(cue)) return false;
-    return this.playChampionCue('yone', cue, YONE_GAME_AUDIO[cue], 'voice');
+  public playYoneGameVoice(cue: YoneGameCue, priority = false, owner: VoiceOwner = 'player'): boolean {
+    if (!this.allowsVoice(owner, priority) || Math.random() >= yoneVoiceChance(cue)) return false;
+    return this.playChampionCue('yone', cue, YONE_GAME_AUDIO[cue], 'voice', undefined, owner);
   }
 
   public playYasuoSfx(cue: YasuoGameCue): boolean {
@@ -575,6 +666,7 @@ export class SoundFXEngine {
     if (!this.wantsYasuoWind || this.effectiveVolume('sfx') === 0) {
       if (this.windPlaybackRequested) {
         this.windPlaybackRequested = false;
+        this.windPlaybackAttempt++;
         this.activeWindBuffer?.stop();
         this.activeWindBuffer = undefined;
         this.yasuoWindLoop?.pause();
@@ -583,82 +675,90 @@ export class SoundFXEngine {
       return;
     }
     if (this.windPlaybackRequested) return;
-    this.windPlaybackRequested = true;
+    const attempt = ++this.windPlaybackAttempt;
     const url = championClipUrl('yasuo', 'wLoop');
     const ctx = this.ensureContext();
     const buffer = ctx && this.getBuffer(ctx, url);
     if (ctx && buffer) {
       this.activeWindBuffer = this.playBuffer(ctx, buffer, 'sfx', .68, true);
-      if (this.activeWindBuffer) return;
+      if (this.activeWindBuffer) { this.windPlaybackRequested = true; return; }
     }
     if (ctx && this.pendingDecodes.has(url)) {
+      this.windPlaybackRequested = true;
       // A looping wall can start late, but only if the wall is still out.
       void this.pendingDecodes.get(url)?.then(() => {
-        if (!this.windPlaybackRequested || this.activeWindBuffer) return;
+        if (attempt !== this.windPlaybackAttempt || !this.windPlaybackRequested || this.activeWindBuffer) return;
         this.windPlaybackRequested = false;
         this.syncYasuoWindPlayback();
       });
       return;
     }
-    if (typeof Audio === 'undefined') { this.windPlaybackRequested = false; return; }
-    if (!this.yasuoWindLoop) {
-      const clip = new Audio(url);
-      if (!clip.canPlayType('audio/ogg; codecs=vorbis')) { this.windPlaybackRequested = false; return; }
+    if (typeof Audio === 'undefined') return;
+    if (!this.yasuoWindLoop || this.yasuoWindLoop.error || !this.isCurrentMediaClip(this.yasuoWindLoop, url)) {
+      this.yasuoWindLoop?.pause();
+      const clip = this.makeMediaClip(url);
+      if (!clip) return;
       clip.loop = true;
       clip.preload = 'auto';
       this.yasuoWindLoop = clip;
     }
     const clip = this.yasuoWindLoop;
     this.routeClip(clip, 'sfx', .68);
-    try { void clip.play().catch(() => {}); } catch { /* Browser audio is optional. */ }
+    this.windPlaybackRequested = true;
+    const fail = () => {
+      if (attempt === this.windPlaybackAttempt) this.windPlaybackRequested = false;
+    };
+    try { void clip.play().catch(fail); } catch { fail(); }
   }
 
-  public playYasuoVoice(cue: YasuoGameCue, priority = false): boolean {
-    if ((!priority && this.voiceIsPlaying()) || Math.random() >= yasuoVoiceChance(cue)) return false;
-    return this.playChampionCue('yasuo', cue, YASUO_GAME_AUDIO[cue], 'voice');
+  public playYasuoVoice(cue: YasuoGameCue, priority = false, owner: VoiceOwner = 'player'): boolean {
+    if (!this.allowsVoice(owner, priority) || Math.random() >= yasuoVoiceChance(cue)) return false;
+    return this.playChampionCue('yasuo', cue, YASUO_GAME_AUDIO[cue], 'voice', undefined, owner);
   }
 
-  private playNamedVoice(url: string, alternate: string, media: () => HTMLAudioElement | undefined): boolean {
+  private playNamedVoice(url: string, alternate: string, media: () => HTMLAudioElement | undefined, owner: VoiceOwner): boolean {
     const ctx = this.ensureContext();
     const buffer = ctx && this.getBuffer(ctx, url, alternate);
-    if (ctx && buffer && ctx.state === 'running') return this.playBufferedVoice(ctx, buffer);
+    if (ctx && buffer && ctx.state === 'running') return this.playBufferedVoice(ctx, buffer, owner);
     if (ctx && this.pendingDecodes.has(url)) return false;
     this.preloadYoneR();
     const voice = media();
     if (!voice || voice.error || voice.readyState < 3) return false;
-    this.playChampionVoiceClip(voice);
+    this.playChampionVoiceClip(voice, owner);
     return true;
   }
 
-  public playYoneEVoice(phase: YoneEVoicePhase): void {
-    if (this.effectiveVolume('voice') === 0) return;
+  public playYoneEVoice(phase: YoneEVoicePhase, owner: VoiceOwner = 'player'): void {
+    if (this.effectiveVolume('voice') === 0 || !this.allowsVoice(owner, true)) return;
     const line = chooseYoneEVoice(phase);
-    if (line) this.playNamedVoice(yoneVoiceUrl('e', line), yoneVoiceUrl('e', YONE_E_LINES[phase][0]), () => this.yoneEVoices[line]);
+    if (line) this.playNamedVoice(yoneVoiceUrl('e', line), yoneVoiceUrl('e', YONE_E_LINES[phase][0]), () => this.yoneEVoices[line], owner);
   }
 
-  public playYoneRVoice(): void {
-    if (this.effectiveVolume('voice') === 0) return;
+  public playYoneRVoice(owner: VoiceOwner = 'player'): void {
+    if (this.effectiveVolume('voice') === 0 || !this.allowsVoice(owner, true)) return;
     const line = chooseYoneRVoice(this.lastYoneRVoice);
     const alternate = YONE_R_VOICE_LINES.find(candidate => candidate !== this.lastYoneRVoice &&
       this.decodedClips.has(yoneVoiceUrl('r', candidate))) ?? line;
-    if (this.playNamedVoice(yoneVoiceUrl('r', line), yoneVoiceUrl('r', alternate), () => this.yoneRVoices[line])) {
+    if (this.playNamedVoice(yoneVoiceUrl('r', line), yoneVoiceUrl('r', alternate), () => this.yoneRVoices[line], owner)) {
       this.lastYoneRVoice = this.decodedClips.has(yoneVoiceUrl('r', line)) ? line : alternate;
     }
   }
 
-  private playChampionVoiceClip(voice: HTMLAudioElement): void {
+  private playChampionVoiceClip(voice: HTMLAudioElement, owner: VoiceOwner): void {
     // Drop a voice cue if it is not buffered yet. Playing it later is worse
     // than skipping it because it would no longer match the animation.
     if (voice.readyState < 3) return;
     this.stopVoice();
+    this.activeVoiceOwner = owner;
     this.activeChampionVoice = voice;
+    const attempt = this.voicePlaybackAttempt;
     try {
       voice.currentTime = 0;
       void voice.play().catch(() => {
-        if (this.activeChampionVoice === voice) this.activeChampionVoice = undefined;
+        if (attempt === this.voicePlaybackAttempt) this.activeChampionVoice = undefined;
       });
     } catch {
-      if (this.activeChampionVoice === voice) this.activeChampionVoice = undefined;
+      if (attempt === this.voicePlaybackAttempt) this.activeChampionVoice = undefined;
     }
   }
 
@@ -672,6 +772,7 @@ export class SoundFXEngine {
     const fallback = () => {
       if (part === 'charge') this.playLastBreath();
       else if (part === 'dash') this.playSlash(true);
+      else if (part === 'hit') this.playHit(true);
     };
     if (ctx && this.pendingDecodes.has(url)) { fallback(); return; }
     this.preloadYoneR();

@@ -36,6 +36,14 @@ export function drawAtakhanAttack(ctx: CanvasRenderingContext2D, e: EnemyEntity)
     ctx.strokeRect(z.x, z.y, z.w, z.h);
     ctx.fillStyle = '#fb7185';
     ctx.fillRect(z.x, z.y + z.h - 3, z.w * progress, 3);
+    if (a.kind === 'dive') {
+      const cx=z.x+z.w/2, floor=z.y+z.h;
+      ctx.beginPath();ctx.ellipse(cx,floor, z.w*.5,10+4*progress,0,0,Math.PI*2);ctx.stroke();
+      if (a.resolved) {
+        const age=Math.min(1,(a.elapsed-a.windup)/.45);
+        ctx.beginPath();ctx.ellipse(cx,floor,42+112*age,8+26*age,0,0,Math.PI*2);ctx.stroke();
+      }
+    }
     if (a.resolved && a.kind === 'rupture') {
       for (let i = 0; i < 5; i++) {
         const x = z.x + z.w * (i + .5) / 5;
@@ -87,6 +95,23 @@ function drawingFrame(e: EnemyEntity, time: number): { name: string; count: numb
 
 /** Called in boss-local coordinates (flips with entity facing, foot origin at 0,0). */
 export function drawAtakhanSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, time: number): boolean {
+  if (!e.dead && e.atakhanFlightPose) {
+    const flight = getCachedImage(`${STRIPS}/flight.webp`);
+    if (flight) {
+      const cell=flight.naturalWidth/3, height=flight.naturalHeight;
+      const index=e.atakhanFlightPose==='lift'?0:e.atakhanFlightPose==='glide'?1:2;
+      const drawH=e.h*1.68, drawW=drawH*cell/height;
+      ctx.save();
+      if(e.atakhanFlightPose==='dive') {
+        ctx.strokeStyle='rgba(251,113,133,.39)';
+        ctx.lineWidth=2;
+        for (const x of [-26,0,26]) {ctx.beginPath();ctx.moveTo(x-20,-drawH*.77);ctx.lineTo(x-61,-drawH*1.25);ctx.stroke();}
+      }
+      ctx.drawImage(flight,index*cell,0,cell,height,-drawW/2,-drawH,drawW,drawH);
+      ctx.restore();
+      return true;
+    }
+  }
   const pose = drawingFrame(e, time);
   const chosen = getCachedImage(`${STRIPS}/${pose.name}.webp`);
   const sheet = chosen ?? (e.dead ? null : getCachedImage(`${STRIPS}/idle.webp`));

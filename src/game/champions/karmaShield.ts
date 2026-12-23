@@ -8,3 +8,12 @@ export function healFromKarmaE(target: { hp: number; maxHp: number }, healRatio:
   target.hp += heal;
   return heal;
 }
+
+/** Visual stamp only; shield values and lifetime remain owned by combat. */
+export interface KarmaEShieldVisual {
+  readonly appliedAt: number;
+  readonly expiresAt: number;
+}
+export function makeKarmaEShieldVisual(time: number, duration: number): KarmaEShieldVisual {
+  return { appliedAt: time, expiresAt: time + duration };
+}

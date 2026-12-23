@@ -19,6 +19,14 @@ export function stunBirdFrame(time: number): number {
   return Math.floor(Math.max(0, time) * 10) % FRAME_COUNT;
 }
 
+export function enemyControlLabelLayout(enemy: Pick<EnemyEntity, 'y' | 'w' | 'h'>) {
+  const size = Math.max(42, Math.min(78, enemy.w * .90));
+  const head = enemy.y + enemy.h - Math.max(enemy.h, 72);
+  const birdTop = head - size - 3;
+  const textSize = Math.max(11, Math.min(15, Math.round(size * .25)));
+  return { size, birdTop, textSize, iconSize: textSize + 5, labelY: birdTop - 3 };
+}
+
 export function drawEnemyControl(
   ctx: CanvasRenderingContext2D, enemy: ControlledEnemy & Pick<EnemyEntity, 'x' | 'y' | 'w' | 'h'>, time: number,
   images: { birds?: CanvasImageSource | null; stun?: CanvasImageSource | null; airborne?: CanvasImageSource | null },
@@ -27,21 +35,16 @@ export function drawEnemyControl(
   if (!status) return;
 
   const i = stunBirdFrame(time);
-  const size = Math.max(42, Math.min(78, enemy.w * .90));
+  const { size, birdTop, textSize, iconSize, labelY: y } = enemyControlLabelLayout(enemy);
   const x = enemy.x + enemy.w / 2;
-  const head = enemy.y + enemy.h - Math.max(enemy.h, 72);
-  const birdTop = head - size - 3;
   if (images.birds) ctx.drawImage(images.birds, i % COLUMNS * CELL, Math.floor(i / COLUMNS) * CELL,
     CELL, CELL, x - size / 2, birdTop, size, size);
 
   const label = status === 'stun' ? 'CHOÁNG' : 'HẤT TUNG';
-  const textSize = Math.max(11, Math.min(15, Math.round(size * .25)));
   const icon = images[status];
-  const iconSize = textSize + 5;
   const gap = 4;
-  const y = birdTop - 3;
   ctx.save();
-  ctx.font = `700 ${textSize}px system-ui, sans-serif`;
+  ctx.font = `700 ${textSize}px "Beaufort for LoL", Georgia, serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';

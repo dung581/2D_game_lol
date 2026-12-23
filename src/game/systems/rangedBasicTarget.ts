@@ -1,3 +1,4 @@
+import {isYoneBotUntargetable} from '../yone';
 import type { ChampionKind, EnemyEntity } from '../types';
 
 export const RANGED_BASIC_TURN_RATE = 11;
@@ -6,7 +7,7 @@ const BASIC_RANGES: Record<ChampionKind, number> = {
   karma: KARMA_TARGET_RANGE.basic, yasuo: 480, yone: 480, shen: 480, irelia: 480, zed: 480,
 };
 
-type Target = Pick<EnemyEntity, 'uid' | 'x' | 'y' | 'w' | 'h' | 'dead'>;
+type Target = Pick<EnemyEntity, 'uid' | 'x' | 'y' | 'w' | 'h' | 'dead'> & Partial<Pick<EnemyEntity,'bot'>>;
 export interface TargetView { x: number; y: number; width: number; height: number }
 
 export function isTargetInView(e: Target, v: TargetView): boolean {
@@ -25,7 +26,7 @@ function rankedTargets<T extends Target>(champion: ChampionKind | undefined, att
   if (!range || attacker.hp <= 0) return [];
   const x = attacker.x + attacker.w / 2;
   const y = attacker.y + attacker.h / 2;
-  return enemies.filter(e => !e.dead).map(e => ({
+  return enemies.filter(e => !e.dead && !isYoneBotUntargetable(e)).map(e => ({
     enemy: e, distance: (e.x + e.w / 2 - x) ** 2 + (e.y + e.h / 2 - y) ** 2,
   })).filter(e => e.distance <= range * range)
     .sort((a, b) => a.distance - b.distance || a.enemy.uid - b.enemy.uid)
@@ -70,3 +71,9 @@ export function drawRangedBasicTarget(ctx: CanvasRenderingContext2D, enemy: Targ
   ctx.stroke();
   ctx.restore();
 }
+
+// Small travel-speed tuning only; matching lifetimes keep full reach.
+export const KARMA_BASIC_BOLT_SPEED=590;
+export const KARMA_BASIC_BOLT_LIFETIME=.82;
+export const KARMA_BOT_BASIC_BOLT_SPEED=625;
+export const KARMA_BOT_BASIC_BOLT_LIFETIME=1.09;

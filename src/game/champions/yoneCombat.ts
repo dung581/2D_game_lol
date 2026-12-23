@@ -1,7 +1,8 @@
+import { limitSkillTravelX, safeSkillDestination } from '../systems/skillTerrain';
 import { addYoneWHitEffect, preloadYoneWHitEffect } from './yoneWHitEffect';
 import { ATAKHAN_LEGACY_KIND } from '../systems/atakhanStory';
 import { getWalkableSpanAt } from '../systems/terrainAwareness';
-import { aimMeleeBasicAttack, isBasicTargetable } from '../systems/meleeTargeting';
+import { aimMeleeBasicAttack, getLockedBasicTarget, isBasicTargetable } from '../systems/meleeTargeting';
 import { soundFX } from '../audio';
 import { yoneRReachesBody } from '../systems/attackGeometry';
 import { addShake, computeChampionStats, damageEnemy, knockupEnemy, spawnBurst, spawnFloatingText } from '../systems/combat';
@@ -16,6 +17,8 @@ import {
 } from '../worldData';
 import {
   YONE_MOVES,
+  YONE_E_ECHO_RATIO,
+  YONE_E_UNTARGETABLE_SECONDS,
   YONE_Q3_DASH,
   YONE_Q3_RECOVERY,
   YONE_R_DASH,
@@ -55,12 +58,13 @@ export function beginYoneAction(
   duration: number = YONE_MOVES[kind].duration
 ): void {
   const { x, y, facing } = ctx.player;
-  const endX = kind === 'r' ? clampYoneX(ctx, x + facing * YONE_R_DASH.distance) : x;
+  const endX = kind === 'r' ? limitSkillTravelX(ctx,ctx.player,x + facing * YONE_R_DASH.distance) : x;
   ctx.yone.action = {
     kind,
     elapsed: 0,
     duration,
     rGroundedAtCast: kind === 'r' ? ctx.player.onGround : undefined,
+    q3TargetUid: kind === 'q3' ? getLockedBasicTarget(ctx)?.uid : undefined,
     x,
     y,
     endX,
@@ -88,7 +92,7 @@ export function tryCastYoneSkill(ctx: GameEngineContext, skill: CombatSkill): vo
     if (ctx.yone.action?.kind !== 'eStart' && ctx.yone.action?.kind !== 'r') beginYoneRecall(ctx);
     return;
   }
-  const noCd = ctx.dev.noCooldown;
+  const noCd = ctx.dev.isDevMode && ctx.dev.noCooldown;
   const cooldown = { Q: p.cdQ, W: p.cdW, E: p.cdE, R: p.cdR }[skill];
   const isQ3 = skill === 'Q' && p.qStacks >= 2;
   const q3Locked = isQ3 && p.cdQ > 0.001;
@@ -120,8 +124,8 @@ export function tryCastYoneSkill(ctx: GameEngineContext, skill: CombatSkill): vo
       ctx.yone.spirit = { x: p.x, y: p.y, facing: p.facing, remaining: YONE_SPIRIT_DURATION, damage: new Map() };
       beginYoneAction(ctx, 'eStart');
       soundFX.playYoneEVoice('cast');
-      p.x = clampYoneX(ctx, p.x + p.facing * 58);
-      p.invulnTimer = Math.max(p.invulnTimer, 0.22);
+      p.x = limitSkillTravelX(ctx,p,p.x + p.facing * 58);
+      p.invulnTimer = Math.max(p.invulnTimer, YONE_E_UNTARGETABLE_SECONDS);
       if (!soundFX.playYoneGameSfx('eCast')) soundFX.playDash();
       spawnBurst(ctx, p.x + p.w / 2, p.y + p.h / 2, '#fb174c', 12, 160);
       break;
@@ -151,12 +155,11 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
   const p = ctx.player;
   ctx.yone.spirit = null;
   ctx.yone.action = null;
-  p.x = anchor.x;
-  p.y = anchor.y;
+  Object.assign(p,safeSkillDestination(ctx,p,anchor.x,anchor.y));
   p.facing = anchor.facing;
   p.vx = p.vy = 0;
   p.invulnTimer = Math.max(p.invulnTimer, 0.23);
-  p.cdE = ctx.dev.noCooldown ? 0 : p.maxCdE;
+  p.cdE = ctx.dev.isDevMode && ctx.dev.noCooldown ? 0 : p.maxCdE;
   soundFX.playYoneGameSfx('eEnd');
   if ([...anchor.damage].some(([enemy, damage]) => !enemy.dead && ctx.enemies.includes(enemy) && damage > 0)) {
     soundFX.playYoneGameSfx('ePop');
@@ -164,7 +167,7 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
   for (const [enemy, damage] of anchor.damage) {
     if (!enemy.dead && ctx.enemies.includes(enemy)) {
       const execute = isYoneExecuteReady(enemy, anchor);
-      const recallDamage = execute ? Math.ceil(enemy.hp) : damage * 0.3;
+      const recallDamage = execute ? Math.ceil(enemy.hp) : damage * YONE_E_ECHO_RATIO;
       damageEnemy(
         ctx,
         enemy,
@@ -175,7 +178,8 @@ function finishYoneRecall(ctx: GameEngineContext, anchor: YoneSpirit): void {
         'echo',
         'physical',
         (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
-        execute
+        execute,
+        { hitAudio: false },
       );
     }
   }
@@ -214,9 +218,10 @@ export function updateYoneCombat(ctx: GameEngineContext, dt: number): void {
     const start = action.kind === 'r' ? YONE_MOVES.r.strike.at : YONE_Q3_DASH.start;
     const end = action.kind === 'r' ? YONE_R_DASH.endAt : YONE_Q3_DASH.end;
     const progress = Math.max(0, Math.min(1, (action.elapsed - start) / (end - start)));
-    p.x = action.kind === 'r'
+    const intendedX = action.kind === 'r'
       ? action.x + (action.endX - action.x) * progress
-      : clampYoneX(ctx, action.x + action.facing * YONE_Q3_DASH.distance * progress);
+      : action.x + action.facing * YONE_Q3_DASH.distance * progress;
+    p.x = limitSkillTravelX(ctx,p,intendedX);
     p.facing = action.facing;
     p.vx = 0;
   }
@@ -233,7 +238,16 @@ export function updateYoneCombat(ctx: GameEngineContext, dt: number): void {
     updateYoneRTargets(ctx, action);
     if (crossesYoneRGust(previous, action.elapsed, strikeAt, !!action.rDidHit)) soundFX.playYoneR('gust');
   }
-  if (action.elapsed >= action.duration) ctx.yone.action = null;
+  if (action.elapsed >= action.duration) {
+    if(action.kind==='q3' && action.q3TargetHit && action.q3TargetUid!==undefined){
+      const target=ctx.enemies.find(enemy=>enemy.uid===action.q3TargetUid && isBasicTargetable(ctx,enemy));
+      if(target){
+        const gap=target.x+target.w/2-p.x-p.w/2;
+        if(Math.abs(gap)>1e-6)p.facing=gap>0?1:-1;
+      }
+    }
+    ctx.yone.action = null;
+  }
 }
 
 function updateYoneRTargets(ctx: GameEngineContext, action: YoneAction): void {
@@ -262,8 +276,8 @@ function updateYoneRTargets(ctx: GameEngineContext, action: YoneAction): void {
       }
       enemy.y = startY;
     } else {
-      enemy.x = startX + (targetX - startX) * eased;
-      enemy.y = startY + (targetY - startY) * eased;
+      const nextX=limitSkillTravelX(ctx,enemy,startX+(targetX-startX)*eased,12,false);
+      Object.assign(enemy,safeSkillDestination(ctx,enemy,nextX,startY+(targetY-startY)*eased,false,false));
     }
     enemy.vx = 0;
     enemy.vy = 0;
@@ -276,7 +290,7 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
   const lineAttack = action.kind === 'q3' || action.kind === 'r';
   const x = (lineAttack ? action.x : p.x) + p.w / 2;
   const y = (lineAttack ? action.y : p.y) + p.h / 2;
-  const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear).attack;
+  const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
   const damage = baseDmg * strike.multiplier;
   const hitType = action.kind === 'slashLeft' || action.kind === 'slashRight' ? 'basic' : 'skill';
   let hits = 0;
@@ -304,6 +318,7 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
         Math.abs(ey - y) <= strike.height + enemy.h * 0.25;
     if (!hit) continue;
     hits++;
+    if(action.kind==='q3' && enemy.uid===action.q3TargetUid)action.q3TargetHit=true;
     firstHit ??= enemy;
     const kind = action.kind === 'w' || action.kind === 'r' || action.kind === 'slashRight' ? 'magic' : 'physical';
     damageEnemy(
@@ -317,7 +332,7 @@ function applyYoneStrike(ctx: GameEngineContext, action: YoneAction, strike: Non
       kind,
       (deadEnemy) => handleEnemyDeath(ctx, deadEnemy),
       false,
-      { splitPhysicalMagic: action.kind === 'r' }
+      { splitPhysicalMagic: action.kind === 'r', hitAudio: false }
     );
     if (action.kind === 'w') addYoneWHitEffect(ctx.slashArcs, enemy, action.facing);
     if (lineAttack) knockupEnemy(ctx, enemy);

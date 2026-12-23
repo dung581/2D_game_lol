@@ -3,11 +3,11 @@ import { DUELIST_R_COOLDOWN } from './worldData';
 
 export const YONE_ASSETS = '/assets/yone';
 export const YONE_SPIRIT_DURATION = 4;
-export const YONE_COOLDOWNS = { Q: 0.8, W: 7, E: 10, R: DUELIST_R_COOLDOWN };
+export const YONE_COOLDOWNS = { Q: 0.8, W: 6, E: 10, R: DUELIST_R_COOLDOWN };
 export const YONE_Q3_RECOVERY = 0.25;
 export const YONE_Q3_DASH = { distance: 182, start: 0.06, end: 0.32 };
 export const YONE_R_DAMAGE_SCALE = 0.66;
-export const YONE_R_DASH = { distance: 356, endAt: 0.79 };
+export const YONE_R_DASH = { distance: 381, endAt: 0.79 };
 export const YONE_R_PULL_DURATION = 0.34;
 export const YONE_R_GUST_DELAY = 0.29;
 
@@ -18,7 +18,13 @@ export function crossesYoneRGust(previous: number, current: number, strikeAt: nu
 export const YONE_SPIRIT_TRAVEL_HINT = 'Nhập Xác trước khi chuyển vùng';
 export const YONE_RECALL_WINDUP = 0.18;
 export const YONE_RECALL_MAX_DURATION = 0.90;
-export const YONE_EXECUTE_HP_RATIO = 0.08;
+export const YONE_EXECUTE_HP_RATIO = 0.07;
+export const YONE_E_ECHO_RATIO = 0.40;
+export const YONE_E_UNTARGETABLE_SECONDS = 0.10;
+export function isYonePlayerUntargetable(champion: string, action: {kind:string;elapsed:number}|null|undefined):boolean {return champion==='yone' && action?.kind==='eStart' && action.elapsed<YONE_E_UNTARGETABLE_SECONDS;}
+export function isYoneBotUntargetable(enemy: {bot?: {champion:string; action?: {move:string;elapsed:number}|null}}):boolean {
+  const a=enemy.bot?.action;return enemy.bot?.champion==='yone' && a?.move==='e' && a.elapsed<YONE_E_UNTARGETABLE_SECONDS;
+}
 
 interface YoneStrike {
   at: number;
@@ -38,11 +44,11 @@ export const YONE_MOVES = {
   slashRight: { duration: 0.36, strike: { at: 0.16, reach: 84, height: 46, multiplier: 0.74, label: 'Chém phải' } },
   qLeft: { duration: 0.36, strike: { at: 0.16, reach: 172, height: 37, multiplier: 1.00, label: 'Q1 Tử Kiếm' } },
   qRight: { duration: 0.36, strike: { at: 0.16, reach: 172, height: 37, multiplier: 1.00, label: 'Q2 Tử Kiếm' } },
-  q3: { duration: 0.46, strike: { at: 0.17, reach: 225, height: 54, multiplier: 1.50, label: 'Q3 Tử Kiếm' } },
+  q3: { duration: 0.46, strike: { at: 0.17, reach: 248, height: 54, multiplier: 1.50, label: 'Q3 Tử Kiếm' } },
   w: { duration: 0.46, strike: { at: 0.20, reach: 153, height: 72, multiplier: 1.05, label: 'W Trảm Hồn' } },
   eStart: { duration: 0.24 },
   eBack: { duration: YONE_RECALL_MAX_DURATION },
-  r: { duration: 1.12, strike: { at: 0.55, reach: 390, height: 86, multiplier: 2.35 * YONE_R_DAMAGE_SCALE, label: 'R Đoạt Mệnh' } },
+  r: { duration: 1.12, strike: { at: 0.55, reach: 417, height: 86, multiplier: 2.35 * YONE_R_DAMAGE_SCALE, label: 'R Đoạt Mệnh' } },
 } satisfies Record<string, YoneMove>;
 
 export const YONE_R_PHASES = [
@@ -60,6 +66,8 @@ export interface YoneAction {
   rGroundedAtCast?: boolean;
   rDidHit?: boolean;
   basicTargetUid?: number;
+  q3TargetUid?: number;
+  q3TargetHit?: boolean;
   x: number;
   y: number;
   endX: number;

@@ -21,6 +21,10 @@ export function targetReticleAngle(age: number): number {
 }
 
 type Target = Pick<EnemyEntity, 'uid' | 'x' | 'y' | 'w' | 'h' | 'dead'>;
+export function targetReticleSize(target: Pick<Target, 'w' | 'h'>): number {
+  return Math.max(67, Math.min(128, Math.max(target.w, target.h) * 1.30));
+}
+
 const previousByCanvas = new WeakMap<CanvasRenderingContext2D, { uid: number; locked: boolean; since: number; last: number }>();
 
 export function eraseTargetReticleHistory(ctx: CanvasRenderingContext2D): void {
@@ -39,7 +43,7 @@ export function drawTargetReticle(ctx: CanvasRenderingContext2D, target: Target,
   previous.last = time;
   const age = time - previous.since;
   const frame = targetReticleFrame(age);
-  const size = Math.max(67, Math.min(128, Math.max(target.w, target.h) * 1.30)) * (locked ? 1 : .92);
+  const size = targetReticleSize(target) * (locked ? 1 : .92);
   const x = target.x + target.w / 2;
   const y = target.y + target.h * .46;
   ctx.save();

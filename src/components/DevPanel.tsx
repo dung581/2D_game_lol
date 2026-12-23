@@ -1,9 +1,9 @@
 import { ChevronDown, ChevronUp, Crosshair, Flame, LogOut, RotateCcw, Shield, Sparkles, Swords, Trash2 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { YasuoAnimName } from '../game/sprites';
+import { AnimationInspector } from './AnimationInspector';
 import { CombatSkill, DevUnitKind, EnemyKind, HudSnapshot, RegionId } from '../game/types';
 import type { ChampionKind } from '../game/types';
-import { CHAMPION_NAMES, CHAMPION_PORTRAITS, DEV_CHAMPION_LEVEL, ENEMY_TEMPLATES, isChampionKind } from '../game/worldData';
+import { CHAMPION_NAMES, CHAMPION_PORTRAITS, DEV_LEVEL_LIMIT, ENEMY_TEMPLATES, isChampionKind } from '../game/worldData';
 import { ALLY_CHAMPION_SKILLS, isPlayableIonianAlly } from '../game/champions/ioniaAlliesCombat';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../game/yone';
 
@@ -11,11 +11,12 @@ interface DevPanelProps {
   hud: HudSnapshot;
   onSelectUnit: (unit: DevUnitKind) => void;
   onSpawnUnit: () => void;
+  onSpawnPracticeLine: (count: 10 | 15) => void;
   onClearUnits: () => void;
   onTriggerAttack: () => void;
   onTriggerSkill: (skill: CombatSkill) => void;
   onTriggerAirborne: () => void;
-  onSelectYasuoAnim: (anim: YasuoAnimName | 'auto') => void;
+  onSelectAnimation: (id:string) => void;
   onUpdateConfig: (opts: {
     level?: number;
     timeScale?: number;
@@ -38,6 +39,10 @@ const ENEMY_UNIT_ORDER: EnemyKind[] = [
   'wasteland_scout',
   'spirit_wisp',
   'shadow_archer',
+  'temple_sentinel',
+  'temple_echo',
+  'falls_skimmer',
+  'falls_channeler',
   'boss_azakana',
   'noxus_trooper',
   'noxus_cannoneer',
@@ -47,31 +52,14 @@ const ENEMY_UNIT_ORDER: EnemyKind[] = [
   'boss_azir',
 ];
 
-const YASUO_ANIMS: Array<{ id: YasuoAnimName | 'auto'; label: string }> = [
-  { id: 'auto', label: 'Tự động' },
-  { id: 'idle', label: 'Đứng' },
-  { id: 'run', label: 'Chạy' },
-  { id: 'slash', label: 'Chém' },
-  { id: 'q_skill', label: 'Q' },
-  { id: 'w_skill', label: 'W' },
-  { id: 'e_skill', label: 'E' },
-  { id: 'eq_combo', label: 'EQ Combo' },
-  { id: 'r_1', label: 'R1' },
-  { id: 'r_2', label: 'R2' },
-  { id: 'r_3', label: 'R3' },
-  { id: 'r_4', label: 'R4' },
-  { id: 'wind_wall', label: 'Tường Gió' },
-  { id: 'q3_aura', label: 'Aura Q3' },
-  { id: 'q3_tornado', label: 'Lốc Q3' },
-  { id: 'hurt', label: 'Trúng đòn' },
-  { id: 'defeat', label: 'Ngã gục' },
-];
-
 const REGION_OPTIONS: Array<{ id: RegionId; label: string }> = [
   { id: 'ionia_village', label: 'Làng Ionia' },
   { id: 'wasteland_prologue', label: 'Đèo Hoang' },
   { id: 'ionia_bridge', label: 'Cầu Gió' },
   { id: 'ionia_forest', label: 'Rừng Ionia' },
+  { id: 'ionia_wind_temple', label: 'Đền Ba Chuông Gió' },
+  { id: 'ionia_spirit_falls',label: 'Thác Linh Thủy' },
+  { id: 'ionia_border_gate',label: 'Cổng Biên Ionia' },
   { id: 'noxus_bastion', label: 'Noxus' },
   { id: 'shurima_ruins', label: 'Shurima' },
 ];
@@ -80,11 +68,12 @@ export const DevPanel: React.FC<DevPanelProps> = ({
   hud,
   onSelectUnit,
   onSpawnUnit,
+  onSpawnPracticeLine,
   onClearUnits,
   onTriggerAttack,
   onTriggerSkill,
   onTriggerAirborne,
-  onSelectYasuoAnim,
+  onSelectAnimation,
   onUpdateConfig,
   onResetPlayer,
   onClearLogs,
@@ -242,6 +231,13 @@ export const DevPanel: React.FC<DevPanelProps> = ({
               </div>
             </div>
 
+            {selectedEnemyTemplate.botChampion && (
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300" aria-label="Chế độ bot">
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                Bot Thử thách
+              </p>
+            )}
+
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
@@ -300,27 +296,6 @@ export const DevPanel: React.FC<DevPanelProps> = ({
               <span className="font-bold text-teal-300">{championName} · Cấp {hud.level}</span>
             </div>
 
-            {/* Level */}
-            <div className="flex items-center justify-between border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-[11px]">
-              <span className="text-slate-400">Cấp độ</span>
-              <div className="flex items-center gap-1.5 font-mono-num">
-                <button
-                  type="button"
-                  onClick={() => onUpdateConfig({ level: Math.max(1, hud.level - 1) })}
-                  className="px-1.5 text-slate-300 hover:text-white cursor-pointer"
-                >
-                  -
-                </button>
-                <span className="text-slate-100">{hud.level}</span>
-                <button
-                  type="button"
-                  onClick={() => onUpdateConfig({ level: Math.min(DEV_CHAMPION_LEVEL, hud.level + 1) })}
-                  className="px-1.5 text-slate-300 hover:text-white cursor-pointer"
-                >
-                  +
-                </button>
-              </div>
-            </div>
 
             {isYone ? (
               <div>
@@ -369,24 +344,8 @@ export const DevPanel: React.FC<DevPanelProps> = ({
                 </p>
               </div>
             ) : (
-              <div>
-                <div className="mb-1 text-[11px] font-semibold text-slate-300">Xem Animation Yasuo</div>
-                <div className="grid grid-cols-4 gap-1">
-                  {YASUO_ANIMS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onSelectYasuoAnim(item.id)}
-                      className={`px-1.5 py-1 text-[10px] font-medium border transition-colors cursor-pointer truncate ${
-                        hud.devYasuoAnimOverride === item.id
-                          ? 'border-teal-400 bg-teal-950/70 text-teal-200'
-                          : 'border-slate-800 bg-slate-900/75 text-slate-300 hover:border-slate-600'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="grid grid-cols-4 gap-1">
+                {(['Q','W','E','R'] as const).map(skill=><button type="button" key={skill} className="border border-teal-800 bg-teal-950/50 px-1 py-1 text-[11px] text-teal-200" onClick={()=>onTriggerSkill(skill)}>Thử {skill}</button>)}
               </div>
             )}
 
@@ -416,6 +375,46 @@ export const DevPanel: React.FC<DevPanelProps> = ({
             </div>
           </div>
         )}
+
+            {/* Level */}
+            <div className="flex items-center justify-between border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-[11px]">
+              <span className="text-slate-400">Cấp độ</span>
+              <div className="flex items-center gap-1.5 font-mono-num">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ level: Math.max(1, hud.level - 1) })}
+                  className="px-1.5 text-slate-300 hover:text-white cursor-pointer"
+                >
+                  -
+                </button>
+                <input key={hud.level} aria-label="Nhập cấp độ Dev" type="number" min={1} max={DEV_LEVEL_LIMIT} step={1} defaultValue={hud.level}
+                  className="w-16 border border-slate-700 bg-slate-950 px-1 py-0.5 text-center text-slate-100"
+                  onBlur={e=>{const n=Number(e.currentTarget.value);if(e.currentTarget.value!==''&&Number.isFinite(n))onUpdateConfig({level:n});else e.currentTarget.value=String(hud.level);}}
+                  onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter')e.currentTarget.blur();}} />
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ level: Math.min(DEV_LEVEL_LIMIT, hud.level + 1) })}
+                  className="px-1.5 text-slate-300 hover:text-white cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+        <AnimationInspector champion={hud.champion} selected={hud.devAnimationOverride} onSelect={onSelectAnimation} />
+
+        <fieldset className="border-t border-slate-800 pt-2" aria-label="Hàng lính tập 1 máu">
+          <legend className="pr-2 text-[11px] font-semibold text-teal-200">Hàng lính tập · 1 máu</legend>
+          <p className="mb-1.5 text-[10px] text-slate-400">Làng Ionia · Lính đứng yên, dùng hồi chiêu thật</p>
+          <div className="flex gap-2">
+            {([10, 15] as const).map((count) => (
+              <button key={count} type="button" className="h-8 flex-1 cursor-pointer border border-slate-700 bg-slate-900 text-xs text-teal-200 hover:border-teal-400"
+                onClick={() => { onSpawnPracticeLine(count); setCollapsed(true); }}>
+                {count} lính
+              </button>
+            ))}
+          </div>
+        </fieldset>
 
         {/* 3. Playback Speed, Toggles & Arena */}
         <div className="border-t border-slate-800 pt-3 space-y-2">
