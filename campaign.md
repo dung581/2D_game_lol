@@ -81,10 +81,10 @@ Các mốc này điều khiển luồng Campaign, dù chưa có thẻ quest riê
 
 | NPC | Chức năng đã có | Có quest riêng không? |
 | :--- | :--- | :--- |
-| Hayun · Người Buôn Cổ Vật | Không bán Thẻ Thử Tướng mới; thẻ cũ vẫn dùng được. | Chưa. |
-| Karma · Làng | Tặng bình Poro (P01); bán bình HP **35&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, MP **40&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**; nâng % hồi độc lập; bình hồi trong 6 giây; Nhẫn Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+. | Có P01; các lần mua/nâng cấp không phải quest. |
+| Hayun · Người Buôn Cổ Vật | Không bán Thẻ Thử Tướng mới; thẻ cũ vẫn dùng được; bán Giày thường **400&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+. | Chưa. |
+| Karma · Làng | Tặng bình Poro (P01); bán bình HP **35&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, MP **40&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**; nâng % hồi độc lập; bình hồi trong 6 giây; Nhẫn Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+; bán Phong ấn hắc ám **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 10+. | Có P01; các lần mua/nâng cấp không phải quest. |
 | Shen · Làng | Bán Khiên Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+. | Chưa có quest phụ riêng; giao Q04 ở đền. |
-| Irelia · Làng | Bán Kiếm Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+, +10 Công và +2,5% hút máu toàn phần.  | Chưa có quest phụ riêng; giao Q06 ở cổng biên. |
+| Irelia · Làng | Bán Kiếm Doran **450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+, +10 Công và +2,5% hút máu toàn phần; bán Lưỡi hái **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 10+. | Chưa có quest phụ riêng; giao Q06 ở cổng biên. |
 | Bù nhìn tập kiếm | Thử kỹ năng, không có nhiệm vụ hoặc thưởng farm. | Không. |
 
 ## 6. Quy tắc hoàn thành, quay lại và nhận thưởng

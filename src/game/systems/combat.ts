@@ -17,7 +17,7 @@ import {
   Q3_MIN_COOLDOWN,
   getChampionQCooldown,
 } from '../worldData';
-import { ioniaGearBonus, getDoranShieldReduction, getOmnivampHeal, DORAN_RING_RESTORE, DORAN_RING_INTERVAL, isIoniaGearEquipped } from './ioniaGear';
+import { ioniaGearBonus, getDoranShieldReduction, getOmnivampHeal, DORAN_RING_RESTORE, DORAN_RING_INTERVAL, isIoniaGearEquipped, loseDarkSealStacks } from './ioniaGear';
 import { changeResource } from './combatResource';
 import { resetAllyChampionState } from '../champions/ioniaAlliesCombat';
 import type { GameEngineContext } from './context';
@@ -47,12 +47,12 @@ export interface ChampionComputedStats {
   omnivamp: number;
 }
 
-export function computeChampionStats(level: number, champion: ChampionKind, gear?: PlayerSaveData['ioniaGear']): ChampionComputedStats {
+export function computeChampionStats(level: number, champion: ChampionKind, gear?: PlayerSaveData['ioniaGear'], darkSealStacks=0): ChampionComputedStats {
   const safeLevel = Math.max(1, level);
   const delta = safeLevel - 1;
-  const bonus = ioniaGearBonus(gear);
+  const bonus = ioniaGearBonus(gear,darkSealStacks);
   return {
-    maxHp: Math.round(CHAMPION_BASE_STATS.hp + delta * CHAMPION_BASE_STATS.hpPerLevel),
+    maxHp: Math.round(CHAMPION_BASE_STATS.hp + delta * CHAMPION_BASE_STATS.hpPerLevel) + bonus.maxHp,
     attack: Math.round(CHAMPION_BASE_STATS.attack + delta * CHAMPION_BASE_STATS.attackPerLevel) + bonus.attack,
     magicPower: Math.round(CHAMPION_BASE_STATS.magicPower + delta * CHAMPION_BASE_STATS.magicPowerPerLevel) + bonus.magicPower,
     armor: computePlayerDefense(safeLevel, 'physical', champion) + bonus.defense,
@@ -680,6 +680,7 @@ export function damagePlayer(
 
   if (p.hp <= 0) {
     p.hp = 0;
+    if(loseDarkSealStacks(ctx.save))ctx.persistSave();
     resetPlayerCombatState(ctx, { keepVy: true });
     ctx.emitHud();
   }

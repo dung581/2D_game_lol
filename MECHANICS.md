@@ -66,7 +66,9 @@ Các giá trị là **mốc cơ sở chung**, chưa tính ngoại lệ lớp nh�
 | Giá bình theo bậc | HP: 35 + 10 × bậc HP; MP: 40 + 10 × bậc MP. Bậc gốc 0, tối đa 12; giá mua tối đa HP 155&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">, MP 160&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. |
 | Mua vật phẩm | Đủ vàng, cấp yêu cầu và đứng cạnh cửa hàng hợp lệ; điều kiện cụ thể theo danh mục. |
 | Bán vật phẩm | Giá bằng `floor(giá thực trả lúc mua / 3)`, tính theo từng đơn vị; chỉ bán vật phẩm đã mua và còn sở hữu. |
-| Trang bị | Chỉ cộng chỉ số/hiệu ứng khi đang đeo; tháo thì mất hiệu quả. Nhóm Starter dùng chung 1 ô; đổi trang bị tự trả món cũ vào ba lô. |
+| Trang bị | Chỉ cộng chỉ số/hiệu ứng khi đang đeo; tháo thì mất hiệu quả. Nhóm Starter dùng chung 1 ô. Ô Giày riêng chỉ đeo 1 đôi; đổi món cùng ô tự trả món cũ vào ba lô. Tốc chạy cộng từ giày không tăng lực nhảy hay tốc lướt. Ô trang bị farm riêng giới hạn một món/ô. |
+| Vàng thêm từ trang bị | Khi hạ quái/boss trong Campaign, cộng vàng đúng một lần vào số dư nếu đang đeo trang bị có hiệu ứng tương ứng. Không làm tròn theo số đồng rơi; không thưởng từ bù nhìn, bot tập hoặc Dev Mode. |
+| Chỉ số tích lũy từ trang bị | Chỉ tích khi đang đeo và hạ quái/boss thật trong Campaign; tính một lần mỗi lượt hạ. Tháo giữ lượng tích nhưng không cộng chỉ số; đeo lại khôi phục. Tử vong, bán hoặc thả món đó xóa lượng tích. Có giới hạn riêng từng vật phẩm. |
 | Vật phẩm tiêu hao | Dùng trừ số lượng; quà tặng miễn phí không bán lại. |
 | Ba lô | Cho xem, dùng, trang bị, tháo hoặc thả vật phẩm theo điều kiện phù hợp. |
 | Cửa hàng | Tab Mua/Bán dạng lưới; không tạm dừng game; rời phạm vi hoặc giao tranh tự đóng, hủy giao dịch chưa xác nhận. |

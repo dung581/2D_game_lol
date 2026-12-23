@@ -20,7 +20,7 @@ import {
   getStoryRespawnRegion,
 } from '../worldData';
 import { grantFirstPoroPotions } from '../save';
-import { IONIA_GEAR, equipIoniaGear, isIoniaGearEquipped, type IoniaGear } from './ioniaGear';
+import { IONIA_GEAR, equipIoniaGear, isIoniaGearEquipped, scytheKillGold, grantDarkSealKill, loseDarkSealStacks, type IoniaGear } from './ioniaGear';
 import { bridgeCleared, bridgeWaveRemaining } from './bridgeWave';
 import { ATAKHAN_LEGACY_KIND, ATAKHAN_QUEST, ATAKHAN_TRACE_HINT, getAtakhanTracePosition, hasPendingAtakhanTrace, isAtakhanOutroPlaying, unlockTempleFromAtakhan } from './atakhanStory';
 import { YONE_SPIRIT_TRAVEL_HINT } from '../yone';
@@ -136,12 +136,13 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   const item = IONIA_GEAR[key];
   if (ctx.gameState !== 'PLAYING' || ctx.save.currentRegion !== 'ionia_village'
     || getNearbyInteraction(ctx).npcId !== item.merchant) return { ok: false, message: 'Đứng cạnh đúng cửa hàng để mua.' };
-  if (key==='doranRing'&&!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng gần Karma và hoàn thành trò chuyện đầu tiên.'};
+  if ((key==='doranRing'||key==='darkSeal')&&!canOpenAreliaShop(ctx)) return {ok:false,message:'Hãy đứng gần Karma và hoàn thành trò chuyện đầu tiên.'};
   if (ctx.save.level < item.minLevel) return { ok: false, message: `Cần cấp ${item.minLevel} để mua trang bị.` };
   if (ctx.save.ioniaGear?.[key] || ctx.save.ioniaGearStored?.[key]) return { ok: false, message: 'Đã sở hữu trang bị này.' };
   if (ctx.save.gold < item.cost) return { ok: false, message: 'Không đủ vàng.' };
   ctx.save.gold -= item.cost;
   const previous=equipIoniaGear(ctx.save,key);
+  if(key==='darkSeal'){ctx.save.darkSealStacks=0;ctx.recalcPlayerStats();}
   if(previous==='doranRing')ctx.doranRingRecovery=undefined;
   soundFX.playCoin();
   ctx.persistSave();
@@ -322,6 +323,7 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
       ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:true};
     }
     if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;
+    if(item==='darkSeal')ctx.recalcPlayerStats();
     ctx.persistSave();ctx.emitHud();
     return {ok:true,message:equip?(previous?`Đã đổi trang bị; ${IONIA_GEAR[previous].title} về ba lô.`:'Đã trang bị.'):'Đã gỡ vào ba lô.'};
   }
@@ -335,6 +337,7 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
       if (ctx.save.ioniaGear?.[item]) return {ok:false,message:'Gỡ trang bị trước khi thả.'};
       if (!ctx.save.ioniaGearStored?.[item]) return {ok:false,message:'Không có vật phẩm.'};
       ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:false};
+      if(item==='darkSeal')loseDarkSealStacks(ctx.save);
     } else if (item==='hp' && ctx.save.hpPotions>0) {shopPrice=spendShopStockPrice(ctx.save,item);shopPurchased=shopPrice!==undefined;ctx.save.hpPotions--;}
     else if (item==='mp' && (ctx.save.manaPotions??0)>0) {shopPrice=spendShopStockPrice(ctx.save,item);shopPurchased=shopPrice!==undefined;ctx.save.manaPotions=(ctx.save.manaPotions??0)-1;}
     else if (item==='trial' && (ctx.save.trialCards??0)>0) {shopPrice=spendShopStockPrice(ctx.save,item);shopPurchased=shopPrice!==undefined;ctx.save.trialCards=(ctx.save.trialCards??0)-1;}
@@ -649,6 +652,14 @@ export function handleEnemyDeath(ctx: GameEngineContext, e: EnemyEntity): void {
     }
   }
 
+  // Extra gold is paid once, directly, rather than rounded across coin drops.
+  const scytheBonus = !e.isDummy && (e.isBoss || !e.bot) ? scytheKillGold(ctx.save.ioniaGear,e.isBoss) : 0;
+  if(scytheBonus>0){
+    ctx.save.gold+=scytheBonus;
+    spawnFloatingText(ctx,e.x+e.w/2,e.y-16,`+${scytheBonus} vàng · Lưỡi hái`,'#facc15',.8);
+  }
+  const sealBonus=!e.isDummy&&(e.isBoss||!e.bot)?grantDarkSealKill(ctx.save,e.isBoss):0;
+  if(sealBonus>0)spawnFloatingText(ctx,e.x+e.w/2,e.y-30,`+${sealBonus.toLocaleString('vi-VN')} SMPT`,'#c084fc',.8);
   ctx.save.totalKills += 1;
   grantExp(ctx, e.expReward * (REGION_EXP_MULTIPLIER[region.id] ?? 1));
 

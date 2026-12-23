@@ -143,6 +143,8 @@ export interface PlayerSaveData {
   metChampions?: TrialChampion[];
   bagDrops?: BagGroundDrop[];
   ioniaGearStored?: Partial<Record<IoniaGear, boolean>>;
+  /** Dark Seal stack count in half-AP units (0–60). */
+  darkSealStacks?: number;
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   currentRegion: RegionId;
@@ -400,6 +402,7 @@ export interface HudSnapshot {
   manaPotionCooldown?: number;
   manaPotionRegenMaxDuration?: number;
   ioniaGearStored?: PlayerSaveData['ioniaGearStored'];
+  darkSealStacks?: number;
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   hpPotionCooldown: number;

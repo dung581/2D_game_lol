@@ -1,4 +1,5 @@
 import {buildQuestJournal} from '../game/systems/questJournal';
+import { IONIA_GEAR, isIoniaGearEquipped, sanitizeDarkSealStacks, DARK_SEAL_MAX_STACKS } from '../game/systems/ioniaGear';
 import { GameVersionLabel } from './GameVersionLabel';
 import { MANA_POTION_ICON_SRC, sanitizeManaPotionPercent, MANA_POTION_SECONDS } from '../game/systems/bagItems';
 import { SkillResourceCost, type SkillResourceCostValue } from './SkillResourceCost';
@@ -230,6 +231,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             {hud.resource && <CombatResourceBar champion={hud.champion} resource={hud.resource} shield={hud.yoneShield} />}
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} shield={hud.yoneShield} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
+              {isIoniaGearEquipped(hud.ioniaGear,'darkSeal') && <DarkSealStatus stacks={hud.darkSealStacks} />}
               {q3Seconds > 0 && (
                 <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
                   <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
@@ -752,6 +754,16 @@ function TimedStatusIcon({ src, remaining, maxDuration, title, description, bord
       </span>
     </StatusTooltip>
   );
+}
+
+function DarkSealStatus({stacks}: {stacks?: number}) {
+  const count=sanitizeDarkSealStacks(stacks);
+  return <StatusTooltip label="Phong ấn hắc ám" detail={`Đã tích ${count}/${DARK_SEAL_MAX_STACKS} stack · +${(count/2).toLocaleString('vi-VN')} SMPT. Tử vong mất toàn bộ stack.`}>
+    <span data-dark-seal-status="" className="relative block h-6 w-6 overflow-hidden border border-violet-400/80">
+      <img src={IONIA_GEAR.darkSeal.icon} alt="" className="h-full w-full object-cover" />
+      <span data-dark-seal-stack="" aria-hidden="true" className="absolute bottom-0 right-0 bg-slate-950/90 px-0.5 text-[10px] font-bold leading-none text-amber-200 font-mono-num">{count}</span>
+    </span>
+  </StatusTooltip>;
 }
 
 function PassiveStatus({ champion, cd, maxCd, shieldWindow = 0, shield = 0, ireliaStacks = 0, ireliaRemaining = 0 }: { champion: HudSnapshot['champion']; cd: number; maxCd: number; shieldWindow?: number; shield?:number; ireliaStacks?: number; ireliaRemaining?: number }) {

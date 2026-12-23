@@ -80,7 +80,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     nearbyHudTargets.sort(byDistance)[0];
 
   const nearby = getNearbyInteraction(ctx);
-  const computedStats = computeChampionStats(ctx.save.level, champion, ctx.save.ioniaGear);
+  const computedStats = computeChampionStats(ctx.save.level, champion, ctx.save.ioniaGear,ctx.save.darkSealStacks);
   const ireliaStacks = champion === 'irelia' ? ctx.allyChampion?.ireliaPassiveStacks ?? 0 : 0;
 
   return {
@@ -97,7 +97,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     armor: computedStats.armor,
     magicResist: computedStats.magicResist,
     attackSpeed: (champion === 'shen' ? shenQSpeed(ctx.allyChampion) : ireliaPassiveAttackSpeedMultiplier(ireliaStacks)) / getChampionBasicAttackTime(champion, ctx.save.level),
-    moveSpeed: getChampionMoveSpeed(champion),
+    moveSpeed: getChampionMoveSpeed(champion,ctx.save.ioniaGear),
     exp: ctx.save.exp,
     expToNext: ctx.save.expToNext,
     gold: ctx.save.gold,
@@ -115,6 +115,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     manaPotionCooldown:p.manaPotionCooldown??0,
     manaPotionRegenMaxDuration:p.manaPotionRegenMaxDuration??0,
     ioniaGearStored:ctx.save.ioniaGearStored,
+    darkSealStacks:ctx.save.darkSealStacks,
     firstPotionGranted: ctx.save.firstPotionGranted,
     hpPotionHealPercent: ctx.save.hpPotionHealPercent,
     hpPotionCooldown: p.hpPotionCooldown,

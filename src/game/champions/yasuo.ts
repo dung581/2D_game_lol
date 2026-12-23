@@ -51,7 +51,7 @@ export function tryBasicAttackYasuo(ctx: GameEngineContext): void {
     }
   }
   if (target) {
-    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear).attack;
+    const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
     damageEnemy(
       ctx,
       target,
@@ -79,7 +79,7 @@ export function tryCastQ(ctx: GameEngineContext): void {
   p.cdQ = isQ3 ? Q3_MIN_COOLDOWN : noCd ? 0 : p.maxCdQ;
   p.attackAnimTimer = 0.30 / qSpeedScale;
 
-  const baseDmg = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear).attack;
+  const baseDmg = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
 
   // If Q is cast during E dash -> EQ Circular Wind Slash!
   if (p.dashingTimer > 0) {
@@ -373,7 +373,7 @@ export function updateUltSequence(ctx: GameEngineContext, dt: number): void {
   p.vy = 0;
 
   const elapsed = LAST_BREATH.duration - p.ultTimer;
-  const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear).attack;
+  const baseDmg = computeChampionStats(ctx.save.level, ctx.getChampion(), ctx.save.ioniaGear,ctx.save.darkSealStacks).attack;
 
   // Smoothly drive Yasuo through Startup Leap -> Aerial Flurry -> Ground Slam Finisher
   if (elapsed < 0.11) {

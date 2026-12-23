@@ -4,12 +4,16 @@ export const IONIA_GEAR = {
   doranBlade: { title: 'Kiếm Doran', cost: 450, slot: 'starter', attack: 10, defense: 0, merchant: 'merchant_irelia', icon: '/assets/items/doran-blade.png', minLevel: 3, omnivamp: 0.025 },
   doranRing: { title: 'Nhẫn Doran', cost: 450, slot: 'starter', attack: 0, defense: 0, magicPower: 10, merchant: 'merchant_arelia', icon: '/assets/items/doran-ring.png', minLevel: 3 },
   doran: { title: 'Khiên Doran', cost: 450, slot: 'starter', attack: 0, defense: 0, merchant: 'merchant_shen', icon: '/assets/items/doran-shield.png', minLevel: 3 },
+  boots: { title: 'Giày thường', cost: 400, slot: 'boots', attack: 0, defense: 0, moveSpeed: 10, merchant: 'merchant_hayun', icon: '/assets/items/boots.png', minLevel: 3 },
+  scythe: { title: 'Lưỡi hái', cost: 650, slot: 'scythe', attack: 15, defense: 0, merchant: 'merchant_irelia', icon: '/assets/items/scythe.png', minLevel: 10, monsterGold: 2, bossGold: 6 },
+  darkSeal: { title: 'Phong ấn hắc ám', cost: 650, slot: 'darkSeal', attack: 0, defense: 0, magicPower: 15, maxHp: 50, merchant: 'merchant_arelia', icon: '/assets/items/dark-seal.png', minLevel: 10 },
 } as const;
 export type IoniaGear = keyof typeof IONIA_GEAR;
 export const IONIA_GEAR_IDS = Object.keys(IONIA_GEAR) as IoniaGear[];
 export type IoniaGearSlot = typeof IONIA_GEAR[IoniaGear]['slot'];
+export const IONIA_GEAR_SLOT_LABELS:Record<IoniaGearSlot,string>={starter:'Starter',boots:'Giày',scythe:'Lưỡi hái',darkSeal:'Phong ấn'};
 export const IONIA_GEAR_SLOTS=[...new Set(IONIA_GEAR_IDS.map(id=>IONIA_GEAR[id].slot))];
-type GearLoadout=Pick<PlayerSaveData,'ioniaGear'|'ioniaGearStored'>;
+type GearLoadout=Pick<PlayerSaveData,'ioniaGear'|'ioniaGearStored'|'darkSealStacks'>;
 export function equippedGearInSlot(owned:GearLoadout['ioniaGear'],slot:IoniaGearSlot):IoniaGear|undefined {
   return IONIA_GEAR_IDS.find(id=>IONIA_GEAR[id].slot===slot&&owned?.[id]===true);
 }
@@ -18,6 +22,8 @@ export function isIoniaGearEquipped(owned:GearLoadout['ioniaGear'],id:IoniaGear)
 }
 /** Migrate older saves with multiple equipped items into one slot per category, retaining all ownership. */
 export function normalizeIoniaGearLoadout(s:GearLoadout):void {
+  if(!s.ioniaGear?.darkSeal&&!s.ioniaGearStored?.darkSeal)delete s.darkSealStacks;
+  else s.darkSealStacks=sanitizeDarkSealStacks(s.darkSealStacks);
   if(!s.ioniaGear&&!s.ioniaGearStored)return;
   const equipped={...s.ioniaGear},stored={...s.ioniaGearStored};
   for(const id of IONIA_GEAR_IDS){
@@ -43,6 +49,36 @@ export const DORAN_RING_RESTORE=3;
 export const DORAN_RING_INTERVAL=5;
 export const DORAN_RING_DESCRIPTION='+10 Sức mạnh phép thuật. Gây sát thương kích hoạt hồi 3 MP sau 5 giây; không cộng dồn hoặc kéo dài thời gian.';
 export const DORAN_SHIELD_DESCRIPTION = 'Mỗi 1% máu đã mất giảm 1 sát thương vật lý/phép hoặc 0,5 sát thương chuẩn mỗi đòn. Tối đa 40% sát thương vật lý/phép và 20% sát thương chuẩn sau phòng thủ, trước khiên. Không giảm sát thương kết liễu.';
+export const BOOTS_DESCRIPTION='+10 Tốc độ di chuyển. Chỉ trang bị một đôi giày, không tăng tốc lướt hoặc lực nhảy.';
+export const SCYTHE_DESCRIPTION=`+15 Công kích. Hạ quái nhận thêm ${IONIA_GEAR.scythe.monsterGold} vàng; hạ boss nhận thêm ${IONIA_GEAR.scythe.bossGold} vàng. Tối đa một Lưỡi hái được trang bị.`;
+export const DARK_SEAL_MAX_STACKS=60;
+export const DARK_SEAL_DESCRIPTION='+15 SMPT · +50 HP. Hạ quái +0,5 SMPT, hạ boss +1,5 SMPT (tối đa +30 SMPT). Gỡ giữ stack nhưng không cộng chỉ số; tử vong, bán hoặc thả mất toàn bộ stack.';
+export function sanitizeDarkSealStacks(value:unknown):number {
+  return typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(DARK_SEAL_MAX_STACKS,Math.floor(value))):0;
+}
+export function grantDarkSealKill(s:GearLoadout,boss:boolean):number {
+  if(!isIoniaGearEquipped(s.ioniaGear,'darkSeal'))return 0;
+  const before=sanitizeDarkSealStacks(s.darkSealStacks);
+  s.darkSealStacks=Math.min(DARK_SEAL_MAX_STACKS,before+(boss?3:1));
+  return (s.darkSealStacks-before)/2;
+}
+export function loseDarkSealStacks(s:GearLoadout):boolean {
+  if(!s.darkSealStacks)return false;
+  s.darkSealStacks=0;return true;
+}
+export function getGearDescription(id:IoniaGear):string {
+  switch(id){
+    case 'doran':return DORAN_SHIELD_DESCRIPTION;
+    case 'doranBlade':return DORAN_BLADE_DESCRIPTION;
+    case 'doranRing':return DORAN_RING_DESCRIPTION;
+    case 'boots':return BOOTS_DESCRIPTION;
+    case 'scythe':return SCYTHE_DESCRIPTION;
+    case 'darkSeal':return DARK_SEAL_DESCRIPTION;
+  }
+}
+export function getEquippedMoveSpeedBonus(owned?:PlayerSaveData['ioniaGear']):number {
+  return isIoniaGearEquipped(owned,'boots')?IONIA_GEAR.boots.moveSpeed:0;
+}
 export const getIoniaGearIcon = (id:IoniaGear):string => IONIA_GEAR[id].icon;
 
 export function getDoranShieldReduction(damage:number,hp:number,maxHp:number,trueDamage:boolean):number {
@@ -52,8 +88,13 @@ export function getDoranShieldReduction(damage:number,hp:number,maxHp:number,tru
   return Math.floor(Math.min(missingPercent * (trueDamage?.5:1),damage * (trueDamage?.2:.4)));
 }
 
-export function ioniaGearBonus(owned?: PlayerSaveData['ioniaGear']) {
-  return { attack: isIoniaGearEquipped(owned,'doranBlade') ? IONIA_GEAR.doranBlade.attack : 0, defense: 0, magicPower: isIoniaGearEquipped(owned,'doranRing') ? IONIA_GEAR.doranRing.magicPower : 0, omnivamp: isIoniaGearEquipped(owned,'doranBlade') ? IONIA_GEAR.doranBlade.omnivamp : 0 };
+export function scytheKillGold(owned:PlayerSaveData['ioniaGear'],boss:boolean):number {
+  return isIoniaGearEquipped(owned,'scythe')?(boss?IONIA_GEAR.scythe.bossGold:IONIA_GEAR.scythe.monsterGold):0;
+}
+
+export function ioniaGearBonus(owned?: PlayerSaveData['ioniaGear'],darkSealStacks=0) {
+  const sealEquipped=isIoniaGearEquipped(owned,'darkSeal');
+  return { attack: (isIoniaGearEquipped(owned,'doranBlade') ? IONIA_GEAR.doranBlade.attack : 0)+(isIoniaGearEquipped(owned,'scythe')?IONIA_GEAR.scythe.attack:0), defense: 0, magicPower: (isIoniaGearEquipped(owned,'doranRing') ? IONIA_GEAR.doranRing.magicPower : 0)+(sealEquipped?IONIA_GEAR.darkSeal.magicPower+sanitizeDarkSealStacks(darkSealStacks)/2:0), maxHp:sealEquipped?IONIA_GEAR.darkSeal.maxHp:0, omnivamp: isIoniaGearEquipped(owned,'doranBlade') ? IONIA_GEAR.doranBlade.omnivamp : 0 };
 }
 
 /** Omnivamp uses resolved damage after mitigation, before shield and HP caps. */

@@ -1,3 +1,5 @@
+import type { PlayerSaveData } from './types';
+import { getEquippedMoveSpeedBonus } from './systems/ioniaGear';
 import type { CombatResourceConfig } from './systems/combatResource';
 import { ChampionKind, EnemyKind, EnemySpawn, Platform, QuestDef, RegionDef, RegionId } from './types';
 
@@ -95,7 +97,7 @@ export const CHAMPION_BASE_STATS = {
   moveSpeed: 320,
 } as const;
 
-export function getChampionMoveSpeed(champion: ChampionKind): number {
+function getBaseChampionMoveSpeed(champion: ChampionKind): number {
   return champion === 'karma' ? 295 : CHAMPION_BASE_STATS.moveSpeed;
 }
 
@@ -1012,3 +1014,7 @@ export const REGION_EXP_MULTIPLIER: Partial<Record<RegionId, number>> = {
   noxus_bastion: 32,
   shurima_ruins: 64,
 };
+
+export function getChampionMoveSpeed(champion: ChampionKind, gear?: PlayerSaveData['ioniaGear']): number {
+  return getBaseChampionMoveSpeed(champion) + getEquippedMoveSpeedBonus(gear);
+}

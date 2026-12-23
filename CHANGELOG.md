@@ -10,6 +10,10 @@
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |
 | :--- | :--- | :--- | :--- |
+| **Giao diện** | 🔵 **Cập nhật** | **Phong ấn hắc ám** | Status bar hiển thị icon kèm số stack (0–60) khi đang đeo. Tháo trang bị ẩn icon; tooltip cho biết SMPT đã tích. |
+| **Trang bị** | 🟢 **Thêm mới** | **Phong ấn hắc ám** | Karma bán **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, Lv10+, +15 SMPT, +50 HP. Hạ quái +0,5 SMPT, boss +1,5 SMPT, tối đa +30 SMPT tích lũy. Gỡ giữ stack; chết, bán hoặc thả mất stack. |
+| **Trang bị** | 🟢 **Thêm mới** | **Lưỡi hái** | Irelia bán **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, Lv10+, +15 Công vật lý; hạ quái +2&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">, hạ boss +6&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. Chỉ một Lưỡi hái được trang bị; không thưởng vàng trong Dev Mode. |
+| **Trang bị** | 🔵 **Cập nhật** | **Giày thường** | Hayun bán **400&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, cấp 3+, **+10 tốc độ di chuyển**. Có một ô Giày riêng, đeo cùng một Starter; không cộng dồn giày và không thay đổi quãng lướt/lực nhảy. |
 | **Tài liệu** | 🟠 **Sửa lỗi** | **Cột giá ITEMS** | Mở rộng cột mua/bán để số tiền và icon vàng cùng dòng như bảng nâng cấp, giữ giá ở dạng text. |
 | **Giao diện** | 🟠 **Sửa lỗi** | **Icon giá vàng** | Số vàng đứng trước icon, giá và icon cùng hàng trong shop và các bảng tài liệu. |
 | **Cân bằng** | 🔴 **Nerf** | **Một ô Starter** | Ba món Doran dùng chung một ô. Có thể mua và giữ cả ba; đổi món sẽ tự đưa món cũ về ba lô, chỉ món đang đeo có hiệu lực. Save cũ giữ một món, không mất các món khác. |

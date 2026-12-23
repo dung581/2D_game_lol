@@ -328,7 +328,7 @@ export function tryBasicAttackAllyChampion(ctx: GameEngineContext): void {
   if (champ === 'karma' && !target) return;
   const onlyUid = champ !== 'karma' ? aimMeleeBasicAttack(ctx) : undefined;
 
-  const stats = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear);
+  const stats = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear,ctx.save.darkSealStacks);
   const attackSpeed = champ === 'irelia' ? ireliaPassiveAttackSpeedMultiplier(state.ireliaPassiveStacks) : champ === 'shen' ? shenQSpeed(state) : 1;
   p.basicAttackCooldown = getChampionBasicAttackTime(champ, ctx.save.level) / attackSpeed;
   const basicDur = (champ === 'karma' ? 0.5 : 0.3) / attackSpeed;
@@ -436,7 +436,7 @@ export function tryCastAllyChampionSkill(ctx: GameEngineContext, skill: CombatSk
   const state = ctx.allyChampion;
   if (p.hp <= 0 || state.ireliaWHold !== undefined || state.ireliaRLaunch !== undefined || state.shenR !== undefined) return;
 
-  const stats = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear);
+  const stats = computeChampionStats(ctx.save.level, champ, ctx.save.ioniaGear,ctx.save.darkSealStacks);
   const px = p.x + p.w / 2;
   const py = p.y + p.h * 0.44;
   const cds = getAllyChampionCooldowns(champ, ctx.save.level);
@@ -881,7 +881,7 @@ function releaseIreliaW(ctx: GameEngineContext, heldSeconds = 0): void {
   state.ireliaWReleased = true;
   state.actionKind = 'w';
   state.actionDuration = state.actionTimer = IRELIA_W_RECOVERY;
-  const stats = computeChampionStats(ctx.save.level, 'irelia', ctx.save.ioniaGear);
+  const stats = computeChampionStats(ctx.save.level, 'irelia', ctx.save.ioniaGear,ctx.save.darkSealStacks);
   const px = p.x + p.w / 2;
   const py = p.y + p.h * .44;
   soundFX.playIonianCue('irelia', 'w', () => soundFX.playSlash());
@@ -913,7 +913,7 @@ function tickIreliaECut(ctx: GameEngineContext, dt: number): void {
   state.ireliaECutDelay = undefined;
   cut.at = ctx.time;
   const {left,right,top,bottom} = ireliaELineBounds(cut);
-  const {magicPower} = computeChampionStats(ctx.save.level,'irelia',ctx.save.ioniaGear);
+  const {magicPower} = computeChampionStats(ctx.save.level,'irelia',ctx.save.ioniaGear,ctx.save.darkSealStacks);
   soundFX.playIonianCue('irelia','e',()=>soundFX.playBlockProjectile());
   hitEnemiesInBox(ctx,left,right,top,bottom,magicPower * IRELIA_E_MAGIC_RATIO,
     'E Bước Nhảy Hoàn Vũ','magic','skill',
@@ -1112,7 +1112,7 @@ export function updateAllyChampionCombat(ctx: GameEngineContext, dt: number, ire
   // Shen E shadow dash collision while dashing
   if (champ === 'shen' && state.actionKind === 'e' && ctx.player.dashingTimer > 0) {
     const p = ctx.player;
-    const ap = computeChampionStats(ctx.save.level, 'shen', ctx.save.ioniaGear).magicPower;
+    const ap = computeChampionStats(ctx.save.level, 'shen', ctx.save.ioniaGear,ctx.save.darkSealStacks).magicPower;
     for (const e of ctx.enemies) {
       if (!isBasicTargetable(ctx,e) || state.dashHitIds.has(e.uid)) continue;
       if (e.x + e.w >= p.x - 10 && e.x <= p.x + p.w + 10 && e.y + e.h >= p.y - 10 && e.y <= p.y + p.h + 10) {

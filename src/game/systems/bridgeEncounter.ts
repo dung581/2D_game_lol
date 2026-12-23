@@ -1,5 +1,6 @@
 import { updateBridgeAllyTactics, cancelBridgeAllyCasts, bridgeAllyBox, type BridgeAllyBrain } from './bridgeAllyCombat';
 import { ireliaWGuardMultiplier } from '../champions/ireliaWBalance';
+import { scytheKillGold, grantDarkSealKill } from './ioniaGear';
 import { recordCampaignChampions } from './championTrial';
 import { grantExp } from './quests';
 import { atakhanPhaseAt, bridgeArenaBounds, bridgePhaseHpFloor, BRIDGE_PHASE_SCENE_SECONDS, BRIDGE_COLLAPSE_SECONDS, BRIDGE_INTEGRITY_LIMIT_SECONDS, BRIDGE_INTEGRITY_MAX, type AtakhanPhase } from './bridgeBossPhases';
@@ -285,9 +286,11 @@ export function updateBridgeEncounter(ctx: GameEngineContext, dt = 0) {
     if (!bridgeCleared(ctx.save) && ctx.time - (fight.enemy.retreatTime ?? ctx.time) >= ATAKHAN_OUTRO_SEC) {
       ctx.save.bridgeAtakhanCleared = true;
       delete ctx.save.bridgeWaveKills;
-      ctx.save.gold += BRIDGE_WIN_GOLD;
+      const winGold = BRIDGE_WIN_GOLD + scytheKillGold(ctx.save.ioniaGear,true);
+      ctx.save.gold += winGold;
+      grantDarkSealKill(ctx.save,true);
       grantExp(ctx, BRIDGE_WIN_EXP);
-      ctx.showBanner(`Atakhan đã rút lui · +${BRIDGE_WIN_GOLD} vàng · +${BRIDGE_WIN_EXP} EXP. Cả nhóm, vào làng!`);
+      ctx.showBanner(`Atakhan đã rút lui · +${winGold} vàng · +${BRIDGE_WIN_EXP} EXP. Cả nhóm, vào làng!`);
       ctx.persistSave();
       ctx.emitHud();
     }

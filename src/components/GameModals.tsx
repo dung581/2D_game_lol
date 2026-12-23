@@ -10,7 +10,7 @@ import { CRITICAL_DAMAGE_MULTIPLIER, getChampionCritChance } from '../game/syste
 import { TARGET_RETICLE_SRC } from '../game/systems/targetReticle';
 import { KeyboardControlsGuide } from './KeyboardControlsGuide';
 import { DEFAULT_CHANNEL_VOLUME, DEFAULT_GAME_VOLUME, type AudioChannel } from '../game/settings';
-import { IONIA_GEAR, DORAN_BLADE_DESCRIPTION, DORAN_RING_DESCRIPTION, DORAN_SHIELD_DESCRIPTION, isIoniaGearEquipped, equippedGearInSlot, type IoniaGear } from '../game/systems/ioniaGear';
+import { IONIA_GEAR, getGearDescription, IONIA_GEAR_SLOT_LABELS, isIoniaGearEquipped, equippedGearInSlot, type IoniaGear } from '../game/systems/ioniaGear';
 import { Keyboard, Settings, Swords, Volume2, VolumeX, X } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { shopViewportInsets } from './shopViewport';
@@ -435,7 +435,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
     const gearOffer = (id:IoniaGear):ShopOffer => {
       const gear=IONIA_GEAR[id], equipped=isIoniaGearEquipped(hud.ioniaGear,id), stored=!!hud.ioniaGearStored?.[id];
       return {id,count:Number(equipped||stored),level:gear.minLevel,
-        description:(id==='doran'?DORAN_SHIELD_DESCRIPTION:id==='doranBlade'?DORAN_BLADE_DESCRIPTION:DORAN_RING_DESCRIPTION)+(equippedGearInSlot(hud.ioniaGear,gear.slot)&&!equipped?' · Mua sẽ đổi ô Starter đang đeo.':''),
+        description:getGearDescription(id)+(equippedGearInSlot(hud.ioniaGear,gear.slot)&&!equipped?` · Mua sẽ đổi ô ${IONIA_GEAR_SLOT_LABELS[gear.slot]} đang đeo.`:''),
         disabledReason:equipped?'Đã trang bị':stored?'Đã có trong ba lô':hud.level<gear.minLevel?`Cần cấp ${gear.minLevel}`:hud.gold<gear.cost?'Không đủ vàng':undefined,
         buy:()=>onBuyIoniaGear?.(id)??unavailable()};
     };
@@ -452,7 +452,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       buy:()=>onBuyPotion?.('mp')??unavailable(),
       upgrade:mpUpgrade?{label:`Nâng lên ${mpUpgrade.healPercent}% · ${mpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:!mayBuyMana||hud.gold<mpUpgrade.cost||!onUpgradeManaPotion,run:()=>onUpgradeManaPotion?.()??unavailable()}
         :{label:`Đã tối đa: ${MANA_POTION_MAX_HEAL_PERCENT}% MP`,disabled:true,run:unavailable}};
-    const offers=activeModal==='NPC_SHEN'?[gearOffer('doran')]:activeModal==='NPC_IRELIA'?[gearOffer('doranBlade')]:activeModal==='NPC_HAYUN'?[]:[hpOffer,mpOffer,gearOffer('doranRing')];
+    const offers=activeModal==='NPC_SHEN'?[gearOffer('doran')]:activeModal==='NPC_IRELIA'?[gearOffer('doranBlade'),gearOffer('scythe')]:activeModal==='NPC_HAYUN'?[gearOffer('boots')]:[hpOffer,mpOffer,gearOffer('doranRing'),gearOffer('darkSeal')];
     const title=activeModal==='NPC_SHEN'?'Shen · Vũ khí phòng thủ':activeModal==='NPC_IRELIA'?'Irelia · Vũ khí tấn công':activeModal==='NPC_HAYUN'?'Hayun · Người Buôn Cổ Vật':'Karma · Cửa hàng bình hồi phục';
     return <ModalShell title={title} onClose={onCloseModal} merchant>
       <ShopTradeTabs key={activeModal} hud={hud} onSell={onSellShopItem} offers={offers}/>

@@ -19,15 +19,21 @@ Các mục trong mỗi tier được sắp xếp theo giá mua tăng dần.
 
 **Starter:** Kiếm Doran, Khiên Doran và Nhẫn Doran dùng chung một ô Starter. Sở hữu cả ba được phép; chỉ một món có hiệu lực, đổi món tự đưa trang bị cũ về ba lô.
 
+**Giày:** Một ô riêng; có thể đeo cùng Starter, nhưng chỉ có một đôi giày được trang bị.
+
 | Icon | Vật phẩm | Loại | Giá&nbsp;&#8288;mua&nbsp;&#8288;(vàng) | Giá&nbsp;&#8288;bán&nbsp;&#8288;(vàng) | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
 | :---: | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
+| <img src="public/assets/items/boots.png" width="40" alt="Giày thường"> | Giày thường | Giày / di chuyển | 400&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 133&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv3 | Hayun | +10 tốc độ di chuyển. Không hiệu ứng khác; chỉ một đôi được trang bị trong ô Giày. |
 | <img src="public/assets/items/doran-shield.png" width="40" alt="Khiên Doran"> | Khiên Doran | Phòng thủ | 450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 150&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv3 | Shen | Không cộng chỉ số. Mỗi 1% HP đã mất giảm 1 sát thương vật lý/phép hoặc 0,5 sát thương chuẩn mỗi đòn; giới hạn 40%/20% tương ứng. |
 | <img src="public/assets/items/doran-blade.png" width="40" alt="Kiếm Doran"> | Kiếm Doran | Tấn công / duy trì | 450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 150&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv3 | Irelia | +10 Công vật lý, +2,5% hút máu toàn phần. Không có nội tại riêng. |
 | <img src="public/assets/items/doran-ring.png" width="40" alt="Nhẫn Doran"> | Nhẫn Doran | Phép / duy trì | 450&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 150&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv3 | Karma | +10 SMPT. Gây sát thương kích hoạt hồi 3 MP sau 5 giây, không cộng dồn hoặc kéo dài thời gian. Không hồi Nộ/Nội năng. |
 
 ### T2 – Nâng cao
 
-Chưa có vật phẩm thuộc tier này.
+| Icon | Vật phẩm | Loại | Giá&nbsp;&#8288;mua&nbsp;&#8288;(vàng) | Giá&nbsp;&#8288;bán&nbsp;&#8288;(vàng) | Cấp yêu cầu | NPC / nguồn | Chỉ số và hiệu ứng |
+| :---: | :--- | :--- | ---: | ---: | :--- | :--- | :--- |
+| <img src="public/assets/items/scythe.png" width="40" alt="Lưỡi hái"> | Lưỡi hái | Tấn công / farm | 650&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 216&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv10 | Irelia | +15 Công vật lý. Hạ quái +2&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">, hạ boss +6&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. Một ô Lưỡi hái riêng. Không thưởng vàng trong Dev Mode. |
+| <img src="public/assets/items/dark-seal.png" width="40" alt="Phong ấn hắc ám"> | Phong ấn hắc ám | Phép / tích lũy | 650&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | 216&nbsp;&#8288;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng"> | Lv10 | Karma | +15 SMPT, +50 HP. Hạ quái +0,5 SMPT; boss +1,5 SMPT. Tối đa +30 SMPT thêm. Một ô riêng. Tháo giữ stack; lắp lại khôi phục; chết, bán hoặc thả mất toàn bộ. Chỉ tích trong Campaign. Status bar hiện số stack 0–60 khi đeo. |
 
 ### T3 – Cao cấp
 

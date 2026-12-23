@@ -1,5 +1,5 @@
 import {recordQuestAcceptance} from './systems/questJournal';
-import type { IoniaGear } from './systems/ioniaGear';
+import { loseDarkSealStacks, type IoniaGear } from './systems/ioniaGear';
 import {spendShopStock} from './systems/shopResale';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_BRIEFING, cleanBorderWaveKills } from './systems/borderSkirmish';
 import { findSkillFooting, intersectsSolidTerrain } from './systems/skillTerrain';
@@ -526,6 +526,7 @@ export class YasuoGameEngine {
   }
 
   public setGameState(state: GameScreenState): void {
+    if(state==='GAME_OVER'&&loseDarkSealStacks(this.state.save))this.state.persistSave();
     if (state !== 'PLAYING') { cancelIreliaW(this.state); soundFX.setYasuoWindWallActive(false); }
     this.cancelMeleeOrder();
     if (state === 'TITLE_MENU' && this.trialChampion) this.switchTrialForm();
@@ -661,7 +662,7 @@ export class YasuoGameEngine {
   }
 
   private recalcPlayerStats(restoreFull = false): void {
-    const stats = computeChampionStats(this.state.save.level, this.state.getChampion());
+    const stats = computeChampionStats(this.state.save.level, this.state.getChampion(),this.state.save.ioniaGear,this.state.save.darkSealStacks);
     const p = this.state.player;
     const resource = newCombatResource(CHAMPION_RESOURCE[this.state.getChampion()], this.state.save.level);
     if (!restoreFull && resource && p.resource?.kind === resource.kind) resource.current = Math.min(resource.max, p.resource.current);
@@ -977,7 +978,7 @@ export class YasuoGameEngine {
     else if (isPlayableIonianAlly(this.state.getChampion())) updateAllyChampionCombat(this.state, dt, this.isIreliaWHeld());
     const wasGrounded = p.onGround;
     const beforeWalkX = p.x;
-    const flowSpeed = p.dashingTimer>0 ? Math.abs(p.dashVx) : getChampionMoveSpeed('yasuo');
+    const flowSpeed = p.dashingTimer>0 ? Math.abs(p.dashVx) : getChampionMoveSpeed('yasuo',this.state.save.ioniaGear);
     const approachSpeed = this.windBridge && !wasGrounded ? Math.max(0, p.vy) : 0;
     if ((this.state.shenQSlowUntil ?? 0) > this.state.time && p.dashingTimer <= 0) p.vx *= SHEN_Q_SLOW_MOVE_SCALE;
     const climbed=advanceFallsClimb(this.state,dt);
@@ -1238,7 +1239,7 @@ export class YasuoGameEngine {
         if (gap) p.facing = gap > 0 ? 1 : -1;
         this.state.rangedBasicTargetUid = source.uid;
         if (Math.abs(gap) <= 77) { p.vx = 0; this.fireBasicAttack(); }
-        else p.vx = p.facing * getChampionMoveSpeed(this.state.getChampion());
+        else p.vx = p.facing * getChampionMoveSpeed(this.state.getChampion(),this.state.save.ioniaGear);
         return;
       }
     }
@@ -1277,7 +1278,7 @@ export class YasuoGameEngine {
         this.state.tutorialFlags.moved = true;
         p.facing = moveDir as 1 | -1;
         const speedBoost = this.state.allyChampion.moveBoostTimer > 0 ? 1.28 : 1;
-        p.vx = moveDir * getChampionMoveSpeed(this.state.getChampion()) * speedBoost;
+        p.vx = moveDir * getChampionMoveSpeed(this.state.getChampion(),this.state.save.ioniaGear) * speedBoost;
       } else {
         p.vx *= Math.pow(0.001, dt);
         if (Math.abs(p.vx) < 8) p.vx = 0;
@@ -1343,7 +1344,7 @@ export class YasuoGameEngine {
 
     const order = this.meleeAttackOrder;
     if (order) {
-      const moveSpeed = getChampionMoveSpeed(champ);
+      const moveSpeed = getChampionMoveSpeed(champ,s.save.ioniaGear);
       if (p.dashingTimer > 0 || p.attackAnimTimer > 0 || p.wAnimTimer > 0 || s.yone.action) return;
       if (order.jump?.launched && !p.onGround) {
         const gap = order.jump.landingX - (p.x + p.w / 2);

@@ -35,3 +35,12 @@
 - Mọi giá vàng trình bày theo thứ tự số tiền trước, icon vàng sau; trong Markdown nối giá và icon bằng khoảng trắng không ngắt dòng, không tách khoảng giá.
 
 - Trong ITEMS.md, dùng tiêu đề cột giá mua/bán đủ rộng, không ngắt dòng (Giá mua (vàng), Giá bán (vàng)); giữ số tiền và icon vàng cùng hàng, số trước icon sau. Không tạo ảnh chứa số giá nếu không cần.
+
+
+- Trang bị giày dùng chung một ô Giày duy nhất, độc lập với Starter; đổi cùng ô phải trả món cũ vào ba lô, không cộng dồn tốc chạy.
+
+
+- Lưỡi hái dùng một ô trang bị riêng; vàng thưởng chỉ áp dụng khi đang đeo và hạ quái/boss thật trong Campaign, đúng một lần mỗi lượt hạ.
+
+
+- Trang bị tích lũy: đơn vị stack phải lưu trong save, chỉ cộng chỉ số khi đang đeo; tháo giữ stack, tử vong/bán/thả xóa stack. Không tích từ Dev Mode hoặc bù nhìn.

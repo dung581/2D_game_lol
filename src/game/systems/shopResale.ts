@@ -1,7 +1,7 @@
 import type { PlayerSaveData } from '../types';
 import { BAG_ITEM_LABELS, MANA_POTION_COST, HP_POTION_COST, normalizePotionCount, isGear, potionBuyPrice, validPotionPaidPrice, type PotionId, type BagItemId } from './bagItems';
 import { TRIAL_COST } from './championTrial';
-import { IONIA_GEAR, normalizeIoniaGearLoadout, isIoniaGearEquipped, type IoniaGear } from './ioniaGear';
+import { IONIA_GEAR, normalizeIoniaGearLoadout, isIoniaGearEquipped, loseDarkSealStacks, type IoniaGear } from './ioniaGear';
 
 export type ShopConsumable='hp'|'mp'|'trial';
 export type PurchasedStock=Partial<Record<ShopConsumable,number>>;
@@ -116,6 +116,7 @@ export function removeShopSale(s:PlayerSaveData,id:BagItemId,qty:number):number|
     normalizeIoniaGearLoadout(s);
     s.ioniaGear={...s.ioniaGear,[id]:false};
     s.ioniaGearStored={...s.ioniaGearStored,[id]:false};
+    if(id==='darkSeal')loseDarkSealStacks(s);
   }else{
     removePaidLots(s,id,qty);
     if(id==='hp')s.hpPotions-=qty;
