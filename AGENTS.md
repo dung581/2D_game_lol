@@ -33,3 +33,5 @@
 - Giá trong bảng tài liệu dùng icon vàng hiện tại từ public/assets/icons/money_icon.svg; giữ số giá rõ để tra cứu. Nhóm Starter có tối đa 1 ô, đổi món không mất vật phẩm cũ.
 
 - Mọi giá vàng trình bày theo thứ tự số tiền trước, icon vàng sau; trong Markdown nối giá và icon bằng khoảng trắng không ngắt dòng, không tách khoảng giá.
+
+- Trong ITEMS.md, dùng tiêu đề cột giá mua/bán đủ rộng, không ngắt dòng (Giá mua (vàng), Giá bán (vàng)); giữ số tiền và icon vàng cùng hàng, số trước icon sau. Không tạo ảnh chứa số giá nếu không cần.
