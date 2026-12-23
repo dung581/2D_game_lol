@@ -6,8 +6,9 @@ from PIL import Image
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SOURCE = PROJECT_ROOT / "public" / "assets" / "zed-animation" / "zed-original.png"
+DEFAULT_SOURCE = PROJECT_ROOT / "public" / "assets" / "zed-animation" / "zed-sprite-sheet.png"
 OUTPUT = PROJECT_ROOT / "public" / "assets" / "zed-animation" / "zed-sprite-sheet-packed.png"
+IDLE_SOURCE = PROJECT_ROOT / "public" / "assets" / "zed-animation" / "zed-idle.png"
 
 COLUMN_LINES = (26, 193, 360, 522, 672, 840, 1007)
 ROW_RANGES = {
@@ -19,6 +20,9 @@ ROW_RANGES = {
 }
 FRAME_SIZE = 180
 FRAME_COUNT = 6
+IDLE_X_LINES = (0, 237, 455, 672, 891, 1104, 1344)
+IDLE_Y = (255, 520)
+COMMON_NATIVE_BODY_HEIGHT = 108
 
 
 def remove_edges_and_label_top(image: Image.Image) -> Image.Image:
@@ -68,26 +72,63 @@ def find_feet_midpoint(image: Image.Image) -> tuple[float, float]:
 
 def create_packed_sheet(source: Image.Image) -> Image.Image:
     sheet = Image.new("RGBA", (FRAME_SIZE * FRAME_COUNT, FRAME_SIZE * len(ROW_RANGES)), (0, 0, 0, 0))
-
     for row_index, (row_name, (top, bottom)) in enumerate(ROW_RANGES.items()):
         for column_index in range(FRAME_COUNT):
             left = COLUMN_LINES[column_index]
             right = COLUMN_LINES[column_index + 1]
             frame = source.crop((left, top, right, bottom)).convert("RGBA")
             frame = remove_edges_and_label_top(frame)
-
             pivot_x, pivot_y = find_feet_midpoint(frame)
             target_x = FRAME_SIZE // 2 - pivot_x
             target_y = FRAME_SIZE - 3 - pivot_y
-
             sheet.alpha_composite(frame, (round(target_x + column_index * FRAME_SIZE), round(target_y + row_index * FRAME_SIZE)))
-
     return sheet
+
+
+def replace_idle_row(packed: Image.Image, idle_source: Image.Image) -> Image.Image:
+    frames = []
+    heights = []
+    packed.paste((0, 0, 0, 0), (0, 0, FRAME_SIZE * FRAME_COUNT, FRAME_SIZE))
+
+    for column_index in range(FRAME_COUNT):
+        frame = idle_source.crop((
+            IDLE_X_LINES[column_index],
+            IDLE_Y[0],
+            IDLE_X_LINES[column_index + 1],
+            IDLE_Y[1],
+        )).convert("RGBA")
+        alpha = frame.getchannel("A")
+        bbox = alpha.getbbox()
+        if bbox is not None:
+            heights.append(bbox[3] - bbox[1])
+        frames.append(frame)
+
+    if not heights:
+        raise ValueError("Idle source contains no opaque pixels in the requested crop.")
+
+    heights.sort()
+    median_height = heights[len(heights) // 2]
+    common_scale = COMMON_NATIVE_BODY_HEIGHT / median_height
+
+    for column_index, frame in enumerate(frames):
+        if common_scale != 1:
+            frame = frame.resize(
+                (max(1, round(frame.width * common_scale)), max(1, round(frame.height * common_scale))),
+                Image.Resampling.NEAREST,
+            )
+
+        pivot_x, pivot_y = find_feet_midpoint(frame)
+        target_x = round(FRAME_SIZE // 2 - pivot_x)
+        target_y = FRAME_SIZE - 3 - round(pivot_y)
+        packed.alpha_composite(frame, (target_x + column_index * FRAME_SIZE, target_y))
+
+    return packed
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Create the packed Zed sprite sheet.")
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
+    parser.add_argument("--idle-source", type=Path, default=IDLE_SOURCE)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
 
@@ -102,6 +143,10 @@ def main() -> None:
 
     source = Image.open(source_path).convert("RGBA")
     packed = create_packed_sheet(source)
+    idle_source_path = args.idle_source if args.idle_source.is_absolute() else PROJECT_ROOT / args.idle_source
+    if idle_source_path.exists():
+        idle_source = Image.open(idle_source_path).convert("RGBA")
+        replace_idle_row(packed, idle_source)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     packed.save(output_path)
     print(f"Created {output_path} ({packed.width}x{packed.height})")

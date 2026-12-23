@@ -18,6 +18,10 @@ export interface ZedRenderPlayer {
 
 export type ZedAnimName = 'idle' | 'run' | 'jump' | 'basic';
 
+export const ZED_SHEET_FRAME_SIZE = 180;
+export const ZED_SHADOW_ALPHA = 0.5;
+export const ZED_SPRITE_UNIFORM_SCALE = 84 / 108;
+
 let zedAnimState: { anim: ZedAnimName; startedAt: number } = { anim: 'idle', startedAt: 0 };
 
 export function selectZedAnimFrame(
@@ -49,7 +53,7 @@ export function selectZedAnimFrame(
 
   if (zedAnimState.anim !== 'idle') zedAnimState = { anim: 'idle', startedAt: time };
   if (zedAnimState.anim === 'idle') {
-    return { anim: 'idle', row: 0, frameIndex: Math.floor((time - zedAnimState.startedAt) * 6) % 6 };
+    return { anim: 'idle', row: 0, frameIndex: Math.floor((time - zedAnimState.startedAt) * 8) % 6 };
   }
   return { anim: 'idle', row: 0, frameIndex: 0 };
 }
@@ -67,11 +71,12 @@ function drawZedBody(
   const sheet = getCachedImage(ZED_SPRITE_SHEET_PACKED);
   const { row, frameIndex } = selectZedAnimFrame(p, time);
   const frameCount = 6;
-  const frameWidth = 180;
-  const frameHeight = 180;
+  const frameWidth = ZED_SHEET_FRAME_SIZE;
+  const frameHeight = ZED_SHEET_FRAME_SIZE;
   const frame = Math.min(frameCount - 1, frameIndex);
   ctx.save();
   ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = false;
   const cx = x + p.w / 2;
   const footY = y + p.h;
   ctx.translate(cx, footY);
@@ -79,23 +84,20 @@ function drawZedBody(
 
   if (shadow) {
     ctx.save();
-    ctx.globalAlpha *= 0.32;
-    ctx.translate(p.facing * 8, 7);
-    ctx.scale(1.12, 0.18);
-    ctx.fillStyle = red ? '#fb334e' : '#7c3aed';
+    ctx.globalAlpha *= ZED_SHADOW_ALPHA;
+    ctx.translate(0, 1);
+    ctx.fillStyle = '#4b5563';
     ctx.beginPath();
-    ctx.ellipse(0, 0, p.w * 0.82, p.h * 0.32, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 24, 6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
   if (sheet) {
-    // 180px source cells share one 50% scale for every Zed animation.
-    const scale = 0.5;
+    // Run pose is the visual reference; every pose uses the same scale and foot pivot.
+    const scale = ZED_SPRITE_UNIFORM_SCALE;
     const drawH = frameHeight * scale;
     const drawW = frameWidth * scale;
-    ctx.shadowColor = red ? '#fb334e' : '#7c3aed';
-    ctx.shadowBlur = red ? 22 : 14;
     ctx.drawImage(
       sheet,
       frame * frameWidth,
@@ -131,9 +133,9 @@ export function drawZedShadow(
   shadow: ZedShadow,
   time: number,
 ): void {
-  const alpha = Math.max(.18, .48 * shadow.life / shadow.maxLife);
+  const alpha = ZED_SHADOW_ALPHA;
   ctx.save();
-  ctx.strokeStyle = shadow.kind === 'r' ? '#fb334e' : '#8b5cf6';
+  ctx.strokeStyle = '#374151';
   ctx.lineWidth = 2;
   ctx.globalAlpha = alpha;
   ctx.beginPath();

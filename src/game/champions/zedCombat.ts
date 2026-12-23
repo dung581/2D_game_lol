@@ -53,7 +53,7 @@ export function castZedSkill(ctx: GameEngineContext, skill: 'Q' | 'W' | 'E' | 'R
       dx /= length;
       dy /= length;
       ctx.projectiles.push({ x: source.x, y: source.y - 8, vx: dx * 760, vy: dy * 760, radius: 9,
-        damage: attack * .82, color: '#a78bfa', glowColor: '#7c3aed', fromPlayer: true,
+        damage: attack * .82, color: '#7f1d1d', glowColor: '#991b1b', fromPlayer: true,
         life: .95, style: 'arrow', isSkill: true, sourceName: sourceIndex === 0 ? 'Zed' : 'Zed (Shadow)', damageKind: 'physical', piercing: true, hitIds: new Set() });
     }
     p.cdQ = p.maxCdQ = 4.2;
@@ -74,7 +74,7 @@ export function castZedSkill(ctx: GameEngineContext, skill: 'Q' | 'W' | 'E' | 'R
       damageEnemy(ctx, enemy, attack * .95, true, true, 'Đường Kiếm Bóng Tối', 'skill', 'physical', dead => handleEnemyDeath(ctx, dead));
       if (sources.length > 1) enemy.vx *= .45;
     }
-    spawnBurst(ctx, origin.x, origin.y, '#8b5cf6', 14, 170);
+    spawnBurst(ctx, origin.x, origin.y, '#991b1b', 14, 170);
     p.cdE = p.maxCdE = 5.5;
   } else {
     if (z.rShadow && z.rShadow.life > 0) {

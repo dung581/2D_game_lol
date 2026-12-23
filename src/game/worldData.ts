@@ -272,7 +272,7 @@ const DUEL_BOT = {
 export const ENEMY_TEMPLATES: Record<EnemyKind, EnemyTemplate> = {
   yasuo_bot: { ...DUEL_BOT, name: 'Bot Yasuo', botChampion: 'yasuo', accentColor: '#67e8f9' },
   yone_bot: { ...DUEL_BOT, name: 'Bot Yone', botChampion: 'yone', accentColor: '#fb7185' },
-  zed_bot: { ...DUEL_BOT, name: 'Bot Zed', botChampion: 'zed', accentColor: '#a78bfa' },
+  zed_bot: { ...DUEL_BOT, name: 'Bot Zed', botChampion: 'zed', accentColor: '#991b1b' },
   karma_bot: { ...DUEL_BOT, name: 'Bot Karma', botChampion: 'karma', speed: DUEL_BOT.speed * getChampionMoveSpeed('karma') / CHAMPION_BASE_STATS.moveSpeed, attackType: 'ranged', attackRange: 480, accentColor: '#6ee7b7' },
   shen_bot: { ...DUEL_BOT, name: 'Bot Shen', botChampion: 'shen', accentColor: '#a5b4fc' },
   irelia_bot: { ...DUEL_BOT, name: 'Bot Irelia', botChampion: 'irelia', accentColor: '#7dd3fc' },
