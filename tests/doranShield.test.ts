@@ -9,7 +9,7 @@ import { soundFX } from '../src/game/audio';
 import { startDevMode } from '../src/game/systems/devSandbox';
 import { REGIONS } from '../src/game/worldData';
 
-test('Doran scales with missing HP, caps per hit, halves true damage reduction and has no base stats',()=>{
+test('Doran scales with missing HP, caps per hit, halves true damage reduction and grants 3 armor and magic resist',()=>{
   assert.equal(IONIA_GEAR.doran.cost,450);
   assert.equal(IONIA_GEAR.doran.minLevel,3);
   assert.equal(getDoranShieldReduction(1000,1000,1000,false),0);
@@ -18,7 +18,9 @@ test('Doran scales with missing HP, caps per hit, halves true damage reduction a
   assert.equal(getDoranShieldReduction(100,100,1000,false),40);
   assert.equal(getDoranShieldReduction(100,100,1000,true),20);
   assert.equal(getDoranShieldReduction(4,100,1000,false),1);
-  assert.deepEqual(computeChampionStats(3,'yasuo',{doran:true}),computeChampionStats(3,'yasuo'));
+  const base=computeChampionStats(3,'yasuo');
+  assert.deepEqual(computeChampionStats(3,'yasuo',{doran:true}),{...base,armor:base.armor+3,magicResist:base.magicResist+3});
+  assert.equal(IONIA_GEAR.doran.defense,3);
 });
 
 test('Doran reduces post-resistance and Irelia W damage before shield, and never mitigates execute',()=>{
@@ -106,6 +108,10 @@ test('Shen sells Doran at level 3 for 450 gold; it can be unequipped, dropped, p
       return damagePlayer(s,100,'skill','Test','normal','true');
     };
     assert.equal(hit(),80);
+    Object.assign(s.player,{maxHp:1000,hp:1000,invulnTimer:0,passiveCd:100});s.yone.shield=0;
+    assert.equal(damagePlayer(s,100,'skill','Test','normal','physical'),86);
+    Object.assign(s.player,{maxHp:1000,hp:1000,invulnTimer:0,passiveCd:100});s.yone.shield=0;
+    assert.equal(damagePlayer(s,100,'skill','Test','normal','magic'),86);
     assert.equal(engine.actOnBag('doran','drop').ok,false);
     assert.equal(engine.actOnBag('doran','unequip').ok,true);
     assert.equal(hit(),100);

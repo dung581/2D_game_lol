@@ -30,7 +30,7 @@ test('Karma sells level 10 Dark Seal, only one slot, +15 AP and +50 max HP; gear
  assert.equal(eng.buyIoniaGear('darkSeal').ok,true);
  assert.equal(s.save.gold,1850);assert.equal(shopSellPrice('darkSeal'),216);
  assert.equal(eng.buyIoniaGear('darkSeal').ok,false);
- assert.equal(equippedGearInSlot(s.save.ioniaGear,'darkSeal'),'darkSeal');
+ assert.equal(equippedGearInSlot(s.save.ioniaGear,'advanced'),'darkSeal');
  assert.equal(s.player.maxHp,base.maxHp+50);
  assert.equal(s.player.hp,base.maxHp,'equip must not heal');
  assert.equal(buildHudSnapshot(s).magicPower,base.magicPower+15);

@@ -132,6 +132,7 @@ export interface GameEngineCallbacks {
 
 export interface GameEngineContext {
   time: number;
+  doranHelmet?: import('./doranHelmet').DoranHelmetState;
   doranRingRecovery?: {remaining:number;kind:'mana'};
   bridgeAssist?: BridgeAssist;
   gameState: GameScreenState;

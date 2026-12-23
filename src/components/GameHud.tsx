@@ -232,6 +232,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="flex min-h-6 flex-wrap items-center gap-1" aria-label="Trạng thái">
               <PassiveStatus champion={hud.champion} cd={hud.passiveCd} maxCd={hud.passiveMaxCd} shieldWindow={hud.yasuoShieldWindow} shield={hud.yoneShield} ireliaStacks={hud.allyChampion?.ireliaPassiveStacks} ireliaRemaining={hud.allyChampion?.ireliaPassiveRemaining} />
               {isIoniaGearEquipped(hud.ioniaGear,'darkSeal') && <DarkSealStatus stacks={hud.darkSealStacks} />}
+              {isIoniaGearEquipped(hud.ioniaGear,'doranHelmet') && <DoranHelmetStatus stacks={hud.doranHelmetStacks} />}
               {q3Seconds > 0 && (
                 <StatusTooltip label={`Q3 ${CHAMPION_NAMES[hud.champion]}`} detail={`Còn ${q3Seconds} giây để dùng.`}>
                   <span className={`relative block h-6 w-6 overflow-hidden border ${isYone ? 'border-rose-400' : 'border-teal-300'}`}>
@@ -754,6 +755,16 @@ function TimedStatusIcon({ src, remaining, maxDuration, title, description, bord
       </span>
     </StatusTooltip>
   );
+}
+
+function DoranHelmetStatus({stacks=0}: {stacks?:number}) {
+  const count=Math.max(0,Math.min(30,Math.floor(stacks)));
+  return <StatusTooltip label="Mũ Doran" detail={`Đã tích ${count}/30 stack · +${(count/2).toLocaleString('vi-VN')} Giáp và Kháng phép; giảm dần sau 6 giây không chịu đòn.`}>
+    <span data-doran-helmet-status="" className="relative block h-6 w-6 overflow-hidden border border-amber-400/80">
+      <img src={IONIA_GEAR.doranHelmet.icon} alt="" className="h-full w-full object-cover" />
+      <span data-doran-helmet-stack="" aria-hidden="true" className="absolute bottom-0 right-0 bg-slate-950/90 px-0.5 text-[10px] font-bold leading-none text-amber-200 font-mono-num">{count}</span>
+    </span>
+  </StatusTooltip>;
 }
 
 function DarkSealStatus({stacks}: {stacks?: number}) {

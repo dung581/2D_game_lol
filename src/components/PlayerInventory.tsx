@@ -1,8 +1,10 @@
-import { TRIAL_ITEM_ICON, TRIAL_SECONDS, type TrialChampion } from '../game/systems/championTrial';
+import {ItemTooltip,describeItem,itemPriceLabel,itemLevelLabel} from './ItemTooltip';
+import {listShopSales} from '../game/systems/shopResale';
+import { TRIAL_ITEM_ICON, type TrialChampion } from '../game/systems/championTrial';
 import { useEffect,useRef,useState } from 'react';
 import type { HudSnapshot } from '../game/types';
-import { BAG_ITEM_LABELS,MANA_POTION_ICON_SRC,sanitizeManaPotionPercent,MANA_POTION_SECONDS,isGear,type BagAction,type BagItemId } from '../game/systems/bagItems';
-import { IONIA_GEAR, IONIA_GEAR_IDS, IONIA_GEAR_SLOTS, IONIA_GEAR_SLOT_LABELS, equippedGearInSlot, isIoniaGearEquipped, getGearDescription, getIoniaGearIcon, sanitizeDarkSealStacks } from '../game/systems/ioniaGear';
+import { BAG_ITEM_LABELS,MANA_POTION_ICON_SRC,isGear,type BagAction,type BagItemId } from '../game/systems/bagItems';
+import { IONIA_GEAR, IONIA_GEAR_IDS, IONIA_GEAR_SLOTS, IONIA_GEAR_SLOT_LABELS, equippedGearInSlot, isIoniaGearEquipped, getIoniaGearIcon } from '../game/systems/ioniaGear';
 import { PORO_POTION_ICON_SRC,CHAMPION_NAMES,CHAMPION_PORTRAITS } from '../game/worldData';
 
 export type BagItemAction = (item:BagItemId,action:BagAction)=>{ok:boolean;message:string};
@@ -11,17 +13,16 @@ const itemIds:BagItemId[]=['hp','mp','trial',...IONIA_GEAR_IDS];
 const SLOT_SIZE = 'size-[54px] sm:size-[42px] shrink-0';
 const button = 'min-h-9 rounded border border-slate-600 px-3 py-1 text-xs font-semibold text-slate-100 cursor-pointer hover:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-300 disabled:opacity-40 disabled:cursor-not-allowed';
 
-function ItemSlot({id,count,selected,onSelect,equipped=false}:{
-  id:BagItemId;count:number;selected:boolean;onSelect:()=>void;equipped?:boolean;
+function ItemSlot({id,count,selected,onSelect,equipped=false,description,price}:{
+  id:BagItemId;count:number;selected:boolean;onSelect:()=>void;equipped?:boolean;description:string;price?:string;
 }) {
-  return <button type="button" onClick={onSelect} aria-pressed={selected}
+  return <ItemTooltip id={id} description={description} price={price} detail={equipped?"Đang trang bị":undefined}><button type="button" onClick={onSelect} aria-pressed={selected}
     aria-label={BAG_ITEM_LABELS[id]+(equipped?', đang trang bị':'')}
-    title={BAG_ITEM_LABELS[id]}
     className={`relative ${SLOT_SIZE} cursor-pointer rounded border p-0.5 focus-visible:ring-2 focus-visible:ring-teal-300 ${selected?'border-amber-200 bg-amber-900/35':'border-amber-700/50 bg-gradient-to-b from-[#202034] to-[#111726] hover:border-amber-300'}`}>
     <img src={icons[id]} alt="" className="h-full w-full rounded-sm object-contain" />
     {count>1 && <span className="absolute bottom-0 right-0 rounded bg-black/85 px-[2px] text-[9px] leading-none font-bold text-amber-100">{count}</span>}
     {equipped && <span aria-hidden="true" className="absolute left-0.5 top-0.5 size-1.5 rounded-full bg-teal-300" />}
-  </button>;
+  </button></ItemTooltip>;
 }
 
 export function PlayerInventory({hud,onAction,onTrial,left}:{
@@ -41,11 +42,12 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
     setPendingDrop(false);
     if(result) setFeedback(result.message);
   };
-  const description=(id:BagItemId)=>id==='hp'
-    ? `Hồi ${hud.hpPotionHealPercent}% máu tối đa trong 6 giây.`
-    : id==='mp'?`Hồi ${sanitizeManaPotionPercent(hud.manaPotionHealPercent)}% MP tối đa trong ${MANA_POTION_SECONDS} giây. Chỉ tướng có mana mới dùng được.`
-    : id==='trial'?`Hóa thành một tướng đã gặp trong chiến dịch trong ${TRIAL_SECONDS} giây.`
-    : getGearDescription(id)+(id==='darkSeal'?` · Đã tích +${(sanitizeDarkSealStacks(hud.darkSealStacks)/2).toLocaleString('vi-VN')}/30 SMPT`:'');
+  const description=(id:BagItemId)=>describeItem(id,hud);
+  const sales=listShopSales(hud);
+  const sellPrice=(id:BagItemId)=>{
+    const entry=sales.find(e=>e.id===id);
+    return entry?itemPriceLabel('sell',entry.price,entry.maxPrice):'Không có giá bán lại';
+  };
   return <div className="grid items-start gap-4 md:grid-cols-[minmax(12rem,.82fr)_minmax(16rem,1.4fr)]">
     <div className="min-w-0">
       {left}
@@ -55,7 +57,7 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
           {IONIA_GEAR_SLOTS.map(slot=>{
             const id=equippedGearInSlot(hud.ioniaGear,slot);
             return <div key={slot} className="flex flex-col items-center gap-0.5">
-              {id?<ItemSlot id={id} count={1} onSelect={()=>choose(id)} selected={selected===id} equipped />
+              {id?<ItemSlot id={id} description={description(id)} price={sellPrice(id)} count={1} onSelect={()=>choose(id)} selected={selected===id} equipped />
                :<div aria-label={`Ô ${IONIA_GEAR_SLOT_LABELS[slot]} trống`} className={`${SLOT_SIZE} rounded border border-dashed border-slate-600 bg-slate-950/50`}/>}
               <span className="text-[10px] text-slate-400">{IONIA_GEAR_SLOT_LABELS[slot]} · 1 ô</span>
             </div>;
@@ -70,7 +72,7 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
       <div data-bag-grid className="grid w-fit max-w-full grid-cols-4 gap-1 sm:grid-cols-5">
         {Array.from({length:10},(_,i)=>{
           const id=items[i];
-          return id ? <ItemSlot key={id} id={id} count={present(id)} selected={selected===id} onSelect={()=>choose(id)} />
+          return id ? <ItemSlot key={id} id={id} description={description(id)} price={sellPrice(id)} count={present(id)} selected={selected===id} onSelect={()=>choose(id)} />
             : <div key={`empty-${i}`} aria-hidden="true" className={`${SLOT_SIZE} rounded border border-amber-800/35 bg-slate-950/60`} />;
         })}
       </div>
@@ -78,6 +80,7 @@ export function PlayerInventory({hud,onAction,onTrial,left}:{
         {selected ? <>
           <h4 className="text-sm font-bold text-slate-100">{BAG_ITEM_LABELS[selected]}</h4>
           <p className="mt-1 text-xs text-slate-300">{description(selected)}</p>
+          <p className="mt-1 text-[10px] text-amber-300">{[itemLevelLabel(selected),sellPrice(selected)].filter(Boolean).join(" · ")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {isGear(selected) ? <button type="button" className={button} onClick={()=>perform(selected,equipped(selected)?'unequip':'equip')}>{equipped(selected)?'Gỡ':equippedGearInSlot(hud.ioniaGear,IONIA_GEAR[selected].slot)?'Đổi trang bị':'Trang bị'}</button>
               : <button type="button" className={button} disabled={selected==='mp'&&hud.resource?.kind!=='mana'} onClick={()=>selected==='trial'?setTrialPicker(true):perform(selected,'use')}>Sử dụng</button>}

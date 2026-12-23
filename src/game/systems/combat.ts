@@ -1,3 +1,4 @@
+import { helmetDefense, recordHelmetHit } from './doranHelmet';
 import {isYoneBotUntargetable,isYonePlayerUntargetable} from '../yone';
 import { YASUO_FLOW_SHIELD_WINDOW } from './yasuoFlow';
 import { bridgeCinematicLocked, bridgePhaseHpFloor } from './bridgeBossPhases';
@@ -622,7 +623,7 @@ export function damagePlayer(
     hitType,
     mode,
     kind,
-    defense: computePlayerDefense(ctx.save.level, resistanceKind, champ) + ioniaGearBonus(ctx.save.ioniaGear).defense,
+    defense: computePlayerDefense(ctx.save.level, resistanceKind, champ) + ioniaGearBonus(ctx.save.ioniaGear).defense + helmetDefense(ctx),
     champion: champ,
     passiveCd: p.passiveCd,
     yoneShield: ctx.yone.shield,
@@ -659,6 +660,7 @@ export function damagePlayer(
 
   if (remaining > 0) {
     p.hp -= remaining;
+    if(p.hp>0)recordHelmetHit(ctx,remaining);
     ctx.hudVitalDirty = true;
     p.hitFlashTimer = 0.16;
     if (champ === 'karma') ctx.allyChampion.hurtAnimTimer = 0.48;
@@ -680,6 +682,7 @@ export function damagePlayer(
 
   if (p.hp <= 0) {
     p.hp = 0;
+    ctx.doranHelmet=undefined;
     if(loseDarkSealStacks(ctx.save))ctx.persistSave();
     resetPlayerCombatState(ctx, { keepVy: true });
     ctx.emitHud();

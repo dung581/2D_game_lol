@@ -40,7 +40,10 @@
 - Trang bị giày dùng chung một ô Giày duy nhất, độc lập với Starter; đổi cùng ô phải trả món cũ vào ba lô, không cộng dồn tốc chạy.
 
 
-- Lưỡi hái dùng một ô trang bị riêng; vàng thưởng chỉ áp dụng khi đang đeo và hạ quái/boss thật trong Campaign, đúng một lần mỗi lượt hạ.
+- Lưỡi hái dùng chung ô T2; vàng thưởng chỉ áp dụng khi đang đeo và hạ quái/boss thật trong Campaign, đúng một lần mỗi lượt hạ.
 
 
-- Trang bị tích lũy: đơn vị stack phải lưu trong save, chỉ cộng chỉ số khi đang đeo; tháo giữ stack, tử vong/bán/thả xóa stack. Không tích từ Dev Mode hoặc bù nhìn.
+- Phong ấn hắc ám: đơn vị stack phải lưu trong save, chỉ cộng chỉ số khi đang đeo; tháo giữ stack, tử vong/bán/thả xóa stack. Không tích từ Dev Mode hoặc bù nhìn.
+
+
+- T2 dùng chung đúng 1 ô (Lưỡi hái, Phong ấn hắc ám, Mũ Doran). Mũ Doran stack chống chịu theo trận, không lưu save; đổi/gỡ/chết xóa stack, chỉ mất HP thực mới tích.

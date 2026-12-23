@@ -25,7 +25,7 @@ test('Scythe is sold by Irelia at level 10, one slot, +15 AD; resale 216',()=>wi
  s.save.level=10;assert.equal(eng.buyIoniaGear('doranBlade').ok,true);
  assert.equal(eng.buyIoniaGear('scythe').ok,true);
  assert.equal(s.save.gold,900);assert.equal(eng.buyIoniaGear('scythe').ok,false);
- assert.equal(equippedGearInSlot(s.save.ioniaGear,'scythe'),'scythe');assert.equal(equippedGearInSlot(s.save.ioniaGear,'starter'),'doranBlade');
+ assert.equal(equippedGearInSlot(s.save.ioniaGear,'advanced'),'scythe');assert.equal(equippedGearInSlot(s.save.ioniaGear,'starter'),'doranBlade');
  assert.equal(ioniaGearBonus(s.save.ioniaGear).attack,25);
  assert.equal(eng.actOnBag('scythe','unequip').ok,true);assert.equal(ioniaGearBonus(s.save.ioniaGear).attack,10);
  assert.equal(eng.actOnBag('scythe','equip').ok,true);assert.equal(shopSellPrice('scythe'),216);

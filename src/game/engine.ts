@@ -526,7 +526,7 @@ export class YasuoGameEngine {
   }
 
   public setGameState(state: GameScreenState): void {
-    if(state==='GAME_OVER'&&loseDarkSealStacks(this.state.save))this.state.persistSave();
+    if(state==='GAME_OVER'){this.state.doranHelmet=undefined;if(loseDarkSealStacks(this.state.save))this.state.persistSave();}
     if (state !== 'PLAYING') { cancelIreliaW(this.state); soundFX.setYasuoWindWallActive(false); }
     this.cancelMeleeOrder();
     if (state === 'TITLE_MENU' && this.trialChampion) this.switchTrialForm();
@@ -670,6 +670,7 @@ export class YasuoGameEngine {
     p.maxHp = stats.maxHp;
     p.maxCdQ = stats.maxCdQ;
     if (restoreFull) {
+      this.state.doranHelmet=undefined;
       p.hp = p.maxHp;
       p.passiveCd = 0;
       p.defeatTimer = 0;

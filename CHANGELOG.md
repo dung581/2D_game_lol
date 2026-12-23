@@ -10,6 +10,10 @@
 
 | Nhóm | Loại | Mục | Thay đổi người chơi thấy |
 | :--- | :--- | :--- | :--- |
+| **Cân bằng** | 🔵 **Cập nhật** | **Ô T2** | Lưỡi hái, Phong ấn hắc ám và Mũ Doran dùng chung một ô T2; có thể sở hữu cả ba, chỉ một món có hiệu lực. Starter và Giày độc lập. |
+| **Trang bị** | 🟢 **Thêm mới** | **Mũ Doran** | Shen bán **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, Lv10+, +10 Giáp/Kháng phép, +100 HP. Nhận sát thương thực tế +0,5 mỗi loại (hồi nội tại 0,5s), tối đa +15; sau 6s không trúng đòn mất dần trong 2s. |
+| **Cân bằng** | 🟢 **Buff** | **Khiên Doran** | Thêm **+3 Giáp và +3 Kháng phép** khi đang trang bị; giữ nguyên giá và hiệu ứng giảm sát thương theo HP đã mất. |
+| **Giao diện** | 🔵 **Cập nhật** | **Tooltip vật phẩm** | Hover hoặc focus vào icon trong cửa hàng (mua/bán), ba lô và ô trang bị để xem tên, chỉ số, hiệu ứng, cấp yêu cầu và giá thực tế; chạm trên mobile để xem chi tiết. |
 | **Giao diện** | 🔵 **Cập nhật** | **Phong ấn hắc ám** | Status bar hiển thị icon kèm số stack (0–60) khi đang đeo. Tháo trang bị ẩn icon; tooltip cho biết SMPT đã tích. |
 | **Trang bị** | 🟢 **Thêm mới** | **Phong ấn hắc ám** | Karma bán **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, Lv10+, +15 SMPT, +50 HP. Hạ quái +0,5 SMPT, boss +1,5 SMPT, tối đa +30 SMPT tích lũy. Gỡ giữ stack; chết, bán hoặc thả mất stack. |
 | **Trang bị** | 🟢 **Thêm mới** | **Lưỡi hái** | Irelia bán **650&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">**, Lv10+, +15 Công vật lý; hạ quái +2&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">, hạ boss +6&nbsp;<img src="public/assets/icons/money_icon.svg" width="14" alt="vàng">. Chỉ một Lưỡi hái được trang bị; không thưởng vàng trong Dev Mode. |

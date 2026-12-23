@@ -142,7 +142,8 @@ export function buyIoniaGear(ctx: GameEngineContext, key: IoniaGear): { ok: bool
   if (ctx.save.gold < item.cost) return { ok: false, message: 'Không đủ vàng.' };
   ctx.save.gold -= item.cost;
   const previous=equipIoniaGear(ctx.save,key);
-  if(key==='darkSeal'){ctx.save.darkSealStacks=0;ctx.recalcPlayerStats();}
+  if(key==='darkSeal')ctx.save.darkSealStacks=0;
+  if(item.slot==='advanced'){ctx.doranHelmet=undefined;ctx.recalcPlayerStats();}
   if(previous==='doranRing')ctx.doranRingRecovery=undefined;
   soundFX.playCoin();
   ctx.persistSave();
@@ -159,7 +160,7 @@ export function sellShopItem(ctx:GameEngineContext,item:BagItemId,quantity:numbe
   if(!isBagItem(item))return {ok:false,message:'Vật phẩm không hợp lệ.'};
   const gold=removeShopSale(ctx.save,item,quantity);
   if(gold===undefined)return {ok:false,message:'Không có đủ vật phẩm mua từ cửa hàng để bán.'};
-  if(isGear(item)){if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;ctx.recalcPlayerStats();}
+  if(isGear(item)){if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranHelmet'))ctx.doranHelmet=undefined;ctx.recalcPlayerStats();}
   soundFX.playCoin();ctx.persistSave();ctx.emitHud();
   return {ok:true,message:`Đã bán ${quantity} × ${BAG_ITEM_LABELS[item]} · +${gold} vàng.`};
 }
@@ -323,7 +324,7 @@ export function actOnBagItem(ctx:GameEngineContext,item:BagItemId,action:BagActi
       ctx.save.ioniaGearStored={...ctx.save.ioniaGearStored,[item]:true};
     }
     if(!isIoniaGearEquipped(ctx.save.ioniaGear,'doranRing'))ctx.doranRingRecovery=undefined;
-    if(item==='darkSeal')ctx.recalcPlayerStats();
+    if(IONIA_GEAR[item].slot==='advanced'){ctx.doranHelmet=undefined;ctx.recalcPlayerStats();}
     ctx.persistSave();ctx.emitHud();
     return {ok:true,message:equip?(previous?`Đã đổi trang bị; ${IONIA_GEAR[previous].title} về ba lô.`:'Đã trang bị.'):'Đã gỡ vào ba lô.'};
   }

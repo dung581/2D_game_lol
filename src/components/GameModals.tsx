@@ -452,7 +452,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
       buy:()=>onBuyPotion?.('mp')??unavailable(),
       upgrade:mpUpgrade?{label:`Nâng lên ${mpUpgrade.healPercent}% · ${mpUpgrade.cost.toLocaleString('vi-VN')} vàng`,disabled:!mayBuyMana||hud.gold<mpUpgrade.cost||!onUpgradeManaPotion,run:()=>onUpgradeManaPotion?.()??unavailable()}
         :{label:`Đã tối đa: ${MANA_POTION_MAX_HEAL_PERCENT}% MP`,disabled:true,run:unavailable}};
-    const offers=activeModal==='NPC_SHEN'?[gearOffer('doran')]:activeModal==='NPC_IRELIA'?[gearOffer('doranBlade'),gearOffer('scythe')]:activeModal==='NPC_HAYUN'?[gearOffer('boots')]:[hpOffer,mpOffer,gearOffer('doranRing'),gearOffer('darkSeal')];
+    const offers=activeModal==='NPC_SHEN'?[gearOffer('doran'),gearOffer('doranHelmet')]:activeModal==='NPC_IRELIA'?[gearOffer('doranBlade'),gearOffer('scythe')]:activeModal==='NPC_HAYUN'?[gearOffer('boots')]:[hpOffer,mpOffer,gearOffer('doranRing'),gearOffer('darkSeal')];
     const title=activeModal==='NPC_SHEN'?'Shen · Vũ khí phòng thủ':activeModal==='NPC_IRELIA'?'Irelia · Vũ khí tấn công':activeModal==='NPC_HAYUN'?'Hayun · Người Buôn Cổ Vật':'Karma · Cửa hàng bình hồi phục';
     return <ModalShell title={title} onClose={onCloseModal} merchant>
       <ShopTradeTabs key={activeModal} hud={hud} onSell={onSellShopItem} offers={offers}/>

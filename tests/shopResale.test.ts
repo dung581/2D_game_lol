@@ -78,7 +78,7 @@ test('all merchants expose a sale tab; Doran appears for purchase only in Shen s
     assert.match(html,/data-merchant-layout="responsive"/);
     assert.match(html,/data-shop-grid="buy"/);
     assert.match(html,/grid-cols-4/);
-    const expected=activeModal==='NPC_SHEN'?['doran']:activeModal==='NPC_IRELIA'?['doranBlade','scythe']:activeModal==='NPC_HAYUN'?['boots']:['hp','mp','doranRing','darkSeal'];
+    const expected=activeModal==='NPC_SHEN'?['doran','doranHelmet']:activeModal==='NPC_IRELIA'?['doranBlade','scythe']:activeModal==='NPC_HAYUN'?['boots']:['hp','mp','doranRing','darkSeal'];
     assert.deepEqual([...html.matchAll(/data-shop-item="([^"]+)"/g)].map(m=>m[1]),expected);
     if(activeModal==='NPC_SHEN')assert.match(html,/Khiên Doran/);
     else assert.doesNotMatch(html,/Khiên Doran/);

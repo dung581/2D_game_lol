@@ -1,3 +1,4 @@
+import { ItemTooltip, describeItem, itemPriceLabel } from './ItemTooltip';
 import { useState } from 'react';
 import type { HudSnapshot } from '../game/types';
 import { listShopSales,shopBuyPrice,shopSaleGold } from '../game/systems/shopResale';
@@ -21,14 +22,14 @@ const goldIcon='/assets/icons/money_icon.svg';
 const gold=(value:number)=>value.toLocaleString('vi-VN');
 function Price({value,max=value}:{value:number;max?:number}){return <span className="inline-flex items-center justify-center gap-0.5 whitespace-nowrap font-bold text-amber-300">{gold(value)}{max>value?`–${gold(max)}`:null}<img src={goldIcon} alt="" className="size-3 shrink-0"/></span>;}
 const primary='min-h-8 rounded border border-amber-600 bg-amber-950/50 px-2 py-1 text-[11px] font-bold text-amber-100 hover:border-amber-300 disabled:opacity-40 disabled:cursor-not-allowed';
-function ShopSlot({id,price,maxPrice=price,count,selected,onSelect,mode}:{id:BagItemId;price:number;maxPrice?:number;count:number;selected:boolean;onSelect:()=>void;mode:'buy'|'sell'}){
- return <button type="button" data-shop-item={id} data-shop-mode={mode} aria-label={BAG_ITEM_LABELS[id]+' · '+price+(maxPrice>price?'–'+maxPrice:'')+' vàng'} aria-pressed={selected}
-   onClick={onSelect} title={BAG_ITEM_LABELS[id]} className="flex min-w-0 flex-col items-center gap-0.5 text-[11px] leading-tight">
+function ShopSlot({id,price,maxPrice=price,count,selected,onSelect,mode,description,detail}:{id:BagItemId;price:number;maxPrice?:number;count:number;selected:boolean;onSelect:()=>void;mode:'buy'|'sell';description:string;detail?:string}){
+ return <ItemTooltip id={id} description={description} price={itemPriceLabel(mode,price,maxPrice)} detail={detail}><button type="button" data-shop-item={id} data-shop-mode={mode} aria-label={BAG_ITEM_LABELS[id]+' · '+price+(maxPrice>price?'–'+maxPrice:'')+' vàng'} aria-pressed={selected}
+   onClick={onSelect} className="flex min-w-0 flex-col items-center gap-0.5 text-[11px] leading-tight">
    <span className={`relative size-[42px] shrink-0 rounded border p-0.5 sm:size-[40px] ${selected?'border-amber-200 bg-amber-900/35 ring-1 ring-amber-200':'border-amber-700/70 bg-gradient-to-b from-[#202034] to-[#111726] hover:border-amber-300'}`}>
     <img src={itemIcon(id)} alt="" className="h-full w-full rounded-sm object-contain"/>
     {count>0&&<span className="absolute bottom-0 right-0 rounded bg-black/85 px-0.5 text-[9px] leading-none font-bold text-amber-100">{count}</span>}
    </span><Price value={price} max={maxPrice}/>
- </button>;
+ </button></ItemTooltip>;
 }
 
 export function ShopTradeTabs({hud,onSell,offers}:{hud:HudSnapshot;onSell?:ShopSellAction;offers:ShopOffer[]}) {
@@ -55,7 +56,7 @@ export function ShopTradeTabs({hud,onSell,offers}:{hud:HudSnapshot;onSell?:ShopS
     </div>
     {tab==='buy'?<section aria-label="Vật phẩm có thể mua">
       {offers.length===0&&<p className="border border-slate-800 p-3 text-center text-xs text-slate-400">Hiện không có vật phẩm đang bán.</p>}
-      <div data-shop-grid="buy" className={grid}>{offers.map(o=><ShopSlot key={o.id} id={o.id} mode="buy" price={shopBuyPrice(o.id,hud)} count={o.count} selected={o.id===selected} onSelect={()=>select(o.id)}/>)}</div>
+      <div data-shop-grid="buy" className={grid}>{offers.map(o=><ShopSlot key={o.id} id={o.id} mode="buy" description={o.description} detail={o.disabledReason} price={shopBuyPrice(o.id,hud)} count={o.count} selected={o.id===selected} onSelect={()=>select(o.id)}/>)}</div>
       {offer&&<section className="mt-2 space-y-1.5 rounded border border-slate-700 bg-slate-950/55 p-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
           <h3 className="text-xs font-bold text-amber-200">{BAG_ITEM_LABELS[offer.id]}</h3>
@@ -70,10 +71,11 @@ export function ShopTradeTabs({hud,onSell,offers}:{hud:HudSnapshot;onSell?:ShopS
     </section>:<section aria-label="Vật phẩm có thể bán">
       <p className="mb-1.5 text-[10px] leading-snug text-slate-400">Giá bán lại bằng 1/3 giá mua gốc. Chỉ bán đồ đã mua từ cửa hàng.</p>
       {sales.length===0?<p className="border border-slate-800 p-3 text-center text-xs text-slate-400">Không có vật phẩm nào có thể bán.</p>:<div data-shop-grid="sell" className={grid}>
-        {sales.map(entry=><ShopSlot key={entry.id} id={entry.id} mode="sell" price={entry.price} maxPrice={entry.maxPrice} count={entry.count} selected={entry.id===selected} onSelect={()=>select(entry.id)}/>)}
+        {sales.map(entry=><ShopSlot key={entry.id} id={entry.id} mode="sell" description={describeItem(entry.id,hud)} detail={entry.equipped?"Đang trang bị":undefined} price={entry.price} maxPrice={entry.maxPrice} count={entry.count} selected={entry.id===selected} onSelect={()=>select(entry.id)}/>)}
       </div>}
       {sale&&<section className="mt-2 space-y-1.5 rounded border border-slate-700 bg-slate-950/55 p-2">
         <h3 className="text-xs font-bold text-amber-200">{sale.label}</h3>
+        <p className="text-[11px] leading-snug text-slate-300">{describeItem(sale.id,hud)}</p>
         <p className="text-xs text-slate-300">Có thể bán: {sale.count} · Bán {gold(sale.price)}{sale.maxPrice>sale.price?`–${gold(sale.maxPrice)}`:null} vàng/món</p>
         {sale.equipped&&<p className="text-xs text-rose-300">Bán trang bị này sẽ tháo khỏi nhân vật.</p>}
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">

@@ -1,4 +1,5 @@
 import { getQuestAcceptedIds, getQuestCompletionOrder } from './questJournal';
+import {helmetStacks,helmetDefense} from './doranHelmet';
 import { MANA_POTION_BASE_HEAL_PERCENT } from './bagItems';
 import { BORDER_REGION, BORDER_FINISHED, BORDER_PATROL_COUNT, cleanBorderWaveKills } from './borderSkirmish';
 import { metTrialChampions } from './championTrial';
@@ -94,8 +95,8 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     attackDamage: computedStats.attack + ireliaPassiveAttackBonus(ireliaStacks),
     omnivamp:computedStats.omnivamp,
     magicPower: computedStats.magicPower,
-    armor: computedStats.armor,
-    magicResist: computedStats.magicResist,
+    armor: computedStats.armor+helmetDefense(ctx),
+    magicResist: computedStats.magicResist+helmetDefense(ctx),
     attackSpeed: (champion === 'shen' ? shenQSpeed(ctx.allyChampion) : ireliaPassiveAttackSpeedMultiplier(ireliaStacks)) / getChampionBasicAttackTime(champion, ctx.save.level),
     moveSpeed: getChampionMoveSpeed(champion,ctx.save.ioniaGear),
     exp: ctx.save.exp,
@@ -116,6 +117,7 @@ export function buildHudSnapshot(ctx: GameEngineContext): HudSnapshot {
     manaPotionRegenMaxDuration:p.manaPotionRegenMaxDuration??0,
     ioniaGearStored:ctx.save.ioniaGearStored,
     darkSealStacks:ctx.save.darkSealStacks,
+    doranHelmetStacks:helmetStacks(ctx),
     firstPotionGranted: ctx.save.firstPotionGranted,
     hpPotionHealPercent: ctx.save.hpPotionHealPercent,
     hpPotionCooldown: p.hpPotionCooldown,

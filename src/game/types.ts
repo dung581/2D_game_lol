@@ -403,6 +403,7 @@ export interface HudSnapshot {
   manaPotionRegenMaxDuration?: number;
   ioniaGearStored?: PlayerSaveData['ioniaGearStored'];
   darkSealStacks?: number;
+  doranHelmetStacks?: number;
   firstPotionGranted: boolean;
   hpPotionHealPercent: number;
   hpPotionCooldown: number;
